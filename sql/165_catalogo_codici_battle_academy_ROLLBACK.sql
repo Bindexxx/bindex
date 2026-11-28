@@ -1,0 +1,27 @@
+-- ROLLBACK di 165: codici delle Battle Academy come prima.
+begin;
+update public.set_carte set codice = '18' where sigla = 'BA20' and numero = 4 and variante = 'normale' and codice = 'C01';
+update public.set_carte set codice = '120' where sigla = 'BA20' and numero = 5 and variante = 'normale' and codice = 'C28';
+update public.set_carte set codice = null where sigla = 'BA20' and numero = 19 and variante = 'normale' and codice = 'C02';
+update public.set_carte set codice = null where sigla = 'BA20' and numero = 20 and variante = 'normale' and codice = 'P03';
+update public.set_carte set codice = null where sigla = 'BA20' and numero = 21 and variante = 'normale' and codice = 'MWT';
+update public.set_carte set codice = null where sigla = 'BA20' and numero = 36 and variante = 'normale' and codice = 'P26';
+update public.set_carte set codice = null where sigla = 'BA20' and numero = 49 and variante = 'normale' and codice = 'MWT';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 1 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 3 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 4 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 6 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 7 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 8 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 9 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 10 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 11 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 12 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 13 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 15 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 16 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 17 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 18 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 19 and variante = 'normale' and codice = 'EVE';
+update public.set_carte set codice = null where sigla = 'BA22' and numero = 20 and variante = 'normale' and codice = 'EVE';
+commit;
