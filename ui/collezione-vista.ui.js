@@ -194,6 +194,26 @@ function _collVarHtml(card) {
     return `<span class="coll-var">—</span>`;
 }
 
+// Esito dell'ultimo controllo prezzi quando non è andato (carte.esito_controllo, scritto
+// dall'estensione): "prezzo non trovato", "link non più valido", "timeout". Nelle righe un segno
+// corto, nella scheda il testo intero con la data e "Sistema". Il timeout non è un problema della
+// carta (non conta tra quelle da sistemare): grigio.
+function _collEsitoHtml(card, lungo) {
+    if (!card || card.tabella !== 'carte' || !card.esitoControllo) return '';
+    const timeout = /^Timeout/i.test(card.esitoControllo);
+    const quando = card.esitoControlloIl ? new Date(card.esitoControlloIl).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
+    const testo = escapeHtml(card.esitoControllo) + (quando ? ' · ' + quando : '');
+    if (!lungo) {
+        const corto = timeout ? '⏱ controllo lento' : (/link/i.test(card.esitoControllo) ? '⚠ link da correggere' : '⚠ prezzo non trovato');
+        return `<span class="coll-esito${timeout ? ' lieve' : ''}" title="Ultimo controllo prezzi: ${testo}">${corto}</span>`;
+    }
+    return `<div class="coll-esito-box${timeout ? ' lieve' : ''}">
+        <i class="fa-solid ${timeout ? 'fa-hourglass-half' : 'fa-triangle-exclamation'}"></i>
+        <div><b>Ultimo controllo prezzi</b><span>${testo}${timeout ? ' — si riprova al prossimo controllo' : ' — il prezzo mostrato è quello di prima'}</span></div>
+        ${timeout ? '' : `<button type="button" class="btn-secondary" onclick="event.stopPropagation(); apriModificaCarta('${_collAttr(card.id)}')"><i class="fa-solid fa-pen"></i> Sistema</button>`}
+    </div>`;
+}
+
 // Carte con la spunta "Sigillata" (sql/148, estensione 5.76): prezzo dalla prima offerta sigillata di
 // Cardmarket e, accanto, il minimo di Cardmarket per il confronto; se di sigillate non ce n'erano, lo dice.
 function _collSigillataHtml(card) {
@@ -275,6 +295,7 @@ function _collRigaTelefonoHtml(card) {
                     <div id="prezzoCellaCompatta-${escapeHtml(String(card.id))}">${formattaEuro(card.price)}</div>
                     ${_collVarHtml(card)}
                     ${_collSigillataHtml(card)}
+                    ${_collEsitoHtml(card, false)}
                 </div>
             </div>
             ${aperta ? `<div class="coll-azioni" onclick="event.stopPropagation()">${_collAzioniHtml(card)}</div>` : ''}
@@ -476,7 +497,7 @@ function _collTabellaPC(data) {
             <td>${escapeHtml(card.lang || '—')}</td>
             <td>${card.tipo === 'sealed' ? '—' : escapeHtml(card.cond || '—')}</td>
             <td class="num">${wish ? '—' : (Number(card.qty) || 0)}</td>
-            <td class="num forte"><span id="prezzoCella-${escapeHtml(String(card.id))}">${formattaEuro(card.price)}</span>${_collSigillataHtml(card)}</td>
+            <td class="num forte"><span id="prezzoCella-${escapeHtml(String(card.id))}">${formattaEuro(card.price)}</span>${_collSigillataHtml(card)}${_collEsitoHtml(card, false)}</td>
             <td class="num">${_collVarHtml(card)}</td>
             <td class="coll-td-nota">${card.notes ? `<i class="fa-solid fa-note-sticky" title="${escapeHtml(card.notes)}"></i>` : '<i class="fa-regular fa-note-sticky vuota"></i>'}</td>
             <td class="coll-td-menu"><i class="fa-solid fa-ellipsis"></i></td>
@@ -528,6 +549,7 @@ function _collDettaglioHtml(data) {
         <div class="coll-meta">${escapeHtml(_collMeta(card, false))}</div>
         <div class="coll-dett-prezzo"><span>${formattaEuro(card.price)}</span>${_collVarHtml(card)}</div>
         ${_collSigillataHtml(card) ? `<div class="coll-dett-sig">${_collSigillataHtml(card)}</div>` : ''}
+        ${_collEsitoHtml(card, true)}
         <div class="coll-campi">
             ${wish ? campo('Location', 'Wishlist') : campo('Location', escapeHtml(card.location || '—'), `modificaLocationInline(event, '${id}', '${t}', '${_collAttr(card.location)}')`)}
             ${t === 'carte' ? campo('Contenitore', escapeHtml(card.locationSecondaria || '—'), `modificaContenitoreInline(event, '${id}', '${_collAttr(card.locationSecondaria)}')`) : ''}
