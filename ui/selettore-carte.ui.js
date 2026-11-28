@@ -80,10 +80,22 @@ function _selLeggiTesto(testo, indice) {
         if (famiglia && /^[A-Z]+\d{0,2}$/.test(P)) { q.famiglia = famiglia; return; }
         const attaccato = _selCodiceAttaccato(P, indice);
         if (attaccato) { q.codici.push(attaccato.codice); q.numero = attaccato.numero; return; }
-        // "a42": l'icona delle Battle Academy (lettera del mazzo + numero), anche senza scrivere "ba"
-        if (/^[A-D]\d{1,3}$/.test(P) && (q.famiglia === 'BA' || (indice.famiglie.BA || []).length)) { q.famiglia = 'BA'; q.icona = P; q.numero = parseInt(P.slice(1), 10); return; }
+        // "a42": l'icona delle Battle Academy (lettera del mazzo + numero), anche senza scrivere "ba".
+        // Nel catalogo le lettere sono A, C e P (28/11). "p26" vale come icona solo dopo "ba":
+        // da sola potrebbe essere altro.
+        if ((/^[A-D]\d{1,3}$/.test(P) || (q.famiglia === 'BA' && /^P\d{1,3}$/.test(P))) && (q.famiglia === 'BA' || (indice.famiglie.BA || []).length)) { q.famiglia = 'BA'; q.icona = P; q.numero = parseInt(P.slice(1), 10); return; }
         parole.push(pezzo); tutte.push(pezzo);
     });
+    // "p26 ba": la "ba" scritta dopo l'icona del mazzo Pikachu
+    if (q.famiglia === 'BA' && !q.icona) {
+        const i = parole.findIndex(x => /^p\d{1,3}$/i.test(x));
+        if (i >= 0) {
+            q.icona = parole[i].toUpperCase();
+            q.numero = parseInt(q.icona.slice(1), 10);
+            tutte.splice(tutte.indexOf(parole[i]), 1);
+            parole.splice(i, 1);
+        }
+    }
     const pulisci = (lista) => lista.join(' ').toLowerCase().replace(/[%_\\"()\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
     // Senza numero, una sigla scritta per prima ("mew", "mew ex") è più facilmente l'inizio di un nome;
     // dopo un nome ("pikachu pal") è il set.
@@ -618,7 +630,7 @@ function _selIndovinoDisegnaChip() {
     const voci = [['nessuno', 'Nessuno'], ...Object.entries(_SEL_FAMIGLIE).map(([k, v]) => [k, v.nome])];
     document.getElementById('selIndSimboli').innerHTML = voci.map(([k, nome]) =>
         `<button type="button" class="${_selInd.simbolo === k ? 'attivo' : ''}" aria-pressed="${_selInd.simbolo === k}" onclick="_selIndovinoSimbolo('${k}')">${escapeHtml(nome)}</button>`).join('');
-    document.getElementById('selIndMazzi').innerHTML = ['A', 'B', 'C', ''].map(m =>
+    document.getElementById('selIndMazzi').innerHTML = ['A', 'C', 'P', ''].map(m =>
         `<button type="button" class="${_selInd.mazzo === m ? 'attivo' : ''}" aria-pressed="${_selInd.mazzo === m}" onclick="_selIndovinoMazzo('${m}')">${m || 'Non lo so'}</button>`).join('');
     const f = _SEL_FAMIGLIE[_selInd.simbolo];
     document.getElementById('selIndAiuto').textContent = f ? f.aiuto : 'Nessun simbolo: cerco nei set normali.';
