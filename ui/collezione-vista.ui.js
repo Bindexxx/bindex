@@ -209,8 +209,8 @@ function _collEsitoHtml(card, lungo) {
     }
     return `<div class="coll-esito-box${timeout ? ' lieve' : ''}">
         <i class="fa-solid ${timeout ? 'fa-hourglass-half' : 'fa-triangle-exclamation'}"></i>
-        <div><b>Ultimo controllo prezzi</b><span>${testo}${timeout ? ' — si riprova al prossimo controllo' : ' — il prezzo mostrato è quello di prima'}</span></div>
-        ${timeout ? '' : `<button type="button" class="btn-secondary" onclick="event.stopPropagation(); apriModificaCarta('${_collAttr(card.id)}')"><i class="fa-solid fa-pen"></i> Sistema</button>`}
+        <div><b>Ultimo controllo prezzi</b><span>${testo}${timeout ? ' · si riprova da solo' : ' · prezzo di prima'}</span></div>
+        ${timeout ? '' : `<button type="button" class="btn-secondary coll-esito-btn" onclick="event.stopPropagation(); apriModificaCarta('${_collAttr(card.id)}')"><i class="fa-solid fa-pen"></i> Sistema</button>`}
     </div>`;
 }
 

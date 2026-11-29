@@ -5464,12 +5464,13 @@
         /* esito dell'ultimo controllo prezzi (carte.esito_controllo) */
         .coll-esito { display: block; margin-top: 2px; color: var(--danger); font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
         .coll-esito.lieve { color: var(--text-muted); font-weight: 600; }
-        .coll-esito-box { display: flex; align-items: center; gap: 0.6rem; margin: 0.6rem 0; padding: 0.6rem 0.75rem; border-radius: 12px; background: var(--danger-bg); color: var(--danger); }
+        .coll-esito-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.6rem; margin: 0.6rem 0; padding: 0.55rem 0.7rem; border-radius: 12px; background: var(--danger-bg); color: var(--danger); }
         .coll-esito-box > i { flex-shrink: 0; }
-        .coll-esito-box > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        /* nel pannello stretto il bottone va sotto, il testo resta su poche righe */
+        .coll-esito-box > div { flex: 1 1 170px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
         .coll-esito-box b { font-size: 0.8rem; }
         .coll-esito-box span { font-size: 0.76rem; color: var(--text-dark); }
-        .coll-esito-box .btn-secondary { flex-shrink: 0; font-size: 0.75rem; padding: 0.35rem 0.65rem; }
+        .coll-esito-box .btn-secondary { flex-shrink: 0; margin-left: auto; font-size: 0.75rem; padding: 0.3rem 0.65rem; }
         .coll-esito-box.lieve { background: var(--bg-light, rgba(127,127,127,.08)); color: var(--text-muted); }
         .coll-dett-sig { margin: -4px 0 8px; }
         .coll-dett-sig .coll-sig { display: inline-block; font-size: 0.8rem; }
