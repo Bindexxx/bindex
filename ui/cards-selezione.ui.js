@@ -268,3 +268,42 @@ function toggleSelezionaTutte(checked) {
             if (errore) mostraAvviso('❌ Annullamento non riuscito: ' + errore.message);
             else avvisoBreve('Spostamento annullato.', { tipo: 'ok' });
         }
+
+// Lista .txt "Nome — codice", una riga per copia: dalla selezione o da tutto quello che la Collezione mostra.
+function _listaTxtRighe(cards) {
+    const righe = [];
+    cards.forEach(c => {
+        const nome = String(c.name || '').trim();
+        if (!nome) return;
+        const codice = String(c.code || '').trim();
+        const riga = codice ? `${nome} — ${codice}` : nome;
+        const copie = Math.max(1, parseInt(c.qty, 10) || 1);
+        for (let i = 0; i < copie; i++) righe.push(riga);
+    });
+    return righe;
+}
+
+function _scaricaListaTxt(cards) {
+    const righe = _listaTxtRighe(cards);
+    if (!righe.length) { mostraAvviso('Nessuna carta da mettere nella lista.'); return; }
+    const blob = new Blob([righe.join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `lista-bindex-${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function esportaListaSelezionate() {
+    const scelte = new Set(_righeSelezionate().map(r => `${r.tabella}:${r.id}`));
+    const dati = typeof _collUltimiDati !== 'undefined' && Array.isArray(_collUltimiDati) ? _collUltimiDati : [];
+    const ordinati = typeof _collOrdina === 'function' ? _collOrdina(dati) : dati;
+    _scaricaListaTxt(ordinati.filter(c => scelte.has(`${c.tabella}:${c.id}`)));
+}
+
+function esportaListaVisibili() {
+    const dati = typeof _collUltimiDati !== 'undefined' && Array.isArray(_collUltimiDati) ? _collUltimiDati : [];
+    _scaricaListaTxt(typeof _collOrdina === 'function' ? _collOrdina(dati) : dati);
+}
