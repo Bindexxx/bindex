@@ -287,6 +287,7 @@
                     <label class="coll-cerca"><i class="fa-solid fa-magnifying-glass"></i>
                         <input type="search" id="collCercaInput" placeholder="Cerca carta o codice..." oninput="collCerca(this.value)" autocomplete="off"></label>
                     <button type="button" class="coll-btn coll-solo-pc" onclick="collApriFiltri()"><i class="fa-solid fa-sliders"></i> Filtri <span class="coll-num-filtri" data-specchio="collNumFiltri" style="display:none;">0</span></button>
+                    <button type="button" class="coll-btn coll-lista-btn" onclick="esportaListaVisibili()" title="Scarica un .txt con nome e codice di quello che vedi" aria-label="Scarica lista .txt"><i class="fa-solid fa-file-lines"></i><span class="coll-solo-pc"> Lista</span></button>
                     <button type="button" class="coll-btn coll-ordina-pc" onclick="collCambiaOrdine()"><i class="fa-solid fa-arrow-down-wide-short"></i> Ordina: <span data-specchio="collOrdineTesto">prezzo ↓</span></button>
                     <button type="button" class="coll-btn coll-vista-btn" data-vista="lista" onclick="collImpostaVista('lista')" aria-label="Vista elenco"><i class="fa-solid fa-list"></i></button>
                     <button type="button" class="coll-btn coll-vista-btn" data-vista="griglia" onclick="collImpostaVista('griglia')" aria-label="Vista griglia"><i class="fa-solid fa-table-cells-large"></i></button>
@@ -381,6 +382,7 @@
                 <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                     <button class="btn-secondary" onclick="svuotaSelezioneMultipla()"><i class="fa-solid fa-xmark"></i> Deseleziona</button>
                     <button class="btn-secondary" onclick="mettiSelezionateIn()"><i class="fa-solid fa-layer-group"></i> Metti in…</button>
+                    <button class="btn-secondary" onclick="esportaListaSelezionate()" aria-label="Scarica lista .txt" title="Scarica un .txt con nome e codice"><i class="fa-solid fa-file-lines"></i><span class="coll-solo-pc"> Lista</span></button>
                     <button class="btn-secondary" style="color:var(--danger); background-color:var(--danger-bg);" onclick="eliminaSelezionate()"><i class="fa-solid fa-trash"></i> Elimina</button>
                 </div>
             </div>
