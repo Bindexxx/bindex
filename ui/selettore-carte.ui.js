@@ -305,7 +305,7 @@ function _selMostraPannello(tr, esito) {
         testa = `<span>Nessuna carta nel catalogo per “${escapeHtml(testo)}”. Puoi salvarla lo stesso: la cerca l'estensione.</span>`;
     } else {
         const unica = !!_selUnicaPrecisa(esito);
-        testa = `<span><b>${esito.trovate} cart${esito.trovate === 1 ? 'a' : 'e'} nel catalogo</b> per “${escapeHtml(testo)}” · ${unica ? 'Invio (o esci dal campo) e la prima si blocca da sola' : 'clicca quella giusta per bloccarla'}</span>`;
+        testa = `<span><b>${esito.trovate} cart${esito.trovate === 1 ? 'a' : 'e'} nel catalogo</b> per “${escapeHtml(testo)}” · ${unica ? 'Invio (o esci dal campo) e la prima si blocca da sola' : 'clicca quella giusta (o ↓ e Invio) per bloccarla'}</span>`;
         corpo = `<div class="sel-griglia">${esito.carte.map((c, i) => _selTesseraHtml(c, i)).join('')}</div>${esito.trovate > esito.carte.length ? `<div class="sel-altre">Ce ne sono altre ${esito.trovate - esito.carte.length}: aggiungi il numero o la sigla del set per restringere.</div>` : ''}`;
     }
     const riga = document.createElement('tr');
@@ -524,6 +524,32 @@ function _selScegliDaPannello(i) {
     // avanti con la riga dopo, come con Invio
     const dopo = _selRigheDati()[_selRigheDati().indexOf(tr) + 1];
     _selInput(dopo)?.focus();
+}
+
+// Tastiera sui suggerimenti (30/11/2026): dal campo nome, ↑/↓ scorrono le tessere del pannello aperto
+// sotto la riga e Invio sceglie quella evidenziata, come un click. Vale per le carte e per il sealed
+// (ui/selettore-sealed.ui.js usa le stesse tessere .sel-carta). Senza tessera evidenziata Invio fa
+// quello di sempre. Restituisce true se il tasto è stato usato qui.
+function selTastoNelCampo(e, input) {
+    if (!e || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return false;
+    const pannello = input && input.closest('tr') ? input.closest('tr').nextElementSibling : null;
+    if (!pannello || !pannello.classList.contains('ins-sugg-riga')) return false;
+    const tessere = [...pannello.querySelectorAll('.sel-griglia .sel-carta')];
+    if (!tessere.length) return false;
+    const attuale = tessere.findIndex(b => b.classList.contains('sel-evid'));
+    if (e.key === 'Enter') {
+        if (attuale < 0) return false;
+        e.preventDefault();
+        tessere[attuale].click();
+        return true;
+    }
+    e.preventDefault();
+    const passo = e.key === 'ArrowDown' ? 1 : -1;
+    const nuova = attuale < 0 ? (passo > 0 ? 0 : tessere.length - 1) : (attuale + passo + tessere.length) % tessere.length;
+    tessere.forEach((b, i) => b.classList.toggle('sel-evid', i === nuova));
+    tessere[nuova].scrollIntoView({ block: 'nearest' });
+    return true;
 }
 
 // Riepilogo in fondo alla tabella: quante righe sono bloccate e quante hanno ancora più carte possibili.

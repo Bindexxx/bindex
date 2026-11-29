@@ -119,7 +119,7 @@ function _ssMostraPannello(tr, esito) {
     ssChiudiPannello();
     if (!esito.filtri.espansione) tr._ssEspOpzioni = sealedEspansioniDei(esito.prodotti);
     const trovati = esito.prodotti.length
-        ? `<span><b>${esito.totale} prodott${esito.totale === 1 ? 'o' : 'i'} nel catalogo</b> per “${escapeHtml(esito.testo)}” · clicca quello giusto</span>`
+        ? `<span><b>${esito.totale} prodott${esito.totale === 1 ? 'o' : 'i'} nel catalogo</b> per “${escapeHtml(esito.testo)}” · clicca quello giusto (o ↓ e Invio)</span>`
         : '<span>Scegli dal catalogo, o salvalo col nome scritto</span>';
     const riga = document.createElement('tr');
     riga.className = 'ins-sugg-riga';
