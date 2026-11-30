@@ -86,13 +86,13 @@ function _aggiornaTastoFisico() {
         if (icona) icona.className = 'fa-solid fa-lightbulb';
         btn.title = 'Centro operativo';
     }
-    // frecce ‹ › delle ultime pagine (ui/ventaglio.ui.js): visibili solo con una pagina aperta
-    if (typeof ventaglioAggiornaFrecce === 'function') ventaglioAggiornaFrecce();
+    // tasti delle pagine aperte accanto al tasto (ui/pagine-aperte.ui.js)
+    if (typeof paAggiorna === 'function') paAggiorna();
 }
 
 function _clickTastoFisico() {
-    // dopo la pressione lunga il click non fa altro (ventaglio delle sezioni, ui/ventaglio.ui.js)
-    if (typeof ventaglioConsumaClick === 'function' && ventaglioConsumaClick()) return;
+    // con le pagine aperte in vista il tasto prima le chiude (ui/pagine-aperte.ui.js)
+    if (typeof paConsumaClick === 'function' && paConsumaClick()) return;
     if (document.body.classList.contains('phone-detail-open')) {
         chiudiDettaglioWidget();
         return;
