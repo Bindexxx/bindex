@@ -227,10 +227,12 @@ async function caricaSelectLocationComune() {
 
             clearEntryDraft();
             insAggiornaPagina();
+            // avviso breve che sparisce da solo, non più una finestra da chiudere (30/11/2026):
+            // la coda la lavora l'estensione da sola
             const notaCodici = collegateDalCodice > 0
-                ? `\n\n${collegateDalCodice} ${collegateDalCodice === 1 ? 'codice trovato' : 'codici trovati'} nel catalogo: ${collegateDalCodice === 1 ? 'parte' : 'partono'} col link diretto.`
+                ? ` · ${collegateDalCodice} ${collegateDalCodice === 1 ? 'codice trovato' : 'codici trovati'} nel catalogo`
                 : '';
-            mostraAvviso(`✅ ${righeDb.length} cart${righeDb.length === 1 ? 'a inviata' : 'e inviate'} nella coda persistente!${notaCodici}\n\nApri l'estensione sulla sezione "Aggiungi Carte" per farle processare — non si perdono, restano lì in attesa finché qualcuno non le lavora.`);
+            mostraAvviso(`✅ ${righeDb.length} cart${righeDb.length === 1 ? 'a inviata' : 'e inviate'} in coda${notaCodici}`);
         }
 
         async function segnalaCaterpie(descrizioneDaPannello) {
@@ -782,8 +784,10 @@ async function caricaSelectLocationComune() {
             insAggiornaPagina();
             const conLink = righeDb.filter(r => r.url_diretto).length;
             const senzaLink = righeDb.length - conLink;
+            // avviso breve (30/11/2026): quelli col nome scritto, se l'estensione non li trova, finiscono
+            // tra le carte da correggere come sempre
             const dettaglio = senzaLink === 0
-                ? `Tutti dal catalogo: l'estensione apre la loro pagina su Cardmarket e li aggiunge a ${wish ? 'la Wishlist' : 'Sealed'}.`
-                : `${conLink ? `${conLink} dal catalogo${collegati ? ` (${collegati} trovat${collegati === 1 ? 'o' : 'i'} dal nome)` : ''}, ${senzaLink} col nome scritto: ` : ''}l'estensione cerca ${senzaLink === 1 ? 'il prodotto' : 'i prodotti'} col nome su Cardmarket e, se ${senzaLink === 1 ? 'lo trova, lo aggiunge' : 'li trova, li aggiunge'} a ${wish ? 'la Wishlist' : 'Sealed'}. Se non ${senzaLink === 1 ? 'lo trova lo vedrai' : 'li trova li vedrai'} tra le carte da correggere.`;
-            mostraAvviso(`✅ ${righeDb.length} prodott${righeDb.length === 1 ? 'o sealed inviato' : 'i sealed inviati'} nella coda!\n\nApri l'estensione sulla sezione "Aggiungi Carte". ${dettaglio}`);
+                ? 'tutti dal catalogo'
+                : `${conLink ? `${conLink} dal catalogo${collegati ? ` (${collegati} trovat${collegati === 1 ? 'o' : 'i'} dal nome)` : ''}, ` : ''}${senzaLink} col nome scritto`;
+            mostraAvviso(`✅ ${righeDb.length} prodott${righeDb.length === 1 ? 'o sealed inviato' : 'i sealed inviati'} in coda · ${dettaglio}`);
         }

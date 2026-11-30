@@ -355,6 +355,22 @@ function toggleMenuCompatto(id) {
                 ['MT', 'NM+', 'NM', 'NM-', 'EX+', 'EX', 'EX-', 'GD+', 'GD', 'GD-', 'LP+', 'LP', 'LP-', 'PL+', 'PL', 'PL-', 'PO+', 'PO']);
         }
 
+        const _ETICHETTE_CAMPI_INLINE = { location: 'Location', location_secondaria: 'Contenitore', lingua: 'Lingua', condizione: 'Condizione' };
+
+        // Scrive un campo scelto da una tendina della scheda; true se è andata.
+        async function _salvaSelectInline(tabella, id, campo, valore) {
+            const { error } = await cardsUpdateCampo(tabella, id, campo, valore);
+            if (error) { mostraAvviso(`❌ Errore nel salvare: ` + error.message); filterTable(); return false; }
+            const carta = carteReali.find(c => String(c.id) === String(id));
+            if (tabella === 'carte' && (campo === 'lingua' || campo === 'condizione') && carta && carta.esitoControllo) {
+                const { error: errEsito } = await cardsAzzeraEsitoControllo(id);
+                if (errEsito) console.error('[esito controllo] azzeramento:', errEsito.message);
+            }
+            await caricaCarteReali();
+            if (typeof _pzDisegnaEsiti === 'function') _pzDisegnaEsiti();
+            return true;
+        }
+
         function _apriSelectInline(elemento, id, tabella, campo, valoreAttuale, opzioni, etichettaVuota = 'Qualsiasi') {
             if (valoreAttuale && !opzioni.includes(valoreAttuale)) opzioni = [valoreAttuale, ...opzioni];
             const select = document.createElement('select');
@@ -371,16 +387,14 @@ function toggleMenuCompatto(id) {
             select.onchange = async () => {
                 const nuovo = select.value;
                 if (nuovo === valoreAttuale) { filterTable(); return; }
-                if (!(await chiediConferma({ titolo: 'Salvare la modifica?', testo: `"${campo === 'location_secondaria' ? 'Contenitore' : campo}" = "${nuovo || etichettaVuota}"`, conferma: 'Salva' }))) { filterTable(); return; }
-                const { error } = await cardsUpdateCampo(tabella, id, campo, nuovo);
-                if (error) { mostraAvviso(`❌ Errore nel salvare: ` + error.message); filterTable(); return; }
-                const carta = carteReali.find(c => String(c.id) === String(id));
-                if (tabella === 'carte' && (campo === 'lingua' || campo === 'condizione') && carta && carta.esitoControllo) {
-                    const { error: errEsito } = await cardsAzzeraEsitoControllo(id);
-                    if (errEsito) console.error('[esito controllo] azzeramento:', errEsito.message);
-                }
-                await caricaCarteReali();
-                if (typeof _pzDisegnaEsiti === 'function') _pzDisegnaEsiti();
+                // Si salva subito, senza "Salvare la modifica?": hai già scelto il valore (30/11/2026).
+                // L'avviso ha "Annulla" per rimettere quello di prima.
+                const ok = await _salvaSelectInline(tabella, id, campo, nuovo);
+                if (!ok) return;
+                const nome = _ETICHETTE_CAMPI_INLINE[campo] || campo;
+                avvisoBreve(`${nome}: ${nuovo || etichettaVuota}`, { tipo: 'ok', azione: { etichetta: 'Annulla', fn: async () => {
+                    if (await _salvaSelectInline(tabella, id, campo, valoreAttuale ?? '')) avvisoBreve(`${nome}: di nuovo ${valoreAttuale || etichettaVuota}`, { tipo: 'info' });
+                } } });
             };
             elemento.replaceWith(select);
             select.focus();
@@ -392,7 +406,7 @@ function toggleMenuCompatto(id) {
                 testo: 'Nuovo valore:',
                 valore: valoreAttuale ?? '',
                 numerico: tipo === 'intero' || tipo === 'numero',
-                conferma: 'Avanti',
+                conferma: 'Salva',
             });
             if (nuovo === null) return;
             let valore = nuovo.trim();
@@ -411,12 +425,22 @@ function toggleMenuCompatto(id) {
 
             const _normalizza = (v) => (v === null || v === undefined) ? '' : String(v);
             if (_normalizza(valore) === _normalizza(valoreAttuale)) return;
-            if (!(await chiediConferma({ titolo: 'Salvare la modifica?', testo: `"${etichetta}" = "${valore === null ? '(vuoto)' : valore}"`, conferma: 'Salva' }))) return;
+            // Si salva subito, senza "Salvare la modifica?" (30/11/2026); "Annulla" nell'avviso
+            // rimette il valore di prima (con il suo movimento al contrario per prezzo e quantità).
+            if (!(await _salvaCampoInline(id, tabella, campo, valore, valoreAttuale, etichetta))) return;
+            const mostra = (v) => (v === null || v === undefined || v === '') ? '(vuoto)' : (campo === 'prezzo' ? formattaEuro(v) : String(v));
+            avvisoBreve(`${etichetta}: ${mostra(valore)}`, { tipo: 'ok', azione: { etichetta: 'Annulla', fn: async () => {
+                if (await _salvaCampoInline(id, tabella, campo, valoreAttuale ?? null, valore, etichetta)) avvisoBreve(`${etichetta}: di nuovo ${mostra(valoreAttuale)}`, { tipo: 'info' });
+            } } });
+        }
+
+        // Scrive un campo a testo/numero della scheda (con il movimento per prezzo e quantità); true se è andata.
+        async function _salvaCampoInline(id, tabella, campo, valore, valoreAttuale, etichetta) {
 
             const cardPrima = carteReali.find(c => String(c.id) === String(id));
 
             const { error } = await cardsUpdateCampo(tabella, id, campo, valore);
-            if (error) { mostraAvviso(`❌ Errore nel salvare "${etichetta}": ` + error.message); return; }
+            if (error) { mostraAvviso(`❌ Errore nel salvare "${etichetta}": ` + error.message); return false; }
 
             if (tabella === 'carte' && (campo === 'prezzo' || campo === 'qty') && cardPrima) {
                 (async () => {
@@ -451,4 +475,5 @@ function toggleMenuCompatto(id) {
 
             await caricaCarteReali();
             if (direzionePrezzo) _animaPrezzoCarta(id, direzionePrezzo);
+            return true;
         }

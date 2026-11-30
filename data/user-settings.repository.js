@@ -55,6 +55,15 @@ async function userSettingsUpsertAchievementVetrina(userId, ids) {
     });
 }
 
+// Pagina in cui entra il sito dopo l'accesso (sql/169): 'home' o l'id di una pagina.
+async function userSettingsUpsertPaginaPartenza(userId, pagina) {
+    return supabaseClient.from('preferenze_utente').upsert({
+        owner_id: userId,
+        tab_predefinita: pagina,
+        aggiornato_il: new Date().toISOString(),
+    });
+}
+
 async function preferenzeUtentePing() {
     return supabaseClient.from('preferenze_utente').select('owner_id', { count: 'exact', head: true });
 }

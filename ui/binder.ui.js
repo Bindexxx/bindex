@@ -510,10 +510,8 @@ async function toggleBinderMembership(id) {
     if (!card || card.tabella !== 'carte' || card.stato !== 'collezione') return;
     if (!_binderExtraId) { console.error('toggleBinderMembership: binder extra non ancora pronto'); return; }
 
+    // Togliere non chiede più conferma (30/11/2026): l'avviso ha "Annulla" che la rimette.
     const giaNelBinder = _idsNelBinder.has(String(id));
-    if (giaNelBinder) {
-        if (!(await chiediConferma({ titolo: 'Togliere dal binder?', testo: `"${card.name}" esce dal tuo binder personale (resta in collezione).`, conferma: 'Togli' }))) return;
-    }
 
     const userId = await authGetUserId();
     if (!userId) return;
@@ -522,6 +520,9 @@ async function toggleBinderMembership(id) {
         const { error } = await binderCarteDeleteOne(userId, _binderExtraId, id);
         if (error) { mostraAvviso('❌ Errore nel rimuovere la carta dal Binder: ' + error.message); return; }
         _idsNelBinder.delete(String(id));
+        avvisoBreve(`"${card.name}" tolta dal binder (resta in collezione)`, { tipo: 'ok', azione: { etichetta: 'Annulla', fn: () => {
+            if (!_idsNelBinder.has(String(id))) toggleBinderMembership(id);
+        } } });
     } else {
         const { error } = await binderCarteInsert({ owner_id: userId, binder_id: _binderExtraId, carta_id: id });
         if (error) { mostraAvviso('❌ Errore nell\'aggiungere la carta al Binder: ' + error.message); return; }

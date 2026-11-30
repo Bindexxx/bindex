@@ -937,6 +937,20 @@
                             <div class="imp-scorciatoie" id="impScorciatoieLista"></div>
                         </div>
                         <label class="imp-voce">
+                            <span class="imp-ico"><i class="fa-solid fa-door-open"></i></span>
+                            <div class="imp-voce-testo"><h4>Pagina di partenza <span class="imp-nuovo">nuovo</span></h4><p>Dove entra il sito dopo l'accesso, su tutti i tuoi dispositivi</p></div>
+                            <select class="filter-select imp-select" id="impPaginaPartenza" onchange="impPaginaPartenzaCambia(this.value)">
+                                <option value="home">Home</option>
+                                <option value="visualizzazione">Collezione</option>
+                                <option value="inserimento">Inserimento</option>
+                                <option value="prezzi">Controllo prezzi</option>
+                                <option value="binder">Binders</option>
+                                <option value="sealed">Sealed</option>
+                                <option value="richieste">Scambi</option>
+                                <option value="dafare">Centro operativo</option>
+                            </select>
+                        </label>
+                        <label class="imp-voce">
                             <span class="imp-ico"><i class="fa-solid fa-circle"></i></span>
                             <div class="imp-voce-testo"><h4>Badge sulle sfere</h4><p class="imp-solo-pc">Il pallino col conteggio in alto a destra</p></div>
                             <select class="filter-select imp-select" id="impBadgeStile" onchange="_impBadgeCambia(this.value)">
