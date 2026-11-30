@@ -1,5 +1,57 @@
 // "Carte con problemi": correzione a mano delle carte che l'estensione non ha trovato.
 
+// ───────── Avviso nella tendina (30/11/2026, audit dei click "B3-1") ─────────
+// Quando l'estensione non trova delle carte arriva una notifica nella tendina del sito (col numero
+// rosso sulla pokéball in alto); toccandola si apre Inserimento su "Carte con problemi". Ogni carta
+// si avvisa una volta sola; il controllo gira all'ingresso, aprendo Inserimento e ogni minuto
+// (solo con la scheda in vista).
+const INTERVALLO_CARTE_DA_SISTEMARE_MS = 60000;
+
+// La notifica non ancora letta di prima si toglie: ne resta una sola, col numero giusto.
+function _togliAvvisoCarteDaSistemare() {
+    if (typeof CSBar.getNotifications !== 'function' || typeof CSBar.remove !== 'function') return;
+    CSBar.getNotifications().filter(n => n.target === '#problemi' && !n.read).forEach(n => CSBar.remove(n.id));
+}
+
+function avvisaCarteDaSistemare(userId, righe) {
+    if (!userId || typeof CSBar === 'undefined' || !CSBar || typeof CSBar.avvisa !== 'function') return;
+    if (!righe.length) { _togliAvvisoCarteDaSistemare(); prefProblemiAvvisatiSet(userId, []); return; }
+    const avvisate = prefProblemiAvvisatiGet(userId);
+    const aperte = righe.filter(r => r && r.id != null).map(r => String(r.id));
+    const nuove = righe.filter(r => r && r.id != null && !avvisate.has(String(r.id)));
+    if (!nuove.length) { prefProblemiAvvisatiSet(userId, aperte); return; }   // si tengono solo quelle ancora aperte
+    const tot = righe.length;
+    const testo = nuove.length === 1
+        ? `${nuove[0].nome || 'Una carta'}: l'estensione non l'ha trovata su Cardmarket · tocca per sceglierla`
+        : `${nuove.length} carte che l'estensione non ha trovato su Cardmarket${tot > nuove.length ? ` (${tot} in tutto)` : ''} · tocca per sceglierle`;
+    try {
+        _togliAvvisoCarteDaSistemare();
+        const id = CSBar.avvisa('carte-da-sistemare', { title: tot === 1 ? '1 carta da sistemare' : `${tot} carte da sistemare`, text: testo });
+        // segnate come avvisate solo se la tendina c'era davvero (prima di init non mostra niente)
+        if (id) prefProblemiAvvisatiSet(userId, aperte);
+    } catch (e) { console.error('[carte da sistemare] avviso:', e); }
+}
+
+async function _controllaCarteDaSistemare() {
+    if (document.hidden) return;
+    const userId = await authGetUserId();
+    if (!userId) return;
+    const { data, error } = await correzioniManualiLista(userId);
+    if (error) return;
+    avvisaCarteDaSistemare(userId, data || []);
+}
+
+// Dalla notifica: Inserimento aperto, scorre fino a "Carte con problemi".
+async function apriCarteDaSistemare() {
+    await apriDettaglioWidget('inserimento', null);
+    setTimeout(() => {
+        const p = document.getElementById('pannelloCarteProblemi');
+        if (p && p.style.display !== 'none') p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 450);
+}
+
+setInterval(() => { _controllaCarteDaSistemare().catch(() => {}); }, INTERVALLO_CARTE_DA_SISTEMARE_MS);
+
 const _correzioniRighe = new Map();   // id → riga, per "Indovino la tua carta"
 
 async function caricaCarteConProblemi() {
@@ -13,6 +65,7 @@ async function caricaCarteConProblemi() {
             if (error) { console.error('Errore caricamento carte con problemi:', error.message); return; }
 
             const conteggio = (data || []).length;
+            avvisaCarteDaSistemare(userId, data || []);
             _aggiornaPallinoMenu('inserimento', conteggio);
             if (typeof insAggiornaPagina === 'function') insAggiornaPagina();
             pannello.style.display = conteggio > 0 ? 'block' : 'none';

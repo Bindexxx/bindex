@@ -16,6 +16,7 @@ function _indEsc() {
 }
 
 function _indLivelloInCima() {
+    if (typeof ventaglioAperto === 'function' && ventaglioAperto()) return chiudiVentaglio;
     const avviso = [...document.querySelectorAll('.avviso-fondo')].filter(e => !e.classList.contains('avviso-esce')).pop();
     if (avviso) return _indEsc;
 

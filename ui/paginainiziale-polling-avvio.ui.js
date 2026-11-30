@@ -89,6 +89,8 @@ function _aggiornaTastoFisico() {
 }
 
 function _clickTastoFisico() {
+    // dopo la pressione lunga il click non fa altro (ventaglio delle sezioni, ui/ventaglio.ui.js)
+    if (typeof ventaglioConsumaClick === 'function' && ventaglioConsumaClick()) return;
     if (document.body.classList.contains('phone-detail-open')) {
         chiudiDettaglioWidget();
         return;
@@ -179,11 +181,17 @@ async function initPhoneShell() {
                     icon: '\u{1F4AC}', title: 'Nuovo messaggio', text: '',
                     target: '#chat', group: 'chat-match-messaggio', groupLabel: 'messaggi chat',
                 },
+                // ui/queue-correzioni.ui.js: carte che l'estensione non ha trovato
+                'carte-da-sistemare': {
+                    icon: '\u26a0', title: 'Carte da sistemare', text: '',
+                    target: '#problemi', priority: 'high',
+                },
             },
 
             onNotificationClick: (n) => {
                 if (!n || !n.target) return;
                 const sezione = n.target.charAt(0) === '#' ? n.target.slice(1) : n.target;
+                if (sezione === 'problemi') { if (typeof apriCarteDaSistemare === 'function') apriCarteDaSistemare(); return; }
                 apriDettaglioWidget(sezione, null);
             },
 
