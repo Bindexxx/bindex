@@ -86,6 +86,8 @@ function _aggiornaTastoFisico() {
         if (icona) icona.className = 'fa-solid fa-lightbulb';
         btn.title = 'Centro operativo';
     }
+    // frecce ‹ › delle ultime pagine (ui/ventaglio.ui.js): visibili solo con una pagina aperta
+    if (typeof ventaglioAggiornaFrecce === 'function') ventaglioAggiornaFrecce();
 }
 
 function _clickTastoFisico() {

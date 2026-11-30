@@ -161,3 +161,12 @@ function prefProblemiAvvisatiGet(userId) {
 function prefProblemiAvvisatiSet(userId, ids) {
     try { localStorage.setItem('cardsyncProblemiAvvisati_' + userId, JSON.stringify([...ids].slice(0, 500))); } catch (_) {}
 }
+
+// Ultime pagine aperte (frecce e ventaglio dal tasto, ui/ventaglio.ui.js): [{ tab, w, v }], dalla
+// più vecchia alla più recente. Per utente, su questo browser.
+function prefPagineRecentiGet(userId) {
+    try { return JSON.parse(localStorage.getItem('cardsyncPagineRecenti_' + userId) || 'null'); } catch (_) { return null; }
+}
+function prefPagineRecentiSet(userId, valore) {
+    try { localStorage.setItem('cardsyncPagineRecenti_' + userId, JSON.stringify(valore)); } catch (_) {}
+}

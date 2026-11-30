@@ -103,6 +103,7 @@ async function apriDettaglioWidget(tabId, evt) {
     }
     _beep(880, 70);
     _aggiornaTastoFisico();
+    if (typeof ventaglioRegistra === 'function') ventaglioRegistra(tabId);
 
     if (tabId === 'binder') {
         try {
