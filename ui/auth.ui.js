@@ -216,6 +216,7 @@ function _nomeDaEmail(email) {
             switchTab(savedTab, navBtn);
 
             _aggiornaControlliApriApp();
+            if (typeof apriPaginaPartenza === 'function') apriPaginaPartenza(prefUtente);
             if (typeof fotoApriDaLinkSeRichiesto === 'function') fotoApriDaLinkSeRichiesto();
             if (typeof fotoProfiloAggiornaBarra === 'function') setTimeout(fotoProfiloAggiornaBarra, 1500);
         }

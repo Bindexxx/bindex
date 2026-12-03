@@ -7175,6 +7175,8 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
 .sel-carta:hover, .sel-carta:focus-visible { border-color: var(--primary); }
 .sel-carta.sel-top { border: 2px solid var(--primary); padding: 8px; }
 .sel-carta.sel-scelta { border: 2px solid var(--primary); padding: 8px; box-shadow: 0 0 0 4px var(--primary-light); }
+/* tessera evidenziata con le frecce (selTastoNelCampo): Invio la sceglie */
+.sel-carta.sel-evid { border: 2px solid var(--primary); padding: 8px; box-shadow: 0 0 0 4px var(--primary-light); background: var(--primary-light); }
 .sel-testo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sel-testo b { font-size: 0.9rem; font-weight: 800; overflow-wrap: anywhere; }
 .sel-cod { font-size: 0.82rem; font-weight: 700; }

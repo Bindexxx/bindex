@@ -79,6 +79,7 @@ const STUB = `
   uguale('una carta col solo numero di prodotto: link ?idProduct=', esito.coda[4].url, 'https://www.cardmarket.com/it/Pokemon/Products?idProduct=912345');
   uguale('riga già scelta dal catalogo: resta la sua scelta', esito.coda[5], { nome: 'Scelta Dal Catalogo PAL 54', url: B + 'Paldea-Evolved/Scelta-PAL054' });
   controlla('avviso: 2 codici trovati nel catalogo', esito.avvisi.length === 1 && /2 codici trovati nel catalogo/.test(esito.avvisi[0]), esito.avvisi);
+  controlla('avviso breve che sparisce da solo (una riga, ≤ 110 caratteri: niente finestra da chiudere)', esito.avvisi.length === 1 && !esito.avvisi[0].includes('\n') && esito.avvisi[0].length <= 110, esito.avvisi);
   controlla('ricerca nel catalogo solo per le righe da guardare (non per quella già scelta né per "Non è questa")', esito.ricerche >= 4 && esito.ricerche <= 6, esito.ricerche);
   controlla('nessun errore nella pagina', errori.length === 0, errori);
   await browser.close();

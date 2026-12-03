@@ -96,6 +96,11 @@ function prefAnimWidgetSet(attive) { localStorage.setItem('cardsyncAnimWidget', 
 function prefAnimCatturaGet() { const v = localStorage.getItem('cardsyncAnimCattura'); return v === null ? true : v === 'true'; }
 function prefAnimCatturaSet(attiva) { localStorage.setItem('cardsyncAnimCattura', attiva ? 'true' : 'false'); }
 
+// Schermata d'ingresso "Il boss è fiero di te" già vista su questo browser (30/11/2026): dalla volta dopo,
+// se sei già dentro, si entra subito.
+function prefBenvenutoVistoGet() { try { return localStorage.getItem('cardsyncBenvenutoVisto') === 'true'; } catch (_) { return false; } }
+function prefBenvenutoVistoSet() { try { localStorage.setItem('cardsyncBenvenutoVisto', 'true'); } catch (_) {} }
+
 function prefScritteBallGet() { const v = localStorage.getItem('cardsyncScritteBall'); return v === null ? true : v === 'true'; }
 function prefScritteBallSet(attive) { localStorage.setItem('cardsyncScritteBall', attive ? 'true' : 'false'); }
 

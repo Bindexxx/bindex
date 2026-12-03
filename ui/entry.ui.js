@@ -124,6 +124,7 @@ async function caricaSelectLocationComune() {
 
             _aggiornaLocationEBottoneInserimento();
             caricaSelectLocationComune();
+            insFocusPrimoCampo();
         }
 
         function _aggiornaLocationEBottoneInserimento() {
@@ -227,10 +228,12 @@ async function caricaSelectLocationComune() {
 
             clearEntryDraft();
             insAggiornaPagina();
+            // avviso breve che sparisce da solo, non più una finestra da chiudere (30/11/2026):
+            // la coda la lavora l'estensione da sola
             const notaCodici = collegateDalCodice > 0
-                ? `\n\n${collegateDalCodice} ${collegateDalCodice === 1 ? 'codice trovato' : 'codici trovati'} nel catalogo: ${collegateDalCodice === 1 ? 'parte' : 'partono'} col link diretto.`
+                ? ` · ${collegateDalCodice} ${collegateDalCodice === 1 ? 'codice trovato' : 'codici trovati'} nel catalogo`
                 : '';
-            mostraAvviso(`✅ ${righeDb.length} cart${righeDb.length === 1 ? 'a inviata' : 'e inviate'} nella coda persistente!${notaCodici}\n\nApri l'estensione sulla sezione "Aggiungi Carte" per farle processare — non si perdono, restano lì in attesa finché qualcuno non le lavora.`);
+            mostraAvviso(`✅ ${righeDb.length} cart${righeDb.length === 1 ? 'a inviata' : 'e inviate'} in coda${notaCodici}`);
         }
 
         async function segnalaCaterpie(descrizioneDaPannello) {
@@ -595,7 +598,9 @@ async function caricaSelectLocationComune() {
         }
 
         function handleEntryCodiceKeydown(e, input) {
-            if (e.key !== 'Enter') return;
+            // frecce e Invio sulle carte suggerite dal catalogo (ui/selettore-carte.ui.js)
+            if (typeof selTastoNelCampo === 'function' && selTastoNelCampo(e, input)) return;
+            if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return;   // Ctrl+Invio salva: vedi in fondo al file
             e.preventDefault();
             const tr = input.closest('tr');
             let nextRow = tr.nextElementSibling;
@@ -659,7 +664,7 @@ async function caricaSelectLocationComune() {
             ).join('');
 
             tr.innerHTML = `
-                <td data-label="Nome"><input type="text" placeholder="Cerca il prodotto (italiano o inglese, anche ETB, box, busta)" title="Scrivi il nome del prodotto in italiano o in inglese — es. ETB Evoluzioni Prismatiche, box Scintille Folgoranti — e scegli dal catalogo. Se non c'è, salvalo così: lo cerca l'estensione per nome." value="${escapeHtml(nameVal)}" oninput="handleEntryInputSealed(this)" onfocus="ssEntraCampo(this)" autocomplete="off"></td>
+                <td data-label="Nome"><input type="text" placeholder="Cerca il prodotto (italiano o inglese, anche ETB, box, busta)" title="Scrivi il nome del prodotto in italiano o in inglese — es. ETB Evoluzioni Prismatiche, box Scintille Folgoranti — e scegli dal catalogo. Se non c'è, salvalo così: lo cerca l'estensione per nome." value="${escapeHtml(nameVal)}" oninput="handleEntryInputSealed(this)" onfocus="ssEntraCampo(this)" onkeydown="if (typeof selTastoNelCampo === 'function') selTastoNelCampo(event, this)" autocomplete="off"></td>
                 <td data-label="Lingua">
                     <select onchange="handleEntryInputSealed(this)">
                         ${_INS_LINGUE.map(l => `<option value="${l}" ${langVal === l ? 'selected' : ''}>${l}</option>`).join('')}
@@ -782,8 +787,38 @@ async function caricaSelectLocationComune() {
             insAggiornaPagina();
             const conLink = righeDb.filter(r => r.url_diretto).length;
             const senzaLink = righeDb.length - conLink;
+            // avviso breve (30/11/2026): quelli col nome scritto, se l'estensione non li trova, finiscono
+            // tra le carte da correggere come sempre
             const dettaglio = senzaLink === 0
-                ? `Tutti dal catalogo: l'estensione apre la loro pagina su Cardmarket e li aggiunge a ${wish ? 'la Wishlist' : 'Sealed'}.`
-                : `${conLink ? `${conLink} dal catalogo${collegati ? ` (${collegati} trovat${collegati === 1 ? 'o' : 'i'} dal nome)` : ''}, ${senzaLink} col nome scritto: ` : ''}l'estensione cerca ${senzaLink === 1 ? 'il prodotto' : 'i prodotti'} col nome su Cardmarket e, se ${senzaLink === 1 ? 'lo trova, lo aggiunge' : 'li trova, li aggiunge'} a ${wish ? 'la Wishlist' : 'Sealed'}. Se non ${senzaLink === 1 ? 'lo trova lo vedrai' : 'li trova li vedrai'} tra le carte da correggere.`;
-            mostraAvviso(`✅ ${righeDb.length} prodott${righeDb.length === 1 ? 'o sealed inviato' : 'i sealed inviati'} nella coda!\n\nApri l'estensione sulla sezione "Aggiungi Carte". ${dettaglio}`);
+                ? 'tutti dal catalogo'
+                : `${conLink ? `${conLink} dal catalogo${collegati ? ` (${collegati} trovat${collegati === 1 ? 'o' : 'i'} dal nome)` : ''}, ` : ''}${senzaLink} col nome scritto`;
+            mostraAvviso(`✅ ${righeDb.length} prodott${righeDb.length === 1 ? 'o sealed inviato' : 'i sealed inviati'} in coda · ${dettaglio}`);
         }
+
+        // Aprendo Inserimento il cursore va già nel campo "Scrivi nome o codice" (30/11/2026): un click in
+        // meno a ogni inserimento. Va nel primo campo vuoto, o nell'ultimo se la bozza li ha riempiti tutti.
+        function insFocusPrimoCampo() {
+            setTimeout(() => {
+                if (!document.getElementById('inserimento')?.classList.contains('active')) return;
+                if (!document.body.classList.contains('phone-detail-open')) return;
+                if (document.querySelector('.avviso-fondo')) return;
+                if ([...document.querySelectorAll('.modal-overlay')].some(m => getComputedStyle(m).display !== 'none')) return;
+                const corpo = _tipoInserimento === 'sealed' ? 'entryTableBodySealed' : 'entryTableBody';
+                const campi = [...document.querySelectorAll(`#${corpo} tr:not(.ins-sugg-riga) td:first-child input[type="text"]`)];
+                const campo = campi.find(i => !i.value.trim()) || campi[campi.length - 1];
+                if (campo) campo.focus({ preventScroll: true });
+            }, 80);
+        }
+
+        // Ctrl+Invio (Cmd+Invio su Mac) salva da qualsiasi campo di Inserimento (30/11/2026).
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.repeat) return;
+            if (!document.getElementById('inserimento')?.classList.contains('active')) return;
+            if (!document.body.classList.contains('phone-detail-open')) return;
+            if (document.querySelector('.avviso-fondo')) return;
+            if ([...document.querySelectorAll('.modal-overlay')].some(m => getComputedStyle(m).display !== 'none')) return;
+            const btn = document.getElementById('btnSalvaCarte');
+            if (!btn || btn.disabled) return;
+            e.preventDefault();
+            salvaCarteReali();
+        });
