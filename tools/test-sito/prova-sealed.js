@@ -253,6 +253,7 @@ async function provaBrowser() {
     { nome: 'Set Allenatore Fuoriclasse di Scintille Folgoranti', url: B + 'Elite-Trainer-Boxes/Surging-Sparks-Elite-Trainer-Box', lingua: 'IT', tipo: 'sealed' },
   ]);
   controlla('avviso: quanti dal catalogo (1 trovato dal nome) e quanti col nome', /3 dal catalogo \(1 trovato dal nome\), 1 col nome scritto/.test(st.avviso || ''), st.avviso);
+  controlla('avviso breve che sparisce da solo (una riga, ≤ 110 caratteri)', !!st.avviso && !st.avviso.includes('\n') && st.avviso.length <= 110, st.avviso);
   controlla('dopo il salvataggio la tabella riparte (2 righe vuote)', st.righe === 2, st.righe);
 
   // ── Carte con problemi ──

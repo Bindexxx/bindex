@@ -16,7 +16,38 @@ async function caricaPreferenzeUtente() {
                 document.getElementById('nascondiScambioCheck').checked = !!data.nascondi_scambio_da_match;
                 document.getElementById('nascondiWishlistCheck').checked = !!data.nascondi_wishlist_da_match;
             }
+            const sel = document.getElementById('impPaginaPartenza');
+            if (sel) sel.value = (data && _PAGINE_PARTENZA[data.tab_predefinita]) ? data.tab_predefinita : 'home';
             return data;
+        }
+
+        // ───────── Pagina di partenza (sql/169, 30/11/2026) ─────────
+        // Dopo l'accesso il sito entra nella pagina scelta in Impostazioni › Home (o resta sulla home).
+        const _PAGINE_PARTENZA = {
+            home: 'Home', visualizzazione: 'Collezione', inserimento: 'Inserimento', prezzi: 'Controllo prezzi',
+            binder: 'Binders', sealed: 'Sealed', richieste: 'Scambi', dafare: 'Centro operativo',
+        };
+        let _paginaPartenzaFatta = false;
+
+        // Una volta per apertura del sito; non se un link chiede già una pagina (?apri=…) o se
+        // nel frattempo hai aperto qualcosa tu.
+        function apriPaginaPartenza(pref) {
+            if (_paginaPartenzaFatta) return;
+            _paginaPartenzaFatta = true;
+            const pagina = pref && pref.tab_predefinita;
+            if (!pagina || pagina === 'home' || !_PAGINE_PARTENZA[pagina]) return;
+            try { if (new URLSearchParams(window.location.search).get('apri')) return; } catch (_) {   }
+            if (document.body.classList.contains('phone-detail-open')) return;
+            if (typeof apriDettaglioWidget === 'function') apriDettaglioWidget(pagina, null);
+        }
+
+        async function impPaginaPartenzaCambia(valore) {
+            const pagina = _PAGINE_PARTENZA[valore] ? valore : 'home';
+            const userId = await authGetUserId();
+            if (!userId) return;
+            const { error } = await userSettingsUpsertPaginaPartenza(userId, pagina);
+            if (error) { mostraAvviso('❌ Pagina di partenza non salvata: ' + error.message); return; }
+            avvisoBreve(`Il sito ora si apre su: ${_PAGINE_PARTENZA[pagina]}`, { tipo: 'ok' });
         }
 
         async function salvaPreferenzePrivacy() {
