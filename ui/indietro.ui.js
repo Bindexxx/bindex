@@ -16,6 +16,7 @@ function _indEsc() {
 }
 
 function _indLivelloInCima() {
+    if (typeof paPanoramicaAperta === 'function' && paPanoramicaAperta()) return paChiudiPanoramica;
     const avviso = [...document.querySelectorAll('.avviso-fondo')].filter(e => !e.classList.contains('avviso-esce')).pop();
     if (avviso) return _indEsc;
 

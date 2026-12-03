@@ -103,6 +103,7 @@ async function apriDettaglioWidget(tabId, evt) {
     }
     _beep(880, 70);
     _aggiornaTastoFisico();
+    if (typeof paRegistra === 'function') paRegistra(tabId);   // pagine aperte (ui/pagine-aperte.ui.js)
     if (tabId === 'inserimento' && typeof insFocusPrimoCampo === 'function') insFocusPrimoCampo();
 
     if (tabId === 'binder') {

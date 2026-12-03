@@ -157,3 +157,21 @@ function prefRaritaCacheSet(obj) {
     try { localStorage.setItem(CHIAVE_RARITA_CARTE, JSON.stringify(obj)); }
     catch (_) {   }
 }
+
+// Carte da sistemare già avvisate nella tendina (30/11/2026): gli id delle correzioni ancora aperte,
+// per non avvisare due volte la stessa carta. Per utente, su questo browser.
+function prefProblemiAvvisatiGet(userId) {
+    try { return new Set(JSON.parse(localStorage.getItem('cardsyncProblemiAvvisati_' + userId) || '[]')); } catch (_) { return new Set(); }
+}
+function prefProblemiAvvisatiSet(userId, ids) {
+    try { localStorage.setItem('cardsyncProblemiAvvisati_' + userId, JSON.stringify([...ids].slice(0, 500))); } catch (_) {}
+}
+
+// Pagine aperte (ui/pagine-aperte.ui.js): [{ tab, w, s, v }], dalla più vecchia alla più recente.
+// Per utente, su questo browser.
+function prefPagineRecentiGet(userId) {
+    try { return JSON.parse(localStorage.getItem('cardsyncPagineRecenti_' + userId) || 'null'); } catch (_) { return null; }
+}
+function prefPagineRecentiSet(userId, valore) {
+    try { localStorage.setItem('cardsyncPagineRecenti_' + userId, JSON.stringify(valore)); } catch (_) {}
+}
