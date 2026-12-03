@@ -457,20 +457,34 @@ function apriScambioSealedDaModifica() {
     apriModaleQuantitaScambioSealed(_sealedInModifica.id);
 }
 
+const _scambioSealedToggleInCorso = new Set();
+
 function apriModaleQuantitaScambioSealed(prodottoId) {
     const prodotto = _prodottiSealedCache.find(p => String(p.id) === String(prodottoId));
     if (!prodotto) return;
-    _scambioSealedModaleProdottoId = prodottoId;
-
-    document.getElementById('scambioSealedQuantitaTitolo').textContent = prodotto.nome || prodotto.codice || '';
     const attuale = _quantitaOfferteScambioSealed[String(prodottoId)] ?? 0;
+
+    // Un pezzo solo (30/11/2026): un click lo offre o lo toglie, senza finestra.
+    if ((Number(prodotto.qty) || 1) <= 1) {
+        const chiave = String(prodottoId);
+        if (_scambioSealedToggleInCorso.has(chiave)) return;
+        _scambioSealedToggleInCorso.add(chiave);
+        _applicaQuantitaScambioSealed(prodottoId, attuale > 0 ? 0 : 1)
+            .catch(e => console.error('[scambio sealed] un click:', e))
+            .finally(() => _scambioSealedToggleInCorso.delete(chiave));
+        return;
+    }
+
+    _scambioSealedModaleProdottoId = prodottoId;
+    document.getElementById('scambioSealedQuantitaTitolo').textContent = prodotto.nome || prodotto.codice || '';
     const input = document.getElementById('scambioSealedQuantitaInput');
-    input.value = attuale;
+    input.value = attuale > 0 ? attuale : 1;
     input.max = prodotto.qty || 1;
     document.getElementById('scambioSealedQuantitaMax').textContent = `Ne possiedi ${prodotto.qty || 1}.`;
     document.getElementById('btnRimuoviScambioSealed').style.display = attuale > 0 ? '' : 'none';
 
     document.getElementById('scambioSealedQuantitaModal').style.display = 'flex';
+    setTimeout(() => { input.focus(); input.select(); }, 50);
 }
 
 function chiudiModaleQuantitaScambioSealed() {

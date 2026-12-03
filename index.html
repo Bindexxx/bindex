@@ -1107,6 +1107,11 @@
                             <div class="imp-voce-testo"><h4>Impostazioni dell'estensione</h4><p>Aiuta il gruppo, lavoro a estensione chiusa e apertura dell'app ora stanno nell'app dell'estensione: menu col tuo nome › Impostazioni</p></div>
                             <button class="btn-secondary imp-btn" onclick="apriImpostazioniEstensione()"><i class="fa-solid fa-arrow-up-right-from-square"></i> Apri</button>
                         </div>
+                        <div class="imp-voce">
+                            <span class="imp-ico"><i class="fa-solid fa-trash"></i></span>
+                            <div class="imp-voce-testo"><h4>Disinstallare l'estensione</h4><p>Come toglierla da questo PC: i tuoi dati restano sul sito</p></div>
+                            <button class="btn-secondary imp-btn" onclick="mostraIstruzioniDisinstallazioneDaImpostazioni()">Come si fa</button>
+                        </div>
                     </div>
                     <div id="impostazioniDiagnosticaCard" class="imp-card imp-card-pad" style="display:none;">
                         <h4 class="imp-card-titolo"><i class="fa-solid fa-stethoscope"></i> Diagnostica (admin)</h4>
@@ -1791,7 +1796,7 @@
             <p id="scambioQuantitaTitolo" style="font-size: 0.85rem; font-weight: 700; margin-bottom: 0.2rem;"></p>
             <p id="scambioQuantitaMax" style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 1rem;"></p>
             <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); display:block; margin-bottom: 0.4rem;">Quantità offerta</label>
-            <input type="number" id="scambioQuantitaInput" min="0" step="1" style="width:100%; padding:0.6rem 0.8rem; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-dark); font-size:1rem; font-weight:700; margin-bottom:1.2rem;">
+            <input type="number" id="scambioQuantitaInput" min="0" step="1" onkeydown="if (event.key === 'Enter') { event.preventDefault(); confermaQuantitaScambio(); }" style="width:100%; padding:0.6rem 0.8rem; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-dark); font-size:1rem; font-weight:700; margin-bottom:1.2rem;">
             <div style="display:flex; flex-direction:column; gap:0.5rem;">
                 <button type="button" class="btn-main" style="width:100%; justify-content:center;" onclick="confermaQuantitaScambio()">
                     <i class="fa-solid fa-check"></i> Salva
@@ -1810,7 +1815,7 @@
             <p id="scambioSealedQuantitaTitolo" style="font-size: 0.85rem; font-weight: 700; margin-bottom: 0.2rem;"></p>
             <p id="scambioSealedQuantitaMax" style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 1rem;"></p>
             <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); display:block; margin-bottom: 0.4rem;">Quantità offerta</label>
-            <input type="number" id="scambioSealedQuantitaInput" min="0" step="1" style="width:100%; padding:0.6rem 0.8rem; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-dark); font-size:1rem; font-weight:700; margin-bottom:1.2rem;">
+            <input type="number" id="scambioSealedQuantitaInput" min="0" step="1" onkeydown="if (event.key === 'Enter') { event.preventDefault(); confermaQuantitaScambioSealed(); }" style="width:100%; padding:0.6rem 0.8rem; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-dark); font-size:1rem; font-weight:700; margin-bottom:1.2rem;">
             <div style="display:flex; flex-direction:column; gap:0.5rem;">
                 <button type="button" class="btn-main" style="width:100%; justify-content:center;" onclick="confermaQuantitaScambioSealed()">
                     <i class="fa-solid fa-check"></i> Salva
