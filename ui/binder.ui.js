@@ -562,20 +562,35 @@ async function rimuoviDalBinderExtra(cartaId) {
 
 let _scambioModaleCartaId = null;
 
+const _scambioToggleInCorso = new Set();
+
 function apriModaleQuantitaScambio(cartaId) {
     const card = carteReali.find(c => String(c.id) === String(cartaId));
     if (!card) return;
-    _scambioModaleCartaId = cartaId;
-
-    document.getElementById('scambioQuantitaTitolo').textContent = card.name || card.nome || '';
     const attuale = _quantitaOfferteScambio[String(cartaId)] ?? 0;
+
+    // Una copia sola (30/11/2026): un click la offre o la toglie, senza finestra.
+    if ((Number(card.qty) || 1) <= 1) {
+        const chiave = String(cartaId);
+        if (_scambioToggleInCorso.has(chiave)) return;
+        _scambioToggleInCorso.add(chiave);
+        _applicaQuantitaScambio(cartaId, attuale > 0 ? 0 : 1)
+            .catch(e => console.error('[scambio] un click:', e))
+            .finally(() => _scambioToggleInCorso.delete(chiave));
+        return;
+    }
+
+    _scambioModaleCartaId = cartaId;
+    document.getElementById('scambioQuantitaTitolo').textContent = card.name || card.nome || '';
     const input = document.getElementById('scambioQuantitaInput');
-    input.value = attuale;
+    // già pronta a 1 (o a quante ne offri già) col cursore nel campo: Invio salva
+    input.value = attuale > 0 ? attuale : 1;
     input.max = card.qty || 1;
     document.getElementById('scambioQuantitaMax').textContent = `Ne possiedi ${card.qty || 1}.`;
     document.getElementById('btnRimuoviScambio').style.display = attuale > 0 ? '' : 'none';
 
     document.getElementById('scambioQuantitaModal').style.display = 'flex';
+    setTimeout(() => { input.focus(); input.select(); }, 50);
 }
 
 function chiudiModaleQuantitaScambio() {

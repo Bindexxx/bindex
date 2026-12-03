@@ -77,12 +77,14 @@ async function caricaPreferenzeUtente() {
         }
 
         async function ripristinaDisposizioneHome() {
-            if (!(await chiediConferma({ titolo: 'Ripristinare la home?', testo: 'Le tessere tornano come al primo accesso, su questo dispositivo.', conferma: 'Ripristina' }))) return;
+            const dove = (typeof _tipoDispositivoHome === 'function' && _tipoDispositivoHome() === 'telefono') ? 'telefoni' : 'PC';
+            if (!(await chiediConferma({ titolo: 'Ripristinare la home?', testo: `Le tessere tornano come al primo accesso, su tutti i tuoi ${dove}.`, conferma: 'Ripristina' }))) return;
             const userId = await authGetUserId();
             if (!userId) return;
             prefWidgetLayoutRemove(userId);
             if (typeof _paginaWidgetCorrente !== 'undefined') _paginaWidgetCorrente = 0;
-            await _caricaLayoutWidget();
+            if (typeof _layoutWidgetUserId !== 'undefined' && _layoutWidgetUserId !== userId) await _caricaLayoutWidget();
+            await _ripristinaLayoutWidgetPredefinito();
             if (typeof renderWidgetHome === 'function') await renderWidgetHome();
             mostraAvviso('✅ Home ripristinata.');
         }

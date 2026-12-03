@@ -64,6 +64,21 @@ async function userSettingsUpsertPaginaPartenza(userId, pagina) {
     });
 }
 
+// Disposizione della home per tipo di dispositivo (sql/168): tipo 'pc' o 'telefono'.
+function _userSettingsColonnaLayout(tipo) { return tipo === 'telefono' ? 'layout_home_telefono' : 'layout_home_pc'; }
+
+async function userSettingsLayoutHomeGet(userId, tipo) {
+    return supabaseClient.from('preferenze_utente').select(_userSettingsColonnaLayout(tipo)).eq('owner_id', userId).maybeSingle();
+}
+
+async function userSettingsUpsertLayoutHome(userId, tipo, layout) {
+    return supabaseClient.from('preferenze_utente').upsert({
+        owner_id: userId,
+        [_userSettingsColonnaLayout(tipo)]: layout,
+        aggiornato_il: new Date().toISOString(),
+    });
+}
+
 async function preferenzeUtentePing() {
     return supabaseClient.from('preferenze_utente').select('owner_id', { count: 'exact', head: true });
 }

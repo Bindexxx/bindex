@@ -160,6 +160,15 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
     pg.on('console', (m) => { if (m.type() === 'error' && !RETE_BLOCCATA.test(m.text())) consoleErrori.push(m.text().slice(0, 200)); });
     await pg.exposeFunction('__estensioneFinta', (msg) => est.gestisci(msg));
     await pg.addInitScript(() => {
+      // la schermata "Continua come …" è comparsa almeno una volta?
+      window.__benvenutoMostrato = false;
+      document.addEventListener('DOMContentLoaded', () => {
+        const p = document.getElementById('cardsyncPanel');
+        if (p) new MutationObserver(() => {
+          const s = document.getElementById('bossFieroGiaLoggato');
+          if (p.style.display !== 'none' && s && s.style.display !== 'none') window.__benvenutoMostrato = true;
+        }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['style'] });
+      });
       window.chrome = { runtime: { lastError: undefined, sendMessage(id, msg, cb) {
         window.__estensioneFinta(msg).then((r) => { if (typeof cb === 'function') cb(r); });
       } } };
@@ -172,6 +181,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
       if (sito.accessoDal) localStorage.setItem('bindexAccessoSitoDal', JSON.stringify(sito.accessoDal));
       if (sito.uscita) localStorage.setItem('bindexUscitaSito', JSON.stringify(sito.uscita));
       if (sito.ultimoUtente) localStorage.setItem('bindexUltimoUtenteSito', sito.ultimoUtente);
+      if (sito.benvenutoVisto) localStorage.setItem('cardsyncBenvenutoVisto', 'true');
     }, { sito, chiave: CHIAVE_SESSIONE });
     await pg.goto(`${base}/index.html`, { waitUntil: 'load' });
     const stato = () => pg.evaluate((chiave) => {
@@ -187,6 +197,8 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
         uscita: JSON.parse(localStorage.getItem('bindexUscitaSito') || 'null'),
         ultimoUtente: localStorage.getItem('bindexUltimoUtenteSito'),
         avvisoAccount: !!document.querySelector('.avviso-fisso[data-id="account-estensione"]'),
+        benvenutoVisto: localStorage.getItem('cardsyncBenvenutoVisto'),
+        benvenutoMostrato: window.__benvenutoMostrato,
       };
     }, CHIAVE_SESSIONE);
     const tipi = () => est.e.messaggi.map(m => m.type);
@@ -207,7 +219,37 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
     await c.pg.waitForTimeout(3000);
     const s2 = await c.stato();
     controlla('poi entra da solo nel sito', !s2.pannello && s2.utenteSito === IO.id, s2);
+    uguale('la schermata d\'ingresso ora è "vista" su questo browser', s2.benvenutoVisto, 'true');
     nessunErrore.push(['estensione dentro, sito fuori', c.errori]);
+    await c.contesto.close();
+  }
+
+  // 1b. come la 1, ma la schermata d'ingresso è già stata vista: si entra subito, senza i 2 secondi
+  {
+    const c = await apri({ estensione: { userId: IO.id, accessoDal: 1000 }, sito: { benvenutoVisto: true } });
+    await c.pg.waitForTimeout(1200);
+    const s1 = await c.stato();
+    controlla('già vista: dentro subito, nessun "Continua come"', s1.utenteSito === IO.id && !s1.pannello && !s1.benvenutoMostrato, s1);
+    const home = await c.pg.evaluate(() => document.querySelectorAll('.widget-tile').length);
+    controlla('già vista: la home coi widget è lì', home > 0, home);
+    await c.pg.evaluate(() => mostraIstruzioniDisinstallazioneDaImpostazioni());
+    const dis = await c.pg.evaluate(() => [document.getElementById('cardsyncPanel').style.display, document.getElementById('statoDisinstalla').style.display]);
+    uguale('Impostazioni › "Come si fa": istruzioni per disinstallarla', dis, ['block', 'block']);
+    await c.pg.evaluate(() => _ricontrollaVersioneECambiaStato());
+    await c.pg.waitForTimeout(300);
+    const dopo = await c.stato();
+    controlla('"Fatto, torna indietro": chiude e resta nel sito, senza rifare l\'ingresso', !dopo.pannello && dopo.utenteSito === IO.id && c.reg.verify.length === 1, [dopo, c.reg.verify.length]);
+    nessunErrore.push(['ingresso già visto', c.errori]);
+    await c.contesto.close();
+  }
+
+  // 1c. senza accesso la schermata resta (il modulo per entrare), anche se già vista
+  {
+    const c = await apri({ sito: { benvenutoVisto: true } });
+    await c.pg.waitForTimeout(1200);
+    const s1 = await c.stato();
+    controlla('già vista ma fuori: modulo d\'accesso', s1.utenteSito === null && s1.modulo, s1);
+    nessunErrore.push(['fuori, già vista', c.errori]);
     await c.contesto.close();
   }
 

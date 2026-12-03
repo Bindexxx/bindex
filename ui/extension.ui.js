@@ -523,6 +523,12 @@ function _piattaformaNonWindows() {
                 sessione = await _accessoUnico(sessione);
                 if (sessione && !prima) mostraUtenteLoggato(sessione.user.email);
             }
+            // Già dentro e la schermata vista almeno una volta su questo browser: si entra subito,
+            // senza i 2 secondi d'attesa (30/11/2026). "Disinstallala" resta in Impostazioni › Account.
+            if (sessione && prefBenvenutoVistoGet()) {
+                _continuaAlSito();
+                return;
+            }
             _apriPannelloCardsync();
             _mostraSoloStato('statoBossFiero');
 
@@ -531,6 +537,7 @@ function _piattaformaNonWindows() {
                 document.getElementById('bossFieroGiaLoggato').style.display = 'block';
                 document.getElementById('btnContinuaComeUtente').innerHTML =
                     `Continua come ${_nomeDaEmail(sessione.user.email)} <i class="fa-solid fa-arrow-right"></i>`;
+                prefBenvenutoVistoSet();
                 _avviaIngressoAutomatico();
             } else {
                 _annullaIngressoAutomatico();
@@ -568,6 +575,12 @@ function _piattaformaNonWindows() {
         }
 
         async function _ricontrollaVersioneECambiaStato() {
+            // aperta da Impostazioni a sito già avviato: "Fatto, torna indietro" chiude e basta
+            if (_disinstallaDaImpostazioni) {
+                _disinstallaDaImpostazioni = false;
+                nascondiPannelloCardsync();
+                return;
+            }
             controlloIngressoCardsync();
         }
 
@@ -579,8 +592,18 @@ function _piattaformaNonWindows() {
             await _mostraStatoLoginOControllo(false, true);
         }
 
+        let _disinstallaDaImpostazioni = false;
+
         function mostraIstruzioniDisinstallazione() {
+            _apriPannelloCardsync();
             _mostraSoloStato('statoDisinstalla');
+        }
+
+        // Da Impostazioni › Account (30/11/2026): la schermata d'ingresso ora si salta, il "come
+        // disinstallarla" resta raggiungibile da qui.
+        function mostraIstruzioniDisinstallazioneDaImpostazioni() {
+            _disinstallaDaImpostazioni = true;
+            mostraIstruzioniDisinstallazione();
         }
 
         async function _continuaAlSito() {
