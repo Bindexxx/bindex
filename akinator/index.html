@@ -1,0 +1,2111 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ricerca carte Pokémon</title>
+<meta name="description" content="Cerca una carta nel catalogo: scrivi quello che vedi o compila i campi sulla carta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cabin+Condensed:wght@500;600;700&family=Hind:wght@400;500;600;700&family=Cabin:ital,wght@0,400;0,500;0,600;0,700;1,600;1,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --mat:#dfe6ec;        /* tappetino da gioco */
+  --pocket:#c9d4de;     /* tasca del raccoglitore */
+  --ink:#1b2430;
+  --ink-soft:#56636f;
+  --paper:#f8f4e4;      /* interno carta */
+  --yellow:#f3c932;     /* bordo carta */
+  --yellow-deep:#c99a12;
+  --red:#cf3527;        /* energia fuoco: selezione e focus */
+  --white:#fff;
+  --radius-card:4.2% / 3%;
+  font-family:"Gill Sans","Gill Sans MT","Cabin",system-ui,sans-serif;
+  color:var(--ink);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--mat);font-size:16px;line-height:1.35}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- struttura ---------- */
+.app{display:grid;gap:14px;padding:14px;min-height:100%;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"text" "results" "anatomy" "history"}
+.zone-text{grid-area:text}
+.zone-anatomy{grid-area:anatomy}
+.zone-results{grid-area:results;min-height:320px;max-height:78dvh}
+.zone-history{grid-area:history}
+@media (min-width:920px){
+  body{overflow:hidden}
+  .app{height:100dvh;padding:16px 20px;gap:14px 20px;
+    grid-template-columns:clamp(300px,29vw,400px) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"text text" "anatomy results" "history history"}
+  .zone-anatomy{overflow:auto;align-self:start;max-height:100%}
+  .zone-results{min-height:0;max-height:none}
+}
+h2{font-size:1rem;font-weight:600;margin:0}
+
+/* ---------- 1) testo ---------- */
+.zone-text{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.zone-text h1{font-size:1.25rem;font-weight:700;margin:0;letter-spacing:-.01em}
+.textbox{flex:1 1 320px;display:flex;align-items:center;background:var(--white);
+  border:2px solid var(--ink);border-radius:999px;padding:0 6px 0 18px}
+.textbox:focus-within{border-color:var(--red)}
+.textbox input{flex:1;min-width:0;border:0;background:none;padding:11px 0;font-size:1.06rem;outline:none}
+.textbox input::placeholder{color:#8b96a0}
+.ghost{border:0;background:none;padding:8px 12px;border-radius:999px;color:var(--ink-soft);font-weight:600}
+.ghost:hover{background:var(--mat);color:var(--ink)}
+
+/* ---------- 2) anatomia: la carta, 63 x 88 come quella vera ---------- */
+.anatomy-hint{margin:0 0 8px;color:var(--ink-soft);font-size:.92rem}
+.card-form{position:relative;width:100%;max-width:400px;margin:0 auto;aspect-ratio:63/88;container-type:inline-size;
+  background:linear-gradient(135deg,#d3d6da 0%,#f2f3f5 22%,#b4b9be 48%,#eceef0 70%,#a9aeb4 100%);border-radius:4.6% / 3.3%;padding:3.6%;
+  transition:background .3s;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),0 1px 0 var(--yellow-deep),0 12px 26px -14px rgba(27,36,48,.6)}
+/* colore della carta secondo il tipo, come sulle carte vere */
+/* colori del fondo misurati su carte italiane di Scarlatto e Violetto (uno per tipo): carico in alto, ai lati e in basso,
+   più chiaro al centro, dove stanno gli attacchi */
+.card-form{--land:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 186' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23c7dcea'/%3E%3Cstop offset='.6' stop-color='%23e9efe6'/%3E%3C/linearGradient%3E%3CradialGradient id='l' cx='.72' cy='.22' r='.5'%3E%3Cstop offset='0' stop-color='%23fffdf2' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='%23fffdf2' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='300' height='186' fill='url(%23s)'/%3E%3Crect width='300' height='186' fill='url(%23l)'/%3E%3Cpath d='M0 112 C40 92 70 98 104 106 C140 86 178 84 214 100 C246 90 274 94 300 102 V186 H0Z' fill='%23bdcfb6'/%3E%3Cpath d='M0 132 C50 118 96 122 140 130 C190 116 240 118 300 128 V186 H0Z' fill='%23a6c194'/%3E%3Cpath d='M0 154 C70 144 150 146 220 150 C250 148 280 150 300 152 V186 H0Z' fill='%23cdbf98'/%3E%3C/svg%3E");--f-top:#d9d4c7;--f-edge:#dcd8cc;--f-mid:#efece4;--f-foot:#d6d1c3;--tint-a:var(--f-edge);--tint-b:var(--f-mid);--tint-line:#a39b80;--card-ink:#141414}
+.card-form[data-type=grass]{--f-top:#8ab94e;--f-edge:#82bc4f;--f-mid:#c9dd4e;--f-foot:#84c24f;--tint-line:#4f7f22}
+.card-form[data-type=fire]{--f-top:#ef5c42;--f-edge:#ef4f39;--f-mid:#f8ab76;--f-foot:#f05a3b;--tint-line:#a5341f}
+.card-form[data-type=water]{--f-top:#19a8e0;--f-edge:#23b1e7;--f-mid:#81d3f7;--f-foot:#0faae1;--tint-line:#1c6f9a}
+.card-form[data-type=lightning]{--f-top:#ffc823;--f-edge:#ffc129;--f-mid:#ffdc76;--f-foot:#ffbe29;--tint-line:#9c7e00}
+.card-form[data-type=psychic]{--f-top:#ac75b2;--f-edge:#9f5fa6;--f-mid:#e5a7cc;--f-foot:#9f60a9;--tint-line:#6e3a78}
+.card-form[data-type=fighting]{--f-top:#d28948;--f-edge:#d27e37;--f-mid:#ffbc42;--f-foot:#d37f2f;--tint-line:#87502a}
+.card-form[data-type=darkness]{--f-top:#0c2e2c;--f-edge:#063231;--f-mid:#005765;--f-foot:#041b15;--tint-line:#8fc3c8}
+.card-form[data-type=metal]{--f-top:#7c8589;--f-edge:#c6cacb;--f-mid:#ced1d3;--f-foot:#958b85;--tint-line:#5d666b}
+.card-form[data-type=dragon]{--f-top:#a49d2b;--f-edge:#bfa233;--f-mid:#dcc066;--f-foot:#a49433;--tint-line:#6f5f14}
+.card-form[data-type=fairy]{--f-top:#e57aa8;--f-edge:#ea86b2;--f-mid:#f7c6dc;--f-foot:#e07aa6;--tint-line:#a8507a}
+.card-form[data-type=colorless]{--f-top:#d7d2ce;--f-edge:#d7dbd2;--f-mid:#ebebeb;--f-foot:#dcd9d4;--tint-line:#8f8975}
+.card-form[data-type=darkness]{--card-ink:#f4f6f6}
+.card-form[data-type=darkness] :is(.namebox input,.hp,.hp small,.hp input,.wrr,.illus,.illus input,.numrow input,.numrow b){color:var(--card-ink)}
+.card-form[data-type=darkness] :is(.namebox input,.hp input,.illus input,.numrow input)::placeholder{color:#8fc3c8}
+.card-form[data-type=darkness] :is(.mname,.move em){color:color-mix(in srgb,#ffffff 45%,transparent)}
+.card-form[data-type=darkness] :is(.mtext span,.flavor span){background:rgba(255,255,255,.22)}
+.card-inner{height:100%;background:
+    radial-gradient(ellipse 62% 40% at 50% 64%,var(--f-mid) 0%,var(--f-mid) 45%,transparent 100%),
+    linear-gradient(90deg,var(--f-edge) 0%,transparent 14%,transparent 86%,var(--f-edge) 100%),
+    linear-gradient(180deg,var(--f-top) 0%,var(--f-edge) 10%,color-mix(in srgb,var(--f-edge) 55%,var(--f-mid)) 48%,var(--f-mid) 66%,color-mix(in srgb,var(--f-mid) 45%,var(--f-foot)) 84%,var(--f-foot) 100%);border-radius:1.2cqw;padding:0 3cqw .2cqw;
+  box-shadow:inset 0 0 0 1px rgba(27,36,48,.12);display:flex;flex-direction:column;gap:1.4cqw;transition:background .25s}
+/* i campi si scrivono "sulla carta": niente riquadro, solo la riga */
+.card-inner input,.card-inner select{min-width:0;background:transparent;border:0;border-bottom:2px dashed var(--tint-line);
+  border-radius:0;padding:1px 2px;outline:none;color:var(--ink)}
+.card-inner input::placeholder{color:color-mix(in srgb,var(--tint-line) 80%,var(--ink) 20%)}
+.card-inner input:focus,.card-inner select:focus{border-bottom:2px solid var(--red);background:rgba(255,255,255,.85)}
+.card-inner .filled{border-bottom:2px solid var(--ink);font-weight:700}
+.deco{color:color-mix(in srgb,var(--tint-line) 85%,var(--ink) 15%);opacity:.75;user-select:none}
+
+/* riga in alto, come sulle carte Scarlatto e Violetto: linguetta argentata con lo stadio nell'angolo,
+   nome stampato pieno, sigla lucida attaccata al nome, "PS" piccolo e numero grande, simbolo Energia */
+.card-inner{position:relative}
+.card-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:9cqw;align-items:center;column-gap:.8cqw;height:9cqw;margin:0 -1.6cqw -.4cqw 0}
+.silver{background:linear-gradient(180deg,#fbfbfc 0%,#d9dce0 38%,#aeb3b9 52%,#e3e5e8 78%,#c4c8cd 100%)}
+.stage-tab{align-self:start;display:flex;align-items:center;box-sizing:border-box;width:16.7cqw;height:4.6cqw;margin:.1cqw 0 0 -4.6cqw;
+  padding:0 2.6cqw 0 2.4cqw;border-radius:2.3cqw 0 0 2.3cqw;position:relative;z-index:2;
+  clip-path:polygon(0 0,100% 0,80% 100%,0 100%);
+  box-shadow:inset 0 .35cqw 0 rgba(255,255,255,.95),inset 0 -.45cqw .3cqw rgba(60,66,74,.45),inset .3cqw 0 0 rgba(60,66,74,.55),inset 0 0 0 .22cqw #6b7178;
+  background:linear-gradient(180deg,#fbfbfc 0%,#d9dce0 38%,#aeb3b9 52%,#e3e5e8 78%,#c4c8cd 100%)}
+.card-inner .stage-tab select.stage{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;cursor:pointer;
+  font:italic 800 max(.6rem,3cqw)/1 Hind,Cabin,sans-serif;letter-spacing:.07em;width:100%;text-transform:uppercase;color:#8d939a;
+  text-shadow:0 1px 0 rgba(255,255,255,.9)}
+.card-inner .stage-tab select.stage.filled{color:#30353b;border:0;-webkit-text-stroke:.06cqw #1d2126;
+  text-shadow:.2cqw .2cqw 0 #fff,-.15cqw .15cqw 0 #fff,.15cqw -.15cqw 0 #fff,-.15cqw -.15cqw 0 #fff,.3cqw .35cqw .1cqw rgba(30,34,40,.45)}
+.card-inner .stage-tab select.stage:focus{border:0;background:none;outline:2px solid var(--red);outline-offset:2px}
+.stage-tab:has(select:not(.filled))::after{content:"▾";font-size:max(.5rem,2cqw);color:#8d939a;margin-left:.6cqw}
+/* nome: niente riga quando è scritto, come stampato; vuoto, un puntinato leggero dice che si può scrivere */
+.namebox{position:relative;z-index:4;display:flex;align-items:center;gap:.2cqw;min-width:0}
+.card-inner .namebox input{margin-top:1.1cqw;font:700 max(1rem,7cqw)/1.1 Hind,Cabin,sans-serif;letter-spacing:0;color:#141414;
+  width:7ch;max-width:100%;flex:0 1 auto;padding:0 1px;border-bottom:1.5px dotted var(--tint-line)}
+.card-inner .namebox input.filled{border-bottom-color:transparent}
+.card-inner .namebox input::placeholder{color:color-mix(in srgb,var(--tint-line) 75%,#fff 25%);font-weight:600}
+.name-mirror{position:absolute;visibility:hidden;white-space:pre;font:700 max(1rem,7cqw)/1.1 Hind,Cabin,sans-serif}
+.namebox .spot-sx{flex:none}
+/* sigla dopo il nome: lucida, corsiva, contornata, come il logo ex */
+.card-top .spot-sx.on{background:none;border:0;box-shadow:none;padding:0 .6cqw 0 0;margin:-.4cqw 0 0 -.8cqw;height:auto;
+  filter:drop-shadow(.35cqw .3cqw 0 #2e8e85) drop-shadow(.14cqw 0 0 #15211f) drop-shadow(-.14cqw 0 0 #15211f) drop-shadow(0 .14cqw 0 #15211f) drop-shadow(0 -.14cqw 0 #15211f)}
+.card-top .spot-sx.on .word{font:italic 700 max(1.1rem,10cqw)/.9 Cabin,sans-serif;letter-spacing:-.05em;color:transparent;
+  background:linear-gradient(175deg,#ffffff 0%,#eef2f3 35%,#b9c4c7 58%,#e6ecee 78%,#97a6aa 100%);-webkit-background-clip:text;background-clip:text}
+.card-top .spot-sx.on .word.long{font-size:max(.85rem,5.4cqw)}
+/* PS: lettere piccole, numero grande e stretto; il filo argentato compare sulle carte con sigla */
+.card-inner .hp{position:relative;z-index:2;display:flex;align-items:baseline;gap:.15cqw;margin-top:.2cqw;cursor:text;color:#141414}
+.hp small{font:800 max(.55rem,2.6cqw)/1 Hind,Cabin,sans-serif;color:#141414}
+.card-inner .hp input{width:3ch;height:1.02em;font:700 max(1.05rem,9.2cqw)/1 Hind,Cabin,sans-serif;letter-spacing:-.045em;
+  text-align:left;padding:0;color:#141414;border-bottom:1.5px dotted var(--tint-line)}
+.card-inner .hp input.filled{border-bottom-color:transparent}
+.card-inner .hp input:placeholder-shown{width:2.2ch}
+.hp:not(:has(input.filled)) small{color:color-mix(in srgb,var(--tint-line) 70%,var(--ink) 30%)}
+/* angolo dei PS: sulle carte normali una zona più chiara con il bordo a onda, su quelle con sigla un fondo chiaro
+   separato da un nastro argentato con il filo colorato (misure prese sulla carta vera) */
+.corner{position:absolute;top:0;right:0;width:37%;height:13.6cqw;border-top-right-radius:1.2cqw;overflow:hidden;pointer-events:none;opacity:1}
+.corner .wave{fill:color-mix(in srgb,var(--tint-b) 75%,#fff 25%);opacity:.85}
+.corner .ribbon{display:none}
+.corner .tan{fill:color-mix(in srgb,var(--tint-a) 30%,#c09272 70%)}
+.corner .teal{fill:#3e9a92}
+.card-form:has(.spot-sx.on) .corner{width:40%;height:12.8cqw}
+.card-form:has(.spot-sx.on) .corner .wave{display:none}
+.card-form:has(.spot-sx.on) .corner .ribbon{display:inline}
+.card-top,.evolves{position:relative}
+/* grana di stampa e colore più carico a sinistra, come sulla carta */
+.card-inner::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;mix-blend-mode:multiply;opacity:.5;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .4 0 0 0 0 .2 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.card-inner{box-shadow:inset 0 0 0 .25cqw rgba(60,50,30,.18)}
+/* Si evolve da: tondo argentato con la pre-evoluzione e striscia sotto il nome (solo disegnati: il catalogo non li registra) */
+.evolves{position:relative;height:3.6cqw;margin:-1.2cqw 0 -1.8cqw;z-index:3;pointer-events:none}
+.evo-pic{position:absolute;left:-5.6cqw;top:-5cqw;width:17cqw;height:17cqw;border-radius:50%;
+  background:radial-gradient(circle at 50% 46%,#fff 0 52%,transparent 53%),linear-gradient(160deg,#fbfbfc,#aeb3b9 55%,#e3e5e8);
+  box-shadow:0 .3cqw .6cqw rgba(27,36,48,.35)}
+.evo-pic::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;font:700 5cqw/1 Cabin,sans-serif;color:#c3c7cc}
+.evo-bar{position:relative;top:.6cqw;display:block;margin-left:11.4cqw;width:49cqw;padding:.4cqw 0 .4cqw 2.6cqw;font:italic 600 max(.55rem,2.6cqw)/1.2 Hind,Cabin,sans-serif;color:#2b2f35;
+  background:linear-gradient(180deg,#f4f5f6,#c9cdd2);clip-path:polygon(0 0,100% 0,94% 100%,0 100%)}
+.evo-bar i{font-style:italic;color:#8d939a}
+.card-form:has(.evolves:not([hidden])) .shine{margin-left:11cqw;max-width:calc(100% - 100px - 11cqw)}
+/* illustrazione */
+/* illustrazione: finestra con la cornice argentata sottile tra due linee scure, misurata sulla carta vera;
+   dentro, un paesaggio neutro al posto del disegno */
+.art{position:relative;flex:none;height:56.6cqw;margin:0 .3cqw 0 1.2cqw;border-radius:.2cqw;padding:1.6cqw;display:flex;flex-direction:column;align-items:flex-start;
+  box-shadow:inset 0 0 0 .16cqw rgba(40,44,50,.55),inset 0 .5cqw 1cqw rgba(27,36,48,.12),0 0 0 .2cqw #f4f5f6,0 0 0 .48cqw #b5bac0,0 0 0 .64cqw #6b7279,0 .5cqw .9cqw rgba(27,36,48,.25);
+  background:var(--land) center/cover,#dfe8e4}
+/* luccica: l'etichetta è piccola, l'effetto si vede sulla carta (holo sul disegno, reverse su tutto il resto) */
+.shine{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;max-width:calc(100% - 100px);background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  border-radius:14px;padding:3px 4px 3px 9px;box-shadow:0 1px 3px rgba(27,36,48,.18);position:relative;z-index:2}
+.shine .chips span{padding:1px 8px;font-size:.74rem}
+.card-form .foil{display:none;position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;mix-blend-mode:hard-light;opacity:.42;
+  background:linear-gradient(115deg,#ff4fa8 0%,#ffd23a 16%,#46e87a 32%,#3fb6ff 48%,#a35cff 64%,#ff4fa8 80%,#ffd23a 100%) 30% 30%/220% 220%,
+    repeating-linear-gradient(115deg,rgba(255,255,255,.0) 0 1.2cqw,rgba(255,255,255,.35) 1.2cqw 1.5cqw);
+  animation:foil 7s ease-in-out infinite alternate}
+@keyframes foil{to{background-position:75% 75%,0 0}}
+.card-form[data-finish=holo] .art .foil{display:block}
+.card-form[data-finish=reverse] .card-inner>.foil{display:block;opacity:.38}
+.card-inner>:not(.foil):not(.corner):not(.art):not(.bleed){position:relative;z-index:1}
+/* figura intera: il disegno copre tutta la carta; restano solo le scritte sopra */
+.bleed{display:none;position:absolute;inset:0;border-radius:inherit;background:var(--land) center 30%/cover,#dfe8e4;z-index:0}
+.card-form[data-full="1"] .bleed{display:block}
+.card-form[data-full="1"] .art{background:none;box-shadow:none}
+.card-form[data-full="1"] .corner,.card-form[data-full="1"] .art .foil{display:none}
+.card-form[data-full="1"][data-finish=holo] .card-inner>.foil{display:block}
+.fullbtn{position:absolute;left:50%;bottom:1.4cqw;transform:translateX(-50%);z-index:2;height:28px;padding:0 10px;border-radius:999px;white-space:nowrap;
+  border:2px dashed var(--ink);background:rgba(255,255,255,.75);color:var(--ink);font-size:.74rem;font-weight:700}
+.fullbtn:hover{background:#fff}
+.fullbtn[aria-pressed=true]{border-style:solid;background:var(--ink);color:#fff}
+.card-form[data-finish=reverse] .art{z-index:2}
+.art>.foil{z-index:1}.art>.shine,.art>.spot{z-index:2}
+.card-form[data-finish=normal] .art .foil,.card-form[data-finish=normal] .card-inner>.foil{display:none}
+.shine .lab{font-size:.72rem;font-weight:700;color:var(--ink);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips label{position:relative}
+.chips input{position:absolute;opacity:0;inset:0;width:auto}
+.chips span{display:block;padding:2px 9px;border:1.5px solid #b3a97f;border-radius:999px;background:var(--white);font-size:.84rem}
+.chips input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--white);font-weight:600}
+.chips input:focus-visible+span{outline:3px solid var(--red);outline-offset:1px}
+/* striscia del Pokédex: nastro argentato sotto l'illustrazione, misurato sulla carta vera */
+.dex{display:flex;justify-content:center;align-items:center;gap:1.6cqw;height:4.6cqw;margin:-1.3cqw -1.7cqw -1.1cqw -1.8cqw;padding:.6cqw 3cqw 0 2cqw;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 20' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fbfbfc'/%3E%3Cstop offset='.45' stop-color='%23dfe2e5'/%3E%3Cstop offset='.8' stop-color='%23b3b8be'/%3E%3Cstop offset='1' stop-color='%23878d94'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M10 1 H520 C528 1 534 0 539 0 C536 3 532 7 529 11 C527 15 524 19 518 19 H10 A9 9 0 0 1 10 1 Z' fill='url(%23g)' stroke='%237a8188' stroke-width='.8'/%3E%3Crect x='13' y='4' width='500' height='11' rx='5.5' fill='none' stroke='%23ffffff' stroke-opacity='.85' stroke-width='.8' stroke-dasharray='1.2 1.6'/%3E%3C/svg%3E") center/100% 100% no-repeat;filter:drop-shadow(0 .2cqw .2cqw rgba(27,36,48,.25));
+  font:400 max(.5rem,2.6cqw)/1 Hind,Cabin,sans-serif;color:#2b2f35;white-space:nowrap}
+.dex .deco{color:#6d737a;opacity:1}
+.dex label{display:flex;align-items:baseline;gap:.3cqw;font-weight:400}
+.card-inner .dex input{width:4.4ch;height:1.15em;font:inherit;color:#2b2f35;padding:0;border-bottom:1px dotted #8d939a}
+.card-inner .dex input.filled{border-bottom-color:transparent}
+.card-inner .dex input::placeholder{color:#8d939a}
+
+/* punti dove può esserci un simbolo: vuoti dicono cosa aggiungere, pieni mostrano il simbolo */
+.spot{--cut:var(--paper);display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;min-width:28px;padding:0 9px;border-radius:999px;white-space:nowrap;
+  border:2px dashed var(--ink);background:rgba(255,255,255,.75);color:var(--ink);font-size:.78rem;font-weight:700;line-height:1}
+.spot:hover{background:var(--white)}
+.spot svg{width:19px;height:19px;flex:none}
+.spot.on{--cut:var(--ink);border-style:solid;background:var(--ink);color:var(--white);padding:0 8px;
+  box-shadow:0 2px 6px -2px rgba(27,36,48,.7)}
+.spot img{width:20px;height:20px;object-fit:contain;flex:none}
+.spot.on img{background:var(--white);border-radius:5px;padding:1px}
+.art .spot{position:absolute;bottom:1.4cqw;z-index:2}
+.art .spot-bl{left:1.4cqw}
+.art .spot-br{right:1.4cqw}
+.art .spot-pt{top:2cqw;bottom:auto;right:2cqw}
+/* tipo: un cerchio come il simbolo Energia */
+.spot-ty{width:7.2cqw;height:7.2cqw;min-width:26px;min-height:26px;padding:0;border-radius:50%;font-size:1rem;
+  background:radial-gradient(circle at 35% 30%,#fff,#e4e0d4);color:color-mix(in srgb,var(--tint-line) 60%,var(--ink) 40%)}
+.spot-ty.on{background:none;border:0;box-shadow:none;padding:0}
+.spot-ty.on img{width:100%;height:100%;background:none;padding:0;border-radius:50%;box-shadow:0 1px 3px rgba(27,36,48,.5)}
+.spot-ty{position:relative;z-index:2}
+.spot-ty.on .energy{box-shadow:inset 0 0 0 .6cqw color-mix(in srgb,var(--c) 50%,#ffe9a8 50%),inset 0 -.9cqw 1.2cqw rgba(0,0,0,.22),0 .25cqw .5cqw rgba(27,36,48,.35)}
+.spot-ty.on .energy::before{content:"";position:absolute;inset:8% 18% 52%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.7),rgba(255,255,255,0));z-index:1}
+.spot-ty.on .energy.glyph::after{background:#151515;inset:15%}
+.card-form[data-type=darkness] .spot-ty.on .energy.glyph::after{background:#f2f2f2}
+/* Oscurità: sfera scura con il disegno chiaro, come sulle carte vere (vale ovunque compaia: in alto, attacchi, debolezza) */
+.card-form .energy[data-t=darkness]{background-color:#1f2b2d}
+.card-form .energy[data-t=darkness].glyph::after{background:#e9efef}
+.spot-sx{height:24px;padding:0 7px;font-size:.72rem}
+.spot-cl{padding:0 7px;flex:none}
+.spot-sx .word{font-weight:800;font-style:italic;font-size:1rem;letter-spacing:-.02em}
+
+/* attacchi e debolezze: disegnati come sulla carta, non si compilano */
+/* attacchi: costo in Energie a sinistra, nome sempre allo stesso punto, danno a destra, testo sotto;
+   il blocco sta al centro tra la striscia del Pokédex e la debolezza (misure della carta vera). Solo disegnati:
+   il catalogo non registra gli attacchi */
+.moves{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:8.3cqw;padding:0}
+.move{display:grid;grid-template-columns:25.6cqw minmax(0,1fr) auto;column-gap:1.8cqw;align-items:center;padding:0 1.7cqw 0 1cqw}
+.cost{display:flex;gap:.6cqw}
+.energy{position:relative;display:inline-block;flex:none;width:4.2cqw;height:4.2cqw;border-radius:50%;background:var(--c,#d9d2b4) center/cover no-repeat;
+  box-shadow:inset 0 -1px 0 rgba(27,36,48,.25),0 1px 1px rgba(27,36,48,.25)}
+.energy.glyph::after{content:"";position:absolute;inset:19%;background:var(--g,#fff);
+  -webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.energy.big{width:100%;height:100%}
+.stamp-menu .glyph .energy{width:30px;height:30px}
+.moves .energy{width:5.9cqw;height:5.9cqw;box-shadow:inset 0 0 0 .35cqw color-mix(in srgb,var(--c) 55%,#fff 45%),0 .15cqw .3cqw rgba(27,36,48,.3)}
+.moves .energy.glyph::after{background:#151515;inset:17%}
+.card-form[data-type=darkness] .moves .energy[data-e=type].glyph::after{background:#f2f2f2}
+.mname{font:700 max(.8rem,5.9cqw)/1 Hind,Cabin,sans-serif;color:color-mix(in srgb,var(--tint-line) 55%,transparent);letter-spacing:-.005em}
+.move em{font:700 max(.8rem,6cqw)/1 Hind,Cabin,sans-serif;font-style:normal;color:color-mix(in srgb,var(--tint-line) 55%,transparent);letter-spacing:.04em}
+.mtext{grid-column:1/-1;margin:1.9cqw 0 0 .7cqw;display:flex;flex-direction:column;gap:2.4cqw}
+.mtext span{display:block;height:1.6cqw;border-radius:1cqw;background:color-mix(in srgb,var(--tint-line) 30%,transparent)}
+/* debolezza, resistenza, ritirata: due fili argentati con il ricciolo a S al centro, scritte alle posizioni della carta vera.
+   Solo disegnati: il catalogo non registra questi dati */
+.wrr{position:relative;flex:none;height:6.7cqw;margin:0 -1.7cqw 0 -1.5cqw;font:700 max(.5rem,2.25cqw)/1 Hind,Cabin,sans-serif;color:#191919;opacity:1}
+.wrr-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wrr>span,.wrr>.sep{position:absolute;top:57%;transform:translateY(-50%);display:flex;align-items:center;gap:1cqw;white-space:nowrap}
+.wrr .w{left:.2%}.wrr .r{left:28.7%}.wrr .rt{left:63.4%;gap:3.8cqw}
+.wrr .sep{left:26%;width:.4cqw;height:3.1cqw;border-radius:.2cqw;background:linear-gradient(90deg,#8d939a,#f1f2f3 50%,#8d939a)}
+.wrr b{display:flex;align-items:baseline;gap:.9cqw;margin-left:.5cqw;font:600 max(.7rem,4.6cqw)/1 Hind,Cabin,sans-serif}
+.wrr b small{font:700 max(.6rem,4cqw)/1 Hind,Cabin,sans-serif}
+.wrr .energy{width:4cqw;height:4cqw;box-shadow:inset 0 0 0 .3cqw color-mix(in srgb,var(--c) 55%,#fff 45%),inset 0 -.4cqw .5cqw rgba(0,0,0,.2),0 .15cqw .2cqw rgba(27,36,48,.35)}
+.wrr .energy.glyph::after{background:#151515;inset:15%}
+.wrr .energy[data-e=colorless]{box-shadow:inset 0 0 0 .3cqw #a9aeb3,inset 0 -.4cqw .5cqw rgba(0,0,0,.22),0 .15cqw .2cqw rgba(27,36,48,.35)}
+.wrr .energy[data-e=colorless].glyph::after{inset:11%}
+.wrr .rc{display:flex;gap:.7cqw}
+
+/* in basso: illustratore, poi sigla, lingua, numero e rarità, come sulle carte dal 2023 */
+/* parte in basso, misurata sulla carta vera: a sinistra illustratore, poi riquadro bianco della lettera,
+   riquadro nero con espansione e lingua, numero in grassetto corsivo e rarità; a destra la descrizione del Pokédex;
+   sotto, sulla cornice, la riga © con l'anno */
+.foot{flex:none;height:10.6cqw;margin:-.2cqw -.6cqw 0 -.4cqw;display:flex;justify-content:space-between;align-items:flex-end;gap:2cqw;padding-bottom:.2cqw}
+.foot-l{display:flex;flex-direction:column;gap:.5cqw;min-width:0;margin-bottom:.6cqw}
+.illus{display:flex;align-items:baseline;gap:.6cqw;font:italic 700 max(.5rem,2.25cqw)/1 Hind,Cabin,sans-serif;color:#191919;white-space:nowrap}
+.card-inner .illus input{font:inherit;height:1.15em;line-height:1;width:24cqw;padding:0;color:#191919;border-bottom:1px dotted var(--tint-line)}
+.card-inner .illus input.filled{border-bottom-color:transparent}
+.foot-row{display:flex;align-items:center;gap:.9cqw;min-width:0}
+.card-inner select.reg{appearance:none;-webkit-appearance:none;width:max(10px,2.4cqw);height:max(12px,3.1cqw);padding:0;text-align:center;text-align-last:center;cursor:pointer;
+  font:700 max(.45rem,2.3cqw)/1 Hind,Cabin,sans-serif;color:#151515;background:#fff;border:1.5px solid #151515;border-radius:.6cqw;box-shadow:0 0 0 .15cqw rgba(255,255,255,.6)}
+.card-inner select.reg:not(.filled){border-style:dashed;color:#8d939a}
+.setbox{display:flex;align-items:center;gap:.4cqw;height:max(12px,3.1cqw);padding:0 .9cqw;border-radius:.7cqw;background:#161616;
+  box-shadow:inset 0 0 0 .2cqw #161616,inset 0 0 0 .32cqw #c9b98a;color:#fff;min-width:0}
+.card-inner .setbox .set-pick{height:100%;max-width:none;padding:0;border:0;background:none;border-radius:0;color:#fff;font:700 max(.45rem,2.6cqw)/1 "Cabin Condensed",Cabin,sans-serif;letter-spacing:-.01em;text-transform:uppercase}
+.card-inner .setbox .set-pick img{width:max(14px,2.6cqw);height:max(14px,2.6cqw);filter:invert(1) brightness(2)}
+.card-inner .setbox .set-pick:not(.filled){color:#cfd3d7;font-weight:600;text-transform:none}
+.card-inner .setbox select{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;color:#fff;cursor:pointer;width:auto;max-width:none;
+  font:700 max(.45rem,1.7cqw)/1 "Cabin Condensed",Cabin,sans-serif;align-self:flex-end;margin-bottom:.5cqw}
+.card-inner .setbox select:not(.filled){color:#9aa0a6}
+.setbox select option,.copy select option,select.reg option{color:#151515;background:#fff}
+.numrow{display:flex;align-items:baseline;gap:0;flex:none;margin-left:.6cqw}
+.card-inner .numrow input{width:2.9ch;padding:0;text-align:right;font:italic 700 max(.5rem,2.75cqw)/1 Hind,Cabin,sans-serif;color:#191919;border-bottom:1px dotted var(--tint-line)}
+.card-inner .numrow input+b+input{text-align:left}
+.card-inner .numrow input.filled{border-bottom-color:transparent}
+.numrow b{font:italic 700 max(.5rem,2.75cqw)/1 Hind,Cabin,sans-serif;color:#191919;margin:0 .15cqw 0 .3cqw}
+.foot .spot-cl{height:max(12px,3.1cqw);min-width:max(12px,3.1cqw);padding:0 max(4px,.8cqw);font-size:max(.55rem,2.2cqw);border-width:1.5px}
+.foot .spot-cl.on{border:0;background:none;padding:0}
+.foot-r{display:flex;flex-direction:column;align-items:flex-end;align-self:stretch;gap:.6cqw;flex:1 1 auto;min-width:0;padding-top:2.6cqw}
+.foot .spot-cr{margin-top:auto;height:max(12px,3.1cqw);padding:0 max(5px,1.2cqw);font-size:max(.55rem,2.2cqw);border-width:1.5px}
+.flavor{order:-1;display:flex;flex-direction:column;align-items:flex-end;gap:1.9cqw;width:min(48cqw,100%);margin:0}
+.flavor span{display:block;height:1.3cqw;border-radius:1cqw;background:color-mix(in srgb,var(--tint-line) 30%,transparent)}
+/* bordo: argento (da Scarlatto e Violetto) o giallo (carte più vecchie); si sceglie toccando "Bordo?" sulla cornice */
+.card-form[data-border=yellow]{background:linear-gradient(135deg,#f6d955 0%,#fbe36a 22%,#e9bf22 48%,#f7d64a 70%,#dcae18 100%)}
+.card-form[data-border=yellow] .copy,.card-form[data-border=yellow] .copy select{color:#3b3210}
+.borderbtn{position:absolute;left:5%;bottom:.15%;z-index:3;display:flex;align-items:center;gap:.6cqw;padding:.2cqw .6cqw;border:0;background:none;cursor:pointer;
+  font:600 max(.45rem,1.75cqw)/1 Hind,Cabin,sans-serif;color:#33383e;border-bottom:1px dotted #6b7279}
+.borderbtn i{width:2cqw;height:2cqw;min-width:8px;min-height:8px;border-radius:50%;border:1px solid rgba(0,0,0,.35);background:conic-gradient(#f2d34a 0 50%,#c7cbd0 0)}
+.borderbtn[data-v=silver] i{background:#c7cbd0}.borderbtn[data-v=yellow] i{background:#f2d34a}
+.borderbtn[data-v]{border-bottom-color:transparent}
+/* riga © sulla cornice argentata */
+.copy{position:absolute;left:0;right:0;bottom:.55%;display:flex;justify-content:center;align-items:baseline;gap:0;z-index:2;
+  font:500 max(.42rem,1.75cqw)/1 Hind,Cabin,sans-serif;color:#33383e;white-space:nowrap}
+.card-form .copy select{appearance:none;-webkit-appearance:none;border:0;padding:0;background:none;width:2.3em;max-width:none;cursor:pointer;text-align:center;text-align-last:center;
+  font:inherit;color:#33383e;border-bottom:1px dotted #6b7279}
+.card-form .copy select.filled{border-bottom-color:transparent}
+.copy span+select+span{margin-left:.25cqw}
+
+.stamp-menu{--cut:var(--white);position:absolute;inset:11% 3% 3% 3%;z-index:5;background:var(--white);border:2px solid var(--ink);border-radius:12px;
+  display:flex;flex-direction:column;box-shadow:0 14px 30px -10px rgba(27,36,48,.75);overflow:hidden}
+.stamp-menu[hidden]{display:none}
+.stamp-menu header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 8px 6px 12px;font-weight:700;line-height:1.2}
+.stamp-menu .hint{margin:0 12px 6px;font-size:.78rem;color:var(--ink-soft)}
+.stamp-menu ul{list-style:none;margin:0;padding:0 6px 6px;overflow:auto;flex:1}
+.stamp-menu li button{width:100%;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;text-align:left;
+  border:0;background:none;border-radius:9px;padding:5px 6px;line-height:1.2}
+.stamp-menu li button:hover{background:var(--mat)}
+.stamp-menu li button[aria-pressed=true]{--cut:var(--ink);background:var(--ink);color:var(--white)}
+.stamp-menu .glyph{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:rgba(27,36,48,.07)}
+.stamp-menu li button[aria-pressed=true] .glyph{background:rgba(255,255,255,.14)}
+.stamp-menu .glyph svg{width:26px;height:26px}
+.stamp-menu .glyph img{width:30px;height:30px;object-fit:contain}
+/* sfere Energia nel menu: colore del tipo e disegno scuro come sulla carta (la classe "glyph" della sfera
+   non deve prendere lo sfondo grigio del riquadro) */
+.stamp-menu .energy.glyph,.stamp-menu .energy{background-color:var(--c);border-radius:50%;
+  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 55%,#fff 45%),inset 0 -3px 4px rgba(0,0,0,.18),0 1px 2px rgba(27,36,48,.3)}
+.stamp-menu .energy.glyph::after{background:#151515;inset:16%}
+.stamp-menu .energy[data-t=darkness].glyph::after{background:#e9efef}
+.stamp-menu li button[aria-pressed=true] .glyph img{background:var(--white);border-radius:6px;padding:1px}
+.stamp-menu .glyph .word{font-weight:800;font-style:italic;font-size:1.05rem;letter-spacing:-.02em}
+.stamp-menu .glyph .word.long,.spot-sx .word.long{font-size:.7rem;letter-spacing:-.03em}
+.stamp-menu small{display:block;opacity:.75;font-size:.78rem}
+/* foto vera del simbolo, ingrandita */
+.stamp-menu li button:has(.photo){grid-template-columns:56px minmax(0,1fr)}
+.stamp-menu .glyph.photo{width:56px;height:56px;border-radius:10px;background-color:var(--mat);background-repeat:no-repeat;
+  box-shadow:inset 0 0 0 1px rgba(27,36,48,.25)}
+.stamp-menu li button[aria-pressed=true] .glyph.photo{box-shadow:0 0 0 2px var(--white)}
+
+/* scelta dell'espansione dal simbolo */
+.set-pick{display:flex;align-items:center;gap:5px;min-width:0;max-width:40%;height:28px;padding:0 8px;text-align:left;flex:0 1 auto;
+  background:rgba(255,255,255,.75);border:2px dashed var(--ink);border-radius:999px;font-size:.8rem;font-weight:700;color:var(--ink)}
+/* il contenuto viene ridisegnato mentre si clicca: il clic deve restare sul pulsante */
+.set-pick>*,.spot>*{pointer-events:none}
+.set-pick:hover{background:var(--white)}
+.set-pick.filled{border:0;background:none;padding:0 2px;font-size:.92rem}
+.set-pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set-pick img{width:22px;height:22px;object-fit:contain;flex:none}
+.set-tools{display:flex;flex-direction:column;gap:6px;padding:0 10px 8px}
+.set-tools input{width:100%;border:2px solid var(--ink);border-radius:999px;padding:6px 12px;font-size:.95rem;outline:none;background:var(--white)}
+.set-tools input:focus{border-color:var(--red)}
+.set-tools .hint{font-size:.78rem;color:var(--ink-soft);margin:0}
+.set-tools .chips span{font-size:.8rem}
+.set-grid{list-style:none;margin:0;padding:0 8px 8px;overflow:auto;flex:1}
+.set-grid h4{margin:10px 4px 4px;font-size:.78rem;color:var(--ink-soft);font-weight:600}
+.set-grid .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:4px}
+.set-grid button{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;border-radius:9px;padding:7px 3px;
+  font-size:.74rem;line-height:1.15;text-align:center;min-width:0}
+.set-grid button:hover{background:var(--mat)}
+.set-grid button[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.set-grid button b{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:100%}
+.set-grid button small{opacity:.7}
+.set-sym{display:grid;place-items:center;width:40px;height:34px}
+.set-sym img{width:34px;height:34px;object-fit:contain}
+.set-grid.logos .set-sym{width:78px;height:36px}
+.set-grid.logos .set-sym img{width:78px;height:36px}
+.set-sym img.card{width:25px;height:35px;object-fit:cover;border-radius:2px;box-shadow:0 1px 3px rgba(27,36,48,.4)}
+.set-sym i{font-style:normal;font-weight:700;font-size:.72rem;border:1.5px solid currentColor;border-radius:6px;padding:2px 4px}
+.set-grid button[aria-pressed=true] .set-sym img{background:var(--white);border-radius:6px}
+.more-sym{display:flex;gap:2px;justify-content:center}
+.more-sym img{width:14px;height:14px;object-fit:contain;opacity:.8}
+.cap .sym{width:14px;height:14px;object-fit:contain;vertical-align:-2px;margin-right:3px}
+.sheet .logo{max-width:150px;max-height:48px;object-fit:contain;display:block;margin-bottom:6px}
+
+/* ---------- 3) anteprima ---------- */
+.zone-results{display:flex;flex-direction:column;background:var(--pocket);border-radius:14px;overflow:hidden}
+.results-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 14px 8px}
+#count{color:var(--ink-soft);font-size:.92rem;text-align:right}
+#count.busy::after{content:" …"}
+.grid{flex:1;overflow:auto;padding:4px 14px 16px;display:grid;gap:12px;align-content:start;
+  grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+.tile{border:0;background:none;padding:0;text-align:left;display:flex;flex-direction:column;gap:5px;min-width:0}
+.thumb{aspect-ratio:63/88;width:100%;border-radius:var(--radius-card);overflow:hidden;background:#aebccb;
+  box-shadow:0 4px 10px -6px rgba(27,36,48,.7);position:relative;display:block}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.tile:hover .thumb,.tile:focus-visible .thumb{transform:translateY(-3px);transition:transform .12s}
+.thumb img.back{opacity:.6;filter:grayscale(.3)}
+.back-note{position:absolute;left:6%;right:6%;top:8%;background:rgba(11,18,32,.88);color:#f2d297;border-radius:6px;padding:5px 6px;
+  font-size:.68rem;line-height:1.25;text-align:center;display:flex;flex-direction:column}
+.back-note b{text-transform:uppercase;letter-spacing:.06em;font-size:.66rem}
+.strip .back-note{display:none}
+.thumb img.ref{opacity:.82}
+.badge{position:absolute;left:5px;bottom:5px;font-size:.64rem;font-weight:700;padding:2px 6px;border-radius:999px;
+  background:rgba(27,36,48,.86);color:#fff;letter-spacing:.02em}
+.badge.ref{background:#2b5fa8}
+.strip .badge{display:none}
+.ask{margin:0 14px 10px;padding:10px 12px;border-radius:12px;background:var(--paper);box-shadow:0 2px 8px -5px rgba(27,36,48,.6)}
+#ask-q{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.ask-label{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--red)}
+.ask-text{margin:0;font-weight:600;flex:1 1 260px}
+.ask-hint{margin:0;color:var(--ink-soft);font-size:.9rem}
+.ask-btns{display:flex;gap:6px}
+.ask-done{display:flex;flex-wrap:wrap;gap:6px}
+.ask-done:not(:empty){margin-top:8px}
+.chip{border:1px solid currentColor;background:none;border-radius:999px;padding:3px 10px;font-size:.8rem;cursor:pointer;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip::after{content:" ×";font-weight:700}
+.chip{color:var(--ink)}.chip.reset{border-style:dashed;color:var(--ink-soft)}.chip.reset::after{content:""}
+.ask-opts{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+.opt{display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:#fff;color:var(--ink);
+  border-radius:999px;padding:7px 13px;font:inherit;font-size:.9rem;cursor:pointer;min-height:38px}
+.opt:hover,.opt:focus-visible{border-color:var(--red);outline:none}
+.opt.skip{background:none;color:var(--ink-soft);border-style:dashed}
+.opt .energy{width:22px;height:22px}
+.opt-sym{width:20px;height:20px;object-fit:contain}
+.ask-num{display:flex;gap:6px}.ask-sug{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}.ask-sug:empty{display:none}.ask-num input{font:inherit;font-size:16px;padding:6px 10px;border-radius:999px;border:1px solid var(--ink-soft);width:9em}
+.badge.prob{left:auto;right:5px;bottom:auto;top:5px;background:var(--red)}
+.badge.many{left:auto;right:5px;background:rgba(27,36,48,.86)}
+.thumb .badge.ref~.badge.many{bottom:24px}
+.blank{position:absolute;inset:0;background:var(--yellow);padding:7%;display:flex}
+.blank i{flex:1;background:var(--paper);border-radius:3%;display:flex;flex-direction:column;justify-content:space-between;
+  padding:8%;font-style:normal;font-size:.78rem;font-weight:700;overflow:hidden;overflow-wrap:anywhere}
+.blank small{font-weight:500;color:var(--ink-soft)}
+.cap{font-size:.86rem;line-height:1.2;min-width:0}
+.cap b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap span{color:var(--ink-soft);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lang{display:inline-block;background:var(--ink);color:var(--white);border-radius:3px;padding:0 4px;font-size:.72rem;font-weight:600;margin-right:4px}
+.message{grid-column:1/-1;padding:28px 8px;color:var(--ink-soft);max-width:46ch}
+.message strong{display:block;color:var(--ink);font-size:1.1rem;margin-bottom:4px}
+
+/* ---------- 4) ultimi inserimenti ---------- */
+.zone-history{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 6px;min-height:76px;align-items:center}
+.strip .tile{flex:0 0 46px}
+.strip .thumb{box-shadow:0 2px 6px -3px rgba(27,36,48,.7)}
+.strip .blank i{font-size:.42rem;padding:6%}
+.strip .empty{color:var(--ink-soft);font-size:.92rem}
+
+/* ---------- scheda ---------- */
+dialog{border:0;border-radius:16px;padding:0;max-width:min(680px,94vw);width:100%;color:var(--ink);background:var(--white)}
+dialog::backdrop{background:rgba(27,36,48,.6)}
+.sheet{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:20px;padding:20px}
+@media (max-width:560px){.sheet{grid-template-columns:1fr}.sheet .thumb{max-width:200px;margin:0 auto}}
+.sheet h3{font-size:1.5rem;margin:0 0 2px;line-height:1.15}
+.sheet dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0}
+.sheet dt{color:var(--ink-soft)}
+.sheet dd{margin:0;font-weight:600}
+.sheet ul{margin:4px 0 14px;padding-left:18px}
+.sheet li{margin:2px 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{border:2px solid var(--ink);background:var(--white);border-radius:999px;padding:7px 14px;font-weight:600;text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--ink);color:var(--white)}
+.saved{color:var(--ink-soft);font-size:.9rem;margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<style>
+/* dentro Bindex: la finestra ha già il suo titolo; niente ultimi inserimenti */
+.zone-text h1, .zone-history { display: none !important; }
+.sheet .actions .usa { font-size: 1.05em; padding: .7em 1.4em; }
+/* testi fuori dalla carta disegnata coi colori di Bindex */
+.anatomy-hint, .results-head, #count { color: var(--bx-ink-soft, var(--ink-soft)); }
+.results-head h2, .tile .cap b { color: var(--bx-ink, var(--ink)); }
+.tile .cap { color: var(--bx-ink-soft, var(--ink-soft)); }
+body.bx-scuro .textbox { background: var(--bx-card); border-color: var(--bx-bordo); }
+body.bx-scuro .textbox input, body.bx-scuro .textbox button { color: var(--bx-ink); }
+body.bx-scuro .tile .lang { background: var(--bx-bordo); color: var(--bx-ink); }
+</style>
+</head>
+<body>
+<main class="app">
+
+  <!-- 1) inserimento testuale -->
+  <section class="zone-text" aria-label="Ricerca testuale">
+    <h1>Ricerca carte</h1>
+    <div class="textbox">
+      <label class="sr" for="q">Scrivi quello che sai della carta</label>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus
+             placeholder="Scrivi quello che vedi: charizard 4/102 base1 holo">
+      <button class="ghost" id="reset" type="button">Azzera</button>
+    </div>
+  </section>
+
+  <!-- 2) anatomia della carta -->
+  <section class="zone-anatomy" aria-label="Anatomia della carta">
+    <p class="anatomy-hint">Oppure scrivi sulla carta: ogni dato sta dove lo trovi su quella vera. I riquadri tratteggiati aprono i simboli.</p>
+    <form class="card-form" id="form" autocomplete="off" onsubmit="return false">
+      <div class="card-inner">
+        <span class="bleed" aria-hidden="true"></span>
+        <svg class="corner deco" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="rib" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f969d"/><stop offset=".35" stop-color="#f7f8f9"/><stop offset=".7" stop-color="#c3c8cd"/><stop offset="1" stop-color="#7d858c"/></linearGradient>
+          </defs>
+          <path class="wave" d="M31 0 C29 7 25 12 18 15 C9 19 7 27 3 40 L100 40 L100 0 Z"/>
+          <g class="ribbon">
+            <path class="tan" d="M41.5 0 C36 10 31 22 23 30 C18 35 12 38 6 40 L100 40 L100 0 Z"/>
+            <path class="teal" d="M40 0 C34 10 29 22 21 30 C16 35 10 38 4 40 L6 40 C12 38 18 35 23 30 C31 22 36 10 41.5 0 Z"/>
+            <path fill="url(#rib)" d="M28 0 C25 12 20 24 10 32 C6 35 3 37 0 38 L4 40 C10 38 16 35 21 30 C29 22 34 10 40 0 Z"/>
+          </g>
+        </svg>
+        <span class="foil" aria-hidden="true"></span>
+        <div class="card-top">
+          <span class="stage-tab"><select id="f-stage" name="stage" class="stage" aria-label="Stadio, scritto in alto a sinistra"></select></span>
+          <span class="namebox">
+            <input id="f-name" name="name" placeholder="Nome" aria-label="Nome della carta">
+            <button type="button" class="spot spot-sx" data-spot="sx" data-empty="ex·V" aria-haspopup="true"></button>
+          </span>
+          <label class="hp"><small>PS</small><input id="f-hp" name="hp" inputmode="numeric" maxlength="3" placeholder="···" aria-label="Punti salute (PS)"></label>
+          <button type="button" class="spot spot-ty" data-spot="ty" data-empty="?" aria-haspopup="true"></button>
+        </div>
+        <div class="evolves" id="evolves" aria-hidden="true" hidden><span class="evo-pic"></span><span class="evo-bar">Si evolve da <i>··········</i></span></div>
+
+        <div class="art">
+          <span class="foil" aria-hidden="true"></span>
+          <div class="shine">
+            <span class="lab">Luccica?</span>
+            <div class="chips" role="radiogroup" aria-label="Finitura">
+              <label><input type="radio" name="finish" value="" checked><span>Non so</span></label>
+              <label><input type="radio" name="finish" value="normal"><span>No</span></label>
+              <label><input type="radio" name="finish" value="holo"><span>Holo</span></label>
+              <label><input type="radio" name="finish" value="reverse"><span>Reverse</span></label>
+            </div>
+          </div>
+          <button type="button" class="spot spot-pt" data-spot="pt" data-empty="motivo" aria-haspopup="true"></button>
+          <button type="button" class="fullbtn" id="f-full" aria-pressed="false" title="Il disegno copre tutta la carta (Ultra Rare, Illustrazioni Rare e superiori)">⤢ Figura intera</button>
+          <button type="button" class="spot spot-bl" data-spot="bl" data-empty="simbolo" aria-haspopup="true"></button>
+          <button type="button" class="spot spot-br" data-spot="br" data-empty="simbolo" aria-haspopup="true"></button>
+        </div>
+        <div class="dex">
+          <label>N. <input id="f-dex" name="dex" inputmode="numeric" maxlength="4" placeholder="····" aria-label="Numero del Pokédex nazionale"></label>
+          <span class="deco" aria-hidden="true">Pokémon ·········</span>
+          <span class="deco" aria-hidden="true">Altezza: ···</span>
+          <span class="deco" aria-hidden="true">Peso: ···</span>
+        </div>
+
+        <div class="moves deco" aria-hidden="true">
+          <div class="move">
+            <span class="cost"><i class="energy" data-e="type"></i></span><b class="mname">Attacco</b><em></em>
+            <p class="mtext"><span style="width:98%"></span><span style="width:84%"></span></p>
+          </div>
+          <div class="move">
+            <span class="cost"><i class="energy" data-e="type"></i><i class="energy" data-e="type"></i><i class="energy" data-e="colorless"></i></span><b class="mname">Attacco</b><em>··</em>
+          </div>
+        </div>
+        <div class="wrr deco" aria-hidden="true">
+          <svg class="wrr-lines" viewBox="0 0 538 34" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#eef0f2"/><stop offset=".65" stop-color="#b9bec4"/><stop offset="1" stop-color="#6c737a"/></linearGradient>
+              <linearGradient id="ws" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8a9198"/><stop offset=".35" stop-color="#f4f5f6"/><stop offset=".6" stop-color="#d4d8dc"/><stop offset="1" stop-color="#9ba1a8"/></linearGradient>
+              <filter id="wsh" x="-5%" y="-30%" width="110%" height="180%"><feDropShadow dx=".4" dy=".9" stdDeviation=".5" flood-color="#3a2a00" flood-opacity=".35"/></filter>
+            </defs>
+            <g fill="url(#wl)" filter="url(#wsh)">
+              <path d="M2.3 0 H314 L311 4.6 H2.3 A2.3 2.3 0 0 1 2.3 0 Z"/>
+              <path d="M328 0 H538 L535 4.6 H325 Z"/>
+              <path d="M2.3 29.4 H300 L297 34 H2.3 A2.3 2.3 0 0 1 2.3 29.4 Z"/>
+              <path d="M316 29.4 H538 L535 34 H313 Z"/>
+            </g>
+            <path filter="url(#wsh)" fill="url(#ws)" d="M290 33.6 C297 32.6 302 29.5 306 24.5 C310 18 313.5 10.5 319.5 7.6 C323 6 326.5 5.6 331 5.6 L337.5 5.6 C331 6.4 328 9 324.5 13.6 C321 20.5 316 28.5 307 32.5 C303.5 33.8 299.5 34.2 296 34.2 Z"/>
+          </svg>
+          <span class="w">debolezza <i class="energy" data-e="weak"></i><b><small>×</small>2</b></span>
+          <i class="sep"></i>
+          <span class="r">resistenza</span>
+          <span class="rt">ritirata <span class="rc"><i class="energy" data-e="colorless"></i></span></span>
+        </div>
+
+        <div class="foot">
+          <div class="foot-l">
+            <label class="illus">Ill. <input id="f-illus" name="illus" list="illus-list" autocomplete="off" placeholder="··········" aria-label="Illustratore, scritto dopo «Ill.»"></label>
+            <datalist id="illus-list"></datalist>
+            <div class="foot-row">
+              <select id="f-reg" name="reg" class="reg" aria-label="Lettera di regolamento nel riquadro bianco"></select>
+              <span class="setbox">
+                <input id="f-set" name="set" type="hidden">
+                <button type="button" class="set-pick" id="setpick" aria-haspopup="true"></button>
+                <select id="f-lang" name="lang" aria-label="Lingua della carta"></select>
+              </span>
+              <span class="numrow">
+                <input id="f-num" name="num" aria-label="Numero della carta" placeholder="001" inputmode="text">
+                <b>/</b>
+                <input id="f-den" name="den" aria-label="Totale dell'espansione" placeholder="198" inputmode="numeric">
+              </span>
+              <button type="button" class="spot spot-cl" data-spot="cl" data-empty="★" aria-haspopup="true"></button>
+            </div>
+          </div>
+          <div class="foot-r">
+            <button type="button" class="spot spot-cr" data-spot="cr" data-empty="sagoma" aria-haspopup="true"></button>
+            <p class="flavor deco" aria-hidden="true"><span style="width:100%"></span><span style="width:74%"></span></p>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="borderbtn" id="f-border" aria-label="Colore del bordo: non so"><i></i><span>Bordo?</span></button>
+      <div class="copy"><span>©</span><select id="f-year" name="year" aria-label="Anno nella riga © in fondo alla carta"></select><span>Pokémon/Nintendo/Creatures/GAME FREAK</span></div>
+      <div class="stamp-menu" id="stampmenu" role="dialog" aria-label="Simbolo sulla carta" hidden></div>
+      <div class="stamp-menu" id="setmenu" role="dialog" aria-label="Espansione" hidden>
+        <header><span>Che simbolo ha l'espansione?</span><button type="button" class="btn primary" id="setdone">Fatto</button></header>
+        <div class="set-tools">
+          <input id="setq" type="search" autocomplete="off" placeholder="Cerca per nome, sigla o anno" aria-label="Cerca un'espansione">
+          <div class="chips" role="radiogroup" aria-label="Mostra">
+            <label><input type="radio" name="setview" value="sym" checked><span>Simbolo</span></label>
+            <label><input type="radio" name="setview" value="logo"><span>Logo della bustina</span></label>
+          </div>
+          <p class="hint" id="sethint">Il simbolo sta accanto al numero o sotto l'illustrazione.</p>
+        </div>
+        <div class="set-grid" id="setgrid"></div>
+      </div>
+    </form>
+  </section>
+
+  <!-- 3) anteprima -->
+  <section class="zone-results" aria-label="Carte trovate">
+    <div class="results-head">
+      <h2>Carte che corrispondono</h2>
+      <span id="count" role="status" aria-live="polite"></span>
+    </div>
+    <div class="ask" id="ask" hidden aria-live="polite"><div id="ask-q"></div><div class="ask-done" id="ask-done"></div></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <!-- 4) ultimi inserimenti -->
+  <section class="zone-history" aria-label="Ultimi inserimenti">
+    <h2>Ultimi inserimenti</h2>
+    <div class="strip" id="strip"></div>
+    <button class="ghost" id="clear" type="button">Svuota</button>
+  </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlg-title"></dialog>
+
+<script>
+"use strict";
+(function coloriDiBindex() {
+  let padre = null;
+  /* Bindex mette il tema sul body (dark-mode, theme-verde, theme-pokemon) */
+  try { padre = window.parent !== window ? (window.parent.document.body || window.parent.document.documentElement) : null; } catch { padre = null; }
+  if (!padre) return;
+  /* solo lo "sfondo" della pagina prende i colori di Bindex: la carta disegnata e il riquadro delle
+     domande restano coi loro colori (sono una carta vera), anche col tema scuro */
+  const mappa = {"--mat": "--bg-color", "--pocket": "--primary-light", "--red": "--primary",
+    "--bx-ink": "--text-dark", "--bx-ink-soft": "--text-muted", "--bx-card": "--card-bg", "--bx-bordo": "--border-color"};
+  const applica = () => {
+    const st = window.parent.getComputedStyle(padre);
+    for (const [mio, suo] of Object.entries(mappa)) { const v = st.getPropertyValue(suo).trim(); if (v) document.documentElement.style.setProperty(mio, v); }
+    if (document.body) document.body.classList.toggle("bx-scuro", padre.classList.contains("dark-mode"));
+  };
+  applica();
+  document.addEventListener("DOMContentLoaded", applica);
+  new MutationObserver(applica).observe(padre, {attributes: true, attributeFilter: ["class", "style"]});
+})();
+/* ---------- configurazione ---------- */
+/* Dal 16/12/2026 la pagina non legge più dal catalogo su Turso: usa i file fissi preparati dal
+   catalogo (release "ricerca-dati" di pokemon-catalog), copiati in dati/ quando si pubblica il sito.
+   akinator.bin.gz = indice di tutte le carte; dettagli/<n>.json = voci delle carte dell'espansione n
+   dell'indice (foto, link, terna Bindex); simboli-catalogo.json = simboli dei menu. */
+const DATA = "../ricerca/";
+/* Dentro Bindex (16/12/2026, fasi 2-3): la pagina si apre in una finestra di Bindex (iframe dello
+   stesso sito) al posto di "Non la trovo, aiutami". Riceve ?testo= e ?lingua= della riga, prende i
+   colori del tema di Bindex e, con "Usa questa carta", rimanda la scelta a Bindex
+   (selRicercaScelta in ui/selettore-carte.ui.js). Niente "Ultimi inserimenti": c'è la coda di Bindex. */
+const BX = (() => {
+  const p = new URLSearchParams(location.search), padre = window.parent !== window ? window.parent : null;
+  let ok = false; try { ok = !!(padre && padre.document); } catch { ok = false; }
+  return {padre: ok ? padre : null, testo: p.get("testo") || "", lingua: (p.get("lingua") || "").toUpperCase()};
+})();
+const BX_LINGUA = {EN: "INT", IT: "IT", FR: "FR", DE: "DE", ES: "ES", PT: "PT", JP: "JP", KOR: "KOR", KO: "KOR", CHN: "CHN", "CHN-T": "CHN-T"};
+function bxChiama(nome, ...arg) { try { const f = BX.padre && BX.padre[nome]; if (typeof f === "function") return f(...arg); } catch { /* Bindex chiuso */ } }
+const PAGE = 200;
+/* stadi come sono scritti sulla carta (chiave dell'akinator, testo sulla pillola, parola per il testo) */
+const STAGES = [["basic","Base","base"],["stage1","Fase1","fase1"],["stage2","Fase2","fase2"],["mega","Mega","mega"],
+  ["vmax","VMAX","vmax"],["vstar","V ASTRO","vastro"],["break","BREAK","break"],["levelup","LV.X","lvx"],
+  ["vunion","V-UNION","vunion"],["restored","Ricreato","ricreato"]];            // stampe lette per ricerca
+const HISTORY_KEY = "ricercadb.ultimi";
+const HISTORY_MAX = 60;
+
+/* codice del catalogo, nome, parola per il testo, sinonimi, sigla come è stampata sulla carta */
+const LANGS = [
+  ["INT","Inglese","eng",["en","eng","inglese","int"],"EN"],
+  ["IT","Italiano","ita",["it","ita","italiano"],"IT"],
+  ["FR","Francese","fra",["fr","fra","francese"],"FR"],
+  ["DE","Tedesco","ted",["ted","tedesco","deu"],"DE"],
+  ["ES","Spagnolo","spa",["spa","spagnolo"],"ES"],
+  ["PT","Portoghese","por",["pt","por","portoghese"],"PT"],
+  ["JP","Giapponese","jap",["jp","jap","jpn","giapponese"],"JP"],
+  ["KOR","Coreano","kor",["kr","kor","coreano"],"KO"],
+  ["CHN-T","Cinese tradizionale","chn-t",["chn-t"],"ZH-T"],
+  ["CHN","Cinese semplificato","chn",["chn"],"ZH"],
+  ["ID","Indonesiano","indonesiano",["indonesiano"],"ID"],
+  ["TH","Thailandese","thai",["thai","thailandese"],"TH"],
+  ["ES-LA","Spagnolo latinoamericano","es-la",["es-la"],"ES-LA"],
+];
+const LANG_WORD = new Map(LANGS.flatMap(l => l[3].map(w => [w, l[0]])));
+const LANG_LABEL = new Map(LANGS.map(l => [l[0], l[1]]));
+LANG_LABEL.set("EN", "Inglese");
+const FINISH_WORD = new Map([["holo","holo"],["olografica","holo"],["olografico","holo"],["foil","holo"],
+  ["reverse","reverse"],["normale","normal"]]);
+const FINISH_TAGS = {
+  holo: ["finish:holo","finish:Olografica"],
+  reverse: ["finish:reverse","finish:Reverse"],
+  normal: ["finish:normal","finish:Normale"],
+};
+const FINISH_OUT = {holo:"holo", reverse:"reverse", normal:"normale"};
+
+/* Simboli in più (stampini) delle stampe speciali. spots: dove compaiono rispetto all'illustrazione
+   (bl = in basso a sinistra, br = in basso a destra). tags: come il catalogo li registra, in inglese e in italiano. */
+const TYPES = [["grass","Erba","erba"],["fire","Fuoco","fuoco"],["water","Acqua","acqua"],["lightning","Lampo","lampo"],
+  ["psychic","Psico","psico"],["fighting","Lotta","lotta"],["darkness","Oscurità","oscurita"],["metal","Metallo","metallo"],
+  ["dragon","Drago","drago"],["fairy","Folletto","folletto"],["colorless","Incolore","incolore"]];
+const STAMPS = [
+  /* --- tipo, il simbolo Energia in alto a destra --- */
+  ...TYPES.map(([id, label, word]) => ({id: "t-" + id, type: id, spots: ["ty"], group: "type", label, note: "Tipo " + label,
+    word: "tipo" + word, match: new RegExp("^tipo" + word + "$"), tags: ["type:" + id]})),
+
+  /* --- sigla dopo il nome --- */
+  {id:"c-ex", spots:["sx"], group:"category", text:"ex", label:"ex", note:"Pokémon-ex ed EX (dal 2003 a oggi)", word:"ex", match:/^ex$/, tags:["category:ex"]},
+  {id:"c-mega", spots:["sx"], group:"category", text:"M", sym:["energy:mega-evolution"], label:"Mega", note:"Mega Evoluzione: M Pokémon-EX e Mega ex", word:"mega", match:/^mega$/, fts:"(mega|m)&ex"},
+  {id:"c-gx", spots:["sx"], group:"category", text:"GX", label:"GX", note:"Sole e Luna", word:"gx", match:/^gx$/, tags:["category:gx"]},
+  {id:"c-tag", spots:["sx"], group:"category", text:"TT", label:"TAG TEAM", note:"Alleati: per ora solo carte italiane e francesi", word:"tagteam", match:/^tagteam$/, tags:["category:alleati","category:escouade"]},
+  {id:"c-v", spots:["sx"], group:"category", text:"V", label:"V", note:"Spada e Scudo", word:"pokemonv", match:/^pokemonv$/, tags:["category:v"]},
+  {id:"c-vmax", spots:["sx"], group:"category", text:"VMAX", label:"VMAX", note:"Spada e Scudo", word:"vmax", match:/^vmax$/, tags:["category:vmax"]},
+  {id:"c-vstar", spots:["sx"], group:"category", text:"VSTAR", label:"VSTAR", note:"Spada e Scudo (in italiano V ASTRO)", word:"vstar", match:/^(?:vstar|astro)$/, fts:"(vstar|astro)"},
+  {id:"c-vunion", spots:["sx"], group:"category", text:"V-U", label:"V-UNION", note:"Quattro carte che formano un Pokémon", word:"vunion", match:/^v-?union$/, tags:["category:v-union"]},
+  {id:"c-radiant", spots:["sx"], group:"category", text:"R", label:"Radioso", note:"Pokémon Radiosi di Spada e Scudo", word:"radioso", match:/^radios[oi]$/, fts:"(radiant|radioso|radieux|strahlendes|radiante)"},
+  {id:"c-break", spots:["sx"], group:"category", text:"BRK", label:"BREAK", note:"Carta orizzontale di XY", word:"break", match:/^break$/, tags:["category:break"]},
+  {id:"c-legend", spots:["sx"], group:"category", text:"LEG", label:"LEGEND", note:"Due metà da unire (HeartGold SoulSilver)", word:"legend", match:/^(?:legend|leggenda)$/, tags:["category:legend","category:leggenda","category:legende"]},
+  {id:"c-prime", spots:["sx"], group:"category", text:"P", label:"Prime", note:"HeartGold SoulSilver", word:"prime", match:/^prime$/, tags:["category:prime","category:primo","category:proto"]},
+  {id:"c-lvx", spots:["sx"], group:"category", text:"LV.X", label:"LV.X", note:"Diamante e Perla", word:"lvx", match:/^lv\.?x$/, tags:["category:lv-x"]},
+  {id:"c-sp", spots:["sx"], group:"category", text:"SP", label:"Pokémon SP", note:"Platino: G, GL, FB, C e 4", word:"pokemonsp", match:/^pokemonsp$/, tags:["category:sp"]},
+
+  /* --- angoli dell'illustrazione --- */
+  {id:"trick", spots:["br"], sym:["stamp:trick-or-trade"], glyph:"🎃", label:"Zucca", note:"Trick or Trade (BOO), le bustine di Halloween",
+   word:"boo", match:/^(?:boo\d*|zucca)$/, tags:["family:trick-or-trade","stamp:trick-or-trade"]},
+  {id:"snow", spots:["br"], glyph:"❄️", label:"Fiocco di neve", note:"Calendario delle feste",
+   word:"fiocco", match:/^(?:fiocco|snowflake)$/, tags:["family:holiday-calendar","stamp:snowflake","stamp:countdown-calendar"]},
+  {id:"prize", spots:["bl","br"], glyph:"Play!", label:"Logo Play! Pokémon", note:"Buste premio dei tornei (PPS)",
+   word:"pps", match:/^pps\d*$/, tags:["family:prize-pack","stamp:player-rewards-program"]},
+  {id:"wcd", spots:["br"], glyph:"✍️", label:"Firma di un giocatore", note:"Mazzi dei Mondiali (WCD): bordo argento e dorso diverso",
+   word:"wcd", match:/^wcd(\d{2})?$/, tags:["family:world-championships"], release: y => "world-championships-20" + y},
+  {id:"mfbball", spots:["br"], glyph:"◓", label:"Etichetta con Poké Ball", note:"My First Battle: primo Pokémon ed Energia iniziale, bordo blu",
+   word:"primopokemon", match:/^primopokemon$/, tags:["stamp:pokeball"]},
+  {id:"first", spots:["bl"], sym:["stamp:1st-edition"], glyph:"1ª", label:"1ª Edizione", note:"Cerchietto nero con un 1",
+   word:"1ed", match:/^1(?:ed|st)$/, tags:["stamp:1st-edition","stamp:1a Edizione"]},
+  {id:"staff", spots:["br"], glyph:"STAFF", label:"Scritta STAFF", note:"Per chi organizza tornei e prerelease",
+   word:"staff", match:/^staff$/, tags:["stamp:staff","stamp:Staff"]},
+  {id:"prerelease", spots:["br"], glyph:"Pre", label:"Scritta Prerelease", note:"Tornei di anteprima di un'espansione",
+   word:"prerelease", match:/^pre-?release$/, tags:["family:prerelease","stamp:pre-release","stamp:Pre-release"]},
+  {id:"winner", spots:["br"], glyph:"WIN", label:"Scritta WINNER", note:"Premi della Lega e dei tornei",
+   word:"winner", match:/^winner$/, tags:["stamp:winner"]},
+  {id:"champs", spots:["br"], glyph:"Camp.", label:"Nome di un campionato", note:"Regional, National, State o City Championships",
+   word:"campionato", match:/^(?:campionato|championships?)$/,
+   tags:["stamp:regional-championships","stamp:national-championships","stamp:state-championships","stamp:city-championships","stamp:international-championships"]},
+  {id:"setlogo", spots:["br"], glyph:"Logo", label:"Logo di un'espansione", note:"Promo di blister e collezioni",
+   word:"logoset", match:/^logoset$/, tags:["stamp:set-logo","stamp:Logo set"]},
+  {id:"pcenter", spots:["br"], glyph:"PC", label:"Logo Pokémon Center", note:"Prodotti esclusivi del Pokémon Center",
+   word:"pokemoncenter", match:/^pok[eé]moncenter$/, tags:["family:pokemon-center","stamp:pokemon-center"]},
+  {id:"league", spots:["br"], glyph:"Lega", label:"Simbolo della Lega Pokémon", note:"Promo distribuite nelle Leghe",
+   word:"lega", match:/^(?:lega|league)$/, tags:["family:league","stamp:lega-poke-ball","stamp:poke-ball-league","stamp:ultra-ball-league","stamp:master-ball-league"]},
+  {id:"professor", spots:["br"], glyph:"Prof", label:"Scritta Pokémon Professor", note:"Programma Professor",
+   word:"professorprogram", match:/^professorprogram$/, tags:["stamp:professor-program","stamp:Programma Professore"]},
+  {id:"25th", spots:["br"], glyph:"25", label:"Logo 25° anniversario", note:"Celebrations e ristampe del 2021",
+   word:"25th", match:/^25(?:th|°)$/, tags:["stamp:25th-celebration","stamp:25° Anniversario"]},
+  {id:"pokeday", spots:["br"], glyph:"Day", label:"Logo Pokémon Day", note:"Promo del 27 febbraio",
+   word:"pokemonday", match:/^pok[eé]monday$/, tags:["stamp:pokemon-day"]},
+  {id:"mcd", spots:["br"], glyph:"M", label:"Logo McDonald's", note:"Promo degli Happy Meal",
+   word:"mcdonalds", match:/^mcdonald'?s$/, tags:["stamp:mcdonalds"]},
+  {id:"wpromo", spots:["br"], label:"W dorata", note:"Promo Wizards con il timbro W", word:"wpromo", match:/^wpromo$/, tags:["stamp:w-promo"]},
+  {id:"store", spots:["br"], glyph:"Shop", label:"GameStop o EB Games", note:"Promo dei negozi. Il logo del negozio è indicativo: il timbro può essere diverso",
+   sym:["retailer_reference:gamestop-2012-2021","retailer_reference:gamestop-2000-2012","retailer_reference:eb-games-logo","retailer_reference:eb-games-canada"],
+   word:"gamestop", match:/^(?:gamestop|ebgames)$/, tags:["stamp:gamestop","stamp:eb-games","stamp:GameStop","stamp:EB Games"]},
+
+  /* --- motivo dell'olografia --- */
+  {id:"p-cosmos", spots:["pt"], group:"pattern", label:"Cosmos", note:"Cerchi e bolle nella parte che luccica",
+   word:"cosmos", match:/^cosmos?$/, tags:["pattern:cosmos"]},
+  {id:"p-cracked", spots:["pt"], group:"pattern", label:"Ghiaccio incrinato", note:"Cracked Ice: frammenti come vetro",
+   word:"crackedice", match:/^crackedice$/, tags:["pattern:cracked-ice"]},
+  {id:"p-tinsel", spots:["pt"], group:"pattern", label:"Filamenti", note:"Tinsel: fili sottili e lucidi",
+   word:"tinsel", match:/^tinsel$/, tags:["pattern:tinsel"]},
+  {id:"p-line", spots:["pt"], group:"pattern", label:"Linee", note:"Line holo: righe sottili",
+   word:"lineholo", match:/^lineholo$/, tags:["pattern:line"]},
+  {id:"p-pokeball", spots:["pt"], group:"pattern", label:"Poké Ball ripetute", note:"Reverse con tante piccole Poké Ball",
+   word:"reversepokeball", match:/^reversepokeball$/, tags:["pattern:pokeball"]},
+  {id:"p-masterball", spots:["pt"], group:"pattern", label:"Master Ball ripetute", note:"Reverse con la M nelle piccole Ball",
+   word:"reversemasterball", match:/^reversemasterball$/, tags:["pattern:masterball"]},
+  {id:"p-energy", spots:["pt"], group:"pattern", label:"Simbolo Energia", note:"Reverse con il simbolo del tipo",
+   word:"reverseenergia", match:/^reverseenergia$/, tags:["pattern:energy"]},
+  {id:"p-dusk", spots:["pt"], group:"pattern", label:"Dusk Ball", note:"Reverse con la Scuro Ball",
+   word:"reverseduskball", match:/^reverseduskball$/, tags:["pattern:duskball"]},
+  {id:"p-love", spots:["pt"], group:"pattern", label:"Love Ball", note:"Reverse con la Amore Ball",
+   word:"reverseloveball", match:/^reverseloveball$/, tags:["pattern:loveball"]},
+  {id:"p-friend", spots:["pt"], group:"pattern", label:"Friend Ball", note:"Reverse con la Friend Ball",
+   word:"reversefriendball", match:/^reversefriendball$/, tags:["pattern:friendball"]},
+  {id:"p-quick", spots:["pt"], group:"pattern", label:"Quick Ball", note:"Reverse con la Velox Ball",
+   word:"reversequickball", match:/^reversequickball$/, tags:["pattern:quickball"]},
+  {id:"p-rocket", spots:["pt"], group:"pattern", label:"R del Team Rocket", note:"Reverse con la R",
+   word:"reverserocket", match:/^reverserocket$/, tags:["pattern:team-rocket"]},
+
+  /* --- angolo in basso a destra della carta --- */
+  {id:"ba", spots:["cr"], glyph:"BA", label:"Sagoma colorata di un Pokémon", note:"Battle Academy (BA), a volte con un numero accanto",
+   word:"ba", match:/^ba(\d{2})?$/, tags:["family:battle-academy"], release: y => "battle-academy-20" + y},
+  {id:"mfb", spots:["cr","br"], glyph:"MFB", label:"Piccolo Pokémon del mazzo", note:"My First Battle (MFB): carta senza numero di collezione",
+   word:"mfb", match:/^mfb$/, tags:["family:my-first-battle"]},
+
+  /* --- simbolo di rarità, accanto al numero --- */
+  {id:"promo", spots:["cl"], group:"rarity", label:"Stella nera con scritto PROMO", note:"Black Star Promo: carta fuori dalle espansioni",
+   word:"promo", match:/^promo$/, fts:"(svp|swshp|smp|xyp|bwp|basep|np|dpp|hgssp|mep|miscp)", sym:["rarity:promo"]},
+  {id:"common", spots:["cl"], group:"rarity", label:"Cerchio", note:"Comune",
+   word:"comune", match:/^comune$/, tags:["rarity:common","rarity:comune","rarity:c","rarity:commune","rarity:comum","rarity:comun","rarity:haufig"]},
+  {id:"uncommon", spots:["cl"], group:"rarity", label:"Rombo", note:"Non comune",
+   word:"noncomune", match:/^noncomune$/, tags:["rarity:uncommon","rarity:non-comune","rarity:u","rarity:incomum","rarity:peu-commune","rarity:ungewohnlich"]},
+  {id:"rare", spots:["cl"], group:"rarity", label:"Una stella nera", note:"Rara",
+   word:"rara", match:/^rara$/, tags:["rarity:rare","rarity:holo-rare","rarity:rara","rarity:r","rarity:selten"]},
+  {id:"double", spots:["cl"], group:"rarity", label:"Due stelle nere", note:"Doppia rara (ex, V)",
+   word:"doppiarara", match:/^doppiarara$/, tags:["rarity:double-rare","rarity:rr","rarity:doppelselten","rarity:rara-doble","rarity:rara-doppia","rarity:rara-dupla"]},
+  {id:"ultra", spots:["cl"], group:"rarity", label:"Due stelle argento", note:"Ultra rara (full art)",
+   word:"ultrarara", match:/^ultrarara$/, tags:["rarity:ultra-rare","rarity:ultrarara","rarity:sr","rarity:ultra-rara","rarity:ultra-selten"]},
+  {id:"illus", spots:["cl"], group:"rarity", label:"Una stella oro", note:"Rara illustrazione",
+   word:"illustrazione", match:/^illustrazione$/, tags:["rarity:illustration-rare","rarity:ar","rarity:ilustracao-rara","rarity:rara-illustrazione","rarity:rara-ilustracion","rarity:selten-illustration"]},
+  {id:"sir", spots:["cl"], group:"rarity", label:"Due stelle oro", note:"Rara illustrazione speciale",
+   word:"illustrazionespeciale", match:/^illustrazionespeciale$/, tags:["rarity:special-illustration-rare","rarity:sar","rarity:illustration-speciale-rare","rarity:ilustracao-rara-especial","rarity:rara-illustrazione-speciale","rarity:rara-ilustracion-especial","rarity:selten-besondere-illustration"]},
+  {id:"secret", spots:["cl"], group:"rarity", label:"Tre stelle oro o numero oltre il totale", note:"Iper rara, o rara segreta delle serie passate",
+   word:"segreta", match:/^segreta$/, tags:["rarity:hyper-rare","rarity:secret-rare","rarity:segreto-rara","rarity:ur","rarity:hiper-rara","rarity:hyperselten","rarity:rara-hiper","rarity:rara-iper"], sym:["rarity:hyper-rare"]},
+  {id:"shiny", spots:["cl"], group:"rarity", label:"Stella oro vuota", note:"Rara cromatica (Pokémon shiny)",
+   word:"shiny", match:/^shiny$/, tags:["rarity:shiny-rare","rarity:s","rarity:shiny-rara"]},
+  {id:"shinyultra", spots:["cl"], group:"rarity", label:"Due stelle oro vuote", note:"Ultra rara cromatica",
+   word:"shinyultra", match:/^shinyultra$/, tags:["rarity:shiny-ultra-rare","rarity:ssr","rarity:brilhante-ultra-rara","rarity:chromatique-ultra-rare","rarity:rara-ultra-variocolor","rarity:ultrarara-cromatica","rarity:ultraselten-schillernd"]},
+  {id:"megahyper", spots:["cl"], group:"rarity", label:"Stella nera su rombo dorato", note:"Mega iper rara",
+   word:"megaiper", match:/^megaiper$/, tags:["rarity:mega-hyper-rare","rarity:mur","rarity:mega-hiper-rara","rarity:mega-hiper-raro","rarity:mega-hyper-selten","rarity:mega-iper-raro"]},
+  {id:"megaattack", spots:["cl"], group:"rarity", label:"Stella rosa e stella verde", note:"Mega attacco rara",
+   word:"megaattacco", match:/^megaattacco$/, tags:["rarity:mega-attack-rare"]},
+  {id:"ace", spots:["cl"], group:"rarity", label:"Scritta ACE SPEC", note:"Rara ACE SPEC: una sola per mazzo",
+   word:"acespec", match:/^acespec$/, sym:["rarity:ace-spec-rare"], tags:["rarity:ace","rarity:rara-asso-tattico","rarity:ace-spec-rare","category:ace-spec"]},
+  {id:"bwr", spots:["cl"], group:"rarity", label:"Simbolo bianco e nero", note:"Rara Nero e Bianco di Black Bolt e White Flare",
+   word:"neroebianco", match:/^neroebianco$/, sym:["rarity:black-white-rare"], tags:["rarity:bwr","rarity:black-white-rare","rarity:rara-bianco-e-nero","rarity:rare-noir-blanc"]},
+];
+const STAMP = new Map(STAMPS.map(x => [x.id, x]));
+
+/* Icone disegnate (generiche, non loghi). --cut è il colore dei ritagli, uguale allo sfondo. */
+const starPath = (cx, cy, r) => {
+  const pts = [];
+  for (let k = 0; k < 10; k++) {
+    const a = Math.PI / 5 * k - Math.PI / 2, d = k % 2 ? r * .42 : r;
+    pts.push((cx + d * Math.cos(a)).toFixed(2) + "," + (cy + d * Math.sin(a)).toFixed(2));
+  }
+  return pts.join(" ");
+};
+const star = (cx, cy, r, attr = 'fill="currentColor"') => '<polygon points="' + starPath(cx, cy, r) + '" ' + attr + '/>';
+const stampText = (w, size) => '<g transform="rotate(-8 12 12)"><rect x="1.2" y="6.5" width="21.6" height="11" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
+  '<text x="12" y="' + (12 + size * .36) + '" text-anchor="middle" font-size="' + size + '" font-weight="700" fill="currentColor">' + w + '</text></g>';
+const creature = '<path d="M3.5 20.5c0-4.6 1-7.6 3-9L5.6 5l3.6 3.4c1.1-.3 2.3-.3 3.4 0L16.2 5l-.9 6.5c2 1.4 3 4.4 3 9z" fill="currentColor"/>';
+const SILVER = 'fill="#aab3bd" stroke="currentColor" stroke-width=".8"', GOLD = 'fill="#e0aa17" stroke="currentColor" stroke-width=".8"';
+const ICON = {
+  trick: '<path d="M12 7c-5.2 0-9 2.9-9 7s3.8 7 9 7 9-2.900 9-7-3.800-7-9-7z" fill="currentColor"/><path d="M12 7c0-2.200 1.200-3.500 3.200-3.800" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 11.500l3 1.200-3 1.600zM17 11.500l-3 1.200 3 1.600zM7.500 16.500h9l-1.500 2.200h-6z" fill="var(--cut)"/>',
+  snow: '<g stroke="currentColor" stroke-width="1.800" stroke-linecap="round" fill="none"><path d="M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200L3.800 16.800"/><path d="M9.500 4.300L12 6.800l2.500-2.500M9.500 19.700L12 17.200l2.500 2.500M3.600 11l3.400-.9-.9-3.400M20.400 13l-3.400.9.9 3.400M20.400 11l-3.400-.9.9-3.400M3.600 13l3.400.9-.9 3.400"/></g>',
+  prize: '<path d="M7.500 2.500h9l-2.800 7.500h-3.400z" fill="currentColor" opacity=".55"/><circle cx="12" cy="15" r="6.500" fill="currentColor"/>' + star(12, 15.200, 3.800, 'fill="var(--cut)"'),
+  wcd: '<path d="M2.500 16c1.800-6.500 4-9.500 5.200-7.500s-2.200 8 .2 8 3.100-5.500 5.300-5.500-.2 4.500 2 4.500 3.300-2.200 6.300-3" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 20.500h18" stroke="currentColor" stroke-width="1.200" opacity=".5" stroke-linecap="round"/>',
+  mfbball: '<path d="M2.500 8a2 2 0 012-2h9.500l7.500 6-7.500 6H4.500a2 2 0 01-2-2z" fill="currentColor"/><circle cx="8.300" cy="12" r="2.700" fill="var(--cut)"/>',
+  first: '<circle cx="12" cy="12" r="9.500" fill="currentColor"/><text x="12" y="16.800" text-anchor="middle" font-size="13" font-weight="700" fill="var(--cut)">1</text>',
+  staff: stampText("STAFF", 6.2),
+  prerelease: stampText("PRE", 7.4),
+  winner: stampText("WIN", 7.4),
+  champs: '<path d="M7 3.500h10v4.500a5 5 0 01-10 0z" fill="currentColor"/><path d="M7 5H3.800c0 3.200 1.500 5.200 4.200 5.400M17 5h3.200c0 3.200-1.500 5.200-4.200 5.400" fill="none" stroke="currentColor" stroke-width="1.600"/><path d="M11 13h2v4h3.500v3.500h-9V17H11z" fill="currentColor"/>',
+  setlogo: '<path d="M3 7.500l9-3.500 9 3.500v9L12 20.500 3 16.500z" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/><path d="M7 12h10" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
+  pcenter: '<path d="M2.500 11.500L12 4l9.500 7.500V20h-19z" fill="currentColor"/><rect x="10" y="14" width="4" height="6" fill="var(--cut)"/>',
+  league: '<path d="M12 2.500l8.500 3v6.500c0 5-3.600 8.300-8.500 9.500-4.900-1.200-8.500-4.500-8.500-9.500V5.500z" fill="currentColor"/>' + star(12, 11.800, 4.300, 'fill="var(--cut)"'),
+  professor: '<path d="M12 4.500L22.500 9.200 12 14 1.500 9.200z" fill="currentColor"/><path d="M6.300 12.800v4.200c2 2.200 9.400 2.200 11.400 0v-4.200" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M21.500 10v6" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/>',
+  "25th": '<circle cx="12" cy="12" r="9.300" fill="none" stroke="currentColor" stroke-width="1.800"/><text x="12" y="16" text-anchor="middle" font-size="10.500" font-weight="700" fill="currentColor">25</text>',
+  pokeday: '<rect x="3.500" y="5" width="17" height="15.500" rx="2.200" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M3.500 9.800h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/><text x="12" y="18" text-anchor="middle" font-size="7.500" font-weight="700" fill="currentColor">27</text>',
+  mcd: '<path d="M4.500 10h15L18 20.500H6z" fill="currentColor"/><path d="M8 10c0-5 8-5 8 0" fill="none" stroke="currentColor" stroke-width="1.900"/>',
+  store: '<path d="M5 8.500h14l1.200 12H3.800z" fill="currentColor"/><path d="M8.800 8.500V7a3.200 3.200 0 016.400 0v1.500" fill="none" stroke="currentColor" stroke-width="1.800"/>',
+  ba: '<g transform="translate(-1.500 0)">' + creature + '</g><text x="20.300" y="20.500" text-anchor="middle" font-size="8" font-weight="700" fill="currentColor">7</text>',
+  mfb: '<circle cx="12" cy="12" r="10.300" fill="none" stroke="currentColor" stroke-width="1.500"/><g transform="translate(4.900 4.200) scale(.65)">' + creature + '</g>',
+  promo: star(12, 12.300, 11.300) + '<rect x="3" y="10.300" width="18" height="5" fill="var(--cut)"/><text x="12" y="14.500" text-anchor="middle" font-size="4.700" font-weight="700" fill="currentColor">PROMO</text>',
+  common: '<circle cx="12" cy="12" r="6" fill="currentColor"/>',
+  uncommon: '<path d="M12 4.500l6 7.500-6 7.500-6-7.500z" fill="currentColor"/>',
+  rare: star(12, 12.400, 8.500),
+  double: star(7, 12.300, 5.600) + star(17, 12.300, 5.600),
+  ultra: star(7, 12.300, 5.300, SILVER) + star(17, 12.300, 5.300, SILVER),
+  illus: star(12, 12.400, 8, GOLD),
+  secret: star(12, 7.300, 4.600, GOLD) + star(6.500, 16.300, 4.600, GOLD) + star(17.500, 16.300, 4.600, GOLD),
+  sir: star(7, 12.300, 5.300, GOLD) + star(17, 12.300, 5.300, GOLD),
+  shiny: star(12, 12.400, 8, 'fill="none" stroke="#e0aa17" stroke-width="2.200"'),
+  shinyultra: star(7, 12.300, 5.300, 'fill="none" stroke="#e0aa17" stroke-width="1.800"') + star(17, 12.300, 5.300, 'fill="none" stroke="#e0aa17" stroke-width="1.800"'),
+  megahyper: '<path d="M12 2l10 10-10 10L2 12z" fill="#f2cf2b" stroke="currentColor" stroke-width="1"/>' + star(12, 12.300, 4.600),
+  megaattack: star(7, 12.300, 5.300, 'fill="none" stroke="#e0217f" stroke-width="1.800"') + star(17, 12.300, 5.300, 'fill="none" stroke="#1aa860" stroke-width="1.800"'),
+  ace: '<rect x="1.500" y="6" width="21" height="12" rx="2.500" fill="currentColor"/><text x="12" y="14.300" text-anchor="middle" font-size="6" font-weight="700" fill="var(--cut)">ACE</text>',
+  bwr: '<circle cx="12" cy="12" r="9.500" fill="none" stroke="currentColor" stroke-width="1.600"/><path d="M12 2.500a9.500 9.500 0 010 19z" fill="currentColor"/>',
+  wpromo: '<text x="12" y="18" text-anchor="middle" font-size="17" font-weight="800" fill="#d6a21c" stroke="currentColor" stroke-width=".6">W</text>',
+};
+ICON.pattern = '<rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 15l4-4 3 3 5-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/>';
+const icon = id => {
+  const x = STAMP.get(id);
+  if (x && x.text) return '<span class="word' + (x.text.length > 3 ? " long" : "") + '">' + x.text + '</span>';
+  if (x && x.type) return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.800"/></svg>';
+  return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (ICON[id] || ICON.pattern) + '</svg>';
+};
+const SPOT_NAME = {bl: "in basso a sinistra dell'illustrazione", br: "in basso a destra dell'illustrazione",
+  cl: "di rarità, accanto al numero", cr: "nell'angolo in basso a destra della carta", pt: "dell'olografia",
+  ty: "del tipo, in alto a destra", sx: "dopo il nome"};
+const SPOT_ASK = {bl: "Che simbolo vedi qui?", br: "Che simbolo vedi qui?", cl: "Che simbolo c'è accanto al numero?", cr: "Cosa vedi nell'angolo?",
+  pt: "Che disegno ha la parte che luccica?", ty: "Che simbolo Energia c'è accanto ai PS?", sx: "Cosa c'è scritto dopo il nome?"};
+const SPOT_HINT = {};
+/* simboli scelti: id -> anno a due cifre, se indicato (ba24, wcd19) */
+let stamps = new Map();
+
+/* ---------- elementi ---------- */
+const $ = id => document.getElementById(id);
+const q = $("q"), form = $("form"), grid = $("grid"), count = $("count"), strip = $("strip"), dlg = $("dlg");
+const BORDER = $("f-border"), BORDER_TXT = {"": "Bordo?", silver: "Bordo argento", yellow: "Bordo giallo"};
+const setBorder = v => { if (v) BORDER.dataset.v = v; else delete BORDER.dataset.v; BORDER.lastElementChild.textContent = BORDER_TXT[v || ""];
+  BORDER.setAttribute("aria-label", "Colore del bordo: " + (v === "silver" ? "argento" : v === "yellow" ? "giallo" : "non so") + ". Tocca per cambiare"); };
+BORDER.addEventListener("click", () => { setBorder({"": "silver", silver: "yellow", yellow: ""}[BORDER.dataset.v || ""]); fieldsChanged(); });
+const FULL = $("f-full");
+FULL.addEventListener("click", () => { FULL.setAttribute("aria-pressed", FULL.getAttribute("aria-pressed") === "true" ? "false" : "true"); fieldsChanged(); });
+const F = {name: $("f-name"), set: $("f-set"), num: $("f-num"), den: $("f-den"), lang: $("f-lang"), stage: $("f-stage"), hp: $("f-hp"), dex: $("f-dex"),
+  illus: $("f-illus"), reg: $("f-reg"), year: $("f-year")};
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+F.stage.append(new Option("stadio", ""));
+for (const [key, label] of STAGES) F.stage.append(new Option(label, key));
+F.reg.append(new Option("?", ""));
+for (const l of "ABCDEFGHIJ") F.reg.append(new Option(l, l));
+F.year.append(new Option("····", ""));
+for (let y = new Date().getFullYear(); y >= 1996; y--) F.year.append(new Option(String(y), String(y)));
+F.lang.append(new Option("lingua", ""));
+for (const [code, label, , , short] of LANGS) { const o = new Option(short, code); o.title = label; F.lang.append(o); }
+
+/* ---------- stato della ricerca ---------- */
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const cleanNum = s => s.trim().toLowerCase().split("/")[0].replace(/[^a-z0-9]/g, "").replace(/^0+(?=\d)/, "");
+
+function readFields() {
+  return {
+    name: F.name.value.trim(), set: F.set.value.trim(), setId,
+    num: F.num.value.trim(), den: F.den.value.trim(),
+    lang: F.lang.value, finish: form.elements.finish.value,
+    stage: F.stage.value, hp: F.hp.value.replace(/\D/g, ""), full: FULL.getAttribute("aria-pressed") === "true",
+    dex: F.dex.value.replace(/\D/g, "").replace(/^0+(?=\d)/, ""),
+    illus: F.illus.value.trim(), reg: F.reg.value, year: F.year.value, border: BORDER.dataset.v || "",
+    stamps: STAMPS.filter(x => stamps.has(x.id)).map(x => ({id: x.id, yr: stamps.get(x.id)})),
+  };
+}
+function writeFields(s) {
+  F.name.value = s.name; F.set.value = s.set; setId = s.setId || ""; F.num.value = s.num; F.den.value = s.den;
+  F.lang.value = s.lang; F.stage.value = s.stage || ""; F.hp.value = s.hp || "";
+  FULL.setAttribute("aria-pressed", s.full ? "true" : "false"); F.dex.value = s.dex ? s.dex.padStart(4, "0") : "";
+  F.illus.value = s.illus || ""; F.reg.value = s.reg || ""; F.year.value = s.year || ""; setBorder(s.border || "");
+  for (const r of form.elements.finish) r.checked = r.value === s.finish;
+  stamps = new Map(s.stamps.map(x => [x.id, x.yr])); renderSpots();
+  markFilled();
+}
+function markFilled() {
+  for (const input of Object.values(F)) input.classList.toggle("filled", !!input.value);
+  renderSetPick(); fitName();
+  form.dataset.finish = form.elements.finish.value;
+  form.dataset.full = FULL.getAttribute("aria-pressed") === "true" ? "1" : "";
+  if (BORDER.dataset.v === "yellow") form.dataset.border = "yellow"; else delete form.dataset.border;
+  const guess = AK.state === "ready" && F.name.value.trim() ? speciesOfText(F.name.value) : 0;
+  F.dex.placeholder = guess ? String(guess).padStart(4, "0") : "····";
+  $("evolves").hidden = !/^stage[12]$/.test(F.stage.value);
+}
+
+/* il campo del nome è largo quanto quello che c'è scritto, così la sigla (ex, V…) lo segue come sulla carta */
+const nameMirror = document.createElement("span");
+nameMirror.className = "name-mirror"; nameMirror.setAttribute("aria-hidden", "true");
+F.name.after(nameMirror);
+function fitName() {
+  nameMirror.textContent = F.name.value || F.name.placeholder;
+  F.name.style.width = Math.ceil(nameMirror.getBoundingClientRect().width + 3) + "px";
+  F.dex.style.width = "";
+  F.hp.style.width = F.hp.value ? (F.hp.value.length * .5 + .04).toFixed(2) + "em" : "";
+}
+window.addEventListener("resize", fitName);
+if (document.fonts) document.fonts.ready.then(fitName);
+
+/* testo libero -> campi */
+function parseText(text) {
+  const s = {name: "", set: "", setId: "", num: "", den: "", lang: "", finish: "", stage: "", hp: "", full: false, dex: "", illus: "", reg: "", year: "", border: "", stamps: []};
+  let rest = text;
+  const slash = rest.match(/([a-z]*\d+[a-z]*)\s*\/\s*(\d+)/i);
+  if (slash) { s.num = slash[1]; s.den = slash[2]; rest = rest.replace(slash[0], " "); }
+  const name = [], set = [];
+  for (const raw of rest.split(/\s+/).filter(Boolean)) {
+    const t = raw.toLowerCase();
+    const stamp = STAMPS.find(x => x.match.test(t));
+    if (stamp) {
+      const yr = (stamp.release && t.match(stamp.match)[1]) || "";
+      if (stamp.group) s.stamps = s.stamps.filter(x => STAMP.get(x.id).group !== stamp.group);
+      if (!s.stamps.some(x => x.id === stamp.id)) s.stamps.push({id: stamp.id, yr});
+      continue;
+    }
+    if (t === "figuraintera" || t === "fullart") { s.full = true; continue; }
+    const il = t.match(/^ill:(.+)$/); if (il) { s.illus = il[1].replace(/-/g, " "); continue; }
+    const rg = t.match(/^reg([a-j])$/); if (rg) { s.reg = rg[1].toUpperCase(); continue; }
+    const yr = t.match(/^©((?:19|20)\d\d)$/); if (yr) { s.year = yr[1]; continue; }
+    if (t === "bordogiallo" || t === "bordoargento") { s.border = t === "bordogiallo" ? "yellow" : "silver"; continue; }
+    const dx = t.match(/^n\.?0*(\d{1,4})$/);
+    if (!s.dex && dx && +dx[1] > 0 && +dx[1] < 1200) { s.dex = dx[1]; continue; }
+    const hp = t.match(/^(?:ps(\d{2,3})|(\d{2,3})ps)$/);
+    if (!s.hp && hp) { s.hp = hp[1] || hp[2]; continue; }
+    const stg = t.match(/^stadio(.+)$/) || t.match(/^(fase[12])$/);
+    if (!s.stage && stg && STAGES.some(x => x[2] === stg[1])) { s.stage = STAGES.find(x => x[2] === stg[1])[0]; continue; }
+    if (!s.lang && LANG_WORD.has(t)) { s.lang = LANG_WORD.get(t); continue; }
+    if (!s.finish && FINISH_WORD.has(t)) { s.finish = FINISH_WORD.get(t); continue; }
+    if (!s.num && /^\d{1,3}[a-z]?$/i.test(t)) { s.num = raw; continue; }
+    const known = !s.setId && findSet(raw);
+    if (known) { s.setId = known.code; continue; }
+    if (/\d/.test(t) && /[a-z]/i.test(t)) { set.push(raw); continue; }
+    name.push(raw);
+  }
+  s.name = name.join(" "); s.set = s.setId ? "" : set.join(" ");
+  return s;
+}
+/* campi -> testo libero */
+function composeText(s) {
+  const lang = LANGS.find(l => l[0] === s.lang);
+  return [s.name, s.setId || s.set, s.num && s.den ? s.num + "/" + s.den : s.num || (s.den && "/" + s.den),
+    lang && lang[2], FINISH_OUT[s.finish], s.stage && "stadio" + STAGES.find(x => x[0] === s.stage)[2], s.hp && "ps" + s.hp, s.full && "figuraintera", s.dex && "n" + s.dex.padStart(4, "0"),
+    s.illus && "ill:" + foldAk(s.illus).trim().replace(/\s+/g, "-"), s.reg && "reg" + s.reg.toLowerCase(), s.year && "©" + s.year, s.border && (s.border === "yellow" ? "bordogiallo" : "bordoargento"), ...s.stamps.map(x => STAMP.get(x.id).word + x.yr)].filter(Boolean).join(" ");
+}
+
+/* ---------- interrogazione ---------- */
+function buildQuery(s) {
+  const p = new URLSearchParams();
+  p.set("select", "entry_key,card_id,name,set_code,language,collector_number,denominator,label,tags,image_url,verification,cardmarket_url,source_url,set_name:source_payload->set->>name,rarity:source_payload->>rarity,tcgp:source_payload->variant->thirdParty->>tcgplayer,cards(image_url,link_cardmarket,image_status,image_source)");
+  const tokens = norm(s.name + " " + s.set).split(" ").filter(Boolean).slice(0, 8);
+  const chosen = s.stamps.map(x => ({...STAMP.get(x.id), yr: x.yr}));
+  const words = tokens.map(t => t + ":*").concat(chosen.filter(x => x.fts).map(x => x.fts));
+  if (words.length) p.set("search_vector", "fts(simple)." + words.join("&"));
+  if (s.setId) {
+    const x = SET_BY_ID.get(s.setId.toLowerCase());
+    const codes = x ? (x.codes || [x.code]) : [s.setId.toUpperCase()];
+    p.set("or", "(" + codes.map(c => 'set_code.eq."' + c + '",set_code.like."' + c + '@*"').join(",") + ")");
+  }
+  const dated = chosen.find(x => x.release && x.yr);
+  if (dated) p.set("release_code", "eq." + dated.release(dated.yr));
+  const num = cleanNum(s.num);
+  if (num) p.set("collector_number", "eq." + num);
+  const den = s.den.replace(/\D/g, "");
+  if (den) {
+    const bare = den.replace(/^0+(?=\d)/, "");
+    p.set("denominator", "in.(" + [...new Set([den, bare, bare.padStart(3, "0")])].join(",") + ")");
+  }
+  if (s.lang) p.set("language", s.lang === "INT" ? "in.(INT,EN)" : "eq." + s.lang);
+  const tagSets = chosen.filter(x => x.tags).map(x => x.tags);
+  if (s.finish) tagSets.push(FINISH_TAGS[s.finish]);
+  if (tagSets.length) p.set("and", "(" + tagSets.map(tags => "tags.ov.{" + tags.map(t => '"' + t + '"').join(",") + "}").join(",") + ")");
+  const empty = !words.length && !s.setId && !num && !den && !s.lang && !tagSets.length;
+  /* con la sola espansione l'ordinamento sulla foto manda il catalogo in timeout: lì ordina la pagina */
+  if (!(s.setId && !words.length)) p.set("order", "cards(image_url).asc.nullslast,card_id.asc");
+  p.set("limit", PAGE);
+  return {params: p, empty, tokens};
+}
+
+/* Foto della stampa precisa: scansione propria, oppure il prodotto TCGplayer di quella stampa
+   (numero già nel catalogo per le carte TCGdex, abbinato in foto-speciali.json per BA, WCD, buste premio...). */
+let SPECIAL = {};
+const TCGP = id => "https://tcgplayer-cdn.tcgplayer.com/product/" + id + "_in_1000x1000.jpg";
+const isSpecial = r => (r.tags || []).some(t => /^(family|stamp|pattern|deck|event):/.test(t));
+function rowImage(r) {
+  if (r.image_url) return r.image_url;
+  const id = /^\d+$/.test(r.tcgp || "") ? r.tcgp : SPECIAL[r.entry_key];
+  return id ? TCGP(id) : "";
+}
+/* Di quale stampa è la foto: null = della carta stessa, "EN"/"JP"/... = foto di riferimento
+   (stessa carta in un'altra lingua), undefined = non usabile. Le foto TCGplayer sono inglesi. */
+const ENGLISH = new Set(["EN", "INT"]);
+function rowImageRef(r) {
+  if (r.image_url) return null;
+  return ENGLISH.has(r.language) ? null : "EN";
+}
+function cardImageRef(r) {
+  const k = r.cards || {};
+  if (!k.image_url) return undefined;
+  if (["found", "manual", "uploaded"].includes(k.image_status)) return null;
+  const m = /^reference:([A-Z-]+)$/.exec(k.image_source || "");
+  return k.image_status === "placeholder" && m ? m[1] : undefined;
+}
+function groupCards(rows, nameQuery) {
+  const byCard = new Map();
+  for (const r of rows) {
+    let c = byCard.get(r.card_id);
+    if (!c) byCard.set(r.card_id, c = {id: r.card_id, name: r.name, set: (r.set_code || "").split("@")[0],
+      setName: "", num: "", den: "", lang: r.language, img: "", market: "", source: "", rarity: "", labels: [],
+      generic: false, cardImg: "", specialImg: "", genericImg: "", refs: {}, bx: []});
+    if (r.bx && !c.bx.includes(r.bx)) c.bx.push(r.bx);
+    const own = rowImage(r);
+    if (own && !(own in c.refs)) c.refs[own] = rowImageRef(r);
+    if (isSpecial(r)) c.specialImg ||= own;
+    else { c.generic = true; c.genericImg ||= own; }
+    const cardRef = cardImageRef(r);
+    if (cardRef !== undefined && !c.cardImg) { c.cardImg = r.cards.image_url; if (!(c.cardImg in c.refs)) c.refs[c.cardImg] = cardRef; }
+    c.setName ||= r.set_name || "";
+    c.num ||= r.collector_number || "";
+    c.den ||= r.denominator || "";
+    c.rarity ||= r.rarity || "";
+    c.market ||= r.cardmarket_url || (r.cards && r.cards.link_cardmarket) || "";
+    c.source ||= r.source_url || "";
+    if (r.verification !== "catalog" && r.label && !c.labels.includes(r.label)) c.labels.push(r.label);
+  }
+  /* se nei risultati c'è la carta normale si mostra quella; se ci sono solo stampe speciali, la loro foto */
+  /* prima le foto della carta stessa, poi quelle di riferimento */
+  for (const c of byCard.values()) {
+    const list = c.generic ? [c.genericImg, c.cardImg, c.specialImg] : [c.specialImg, c.genericImg, c.cardImg];
+    const urls = [...new Set(list.filter(Boolean))];
+    c.imgs = urls.filter(u => !c.refs[u]).concat(urls.filter(u => c.refs[u]));
+    c.refs = Object.fromEntries(c.imgs.filter(u => c.refs[u]).map(u => [u, c.refs[u]]));
+    c.img = c.imgs[0] || "";
+    delete c.generic; delete c.cardImg; delete c.specialImg; delete c.genericImg;
+  }
+  return sortCards([...byCard.values()], nameQuery);
+}
+/* Ordine: prima il nome identico a quello scritto, poi le lingue che apri più spesso
+   (dagli ultimi inserimenti; all'inizio italiano e inglese), poi le carte con la loro foto. */
+function preferredLangs() {
+  const n = new Map();
+  for (const c of memory) n.set(c.lang === "EN" ? "INT" : c.lang, (n.get(c.lang === "EN" ? "INT" : c.lang) || 0) + 1);
+  const used = [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const riga = BX_LINGUA[BX.lingua];
+  return [...new Set([...(riga ? [riga] : []), ...used, "IT", "INT"])];
+}
+function sortCards(cards, nameQuery) {
+  const want = norm(nameQuery || "").replace(/\s+/g, " ").trim();
+  const langs = preferredLangs();
+  const nameRank = c => { const n = norm(c.name).replace(/\s+/g, " ").trim(); return !want ? 0 : n === want ? 2 : n.startsWith(want) ? 1 : 0; };
+  const langRank = c => { const i = langs.indexOf(c.lang === "EN" ? "INT" : c.lang); return i < 0 ? langs.length : i; };
+  const photo = c => c.img && !c.refs[c.img] ? 0 : c.img ? 1 : 2;
+  return cards.map((c, i) => [c, i]).sort((a, b) => nameRank(b[0]) - nameRank(a[0]) || langRank(a[0]) - langRank(b[0]) ||
+    photo(a[0]) - photo(b[0]) || a[1] - b[1]).map(x => x[0]);
+}
+
+let controller = null, timer = 0;
+function scheduleSearch() { clearTimeout(timer); timer = setTimeout(search, 220); }
+
+/* Voci del catalogo delle carte di alcune voci dell'indice, dai pezzi in dati/dettagli/ (uno per
+   espansione, scaricato una volta sola e poi tenuto in memoria e nella cache del browser). */
+const SHARDS = new Map();
+function shard(n) {
+  if (!SHARDS.has(n)) SHARDS.set(n, fetch(DATA + "dettagli/" + n + ".json?v=" + encodeURIComponent(AK.generated || ""))
+    .then(r => { if (!r.ok) throw new Error("http"); return r.json(); })
+    .catch(e => { SHARDS.delete(n); throw e; }));
+  return SHARDS.get(n);
+}
+async function rowsForGroups(groups, maxIds) {
+  const ids = [], groupOf = new Map();
+  for (const g of groups) for (let k = AK.idStart[g]; k < AK.idStart[g + 1] && ids.length < maxIds; k++) { ids.push(AK.idVals[k]); groupOf.set(AK.idVals[k], g); }
+  const parts = new Map();
+  await Promise.all([...new Set(groups.map(g => AK.set[g]))].map(async n => parts.set(n, await shard(n))));
+  const rows = [];
+  for (const id of ids) {
+    const list = (parts.get(AK.set[groupOf.get(id)]) || {})[id] || [];
+    for (const r of list) rows.push({...r, card_id: id});
+  }
+  return {rows, groupOf};
+}
+
+/* La ricerca scritta usa lo stesso punteggio dell'akinator: un dato sbagliato abbassa una carta
+   invece di escluderla, e il nome vale in tutte le lingue. */
+async function search() {
+  const state = readFields();
+  const {empty} = buildQuery(state);
+  if (empty && !answers.length && !akOnly(state)) {
+    count.textContent = ""; count.classList.remove("busy");
+    showMessage("Inizia da quello che vedi", "Rispondi alle domande qui sopra, oppure scrivi un nome, un numero come 4/102 o la sigla dell'espansione, o premi un + sulla carta se vedi un simbolo in più.");
+    return renderAsk();
+  }
+  if (AK.state === "ready") return update();
+  count.textContent = "Preparo il catalogo…";
+  if (AK.state === "idle") loadAkinator();
+  if (AK.state === "error") { count.textContent = ""; showMessage("Catalogo non raggiungibile", "Controlla la connessione e riprova: basta modificare un campo."); }
+}
+
+/* ---------- akinator ----------
+   akinator.bin.gz riassume tutte le carte del catalogo: una voce per stampa (le carte uguali da fonti
+   diverse e le varianti normale/olografica sono una voce sola) con lingua, espansione, numero, specie,
+   tipo, stadio, sigla, PS, rarità, olografia, regolamento, illustratore e simboli speciali. Ogni indizio e
+   ogni risposta cambiano il punteggio di ogni voce invece di escluderla: una risposta sbagliata o un dato
+   che manca nel catalogo non fanno perdere la carta giusta. Si chiede ogni volta la domanda che divide
+   meglio le voci ancora probabili, prima quelle che si vedono a colpo d'occhio. Le domande non leggono
+   nulla dal catalogo: solo le foto delle voci più probabili. */
+const AK = {state: "idle"};
+const P_UNKNOWN = Math.log(0.4), P_MISS = Math.log(0.005), P_CLUE_MISS = -8;
+let answers = [], skipped = new Set(), akTop = [], akFetch = null, akInfo = null;
+const foldAk = s => String(s || "").normalize("NFKC").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").normalize("NFC");
+const words = s => foldAk(s).split(/[^\p{L}\p{N}\p{M}'.-]+/u).filter(Boolean);
+const COLS = ["name", "sp", "set", "lang", "num", "den", "kind", "type", "stage", "cat", "hp", "rar", "reg", "fin", "illus",
+  "idStart", "idVals", "markStart", "markVals"];
+
+async function readIndex() {
+  const r = await fetch(DATA + "indice.bin.gz");
+  if (!r.ok) throw new Error("http");
+  let bytes = new Uint8Array(await r.arrayBuffer());
+  /* compresso con gzip, a meno che il server non l'abbia già decompresso */
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b)
+    bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  const buf = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer;
+  if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== "AKN2") throw new Error("formato");
+  const len = new DataView(buf).getUint32(4, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, len)));
+  const T = {u8: Uint8Array, u16: Uint16Array, u32: Uint32Array}, base = 8 + len, cols = {};
+  for (const name of COLS) { const [t, off, n] = head.cols[name]; cols[name] = new T[t](buf, base + off, n); }
+  return {head, cols};
+}
+async function loadAkinator() {
+  if (AK.state !== "idle") return;
+  AK.state = "loading"; renderAsk();
+  try {
+    const [{head, cols}, sp] = await Promise.all([readIndex(), fetch(DATA + "specie.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+    const n = head.groups, d = head.dict;
+    let maxHp = 0; for (let i = 0; i < n; i++) if (cols.hp[i] > maxHp) maxHp = cols.hp[i];
+    Object.assign(AK, cols, {n, dict: d, values: head.values, generated: head.generated, species: sp, logw: new Float32Array(n),
+      size: {lang: d.lang.length, kind: 4, type: head.values.type.length, cat: head.values.cat.length, stage: head.values.stage.length,
+        hp: maxHp + 1, rar: head.values.rar.length, set: d.set.length, reg: 27, illus: d.illus.length},
+      numKey: d.num.map(x => cleanNum(String(x))), denKey: d.den.map(x => String(x).replace(/\D/g, "").replace(/^0+(?=\d)/, "")),
+      setIdx: new Map(d.set.map((s, i) => [String(s).toUpperCase(), i])), langIdx: new Map(d.lang.map((s, i) => [s, i])),
+      markIdx: new Map(d.mark.map((s, i) => [s, i])), nameWords: null});
+    AK.state = "ready";
+    deriveFromSets();
+    $("illus-list").replaceChildren(...AK.dict.illus.filter(Boolean).map(n => new Option(titleCase(n))).sort((a, b) => a.value.localeCompare(b.value)));
+    markFilled();
+  } catch { AK.state = "error"; }
+  if (AK.state === "error") bxChiama("selRicercaNonDisponibile"); else bxChiama("selRicercaPronta");
+  if (AK.state === "error") { count.textContent = ""; renderAsk(); }
+  else if (answers.length || hasClues(readFields())) update(); else renderAsk();
+}
+/* Dalle schede delle espansioni (espansioni.json, letto a parte): la stessa espansione registrata con
+   sigle diverse diventa una sola risposta; l'anno di uscita dà l'anno © e il colore del bordo
+   (argento dal 2023; giallo prima, tranne le edizioni asiatiche, dove non lo deduciamo). */
+const setMeta = code => SET_BY_CODE.get(code) || SET_BY_ABBR.get(code) || SET_BY_CODE.get(String(code).toUpperCase()) || null;
+function deriveFromSets() {
+  if (AK.state !== "ready" || !SETS.length || AK.setg) return false;
+  const d = AK.dict.set, canon = new Uint32Array(d.length), year = new Uint16Array(d.length), first = new Map();
+  d.forEach((code, k) => { const m = setMeta(code), key = m ? m.code : code;
+    if (!first.has(key)) first.set(key, k); canon[k] = first.get(key); year[k] = m ? (parseInt(m.year, 10) || 0) : 0; });
+  const n = AK.n, setg = new Uint32Array(n), yr = new Uint16Array(n), border = new Uint8Array(n);
+  const asia = new Set(["JP", "KOR", "CHN", "CHN-T", "TH", "ID"].map(l => AK.langIdx.get(l)));
+  for (let i = 0; i < n; i++) { const s = AK.set[i], y = year[s]; setg[i] = canon[s]; if (!d[s]) setg[i] = 0; yr[i] = y;
+    border[i] = !y ? 0 : y >= 2023 ? 2 : asia.has(AK.lang[i]) ? 0 : 1; }
+  Object.assign(AK, {setg, year: yr, border});
+  Object.assign(AK.size, {setg: d.length, year: 2100, border: 3});
+  return true;
+}
+/* voce del riassunto che contiene una carta del catalogo */
+function groupOfCard(id) {
+  const k = AK.idVals.indexOf(id); if (k < 0) return -1;
+  let lo = 0, hi = AK.n - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (AK.idStart[mid + 1] <= k) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+const hasMark = (i, m) => { for (let k = AK.markStart[i]; k < AK.markStart[i + 1]; k++) if (AK.markVals[k] === m) return true; return false; };
+
+/* ---- indizi dai campi della carta ---- */
+const CAT_OF_STAMP = {"c-ex": "ex", "c-gx": "gx", "c-v": "v", "c-vmax": "vmax", "c-vstar": "vstar", "c-tag": "tagteam",
+  "c-mega": "mega", "c-break": "break", "c-radiant": "radiant"};
+function speciesOfText(text) {
+  const w = words(text);
+  for (let n = Math.min(3, w.length); n >= 1; n--)
+    for (let i = 0; i + n <= w.length; i++) { const id = AK.species[w.slice(i, i + n).join(" ")]; if (id) return id; }
+  return AK.species[foldAk(text).trim()] || 0;
+}
+let nameCache = {q: null, ok: null}, spNames = null;
+const speciesNames = () => spNames || (spNames = Object.keys(AK.species).filter(k => /^[a-z0-9][a-z0-9 .'’:-]*$/.test(k)).sort());
+/* espansioni ancora possibili, per l'elenco dei simboli */
+function possibleSets() {
+  const out = new Set();
+  if (!akInfo || !AK.setg) return null;
+  for (let k = 0; k < akInfo.live.length; k++) { const m = setMeta(AK.dict.set[AK.setg[akInfo.live[k]]]); if (m) out.add(m.code); }
+  return out.size ? out : null;
+}
+function clues(s) {
+  const fns = [];
+  const typed = words(s.name);
+  if (typed.length) {
+    if (nameCache.q !== s.name) {
+      if (!AK.nameWords) AK.nameWords = AK.dict.name.map(words);
+      const ok = new Uint8Array(AK.dict.name.length);
+      for (let k = 0; k < ok.length; k++) { const nw = AK.nameWords[k]; ok[k] = typed.every(t => nw.some(x => x.startsWith(t))) ? 1 : 0; }
+      nameCache = {q: s.name, ok};
+    }
+    const ok = nameCache.ok, sp = speciesOfText(s.name);
+    fns.push(i => ok[AK.name[i]] || (sp && AK.sp[i] === sp) ? 0 : P_CLUE_MISS);
+  }
+  const set = s.setId ? SET_BY_ID.get(s.setId.toLowerCase()) : (s.set ? findSet(s.set) : null);
+  if (set) {
+    const idx = new Set((set.codes || [set.code]).map(code => AK.setIdx.get(String(code).toUpperCase())).filter(Boolean));
+    if (idx.size) fns.push(i => idx.has(AK.set[i]) ? 0 : P_CLUE_MISS);
+  }
+  const num = cleanNum(s.num);
+  if (num) fns.push(i => AK.numKey[AK.num[i]] === num ? 0 : AK.num[i] ? P_CLUE_MISS : P_UNKNOWN);
+  const den = s.den.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  if (den) fns.push(i => AK.denKey[AK.den[i]] === den ? 0 : AK.den[i] ? P_CLUE_MISS : P_UNKNOWN);
+  if (s.lang) { const l = AK.langIdx.get(s.lang === "EN" ? "INT" : s.lang) ?? -1; fns.push(i => AK.lang[i] === l ? 0 : P_CLUE_MISS); }
+  if (s.border && AK.border) { const v = s.border === "yellow" ? 1 : 2; fns.push(i => AK.border[i] ? (AK.border[i] === v ? 0 : P_MISS) : P_UNKNOWN); }
+  if (s.reg) { const v = " ABCDEFGHIJKLMNOPQRSTUVWXYZ".indexOf(s.reg); fns.push(i => AK.reg[i] ? (AK.reg[i] === v ? 0 : P_MISS) : P_UNKNOWN); }
+  if (s.year && AK.year) { const v = +s.year; fns.push(i => AK.year[i] ? (Math.abs(AK.year[i] - v) <= 1 ? 0 : P_MISS) : P_UNKNOWN); }
+  if (s.illus) {
+    /* illustratore: basta una parte del nome (es. "kimura"); se non corrisponde a nessuno, non si scarta niente */
+    const want = foldAk(s.illus).trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), hit = new Set();
+    if (want.length >= 3) AK.dict.illus.forEach((n, k) => { if (k && n.includes(want)) hit.add(k); });
+    if (hit.size) fns.push(i => AK.illus[i] ? (hit.has(AK.illus[i]) ? 0 : P_MISS) : P_UNKNOWN);
+  }
+  if (s.dex) { const v = +s.dex; fns.push(i => AK.sp[i] ? (AK.sp[i] === v ? 0 : P_MISS) : (AK.kind[i] === 2 || AK.kind[i] === 3 ? P_MISS : P_UNKNOWN)); }
+  if (s.stage) { const v = AK.values.stage.indexOf(s.stage); fns.push(i => AK.stage[i] === v ? 0 : AK.stage[i] ? P_MISS : P_UNKNOWN); }
+  if (s.hp) { const v = +s.hp; fns.push(i => AK.hp[i] === v ? 0 : AK.hp[i] ? P_MISS : P_UNKNOWN); }
+  if (s.full) {
+    /* figura intera: due stelle bianche o stelle dorate; mai cerchio o rombo; le altre restano possibili (carte più vecchie) */
+    const R = AK.values.rar, full = new Set(["silver", "gold1", "gold2", "gold3"].map(x => R.indexOf(x))),
+      never = new Set(["circle", "diamond"].map(x => R.indexOf(x)));
+    fns.push(i => !AK.rar[i] ? P_UNKNOWN : full.has(AK.rar[i]) ? 0 : never.has(AK.rar[i]) ? P_MISS : -1.2);
+  }
+  const bit = {normal: 1, reverse: 2, holo: 4}[s.finish];
+  if (bit) fns.push(i => AK.fin[i] & bit ? 0 : AK.fin[i] ? P_MISS : P_UNKNOWN);
+  for (const st of s.stamps) {
+    const x = STAMP.get(st.id); if (!x) continue;
+    if (x.type) { const t = AK.values.type.indexOf(x.type); fns.push(i => AK.type[i] === t ? 0 : AK.type[i] ? P_MISS : P_UNKNOWN); continue; }
+    if (CAT_OF_STAMP[x.id]) { const c = AK.values.cat.indexOf(CAT_OF_STAMP[x.id]); fns.push(i => AK.cat[i] === c ? 0 : AK.cat[i] ? P_MISS : P_UNKNOWN); continue; }
+    const marks = (x.tags || []).map(t => AK.markIdx.get(t)).filter(k => k > 0);
+    if (marks.length) fns.push(i => marks.some(m => hasMark(i, m)) ? 0 : -4);
+  }
+  return fns;
+}
+
+/* ---- domande ---- */
+const TYPE_IT = {grass: "Erba", fire: "Fuoco", water: "Acqua", lightning: "Lampo", psychic: "Psico", fighting: "Lotta",
+  darkness: "Oscurità", metal: "Metallo", dragon: "Drago", fairy: "Folletto", colorless: "Incolore"};
+const STAGE_IT = {basic: "Base", stage1: "Fase 1", stage2: "Fase 2", vmax: "VMAX", vstar: "V ASTRO", mega: "Mega Evoluzione",
+  break: "BREAK", levelup: "LV.X / Livello superiore", vunion: "V-UNION", restored: "Fossile ricreato"};
+const CAT_IT = {none: "Nessuna sigla", ex: "ex / EX", gx: "GX", v: "V", vmax: "VMAX", vstar: "VSTAR / V ASTRO", tagteam: "TAG TEAM",
+  break: "BREAK", prism: "Prisma ◇", acespec: "ACE SPEC", radiant: "Radioso", lvx: "LV.X", legend: "LEGEND", goldstar: "Stella ☆",
+  prime: "Prime", mega: "Mega (M)"};
+const RAR_IT = {circle: "● Cerchio", diamond: "◆ Rombo", star: "★ Una stella nera", star2: "★★ Due stelle nere",
+  silver: "★★ Due stelle bianche", gold1: "★ Una stella dorata", gold2: "★★ Due stelle dorate", gold3: "★★★ Tre stelle dorate",
+  shiny: "Stella luccicante", promo: "PROMO", none: "Nessun simbolo"};
+const KIND_IT = {1: "Un Pokémon", 2: "Un Allenatore (Strumento, Aiuto, Stadio)", 3: "Un'Energia"};
+const FIN_IT = {1: "No, è tutta normale", 4: "Sì, l'illustrazione (holo)", 2: "Sì, tutto tranne l'illustrazione (reverse)"};
+/* peso: prima ciò che si vede a colpo d'occhio, poi ciò che chiede di guardare meglio */
+const QUESTIONS = [
+  {id: "lang", w: 1, many: 15, text: "In che lingua è scritta la carta?", col: "lang", label: v => LANG_LABEL.get(AK.dict.lang[v]) || "", keep: v => LANG_LABEL.has(AK.dict.lang[v])},
+  {id: "kind", w: 1, many: 4, text: "Che carta è?", col: "kind", label: v => KIND_IT[v]},
+  {id: "border", w: .95, many: 2, text: "Di che colore è il bordo intorno alla carta?", col: "border", label: v => ({1: "Giallo", 2: "Argento o grigio"})[v],
+    otherLabel: "Un altro: dorato, nero o senza bordo"},
+  {id: "sp", w: .8, text: "Che Pokémon c'è nell'illustrazione? Scrivi il nome, in italiano o in inglese.", species: true},
+  {id: "type", w: .95, many: 11, text: "Che simbolo Energia c'è in alto a destra, accanto ai PS?", col: "type", label: v => TYPE_IT[AK.values.type[v]], icon: v => energy(AK.values.type[v], "in-opt")},
+  {id: "cat", w: .9, many: 11, text: "Dopo il nome del Pokémon c'è una sigla?", col: "cat", label: v => CAT_IT[AK.values.cat[v]]},
+  {id: "stage", w: .9, many: 11, text: "Cosa c'è scritto in alto a sinistra, sopra il nome?", col: "stage", label: v => STAGE_IT[AK.values.stage[v]]},
+  {id: "fin", w: .6, text: "Luccica quando la inclini?", fin: true},
+  {id: "hp", w: .6, many: 6, text: "Quanti PS ha, in alto a destra?", col: "hp", label: v => v + " PS"},
+  {id: "rar", w: .55, many: 11, text: "Che simbolo di rarità c'è in basso, accanto al numero?", col: "rar", label: v => RAR_IT[AK.values.rar[v]]},
+  {id: "num", w: .4, text: "Che numero c'è in basso? Per esempio 4/102 o SVP 001.", input: true},
+  {id: "set", w: .5, many: 12, text: "Quale di questi simboli d'espansione vedi in basso?", col: "setg", label: v => setLabel(AK.dict.set[v]), icon: v => setIcon(AK.dict.set[v])},
+  {id: "year", w: .6, many: 30, chrono: true, text: "Qual è l'anno più recente nella riga © in fondo alla carta?", col: "year", label: v => "© " + v, tolerance: 1},
+  {id: "mark", w: .5, mark: true},
+  {id: "reg", w: .4, many: 6, text: "C'è una lettera in un riquadro, in basso a sinistra?", col: "reg", label: v => "Lettera " + " ABCDEFGHIJKLMNOPQRSTUVWXYZ"[v]},
+  {id: "illus", w: .35, many: 6, text: "Chi è l'illustratore? È scritto in basso, dopo «Illus.»", col: "illus", label: v => titleCase(AK.dict.illus[v])}];
+const CHIP = {lang: "Lingua", kind: "Carta", border: "Bordo", type: "Energia", cat: "Sigla", stage: "Stadio", hp: "PS", rar: "Rarità",
+  set: "Espansione", year: "Anno ©", reg: "Lettera", illus: "Illustratore"};
+const titleCase = slug => String(slug).split(/[-_ ]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+function setLabel(code) { const m = setMeta(code); return m ? setName(m) + (m.year ? " · " + m.year : "") : code; }
+function setIcon(code) { const m = setMeta(code); return m && m.symbols && m.symbols.length ? chainImage(m.symbols, "opt-sym") : null; }
+const TAG_STAMP = new Map();
+for (const x of STAMPS) if (x.group !== "type" && x.group !== "category") for (const t of x.tags || []) TAG_STAMP.set(t, x);
+const SPOT_WHERE = {bl: "in basso a sinistra dell'illustrazione", br: "in basso a destra dell'illustrazione",
+  cr: "nell'angolo in basso a destra della carta", cl: "accanto al numero", sx: "dopo il nome"};
+const SKIP_MARKS = /^visual:shiny$|^size:standard/i;
+function markText(tag) {
+  const st = TAG_STAMP.get(tag);
+  if (st) {
+    const spot = (st.spots || [])[0], note = st.note && st.note.length <= 60 ? " (" + st.note[0].toLowerCase() + st.note.slice(1) + ")" : "";
+    if (spot === "pt") return "La parte che luccica ha il motivo «" + st.label + "»" + note + "?";
+    return "C'è il simbolo «" + st.label + "»" + note + " " + (SPOT_WHERE[spot] || "sulla carta") + "?";
+  }
+  if (tag === "size:jumbo") return "È una carta gigante (jumbo), più grande del normale?";
+  const [fam, val] = tag.split(":"), name = titleCase(val);
+  if (fam === "pattern") return "La parte che luccica ha il motivo «" + name + "»?";
+  if (fam === "stamp") return "Sull'illustrazione c'è lo stampino «" + name + "»?";
+  return "La carta viene da «" + name + "» (mazzo, evento o confezione speciale)?";
+}
+
+function answerScore(a) {
+  if (a.group != null) return i => i === a.group ? -6 : 0;
+  if (a.groups) return i => a.groups.has(i) ? -6 : 0;
+  if (a.species) return i => AK.sp[i] ? (AK.sp[i] === a.species ? 0 : P_MISS) : (AK.kind[i] === 2 || AK.kind[i] === 3 ? P_MISS : P_UNKNOWN);
+  if (a.notPokemon) return i => AK.kind[i] === 1 || (!AK.kind[i] && AK.type[i]) ? P_MISS : AK.kind[i] ? 0 : P_UNKNOWN;
+  if (a.q.input) {
+    const {num, den} = a;
+    return i => (num ? (AK.num[i] ? (AK.numKey[AK.num[i]] === num ? 0 : P_MISS) : P_UNKNOWN) : 0) +
+      (den && AK.den[i] ? (AK.denKey[AK.den[i]] === den ? 0 : P_MISS) : 0);
+  }
+  if (a.q.fin) return i => AK.fin[i] ? (AK.fin[i] & a.value ? 0 : P_MISS) : P_UNKNOWN;
+  if (a.q.mark) return i => { const has = hasMark(i, a.mark); return a.yes ? (has ? 0 : Math.log(0.08)) : (has ? P_MISS : 0); };
+  const col = AK[a.q.col];
+  if (a.q.tolerance && !a.other) return i => !col[i] ? P_UNKNOWN : Math.abs(col[i] - a.value) <= a.q.tolerance ? 0 : P_MISS;
+  if (a.other) { const shown = new Set(a.shown); return i => !col[i] ? P_UNKNOWN : shown.has(col[i]) ? P_MISS : 0; }
+  return i => !col[i] ? P_UNKNOWN : col[i] === a.value ? 0 : P_MISS;
+}
+
+/* Punteggi: le risposte si sommano una alla volta, gli indizi dei campi si ricalcolano solo quando cambiano. */
+let akBase = null, akBaseFor = [], akClue = null, akClueKey = null;
+function score() {
+  const n = AK.n;
+  if (!akBase || akBaseFor.length > answers.length || akBaseFor.some((a, k) => answers[k] !== a)) { akBase = new Float32Array(n); akBaseFor = []; }
+  for (const a of answers.slice(akBaseFor.length)) { const f = answerScore(a); for (let i = 0; i < n; i++) akBase[i] += f(i); akBaseFor.push(a); }
+  const fields = readFields(), key = JSON.stringify(fields);
+  if (key !== akClueKey) {
+    akClueKey = key;
+    const fns = clues(fields);
+    akClue = null;
+    if (fns.length) { akClue = new Float32Array(n); for (let i = 0; i < n; i++) { let v = 0; for (const f of fns) v += f(i); akClue[i] = v; } }
+  }
+  const lw = AK.logw; let max = -Infinity;
+  for (let i = 0; i < n; i++) { const v = akBase[i] + (akClue ? akClue[i] : 0); lw[i] = v; if (v > max) max = v; }
+  /* plausibili: al massimo un errore o qualche dato mancante di distanza dalla migliore; le altre restano
+     in classifica (una risposta sbagliata non le perde) ma non guidano le domande */
+  let count = 0, likely = 0;
+  for (let i = 0; i < n; i++) if (lw[i] >= max - 4.5) count++;
+  const live = new Int32Array(count), w = new Float64Array(count);
+  let total = 0, k = 0;
+  for (let i = 0; i < n; i++) if (lw[i] >= max - 4.5) { live[k] = i; w[k] = Math.exp(lw[i] - max); total += w[k]; if (lw[i] >= max - 2.5) likely++; k++; }
+  /* a parità di punteggio prima il nome identico a quello scritto e le lingue che apri più spesso
+     (all'inizio italiano e inglese): solo per l'ordine, non cambia le probabilità */
+  const langs = preferredLangs(), want = norm(fields.name || "").replace(/\s+/g, " ").trim();
+  const langBonus = AK.dict.lang.map(l => { const x = langs.indexOf(l === "EN" ? "INT" : l); return x < 0 ? 0 : 0.02 * (langs.length - x) / langs.length; });
+  const r = new Float64Array(count);
+  for (let j = 0; j < count; j++) {
+    const i = live[j];
+    r[j] = w[j] * (1 + langBonus[AK.lang[i]] + (want && norm(AK.dict.name[AK.name[i]] || "").replace(/\s+/g, " ").trim() === want ? 0.05 : 0));
+  }
+  /* le 24 più probabili, senza ordinare tutto */
+  const top = [];
+  for (let j = 0; j < count; j++) {
+    if (top.length < 24) { top.push(j); if (top.length === 24) top.sort((a, b) => r[b] - r[a]); continue; }
+    if (r[j] > r[top[23]]) { let p = 23; while (p > 0 && r[top[p - 1]] < r[j]) { top[p] = top[p - 1]; p--; } top[p] = j; }
+  }
+  if (top.length < 24) top.sort((a, b) => r[b] - r[a]);
+  akTop = top.map(j => ({i: live[j], p: w[j] / total}));
+  return {live, w, total, likely};
+}
+const entropy = ps => { let h = 0; for (const p of ps) if (p > 0) h -= p * Math.log2(p); return h; };
+/* Tutte le domande in un solo passaggio sulle voci plausibili. */
+function bestQuestion({live, w, total}) {
+  const asked = new Set(answers.map(a => a.q.mark ? "mark:" + a.mark : a.q.id));
+  const onCard = readFields(); if (onCard.stage) asked.add("stage"); if (onCard.hp) asked.add("hp");
+  if (onCard.border) asked.add("border");
+  if (onCard.illus) asked.add("illus"); if (onCard.reg) asked.add("reg"); if (onCard.year) asked.add("year");
+  const open = q => !asked.has(q.id) && !skipped.has(q.id);
+  const qs = QUESTIONS.filter(q => q.col && open(q) && AK[q.col]);
+  const arrs = qs.map(q => AK[q.col]), mass = qs.map(q => new Float64Array(AK.size[q.col])), unk = new Float64Array(qs.length);
+  const doFin = open(QUESTIONS.find(q => q.fin)), doNum = open(QUESTIONS.find(q => q.input));
+  const doSp = open(QUESTIONS.find(q => q.species)), spM = doSp ? new Float64Array(1200) : null;
+  let spU = 0;
+  const finM = new Float64Array(8), numM = doNum ? new Float64Array(AK.dict.num.length) : null, markM = new Float64Array(AK.dict.mark.length);
+  let finU = 0, numU = 0;
+  const {fin, num, markStart, markVals} = AK;
+  for (let k = 0; k < live.length; k++) {
+    const i = live[k], wk = w[k];
+    for (let j = 0; j < arrs.length; j++) { const v = arrs[j][i]; if (v) mass[j][v] += wk; else unk[j] += wk; }
+    if (doFin) { const f = fin[i]; if (f) finM[f] += wk; else finU += wk; }
+    if (doNum) { const v = num[i]; if (v) numM[v] += wk; else numU += wk; }
+    if (doSp) { const v = AK.sp[i]; if (v) spM[v] += wk; else spU += wk; }
+    for (let m = markStart[i]; m < markStart[i + 1]; m++) markM[markVals[m]] += wk;
+  }
+  let best = null;
+  const consider = c => { if (c && c.h > 0.05 && (!best || c.h > best.h)) best = c; };
+  qs.forEach((q, j) => {
+    const known = total - unk[j]; if (known <= total * 0.15) return;
+    let opts = [];
+    for (let v = 1; v < mass[j].length; v++) if (mass[j][v] > 0 && (!q.keep || q.keep(v))) opts.push([v, mass[j][v]]);
+    if (opts.length < 2 && !(opts.length === 1 && opts[0][1] < known * 0.97)) return;
+    opts.sort((a, b) => b[1] - a[1]);
+    const shown = opts.slice(0, q.many).filter((x, k) => k < 6 || x[1] >= known * 0.003);
+    const rest = known - shown.reduce((s, x) => s + x[1], 0);
+    if (shown[0][1] > known * 0.97) return;
+    const h = Math.min(entropy(shown.map(x => x[1] / known).concat(rest / known)), 3) * (known / total);
+    const options = shown.map(x => x[0]);
+    if (q.chrono) options.sort((a, b) => a - b);
+    consider({q, h: h * q.w, options, other: rest > known * 0.002});
+  });
+  if (doFin) {
+    const known = total - finU;
+    if (known > total * 0.15) {
+      const m = {1: 0, 2: 0, 4: 0};
+      for (let c = 1; c < 8; c++) if (finM[c]) { const bits = [1, 2, 4].filter(b => c & b); for (const b of bits) m[b] += finM[c] / bits.length; }
+      const ps = [m[1], m[4], m[2]].map(x => x / known);
+      if (Math.max(...ps) <= 0.97) consider({q: QUESTIONS.find(q => q.fin), h: entropy(ps) * (known / total) * 0.6, options: [1, 4, 2]});
+    }
+  }
+  if (doNum) {
+    const known = total - numU;
+    if (known > total * 0.15) { const ps = []; for (let v = 1; v < numM.length; v++) if (numM[v]) ps.push(numM[v] / known);
+      if (ps.length > 1) consider({q: QUESTIONS.find(q => q.input), h: Math.min(entropy(ps), 3) * (known / total) * 0.4}); }
+  }
+  if (doSp) {
+    const known = total - spU;
+    if (known > total * 0.15) { const ps = []; for (let v = 1; v < spM.length; v++) if (spM[v]) ps.push(spM[v] / known);
+      if (ps.length > 1) { const q = QUESTIONS.find(q => q.species); consider({q, h: Math.min(entropy(ps), 3) * (known / total) * q.w, spMass: spM}); } }
+  }
+  const mq = QUESTIONS.find(q => q.mark);
+  for (let v = 1; v < markM.length; v++) {
+    if (!markM[v] || asked.has("mark:" + v) || skipped.has("mark:" + v) || SKIP_MARKS.test(AK.dict.mark[v])) continue;
+    const p = markM[v] / total; if (p < 0.03 || p > 0.97) continue;
+    consider({q: {...mq, text: markText(AK.dict.mark[v])}, h: entropy([p, 1 - p]) * mq.w, mark: v});
+  }
+  return best;
+}
+
+/* Le voci più probabili, con foto e dati dal catalogo (una sola lettura). Una voce con più carte
+   (varianti, stessa stampa da più fonti) mostra quella con la foto propria e quante sono. */
+async function showTop(info) {
+  const turn = akFetch = {};
+  count.textContent = info.likely === 1 ? "1 carta possibile" : "Le più probabili su " + info.likely.toLocaleString("it-IT") + " carte possibili";
+  try {
+    const {rows, groupOf} = await rowsForGroups(akTop.map(x => x.i), 150);
+    if (akFetch !== turn) return;
+    const byGroup = new Map();
+    for (const c of groupCards(rows, "")) { const g = groupOf.get(c.id); if (g == null) continue; if (!byGroup.has(g)) byGroup.set(g, []); byGroup.get(g).push(c); }
+    const tiles = [];
+    akTop.forEach(({i, p}, k) => {
+      const list = byGroup.get(i); if (!list) return;
+      const rep = list.find(c => c.img && !c.refs[c.img]) || list.find(c => c.img) || list[0];
+      const t = tile(rep, () => openCard(rep, true)), th = t.querySelector(".thumb");
+      t.dataset.group = i;
+      if (k < 3 && p >= 0.05) th.append(el("span", "badge prob", Math.round(p * 100) + "%"));
+      const many = AK.idStart[i + 1] - AK.idStart[i];
+      if (many > 1) { const b = el("span", "badge many", "×" + many); b.title = "Registrata " + many + " volte nel catalogo: varianti o fonti diverse"; th.append(b); }
+      tiles.push(t);
+    });
+    if (!tiles.length) return showMessage("Nessuna carta", "Togli una risposta qui sopra.");
+    grid.replaceChildren(...tiles);
+    grid.scrollTop = 0;
+  } catch (err) { if (akFetch === turn) showMessage("Catalogo non raggiungibile", "Controlla la connessione: le domande funzionano, le foto arrivano quando torna la rete."); }
+}
+
+/* stadio e PS li conosce solo il riassunto dell'akinator: se sono scritti sulla carta, la classifica la fa lui */
+const akOnly = s => !!(s.stage || s.hp || s.full || s.dex || s.illus || s.reg || s.year || s.border);
+const hasClues = s => akOnly(s) || !buildQuery(s).empty;
+function update() {
+  if (AK.state !== "ready") return renderAsk();
+  akInfo = score();
+  if (answers.length || hasClues(readFields())) showTop(akInfo);
+  renderAsk(true);
+}
+const ask = $("ask");
+function renderAsk(fresh) {
+  const box = $("ask-q"), chips = $("ask-done");
+  chips.replaceChildren(...answers.map((a, k) => {
+    const b = el("button", "chip", a.text); b.type = "button"; b.title = "Togli questa risposta";
+    b.addEventListener("click", () => { answers.splice(k, 1); if (!answers.length) search(); else update(); });
+    return b;
+  }));
+  if (answers.length) { const r = el("button", "chip reset", "Ricomincia"); r.type = "button";
+    r.addEventListener("click", () => { answers = []; skipped = new Set(); search(); }); chips.append(r); }
+  box.replaceChildren();
+  ask.hidden = false;
+  if (AK.state === "idle" || AK.state === "loading") { box.append(el("p", "ask-hint", "Preparo le domande…")); loadAkinator(); return; }
+  if (AK.state === "error") { box.append(el("p", "ask-hint", "Le domande non sono disponibili in questo momento: cerca scrivendo nome, numero o espansione.")); return; }
+  if (!fresh || !akInfo) akInfo = score();
+  const top = akTop[0];
+  if (answers.length && top && top.p >= 0.85) {
+    const name = AK.dict.name[AK.name[top.i]], code = AK.dict.set[AK.set[top.i]], meta = SET_BY_CODE.get(code);
+    const num = AK.dict.num[AK.num[top.i]], den = AK.dict.den[AK.den[top.i]];
+    box.append(el("span", "ask-label", "Trovata?"), el("p", "ask-text", "Credo sia " + [name, meta ? setName(meta) : code,
+      num ? num + (den ? "/" + den : "") : ""].filter(Boolean).join(" · ") + ". È lei?"));
+    const btns = el("div", "ask-btns");
+    const yes = el("button", "btn primary", "Sì, apri la scheda"); yes.type = "button";
+    yes.addEventListener("click", () => { const t = grid.querySelector(".tile"); if (t) t.click(); });
+    const no = el("button", "btn", "No, continua"); no.type = "button";
+    no.addEventListener("click", () => { answers.push({q: {id: "card"}, group: top.i, text: "Non è " + name}); update(); });
+    btns.append(yes, no); box.append(btns);
+    return;
+  }
+  let best = bestQuestion(akInfo);
+  /* se restano solo domande saltate con "Non so", si ripropongono prima di arrendersi */
+  if ((!best || best.h < 0.12) && skipped.size) {
+    const keep = skipped; skipped = new Set();
+    const again = bestQuestion(akInfo);
+    if (again && again.h >= 0.12) best = again; else skipped = keep;
+  }
+  const few = akTop.slice(0, 3).filter(x => x.p >= 0.02);
+  if (answers.length && few.length >= 2 && (!best || best.h < 0.12)) {
+    box.append(el("span", "ask-label", "Ci siamo quasi"), el("p", "ask-text", "Nessuna domanda le separa più: è una di queste?"));
+    const btns = el("div", "ask-opts");
+    for (const {i} of few) {
+      const m = setMeta(AK.dict.set[AK.set[i]]), num = AK.dict.num[AK.num[i]], den = AK.dict.den[AK.den[i]];
+      const b = el("button", "opt", [AK.dict.name[AK.name[i]], m ? setName(m) : AK.dict.set[AK.set[i]], num ? num + (den ? "/" + den : "") : ""].filter(Boolean).join(" · "));
+      b.type = "button";
+      b.addEventListener("click", () => { const t = grid.querySelector('.tile[data-group="' + i + '"]'); if (t) t.click(); });
+      btns.append(b);
+    }
+    const none = el("button", "opt skip", "Nessuna di queste"); none.type = "button";
+    none.addEventListener("click", () => { answers.push({q: {id: "card"}, groups: new Set(few.map(x => x.i)), text: "Nessuna delle " + few.length}); update(); });
+    btns.append(none); box.append(btns);
+    return;
+  }
+  if (!best) { box.append(el("p", "ask-hint", answers.length ? "Non ho altre domande utili: guarda le carte qui sotto o togli una risposta." :
+    "Scrivi qualcosa sulla carta per cominciare.")); return; }
+  const q = best.q;
+  box.append(el("span", "ask-label", "Domanda " + (answers.length + 1)), el("p", "ask-text", q.text));
+  const btns = el("div", "ask-opts");
+  const add = (label, a, icon) => { const b = el("button", "opt"); b.type = "button"; if (icon) b.append(icon); b.append(document.createTextNode(label));
+    b.addEventListener("click", () => { answers.push(a); update(); }); btns.append(b); };
+  if (q.col) {
+    for (const v of best.options) add(q.label(v), {q, value: v, text: q.label(v)}, q.icon ? q.icon(v) : null);
+    if (q.id === "type") add("Non c'è: è un Allenatore o un'Energia", {q: {id: "kind"}, notPokemon: true, text: "Allenatore o Energia"});
+    if (best.other || q.otherLabel) add(q.otherLabel || (q.id === "reg" ? "Nessuna lettera / un'altra" : "Un'altra"), {q, other: true, shown: best.options, text: (CHIP[q.id] || "Risposta") + ": nessuna delle proposte"});
+    if (q.id === "set") {
+      const b = el("button", "opt", "Non c'è: cerco il simbolo nell'elenco"); b.type = "button";
+      b.addEventListener("click", e => { e.stopPropagation(); openSetMenu(possibleSets()); });
+      btns.append(b);
+    }
+  } else if (q.fin) {
+    for (const v of best.options) add(FIN_IT[v], {q, value: v, text: FIN_IT[v]});
+  } else if (q.mark) {
+    add("Sì", {q, mark: best.mark, yes: true, text: "Sì · " + q.text.replace(/\?$/, "")});
+    add("No", {q, mark: best.mark, yes: false, text: "No · " + q.text.replace(/\?$/, "")});
+  } else if (q.species) {
+    const f = el("form", "ask-num"); const inp = el("input"); inp.placeholder = "pikachu"; inp.autocomplete = "off"; inp.setAttribute("aria-label", "Nome del Pokémon");
+    const ok = el("button", "btn primary", "Ok"); ok.type = "submit";
+    const sug = el("div", "ask-sug");
+    const choose = (id, name) => { answers.push({q, species: id, text: "Pokémon: " + name}); update(); };
+    inp.addEventListener("input", () => {
+      const t = foldAk(inp.value).trim(); sug.replaceChildren();
+      if (t.length < 2) return;
+      const seen = new Set(), list = [];
+      for (const name of speciesNames()) if (name.startsWith(t)) { const id = AK.species[name]; if (!seen.has(id)) { seen.add(id); list.push([name, id, best.spMass[id] || 0]); } }
+      list.sort((a, b) => b[2] - a[2] || a[0].length - b[0].length);
+      for (const [name, id] of list.slice(0, 8)) { const b = el("button", "opt", titleCase(name)); b.type = "button"; b.addEventListener("click", () => choose(id, titleCase(name))); sug.append(b); }
+    });
+    f.addEventListener("submit", e => { e.preventDefault(); const id = speciesOfText(inp.value);
+      if (id) choose(id, inp.value.trim()); else { sug.replaceChildren(el("span", "ask-hint", "Non lo riconosco: prova il nome inglese o scegli tra i suggerimenti.")); } });
+    f.append(inp, ok); btns.append(f, sug);
+    add("Non c'è un Pokémon: è un Allenatore o un'Energia", {q: {id: "kind"}, notPokemon: true, text: "Allenatore o Energia"});
+  } else if (q.input) {
+    const f = el("form", "ask-num"); const inp = el("input"); inp.placeholder = "4/102"; inp.inputMode = "text"; inp.setAttribute("aria-label", "Numero in basso");
+    const ok = el("button", "btn primary", "Ok"); ok.type = "submit";
+    f.append(inp, ok);
+    f.addEventListener("submit", e => { e.preventDefault(); const v = inp.value.trim(); if (!v) return;
+      const m = v.match(/^\s*([a-z]*\s*\d+[a-z]*)\s*(?:\/\s*(\d+))?/i);
+      const num = cleanNum(m ? m[1] : v), den = m && m[2] ? m[2].replace(/^0+(?=\d)/, "") : "";
+      answers.push({q, num, den, text: "Numero " + v}); update(); });
+    btns.append(f);
+  }
+  const skip = el("button", "opt skip", "Non so"); skip.type = "button";
+  skip.addEventListener("click", () => { skipped.add(q.mark ? "mark:" + best.mark : q.id); renderAsk(true); });
+  btns.append(skip);
+  box.append(btns);
+}
+function showMessage(title, text) {
+  const box = el("div", "message");
+  box.append(el("strong", "", title), document.createTextNode(text));
+  grid.replaceChildren(box);
+}
+
+/* ---------- carte a schermo ---------- */
+const thumbUrl = url => /assets\.tcgdex\.net/.test(url) ? url.replace(/\/high\.(png|webp|jpg)$/, "/low.webp")
+  : /tcgplayer-cdn\.tcgplayer\.com/.test(url) ? url.replace("_in_1000x1000.jpg", "_200w.jpg") : url;
+const numberText = c => c.num ? (c.num + (c.den ? "/" + c.den : "")) : "";
+
+/* Senza foto: il dorso della carta, con la scritta che è solo un segnaposto. */
+const PLACEHOLDER = "dorso.jpg";
+function thumb(c, large) {
+  const box = el("span", "thumb");
+  const refs = c.refs || {};
+  const badge = (cls, text) => { box.querySelector(".badge")?.remove(); if (text) box.append(el("span", "badge " + cls, text)); };
+  const blank = () => {
+    const back = new Image(); back.alt = ""; back.src = PLACEHOLDER; back.className = "back";
+    const note = el("span", "back-note"); note.append(el("b", "", "Segnaposto"), el("span", "", "immagine effettiva da inserire"));
+    box.replaceChildren(back, note);
+    box.title = "Segnaposto: è il dorso delle carte, non questa carta";
+  };
+  const list = (c.imgs && c.imgs.length ? c.imgs : [c.img]).filter(Boolean);
+  if (list.length) {
+    const img = new Image();
+    let k = 0;
+    const show = () => { img.src = large ? list[k] : thumbUrl(list[k]); const ref = refs[list[k]];
+      img.classList.toggle("ref", !!ref); badge("ref", ref ? "Riferimento · " + ref : ""); };
+    img.loading = "lazy"; img.decoding = "async"; img.alt = "";
+    img.referrerPolicy = "no-referrer";
+    img.onerror = () => { k++; if (k < list.length) show(); else blank(); };
+    box.append(img); show();
+  } else blank();
+  return box;
+}
+function tile(c, onClick) {
+  const b = el("button", "tile");
+  b.type = "button";
+  b.title = [c.name, c.set, numberText(c), LANG_LABEL.get(c.lang) || c.lang].filter(Boolean).join(", ");
+  const cap = el("span", "cap"), line = el("span");
+  line.append(el("span", "lang", c.lang));
+  const meta = SET_BY_CODE.get(c.set);
+  if (meta && meta.symbols && meta.symbols.length) line.append(chainImage(meta.symbols, "sym"));
+  line.append(document.createTextNode([c.set, numberText(c)].filter(Boolean).join(" ")));
+  line.firstChild.style.display = "inline-block";
+  cap.append(el("b", "", c.name), line);
+  b.append(thumb(c), cap);
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+/* ---------- scheda carta ---------- */
+function openCard(c, save) {
+  if (save) remember(c);
+  const sheet = el("div", "sheet"), info = el("div");
+  const title = el("h3", "", c.name); title.id = "dlg-title";
+  const dl = el("dl");
+  const meta = SET_BY_CODE.get(c.set);
+  const row = (k, v) => { if (v) dl.append(el("dt", "", k), el("dd", "", v)); };
+  row("Espansione", [c.setName || (meta && meta.name), c.set].filter(Boolean).join(" · "));
+  row("Numero", numberText(c));
+  row("Lingua", LANG_LABEL.get(c.lang) || c.lang);
+  row("Rarità", c.rarity);
+  const ref = c.img && c.refs && c.refs[c.img];
+  if (ref) row("Foto", "di riferimento: è la stessa carta in " + (LANG_LABEL.get(ref) || ref).toLowerCase() + ", la tua può avere testo e dettagli diversi");
+  else if (!c.img) row("Foto", "segnaposto: l'immagine effettiva di questa carta è ancora da inserire");
+  if (meta && meta.logos && meta.logos.length) { const lg = chainImage(meta.logos, "logo"); lg.alt = meta.name; info.append(lg); }
+  info.append(title, dl);
+  if (c.labels.length) {
+    info.append(el("strong", "", c.labels.length === 1 ? "Stampa documentata" : "Stampe documentate"));
+    const ul = el("ul");
+    for (const l of c.labels.slice(0, 12)) ul.append(el("li", "", l));
+    info.append(ul);
+  }
+
+  const actions = el("div", "actions");
+  const link = (href, text) => { const a = el("a", "btn", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
+  if (/^https:\/\/www\.cardmarket\.com\//.test(c.market)) actions.append(link(c.market, "Apri su Cardmarket"));
+  const close = el("button", "btn", "Indietro"); close.type = "button";
+  close.addEventListener("click", () => dlg.close());
+  /* la scelta torna a Bindex: le terne (sigla|numero|variante) dicono quale carta di Bindex è; senza
+     terne Bindex prova col suo indice e, se non la trova, mette in coda il testo per l'estensione */
+  const usa = el("button", "btn primary usa", "Usa questa carta"); usa.type = "button";
+  usa.addEventListener("click", () => {
+    const numero = String(c.num || "").replace(/^0+(?=\d)/, "");
+    const sigla = (meta && (meta.abbr || meta.code)) || c.set;
+    bxChiama("selRicercaScelta", {
+      terne: c.bx.map(t => { const [s, n, v] = t.split("|"); return {sigla: s, numero: parseInt(n, 10), variante: v}; }),
+      nome: c.name, sigla, numero, lingua: c.lang, testo: [c.name, sigla, numero].filter(Boolean).join(" "),
+    });
+    dlg.close();
+  });
+  actions.append(close, usa);
+  info.append(actions);
+  sheet.append(thumb(c, true), info);
+  dlg.replaceChildren(sheet);
+  dlg.showModal();
+  close.focus();
+}
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+
+/* ---------- ultimi inserimenti ---------- */
+let memory = [];
+function loadHistory() {
+  try { const v = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(v) ? v.filter(c => c && c.id && c.name) : []; }
+  catch { return []; }
+}
+function saveHistory() { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(memory)); } catch { /* resta in memoria */ } }
+function remember(c) {
+  return; /* dentro Bindex niente "Ultimi inserimenti" */
+  memory = [{...c, labels: c.labels.slice(0, 12), t: Date.now()}, ...memory.filter(x => x.id !== c.id)].slice(0, HISTORY_MAX);
+  saveHistory(); renderHistory();
+}
+function forget(id) { memory = memory.filter(x => x.id !== id); saveHistory(); renderHistory(); }
+function renderHistory() {
+  $("clear").hidden = !memory.length;
+  if (!memory.length) return strip.replaceChildren(el("span", "empty", "Le carte che apri restano qui, così le ritrovi la prossima volta."));
+  strip.replaceChildren(...memory.map(c => {
+    const t = tile({...c, labels: c.labels || []}, () => openCard({...c, labels: c.labels || []}, true));
+    t.querySelector(".cap").remove();
+    return t;
+  }));
+  strip.scrollLeft = 0;
+}
+$("clear").addEventListener("click", () => {
+  if (confirm("Svuotare gli ultimi inserimenti?")) { memory = []; saveHistory(); renderHistory(); }
+});
+
+/* ---------- collegamento testo <-> anatomia ---------- */
+q.addEventListener("input", () => { writeFields(parseText(q.value)); scheduleSearch(); });
+function fieldsChanged(e) {
+  if (e && e.target && e.target.name === "setview") return;
+  q.value = composeText(readFields()); markFilled(); scheduleSearch();
+}
+form.addEventListener("input", fieldsChanged);
+form.addEventListener("change", fieldsChanged);
+
+/* ---------- simboli in più ---------- */
+const menu = $("stampmenu");
+let menuSpot = "";
+function renderSpots() {
+  const type = STAMPS.find(x => x.type && stamps.has(x.id));
+  form.dataset.type = type ? type.type : "";
+  paintEnergy(type ? type.type : "");
+  for (const b of form.querySelectorAll(".spot")) {
+    const here = STAMPS.filter(x => stamps.has(x.id) && x.spots.includes(b.dataset.spot));
+    b.classList.toggle("on", here.length > 0);
+    if (here.length) b.innerHTML = here.map(x => (x.type ? energy(x.type, "big").outerHTML : SYMBOL[x.id] ? '<img alt="" referrerpolicy="no-referrer" src="' + SYMBOL[x.id] + '">' : icon(x.id)) + (stamps.get(x.id) ? "<span>’" + stamps.get(x.id) + "</span>" : "")
+      + (x.group === "pattern" ? "<span>" + x.label + "</span>" : "")).join("");
+    else b.textContent = (b.dataset.spot === "ty" ? "" : "+ ") + b.dataset.empty;
+    b.setAttribute("aria-label", here.length
+      ? "Simbolo " + SPOT_NAME[b.dataset.spot] + ": " + here.map(x => x.label).join(", ") + ". Cambia"
+      : "Scegli il simbolo " + SPOT_NAME[b.dataset.spot]);
+    b.title = b.getAttribute("aria-label");
+  }
+  if (!menu.hidden) renderMenu();
+}
+function renderMenu() {
+  const head = el("header"), list = el("ul");
+  const done = el("button", "btn primary", "Fatto"); done.type = "button";
+  done.addEventListener("click", closeMenu);
+  head.append(el("span", "", SPOT_ASK[menuSpot]), done);
+  const extra = SPOT_HINT[menuSpot] ? [el("p", "hint", SPOT_HINT[menuSpot])] : [];
+  for (const x of STAMPS.filter(x => x.spots.includes(menuSpot))) {
+    const b = el("button"), text = el("span");
+    b.type = "button"; b.dataset.id = x.id;
+    b.setAttribute("aria-pressed", stamps.has(x.id));
+    text.append(document.createTextNode(x.label), el("small", "", x.note));
+    const glyph = el("span", "glyph");
+    glyph.innerHTML = icon(x.id);
+    if (x.type) glyph.replaceChildren(energy(x.type));
+    else if (SYMBOL[x.id]) symbolGlyph(glyph, x);
+    else if (PHOTO[x.id]) photoGlyph(glyph, x);
+    b.append(glyph, text);
+    b.addEventListener("click", () => {
+      if (stamps.has(x.id)) stamps.delete(x.id);
+      else {
+        if (x.group) for (const y of STAMPS) if (y.group === x.group) stamps.delete(y.id);
+        stamps.set(x.id, "");
+      }
+      renderSpots(); fieldsChanged();
+      menu.querySelector('[data-id="' + x.id + '"]').focus();
+    });
+    const li = el("li"); li.append(b); list.append(li);
+  }
+  const top = menu.querySelector("ul") ? menu.querySelector("ul").scrollTop : 0;
+  menu.replaceChildren(head, ...extra, list);
+  list.scrollTop = top;
+}
+function openMenu(spot) { setMenu.hidden = true; menuSpot = spot; menu.hidden = false; renderMenu(); menu.querySelector("li button").focus(); }
+function closeMenu() {
+  if (menu.hidden) return;
+  menu.hidden = true;
+  form.querySelector('.spot[data-spot="' + menuSpot + '"]').focus();
+}
+for (const b of form.querySelectorAll(".spot")) b.addEventListener("click", e => {
+  e.stopPropagation();
+  !menu.hidden && menuSpot === b.dataset.spot ? closeMenu() : openMenu(b.dataset.spot);
+});
+menu.addEventListener("click", e => e.stopPropagation());
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) { e.preventDefault(); closeMenu(); } });
+document.addEventListener("click", e => { if (!menu.hidden && !menu.contains(e.target)) { menu.hidden = true; } });
+$("reset").addEventListener("click", () => { q.value = ""; writeFields(parseText("")); search(); q.focus(); });
+
+/* ---------- immagini con riserve: se una non si apre si prova la successiva ---------- */
+function chainImage(urls, cls, onFail) {
+  const im = new Image(), list = urls.filter(Boolean);
+  let k = 0;
+  im.alt = ""; im.loading = "lazy"; im.decoding = "async"; im.referrerPolicy = "no-referrer";
+  if (cls) im.className = cls;
+  im.onerror = () => { k++; if (k < list.length) im.src = list[k]; else if (onFail) onFail(im); else im.remove(); };
+  im.src = list[0];
+  return im;
+}
+
+/* ---------- espansioni: tutte quelle del catalogo, con i simboli del suo archivio ---------- */
+let SETS = [];
+const SET_BY_CODE = new Map(), SET_BY_ID = new Map(), SET_BY_ABBR = new Map();
+let setId = "";
+function findSet(raw) {
+  const t = raw.toLowerCase();
+  if (SET_BY_ID.has(t)) return SET_BY_ID.get(t);
+  // le sigle ufficiali (PAL, OBF, BS) solo se scritte in maiuscolo, per non confonderle con parole comuni
+  if (raw.length >= 2 && raw === raw.toUpperCase() && /[A-Z]/.test(raw)) return SET_BY_ABBR.get(raw) || null;
+  return null;
+}
+const setName = x => x.it || x.name;
+const setView = () => (form.elements.setview && form.elements.setview.value) || "sym";
+function setSymbol(x, view) {
+  const box = el("span", "set-sym");
+  const text = () => box.replaceChildren(el("i", "", x.abbr || x.code));
+  const urls = view === "logo" && x.logos && x.logos.length ? x.logos : x.symbols || [];
+  if (urls.length) box.append(chainImage(urls, "", () => x.card ? box.replaceChildren(chainImage([x.card], "card", text)) : text()));
+  else if (x.card) box.append(chainImage([x.card], "card", text)); /* set senza simbolo stampato: una sua carta in miniatura */
+  else text();
+  return box;
+}
+function renderSetPick() {
+  const pick = $("setpick"), x = SET_BY_ID.get(setId.toLowerCase());
+  pick.replaceChildren();
+  pick.classList.toggle("filled", !!(x || F.set.value));
+  if (x) {
+    if (x.symbols && x.symbols.length) pick.append(chainImage(x.symbols));
+    pick.append(el("span", "", x.abbr || x.code));
+    pick.title = setName(x) + " (" + (x.codes || [x.code]).join(", ") + (x.year ? ", " + x.year : "") + "). Cambia";
+  } else if (F.set.value) {
+    pick.append(el("span", "", F.set.value)); pick.title = "Scegli l'espansione dal simbolo";
+  } else {
+    pick.append(el("span", "", "+ set")); pick.title = "Scegli l'espansione dal simbolo";
+  }
+  pick.setAttribute("aria-label", "Espansione: " + (x ? setName(x) : F.set.value || "da scegliere dal simbolo"));
+}
+const setMenu = $("setmenu"), setQ = $("setq"), setGrid = $("setgrid");
+const inLang = (x, lang) => !lang || x.langs.includes(lang) || (lang === "INT" && x.langs.includes("EN"));
+let setFilter = null;
+function renderSetGrid() {
+  const words = norm(setQ.value).split(" ").filter(Boolean);
+  const lang = F.lang.value, view = setView();
+  /* le voci senza immagine, nome né anno non servono a scegliere dal simbolo: compaiono solo cercandole */
+  const bare = x => !(x.symbols && x.symbols.length) && !x.card && !x.year;
+  const hit = x => (!setFilter || setFilter.has(x.code)) && inLang(x, lang) && (words.length || !bare(x)) && words.every(w => norm([x.name, x.it || "", x.ja || "", x.code, ...(x.codes || []), x.id || "", x.abbr || "", x.year, x.serie].join(" ")).includes(w));
+  const groups = new Map();
+  for (const x of SETS) if (hit(x)) { if (!groups.has(x.serie)) groups.set(x.serie, []); groups.get(x.serie).push(x); }
+  /* prima le serie internazionali, in fondo le uscite solo asiatiche */
+  const order = [...groups.keys()].sort((a, b) => a.startsWith("Solo ") - b.startsWith("Solo "));
+  const out = [];
+  if (setId || F.set.value) {
+    const clear = el("button", "btn", "Togli l'espansione"); clear.type = "button";
+    clear.addEventListener("click", () => { pickSet(""); });
+    const wrap = el("div"); wrap.style.padding = "4px 4px 0"; wrap.append(clear); out.push(wrap);
+  }
+  for (const serie of order) {
+    out.push(el("h4", "", serie));
+    const row = el("div", "row");
+    for (const x of groups.get(serie)) {
+      const b = el("button"); b.type = "button";
+      b.setAttribute("aria-pressed", x.code === setId);
+      b.title = x.name + (x.it ? " / " + x.it : "") + (x.ja ? " / " + x.ja : "") + " · " + (x.codes || [x.code]).join(", ") +
+        (x.symbols && x.symbols.length > 1 ? " · " + x.symbols.length + " versioni del simbolo" : "");
+      b.append(setSymbol(x, view), el("b", "", setName(x)), el("small", "", [x.abbr || x.code, x.year].filter(Boolean).join(" · ")));
+      b.addEventListener("click", () => pickSet(x.code));
+      row.append(b);
+    }
+    out.push(row);
+  }
+  const shown = [...groups.values()].reduce((n, l) => n + l.length, 0);
+  $("sethint").textContent = (setFilter ? "Solo le espansioni possibili con le risposte date: " + shown + ". " : "") + (lang ? "Espansioni con carte in " + LANG_LABEL.get(lang).toLowerCase() + ": " + shown + ". " : shown + " espansioni. ") +
+    (view === "logo" ? "Il logo è quello stampato sulla bustina." : "Il simbolo sta accanto al numero o sotto l'illustrazione.");
+  if (!groups.size) out.push(el("p", "hint", SETS.length ? "Nessuna espansione con questo nome. Prova la sigla stampata sulla carta, per esempio PAL." : "Elenco delle espansioni non disponibile."));
+  setGrid.classList.toggle("logos", view === "logo");
+  setGrid.replaceChildren(...out);
+}
+function pickSet(id) {
+  setId = id; F.set.value = ""; setFilter = null;
+  closeSetMenu(); fieldsChanged();
+}
+function openSetMenu(filter) { closeMenu(); setFilter = filter instanceof Set ? filter : null; setMenu.hidden = false; setQ.value = ""; renderSetGrid(); setGrid.scrollTop = 0;
+  if (setFilter) setMenu.scrollIntoView({block: "nearest", behavior: "smooth"}); setQ.focus({preventScroll: !!setFilter}); }
+function closeSetMenu() { if (setMenu.hidden) return; setMenu.hidden = true; setFilter = null; $("setpick").focus(); }
+$("setpick").addEventListener("click", e => { e.stopPropagation(); setMenu.hidden ? openSetMenu() : closeSetMenu(); });
+$("setdone").addEventListener("click", closeSetMenu);
+setQ.addEventListener("input", e => { e.stopPropagation(); renderSetGrid(); });
+setQ.addEventListener("change", e => e.stopPropagation());
+for (const r of form.elements.setview) r.addEventListener("change", e => { e.stopPropagation(); renderSetGrid(); });
+setQ.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const first = setGrid.querySelector(".row button"); if (first) first.click(); } });
+setMenu.addEventListener("click", e => e.stopPropagation());
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !setMenu.hidden) { e.preventDefault(); closeSetMenu(); } });
+document.addEventListener("click", () => { setMenu.hidden = true; });
+
+/* ---------- simboli isolati dall'archivio del catalogo (catalog_visual_assets) ---------- */
+/* Rarità, timbri, tipi (Energia) e loghi dei negozi con un'immagine propria nel catalogo. Ogni simbolo va alla voce
+   che filtra lo stesso tag (o che lo elenca in sym): un simbolo aggiunto all'archivio con il suo tag compare qui da solo. */
+const SYMBOL = {}, SYMBOLS = {};
+const SYMBOL_SOURCES = ["Xero_Community", "PokemonSymbols", "DexTCG", "Wikimedia_Commons"];
+/* immagini dell'archivio che Wikimedia non lascia caricare da altri siti (risponde "troppe richieste"):
+   ne teniamo una copia identica qui, riconosciuta dall'impronta del file registrata nell'archivio */
+const LOCAL_IMG = {
+  "668e9f500275f29e132ea586f80288a8e2f2388b93d6fde35f08e9336556aca5": "simboli/wikimedia/gamestop-2000-2012.svg",
+  "41c82dd8936fc5a80c4fa80cd4580a0553b402f9aa27b43cea78e67570f9ee87": "simboli/wikimedia/gamestop-2012-2021.svg",
+  "9fff73c4270db8d6e1017cff9f40363ad5a5dc80f53f663d8814d17e08694c46": "simboli/wikimedia/eb-games.png",
+  "104a94058b2b6c5cd83c4872150e3ad009a482d1185e245130a91c8032a0c46c": "simboli/wikimedia/eb-games-canada.svg",
+};
+/* se l'archivio del catalogo non risponde, i loghi dei negozi si mostrano lo stesso dalla copia locale */
+const LOCAL_ASSETS = [["gamestop-2012-2021", "41c82dd8936fc5a80c4fa80cd4580a0553b402f9aa27b43cea78e67570f9ee87"],
+  ["gamestop-2000-2012", "668e9f500275f29e132ea586f80288a8e2f2388b93d6fde35f08e9336556aca5"],
+  ["eb-games-logo", "9fff73c4270db8d6e1017cff9f40363ad5a5dc80f53f663d8814d17e08694c46"],
+  ["eb-games-canada", "104a94058b2b6c5cd83c4872150e3ad009a482d1185e245130a91c8032a0c46c"]]
+  .map(([source_code, image_sha256]) => ({kind: "retailer_reference", source_code, image_sha256, image_url: ""}));
+function useSymbols(list) {
+  const found = {};
+  for (let a of list) {
+    const local = a && LOCAL_IMG[a.image_sha256];
+    if (local) a = Object.assign({}, a, {image_url: new URL(local, location.href).href});
+    if (!a || typeof a.image_url !== "string" || !/^(https?:\/\/|data:image\/)/.test(a.image_url)) continue;
+    /* tutti i tag della regola del catalogo (es. rarity:shiny-ultra-rare e rarity:ssr), oppure tipo:codice */
+    const keys = Array.isArray(a.tag_codes) && a.tag_codes.length ? a.tag_codes.slice()
+      : [a.tag_code || (a.kind === "promo_stamp" ? "stamp:" : a.kind + ":") + a.source_code];
+    keys.push(a.kind + ":" + a.source_code);
+    const src = (a.provenance && a.provenance.source) || "";
+    const tcg = a.kind === "energy" && /^tcg-([a-z]+)$/.exec(a.source_code || "");
+    if (tcg && /\.svg($|\?)|^data:image\/svg\+xml/.test(a.image_url)) GLYPH[tcg[1]] = a.image_url;
+    /* a parità di fonte, il disegno a colori (png) prima del contorno (svg) */
+    const rank = (SYMBOL_SOURCES.includes(src) ? SYMBOL_SOURCES.indexOf(src) : 9) * 10 + (/\.svg($|\?)|^data:image\/svg\+xml/.test(a.image_url) ? 1 : 0);
+    const x = STAMPS.find(y => keys.some(k => (y.sym || []).includes(k))) || STAMPS.find(y => keys.some(k => (y.tags || []).includes(k)));
+    if (x) (found[x.id] ||= []).push([rank, a.image_url]);
+  }
+  for (const [id, v] of Object.entries(found)) {
+    SYMBOLS[id] = [...new Set(v.sort((p, q) => p[0] - q[0]).map(p => p[1]))];
+    SYMBOL[id] = SYMBOLS[id][0];
+  }
+  renderSpots();
+}
+function symbolGlyph(box, x) {
+  const im = chainImage(SYMBOLS[x.id] || [SYMBOL[x.id]], "", () => { delete SYMBOL[x.id]; box.innerHTML = icon(x.id); if (PHOTO[x.id]) photoGlyph(box, x); });
+  box.replaceChildren(im);
+}
+/* Simbolo Energia come sulle carte: cerchio del colore del tipo e il glifo del catalogo (tcg-fuoco...) in bianco.
+   Senza glifo resta l'icona a colori del catalogo. */
+const GLYPH = {};
+const TYPE_COLOR = {grass: ["#4a9a3f", "#fff"], fire: ["#e2502d", "#fff"], water: ["#2b86cf", "#fff"], lightning: ["#f2c21b", "#1b2430"],
+  psychic: ["#8c4aa6", "#fff"], fighting: ["#bd5f2b", "#fff"], darkness: ["#2f3d45", "#fff"], metal: ["#9aa4ab", "#fff"],
+  dragon: ["#b39a2e", "#fff"], fairy: ["#de6aa5", "#fff"], colorless: ["#efece4", "#1b2430"]};
+function energyStyle(node, type) {
+  const [c, g] = TYPE_COLOR[type] || TYPE_COLOR.colorless;
+  node.style.setProperty("--c", c); node.style.setProperty("--g", g); node.dataset.t = type;
+  if (GLYPH[type]) { node.classList.add("glyph"); node.style.setProperty("--m", 'url("' + GLYPH[type] + '")'); node.style.backgroundImage = ""; }
+  else { node.classList.remove("glyph"); node.style.backgroundImage = SYMBOL["t-" + type] ? 'url("' + SYMBOL["t-" + type] + '")' : ""; }
+  return node;
+}
+const energy = (type, cls) => energyStyle(el("span", "energy" + (cls ? " " + cls : "")), type);
+/* simboli Energia disegnati negli attacchi e nella debolezza: quelli del tipo scelto */
+const WEAK = {grass: "fire", fire: "water", water: "lightning", lightning: "fighting", psychic: "darkness", fighting: "psychic",
+  darkness: "grass", metal: "fire", dragon: "colorless", fairy: "metal", colorless: "fighting"};
+function paintEnergy(type) {
+  for (const i of form.querySelectorAll(".moves .energy, .wrr .energy")) {
+    energyStyle(i, i.dataset.e === "type" ? (type || "colorless") : i.dataset.e === "weak" ? WEAK[type || "colorless"] : "colorless");
+  }
+}
+
+/* ---------- foto vere dei simboli (cartella simboli/) ---------- */
+const PHOTO = {}, BROKEN = new Set();
+const SPOT_FOCUS = {bl: [18, 52], br: [82, 52], cl: [14, 94], cr: [90, 94], pt: [50, 30]};
+const CARD_RATIO = 88 / 63;
+function photoGlyph(box, x) {
+  const ph = PHOTO[x.id], z = ph.zoom || 4;
+  const [dx, dy] = SPOT_FOCUS[x.spots[0]];
+  const fx = (ph.x ?? dx) / 100, fy = (ph.y ?? dy) / 100, zh = z * CARD_RATIO;
+  const px = Math.min(100, Math.max(0, (fx * z - .5) / (z - 1) * 100));
+  const py = Math.min(100, Math.max(0, (fy * zh - .5) / (zh - 1) * 100));
+  const src = ph.url || "simboli/" + encodeURI(ph.file);
+  if (BROKEN.has(src)) return;
+  const probe = new Image();
+  probe.referrerPolicy = "no-referrer";
+  probe.onerror = () => { BROKEN.add(src); box.classList.remove("photo"); box.removeAttribute("style"); box.innerHTML = icon(x.id); };
+  probe.src = src;
+  box.innerHTML = "";
+  box.classList.add("photo");
+  box.style.backgroundImage = "url(\"" + (ph.url || "simboli/" + encodeURI(ph.file)) + "\")";
+  if (ph.card) box.title = "Esempio: " + ph.card;
+  box.style.backgroundSize = z * 100 + "% auto";
+  box.style.backgroundPosition = px.toFixed(1) + "% " + py.toFixed(1) + "%";
+}
+
+renderSpots();
+renderSetPick();
+fetch(DATA + "espansioni.json").then(r => r.ok ? r.json() : []).then(list => {
+  const okUrl = u => typeof u === "string" && /^(https:\/\/|data:image\/)/.test(u);
+  SETS = (Array.isArray(list) ? list : []).filter(x => x && typeof x.code === "string" && Array.isArray(x.langs));
+  for (const x of SETS) {
+    x.symbols = (x.symbols || []).filter(okUrl); x.logos = (x.logos || []).filter(okUrl);
+    if (x.card && !okUrl(x.card)) delete x.card;
+    for (const c of x.codes || [x.code]) { SET_BY_CODE.set(c, x); SET_BY_ID.set(c.toLowerCase(), x); }
+    if (x.id && !SET_BY_ID.has(x.id)) SET_BY_ID.set(x.id, x);
+    if (x.abbr && !SET_BY_ABBR.has(x.abbr)) SET_BY_ABBR.set(x.abbr, x);
+  }
+  if (q.value) { writeFields(parseText(q.value)); scheduleSearch(); }
+  renderSetPick();
+  if (deriveFromSets()) { if (answers.length) update(); else renderAsk(); }
+}).catch(() => {});
+fetch(DATA + "simboli-catalogo.json")
+  .then(r => r.ok ? r.json() : []).then(list => useSymbols(Array.isArray(list) && list.length ? list : LOCAL_ASSETS))
+  .catch(() => useSymbols(LOCAL_ASSETS));
+fetch("foto-speciali.json").then(r => r.ok ? r.json() : {}).then(map => {
+  if (map && typeof map === "object") SPECIAL = map;
+  if (q.value || F.name.value) scheduleSearch();
+}).catch(() => {});
+fetch("simboli/simboli.json").then(r => r.ok ? r.json() : {}).then(map => {
+  /* foto locali (solo nome del file) o scansioni ufficiali dai siti già usati per le carte */
+  const okFile = f => typeof f === "string" && !/[\/\\]|\.\./.test(f);
+  const okUrl = u => typeof u === "string" && /^https:\/\/(assets\.tcgdex\.net|images\.pokemontcg\.io|tcgplayer-cdn\.tcgplayer\.com)\/[\w.\/-]+$/.test(u);
+  for (const [id, ph] of Object.entries(map || {})) {
+    if (!STAMP.has(id) || !ph) continue;
+    if (okUrl(ph.url)) PHOTO[id] = {...ph, file: undefined};
+    else if (okFile(ph.file)) PHOTO[id] = {...ph, url: undefined};
+  }
+  if (!menu.hidden) renderMenu();
+}).catch(() => {});
+memory = loadHistory();
+renderHistory();
+/* dentro Bindex: parte da quello che hai scritto nella riga, e l'indice si prepara subito */
+if (BX.testo) { q.value = BX.testo; writeFields(parseText(q.value)); }
+loadAkinator();
+search();
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !dlg.open) bxChiama("selRicercaChiudi"); });
+</script>
+</body>
+</html>
