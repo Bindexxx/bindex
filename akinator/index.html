@@ -1101,6 +1101,7 @@ function groupCards(rows, nameQuery) {
       setName: "", num: "", den: "", lang: r.language, img: "", market: "", source: "", rarity: "", labels: [],
       generic: false, cardImg: "", specialImg: "", genericImg: "", refs: {}, bx: []});
     if (r.bx && !c.bx.includes(r.bx)) c.bx.push(r.bx);
+    if (!c.cmId && /^\d+$/.test(String(r.cardmarket_id || ""))) c.cmId = String(r.cardmarket_id);
     const own = rowImage(r);
     if (own && !(own in c.refs)) c.refs[own] = rowImageRef(r);
     if (isSpecial(r)) c.specialImg ||= own;
@@ -1751,6 +1752,10 @@ function openCard(c, save) {
     bxChiama("selRicercaScelta", {
       terne: c.bx.map(t => { const [s, n, v] = t.split("|"); return {sigla: s, numero: parseInt(n, 10), variante: v}; }),
       nome: c.name, sigla, numero, lingua: c.lang, testo: [c.name, sigla, numero].filter(Boolean).join(" "),
+      /* se Bindex non ha la carta: pagina Cardmarket del catalogo o, in mancanza, il numero di prodotto */
+      link: /^https:\/\/www\.cardmarket\.com\/[^?#]*\/Products\/Singles\//.test(c.market || "") ? c.market.split(/[?#]/)[0]
+        : c.cmId ? "https://www.cardmarket.com/it/Pokemon/Products?idProduct=" + c.cmId : (/^https:\/\/www\.cardmarket\.com\//.test(c.market || "") ? c.market : null),
+      immagine: c.img && !(c.refs && c.refs[c.img]) ? c.img : null,
     });
     dlg.close();
   });

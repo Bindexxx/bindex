@@ -71,7 +71,7 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 for (const f of ['utils/ricerca-indice.js', 'ui/selettore-carte.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
-vm.runInContext('this._p = { ricercaIndiceApri, ricercaIndiceCerca, ricercaIndiceTerne, ricercaIndiceVoce, ricercaIndiceLinguaDellaRiga, _selCaricaSigle, _selLeggiTesto, _selEsegui, _selRicPrepara, _selRighePerPagine, stato: () => _selRicStato };', sandbox);
+vm.runInContext('this._p = { ricercaIndiceCarteDellaVoce, ricercaDettagliLink, ricercaIndiceApri, ricercaIndiceCerca, ricercaIndiceTerne, ricercaIndiceVoce, ricercaIndiceLinguaDellaRiga, _selCaricaSigle, _selLeggiTesto, _selEsegui, _selRicPrepara, _selRighePerPagine, stato: () => _selRicStato };', sandbox);
 const P = sandbox._p;
 
 (async () => {
@@ -92,6 +92,16 @@ const P = sandbox._p;
   uguale('carta non collegata e senza gemella: nessuna terna', P.ricercaIndiceTerne(ind, 7), []);
   uguale('sigla da scrivere per una carta solo nel catalogo: quella di Cardmarket (XY12 → EVO)', P.ricercaIndiceVoce(ind, 7).sigla, 'EVO');
   controlla('lingue della riga: IT accetta INT, JP non accetta KOR', P.ricercaIndiceLinguaDellaRiga('IT', 'INT') && !P.ricercaIndiceLinguaDellaRiga('JP', 'KOR'));
+
+  // fase 4: link del catalogo per le carte che Bindex non ha
+  uguale('carte del catalogo di una voce e sua espansione', JSON.parse(JSON.stringify(P.ricercaIndiceCarteDellaVoce(ind, 7))), { set: ind.set[7], ids: [1007] });
+  uguale('dettagli con la pagina Cardmarket: quella, senza parametri',
+    P.ricercaDettagliLink([{ cardmarket_id: 5, cardmarket_url: 'https://www.cardmarket.com/it/Pokemon/Products/Singles/Evolutions/Charizard-EVO11?language=5' }]).link,
+    'https://www.cardmarket.com/it/Pokemon/Products/Singles/Evolutions/Charizard-EVO11');
+  uguale('solo il numero di prodotto: il link che porta alla pagina giusta',
+    P.ricercaDettagliLink([{ image_url: 'https://x/y.png' }, { cardmarket_id: 284466 }]),
+    { link: 'https://www.cardmarket.com/it/Pokemon/Products?idProduct=284466', foto: 'https://x/y.png' });
+  uguale('niente pagina né numero: nessun link', P.ricercaDettagliLink([{ cardmarket_url: 'https://altro.sito/x' }]), null);
 
   // raggruppamento come catalogo_cerca: normale e reverse con la stessa pagina = una proposta
   const g = P._selRighePerPagine(righeDb['OBF|125']);

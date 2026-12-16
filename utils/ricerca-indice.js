@@ -225,3 +225,25 @@ function ricercaIndiceVoce(ind, g) {
 function ricercaIndiceLinguaDellaRiga(linguaRiga, linguaVoce) {
     return _riLinguePreferite(linguaRiga).includes(String(linguaVoce || '').toUpperCase());
 }
+
+// Carte del catalogo (numeri interni) di una voce dell'indice e posizione della sua espansione: servono
+// per leggere i suoi dettagli (ricerca/dettagli/<espansione>.json).
+function ricercaIndiceCarteDellaVoce(ind, g) {
+    const ids = [];
+    for (let k = ind.idStart[g]; k < ind.idStart[g + 1]; k++) ids.push(ind.idVals[k]);
+    return { set: ind.set[g], ids };
+}
+
+// Link Cardmarket e foto di una carta dalle sue voci nei dettagli del catalogo: pagina della carta se
+// c'è, altrimenti il numero di prodotto (Cardmarket porta da solo alla pagina giusta). null se niente.
+function ricercaDettagliLink(righe) {
+    let url = null, id = null, foto = null;
+    for (const r of righe || []) {
+        const u = r.cardmarket_url || (r.cards && r.cards.link_cardmarket) || '';
+        if (!url && /^https:\/\/www\.cardmarket\.com\/[^?#]*\/Products\/Singles\//.test(u)) url = u.split(/[?#]/)[0];
+        if (!id && /^\d+$/.test(String(r.cardmarket_id || ''))) id = String(r.cardmarket_id);
+        if (!foto) foto = r.image_url || (r.cards && r.cards.image_url) || null;
+    }
+    const link = url || (id ? 'https://www.cardmarket.com/it/Pokemon/Products?idProduct=' + id : null);
+    return link ? { link, foto } : null;
+}
