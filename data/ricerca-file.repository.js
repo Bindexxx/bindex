@@ -1,0 +1,42 @@
+// File per la ricerca delle carte nell'Inserimento (16/12/2026, fase 2B).
+// Non sono chiamate a Supabase: sono file fissi pubblicati con il sito in ricerca/, preparati dal
+// catalogo (tools/prepara_ricerca_bindex.py). Nessuna lettura su Turso.
+// versione.json si chiede sempre alla rete; gli altri file hanno ?v=<data del catalogo>: il
+// service worker li tiene in cache finché il catalogo non cambia.
+
+let _ricercaFilePromessa = null;
+
+async function _ricercaFileScarica(nome, versione, tipo) {
+    const r = await fetch('ricerca/' + nome + '?v=' + encodeURIComponent(versione));
+    if (!r.ok) throw new Error('ricerca/' + nome + ': HTTP ' + r.status);
+    if (tipo === 'json') return r.json();
+    let byte = new Uint8Array(await r.arrayBuffer());
+    // compresso con gzip, a meno che il server non l'abbia già decompresso
+    if (byte[0] === 0x1f && byte[1] === 0x8b) {
+        const flusso = new Blob([byte]).stream().pipeThrough(new DecompressionStream('gzip'));
+        byte = new Uint8Array(await new Response(flusso).arrayBuffer());
+    }
+    return byte.buffer.byteLength === byte.byteLength ? byte.buffer : byte.slice().buffer;
+}
+
+// { versione, indice: ArrayBuffer, terne, specie, espansioni } oppure null se i file non ci sono.
+function ricercaFileCarica() {
+    if (_ricercaFilePromessa) return _ricercaFilePromessa;
+    _ricercaFilePromessa = (async () => {
+        const rv = await fetch('ricerca/versione.json', { cache: 'no-cache' });
+        if (!rv.ok) throw new Error('ricerca/versione.json: HTTP ' + rv.status);
+        const versione = (await rv.json()).generated || '';
+        const [indice, terne, specie, espansioni] = await Promise.all([
+            _ricercaFileScarica('indice.bin.gz', versione, 'bin'),
+            _ricercaFileScarica('terne.json', versione, 'json'),
+            _ricercaFileScarica('specie.json', versione, 'json'),
+            _ricercaFileScarica('espansioni.json', versione, 'json'),
+        ]);
+        return { versione, indice, terne, specie, espansioni };
+    })().catch(e => {
+        console.warn('[ricerca carte] file del catalogo non disponibili, resta la ricerca di sempre:', e.message);
+        _ricercaFilePromessa = null;
+        return null;
+    });
+    return _ricercaFilePromessa;
+}

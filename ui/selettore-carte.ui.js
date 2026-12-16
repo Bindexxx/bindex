@@ -193,7 +193,7 @@ function _selChiaveCodice(codice) {
 }
 
 // q = quello che esce da _selLeggiTesto (o dal modulo di Indovino); linguaRiga = IT, EN, JP…
-async function _selEsegui(q, linguaRiga, indice, { limite = 12 } = {}) {
+async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = false } = {}) {
     const linguaSet = _SEL_LINGUA_SET[String(linguaRiga || '').toUpperCase()] || 'INT';
     const esito = { carte: [], trovate: 0, errore: false, fuoriCatalogo: null, poco: false, sigle: null };
     let sigle = null;
@@ -231,7 +231,138 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12 } = {}) {
         esito.trovate += nuove.length;
         esito.alternative = nuove.length;
     }
+    // Ricerca a punti sui file del catalogo (fase 2B): nomi in tutte le lingue, errori tollerati.
+    // Non serve quando il codice preciso ("svi 054") o la famiglia promo hanno già trovato le carte.
+    if (conIndice && !((q.preciso || q.famiglia) && esito.carte.length)) {
+        try { await _selAggiungiDaIndice(q, linguaRiga, esito); } catch (e) { console.warn('[selettore carte] ricerca a punti:', e); }
+    }
     return esito;
+}
+
+// ───────────────────────── ricerca a punti sui file del catalogo ─────────────────────────
+// (16/12/2026, fase 2B) L'indice di tutte le carte del catalogo (ricerca/, vedi
+// data/ricerca-file.repository.js e utils/ricerca-indice.js) dà a ogni carta un punteggio invece di
+// escluderla. Le carte che Bindex ha si leggono da set_carte (link e foto di Bindex); quelle che il
+// catalogo conosce e Bindex non ha ancora si propongono in fondo: le cerca l'estensione.
+// Finché i file non sono pronti (prima apertura) resta la ricerca di sempre.
+
+const _SEL_SUFFISSI = new Set(['EX', 'GX', 'V', 'VMAX', 'VSTAR', 'BREAK', 'LV', 'PRIME']);
+let _selRic = null;                 // indice aperto
+let _selRicStato = 'fermo';         // fermo | carico | pronto | assente
+let _selRicRiprova = 0;
+
+function _selRicPrepara() {
+    if (_selRicStato === 'carico' || _selRicStato === 'pronto') return;
+    if (_selRicStato === 'assente' && Date.now() < _selRicRiprova) return;
+    if (typeof ricercaFileCarica !== 'function' || typeof ricercaIndiceApri !== 'function') { _selRicStato = 'assente'; _selRicRiprova = Infinity; return; }
+    _selRicStato = 'carico';
+    ricercaFileCarica().then(f => {
+        if (!f) { _selRicStato = 'assente'; _selRicRiprova = Date.now() + 5 * 60000; return; }
+        try {
+            _selRic = ricercaIndiceApri(f.indice, f.terne, f.specie, f.espansioni);
+            _selRicStato = 'pronto';
+        } catch (e) {
+            console.warn('[selettore carte] indice del catalogo non leggibile:', e);
+            _selRicStato = 'assente'; _selRicRiprova = Infinity;
+        }
+    });
+}
+
+// Le righe di set_carte raggruppate come fa catalogo_cerca: versioni con la stessa pagina Cardmarket
+// (normale e reverse) sono una proposta sola; quelle con una pagina loro sono proposte a parte.
+function _selRighePerPagine(righe) {
+    const ord = (v) => v === 'normale' ? 0 : v === 'reverse' ? 1 : 2;
+    const perCarta = new Map();
+    for (const r of righe) {
+        const k = r.sigla + '|' + r.numero;
+        if (!perCarta.has(k)) perCarta.set(k, []);
+        perCarta.get(k).push(r);
+    }
+    const uscita = [];
+    for (const lista of perCarta.values()) {
+        lista.sort((a, b) => ord(a.variante) - ord(b.variante) || String(a.variante).localeCompare(String(b.variante)));
+        const primo = lista[0].cardmarket_id;
+        const pagine = new Map();
+        for (const r of lista) {
+            const k = r.cardmarket_id == null || r.cardmarket_id === primo ? 0 : r.cardmarket_id;
+            if (!pagine.has(k)) pagine.set(k, []);
+            pagine.get(k).push(r);
+        }
+        const fotoCarta = (lista.find(r => r.immagine) || {}).immagine || null;
+        for (const [k, gruppo] of [...pagine.entries()].sort((a, b) => (a[0] === 0 ? -1 : 0) - (b[0] === 0 ? -1 : 0))) {
+            const e = gruppo[0].set_espansioni || {};
+            uscita.push({
+                sigla: gruppo[0].sigla, numero: gruppo[0].numero, variante: gruppo[0].variante,
+                nome: (gruppo.find(r => r.nome) || {}).nome || '',
+                immagine: (gruppo.find(r => r.immagine) || {}).immagine || fotoCarta,
+                cardmarket_id: gruppo.reduce((m, r) => (r.cardmarket_id != null && (m == null || r.cardmarket_id > m) ? r.cardmarket_id : m), null),
+                cardmarket_url: (gruppo.find(r => r.cardmarket_url) || {}).cardmarket_url || null,
+                set_nome: e.nome || null, lingua: e.lingua || null, data_uscita: e.data_uscita || null, carte_base: e.carte_base ?? null,
+                base: k === 0, versioni: gruppo.length, codice: (gruppo.find(r => r.codice) || {}).codice || null,
+            });
+        }
+    }
+    return uscita;
+}
+
+async function _selAggiungiDaIndice(q, linguaRiga, esito) {
+    _selRicPrepara();
+    if (_selRicStato !== 'pronto' || typeof catalogoCartePerNumeri !== 'function') return;
+    // "ex", "v", "gx"... scritti dopo il nome sono la sigla della carta, non un'espansione
+    // (Bindex ha anche un set "EX"): per la ricerca a punti tornano nel nome
+    const suffissi = q.codici.filter(c => _SEL_SUFFISSI.has(c));
+    const qi = { ...q, codici: q.codici.filter(c => !_SEL_SUFFISSI.has(c)) };
+    if (suffissi.length) qi.nome = [q.nome, ...suffissi.map(x => x.toLowerCase())].filter(Boolean).join(' ');
+    const voci = ricercaIndiceCerca(_selRic, qi, { lingua: linguaRiga });
+    if (!voci.length) return;
+    const ordine = [], viste = new Set(), solo = [], soloViste = new Set();
+    voci.forEach((v, i) => {
+        if (ordine.length >= 24) return;
+        const terne = ricercaIndiceTerne(_selRic, v.g);
+        if (!terne.length) {
+            // nel catalogo ma non (ancora) in Bindex: solo tra le più probabili, al massimo 4
+            // (espansione nota e numero, così l'estensione ha un testo da cercare)
+            if (i < 12 && solo.length < 4) {
+                const x = ricercaIndiceVoce(_selRic, v.g);
+                const k = (x.nome + '|' + x.sigla + '|' + x.numero).toLowerCase();
+                if (x.setNoto && x.numero && !x.nome.includes('(') && ricercaIndiceLinguaDellaRiga(linguaRiga, x.lingua) && !soloViste.has(k)) { soloViste.add(k); solo.push(x); }
+            }
+            return;
+        }
+        for (const t of terne) {
+            const k = t.sigla + '|' + t.numero;
+            if (!viste.has(k) && Number.isInteger(t.numero)) { viste.add(k); ordine.push({ sigla: t.sigla, numero: t.numero }); }
+        }
+    });
+    const chiave = (c) => c.sigla + '|' + c.numero;
+    const gia = new Set(esito.carte.map(chiave));
+    const mancanti = ordine.filter(o => !gia.has(chiave(o)));
+    let nuove = [];
+    if (mancanti.length) {
+        const { data, error } = await catalogoCartePerNumeri(mancanti);
+        if (error) console.warn('[selettore carte] carte del catalogo per la ricerca a punti:', error.message);
+        else nuove = _selRighePerPagine(data || []).map(_selCarta);
+    }
+    const rango = new Map(ordine.map((o, i) => [chiave(o), i]));
+    const r = (c) => (rango.has(chiave(c)) ? rango.get(chiave(c)) : 1e6);
+    let tutte;
+    if (qi.codici.length || q.famiglia) {
+        // hai scritto una sigla: prima quello che ha trovato il codice, poi il resto
+        tutte = esito.carte.concat(nuove.map((c, i) => [c, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1]).map(x => x[0]));
+    } else {
+        tutte = esito.carte.concat(nuove).map((c, i) => [c, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1]).map(x => x[0]);
+    }
+    // una carta che Bindex ha già tra le proposte (stessa sigla e numero) non si ripete come "solo catalogo"
+    const mostrate = new Set(tutte.map(c => String(c.siglaVista).toUpperCase() + '|' + c.numero));
+    const soloCarte = solo.filter(x => !mostrate.has(String(x.sigla).toUpperCase() + '|' + (parseInt(String(x.numero).replace(/\D/g, ''), 10) || 0))).map(x => ({
+        soloCatalogo: true, sigla: null, siglaVista: x.sigla, numero: null, numeroTesto: x.numero, variante: '',
+        nome: x.nome, immagine: null, link: null, setNome: x.setNome || x.sigla, lingua: x.lingua || 'INT',
+        base: false, versioni: 1, carteBase: parseInt(x.totale, 10) || null, versione: '', codice: null,
+    }));
+    esito.carte = tutte.slice(0, 18).concat(soloCarte);
+    esito.trovate = Math.max(esito.trovate, esito.carte.length);
+    if (esito.carte.length) esito.errore = false;
+    esito.daIndice = true;
 }
 
 // Codice preciso ("svi 054") e una sola carta di quel set con quel numero: è lei. Le versioni con
@@ -262,7 +393,7 @@ function _selTesseraHtml(c, i, { scelta = false, azione = '_selScegliDaPannello'
                 <span class="sel-cod">${escapeHtml(_selCodiceVisibile(c))}</span>
                 <span class="sel-set">${escapeHtml(c.setNome)}${escapeHtml(linguaSet)}</span>
                 ${c.versione ? `<span class="sel-versione">versione ${escapeHtml(c.versione)}</span>` : ''}
-                ${c.link ? '' : '<span class="sel-nolink">senza link: la cerca l\'estensione dal codice</span>'}
+                ${c.soloCatalogo ? '<span class="sel-nolink">non ancora in Bindex: la cerca l\'estensione</span>' : c.link ? '' : '<span class="sel-nolink">senza link: la cerca l\'estensione dal codice</span>'}
             </span>
         </button>`;
 }
@@ -362,7 +493,7 @@ async function _selAggiornaRiga(tr, { mostra = true } = {}) {
     const giro = (tr._selGiro = (tr._selGiro || 0) + 1);
     const indice = await _selCaricaSigle();
     const q = _selLeggiTesto(testo, indice);
-    const esito = await _selEsegui(q, lingua, indice);
+    const esito = await _selEsegui(q, lingua, indice, { conIndice: true });
     if (tr._selGiro !== giro || !tr.isConnected || tr.dataset.blocco) return null;   // nel frattempo hai scritto altro
     esito.chiave = chiave; esito.testo = testo; esito.q = q;
     tr._selEsito = esito;
@@ -388,6 +519,7 @@ function selAlCambioLingua(tr) {
 }
 
 function selEntraCampo(input) {
+    _selRicPrepara();
     const tr = input.closest('tr');
     if (!tr || _selSpento || tr.dataset.blocco) return;
     const aperta = _selRigaDelPannello();
@@ -520,7 +652,18 @@ function _selScegliDaPannello(i) {
     const tr = _selRigaDelPannello();
     const c = tr && tr._selEsito ? tr._selEsito.carte[i] : null;
     if (!tr || !c) return;
-    _selBlocca(tr, c, { testo: tr._selEsito.testo });
+    if (c.soloCatalogo) {
+        // non è in Bindex: niente blocco, in coda va il testo giusto e la cerca l'estensione
+        const input = _selInput(tr);
+        if (input) input.value = _selTestoCoda(c);
+        tr.dataset.selManuale = '1';
+        tr._selEsito = null;
+        _selChiudiPannello();
+        if (typeof handleEntryInput === 'function') handleEntryInput(tr.querySelector('.qty-input') || input);
+        selRiepilogo();
+    } else {
+        _selBlocca(tr, c, { testo: tr._selEsito.testo });
+    }
     // avanti con la riga dopo, come con Invio
     const dopo = _selRigheDati()[_selRigheDati().indexOf(tr) + 1];
     _selInput(dopo)?.focus();
