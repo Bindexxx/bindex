@@ -15,6 +15,8 @@ a Bindex:
   dettagli/       (dal 16/12, finestra akinator) foto, link e terne delle carte, un file per espansione;
                   la finestra scarica solo quelli delle carte che mostra
   simboli-catalogo.json  simboli dei menu della finestra akinator
+  bindex-copia.json (fase 5) set_espansioni e set_carte del catalogo: le legge il database di Bindex
+                  (sql/172, pg_net) per confrontarle e, più avanti, copiarle
 
 Nessuna lettura su Turso né su Supabase: solo file. Uso:
   python3 tools/prepara_ricerca_bindex.py <cartella_catalogo> <specie.json> <espansioni.json> <cartella_uscita>
@@ -109,6 +111,9 @@ def main():
     with open(os.path.join(uscita, "terne.json"), "w", encoding="utf-8") as f:
         json.dump({str(g): ";".join(t) for g, t in sorted(terne.items())}, f, ensure_ascii=False, separators=(",", ":"))
     shutil.copyfile(specie, os.path.join(uscita, "specie.json"))
+    copia = os.path.join(catalogo, "bindex-copia.json")       # fase 5: la legge il database (sql/172)
+    if os.path.exists(copia):
+        shutil.copyfile(copia, os.path.join(uscita, "bindex-copia.json"))
     simboli = os.path.join(catalogo, "simboli-catalogo.json")
     if os.path.exists(simboli):
         shutil.copyfile(simboli, os.path.join(uscita, "simboli-catalogo.json"))
