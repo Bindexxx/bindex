@@ -23,3 +23,19 @@ async function catalogoMiniaturePerLink(links) {
         .in('cardmarket_url', unici)
         .not('immagine', 'is', null);
 }
+
+// Carte del catalogo per un elenco di (sigla, numero), tutte le versioni (16/12/2026, fase 2B):
+// le usa il selettore quando la ricerca a punti sui file del catalogo indica delle terne.
+// Restituisce anche nome, lingua, data e carte_base dell'espansione, come catalogo_cerca.
+async function catalogoCartePerNumeri(coppie) {
+    const unici = [...new Map((coppie || [])
+        .filter(c => c && c.sigla && Number.isInteger(c.numero))
+        .map(c => [c.sigla + '|' + c.numero, c])).values()].slice(0, 40);
+    if (!unici.length) return { data: [], error: null };
+    // sigle e numeri arrivano dai file del catalogo: tra virgolette, come vuole PostgREST
+    const q = (s) => '"' + String(s).replace(/["\\]/g, '') + '"';
+    const filtro = unici.map(c => `and(sigla.eq.${q(c.sigla)},numero.eq.${c.numero})`).join(',');
+    return supabaseClient.from('set_carte')
+        .select('sigla, numero, variante, nome, immagine, cardmarket_id, cardmarket_url, codice, set_espansioni(nome, lingua, data_uscita, carte_base)')
+        .or(filtro);
+}

@@ -11,6 +11,9 @@ name: Pubblica sito
 on:
   push:
     branches: [main]
+  # Ogni notte (16/12/2026): ripubblica se il catalogo ha preparato file di ricerca nuovi.
+  schedule:
+    - cron: '41 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -32,17 +35,49 @@ jobs:
       - name: Scarica il repository
         uses: actions/checkout@v6
 
+      - name: Ci sono file di ricerca nuovi?
+        id: ricerca
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NUOVA=$(gh release download ricerca-dati -R claudio-git-poke/pokemon-catalog -p versione.json -O - 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["generated"])' 2>/dev/null || true)
+          ONLINE=$(curl -fsSL "https://bindexxx.github.io/bindex/ricerca/versione.json" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["generated"])' 2>/dev/null || true)
+          echo "Catalogo: ${NUOVA:-?} · online: ${ONLINE:-?}"
+          if [ -n "$NUOVA" ] && [ "$NUOVA" = "$ONLINE" ]; then echo "salta=1" >> "$GITHUB_OUTPUT"; echo "Niente di nuovo: non ripubblico."; fi
+
       - name: Prepara il sito con le versioni dei file
+        if: steps.ricerca.outputs.salta != '1'
         run: python3 tools/versiona_file.py _site
 
+      # File per la ricerca delle carte nell'Inserimento (fase 2B): dal catalogo, nessuna lettura su
+      # Turso. Se non riesce il sito si pubblica lo stesso e l'Inserimento usa la ricerca di sempre.
+      - name: File per la ricerca carte (dal catalogo)
+        if: steps.ricerca.outputs.salta != '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/catalogo
+          gh release download ricerca-dati -R claudio-git-poke/pokemon-catalog -p ricerca-dati.tar.gz -D /tmp/catalogo
+          tar -xzf /tmp/catalogo/ricerca-dati.tar.gz -C /tmp/catalogo
+          for f in specie.json espansioni.json; do
+            gh api "repos/claudio-git-poke/pokemon-catalog/contents/ricerca/$f" -H "Accept: application/vnd.github.raw" > "/tmp/catalogo/$f"
+          done
+          python3 tools/prepara_ricerca_bindex.py /tmp/catalogo /tmp/catalogo/specie.json /tmp/catalogo/espansioni.json _site/ricerca
+
       - name: Configura Pages
+        if: steps.ricerca.outputs.salta != '1'
         uses: actions/configure-pages@v6
 
       - name: Carica il sito
+        if: steps.ricerca.outputs.salta != '1'
         uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
       - name: Pubblica
+        if: steps.ricerca.outputs.salta != '1'
         id: pubblicazione
         uses: actions/deploy-pages@v5
