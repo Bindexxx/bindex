@@ -711,6 +711,7 @@ function selRiepilogo() {
 
 document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (document.getElementById('selAkinator')?.style.display === 'flex') { selRicercaChiudi(); return; }
     if (document.getElementById('selIndovino')?.style.display === 'flex') { selChiudiIndovino(); return; }
     if (document.querySelector('#entryTableBody tr.ins-sugg-riga')) selChiudiSuggerimenti();
 });
@@ -768,7 +769,10 @@ function _selIndovinoCrea() {
 }
 
 // opz: { testo, lingua, alScelta(carta) , alTesto(testo) }
-async function selApriIndovino(opz = {}) {
+// Dal 16/12/2026 (fasi 2-3) "Non la trovo, aiutami" e "Carte con problemi" aprono la finestra con la
+// carta disegnata e l'akinator (akinator/index.html). Questa è la finestra di prima: resta come riserva
+// automatica quando l'altra non si carica (file del catalogo mancanti, rete).
+async function _selApriIndovinoVecchio(opz = {}) {
     const el = _selIndovinoCrea();
     const indice = await _selCaricaSigle();
     const q = _selLeggiTesto(opz.testo || '', indice);
@@ -951,4 +955,129 @@ function selApriIndovinoDaRiga() {
             if (typeof handleEntryInput === 'function') handleEntryInput(input);
         },
     });
+}
+
+
+// ───────────────────────── finestra akinator (16/12/2026, fasi 2-3) ─────────────────────────
+// La pagina akinator/index.html (carta disegnata, simboli, domande) in una finestra dello stesso sito.
+// opz: { testo, lingua, alScelta(carta, lingua), alTesto(testo, lingua) } come la finestra di prima.
+// Con "Usa questa carta" la pagina chiama selRicercaScelta: la carta si cerca in set_carte e, se ha
+// più versioni con pagine Cardmarket diverse, si chiede quale. Se la pagina non si carica entro
+// _SEL_AK_ATTESA_MS (o dice di non avere i file) si apre la finestra di prima con gli stessi dati.
+
+const _SEL_AK_ATTESA_MS = 40000;
+const _SEL_AK_LINGUA = { INT: 'EN', EN: 'EN', IT: 'IT', FR: 'FR', DE: 'DE', ES: 'ES', PT: 'PT', JP: 'JP', KOR: 'KOR', CHN: 'CHN', 'CHN-T': 'CHN-T', ID: 'IND', TH: 'THAI' };
+let _selAk = null;     // { opz, timer, pronta, versioni }
+
+function selApriIndovino(opz = {}) {
+    selRicercaChiudi();
+    _selRicPrepara();          // l'indice di Bindex serve a collegare la carta scelta
+    let el = document.getElementById('selAkinator');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'selAkinator';
+        el.className = 'modal-overlay sel-ak-overlay';
+        el.onclick = (e) => { if (e.target === el) selRicercaChiudi(); };
+        document.body.appendChild(el);
+    }
+    const parametri = new URLSearchParams({ testo: opz.testo || '', lingua: opz.lingua || '' });
+    el.innerHTML = `
+        <div class="sel-ak" role="dialog" aria-modal="true" aria-labelledby="selAkTitolo">
+            <div class="sel-ak-testa">
+                <h3 id="selAkTitolo">Trova la carta</h3>
+                <span class="sel-ak-stato" id="selAkStato">Preparo il catalogo…</span>
+                <button type="button" class="close-modal-btn" onclick="selRicercaChiudi()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <iframe class="sel-ak-pagina" id="selAkPagina" title="Trova la carta" src="akinator/index.html?${parametri}"></iframe>
+            <div class="sel-ak-versioni" id="selAkVersioni" hidden></div>
+        </div>`;
+    el.style.display = 'flex';
+    _selAk = { opz, pronta: false, timer: setTimeout(() => { if (_selAk && !_selAk.pronta) _selAkRiserva(); }, _SEL_AK_ATTESA_MS) };
+}
+
+function _selAkRiserva() {
+    const opz = _selAk ? _selAk.opz : null;
+    console.warn('[selettore carte] finestra akinator non disponibile: apro la ricerca guidata di prima');
+    selRicercaChiudi();
+    if (opz) _selApriIndovinoVecchio(opz);
+}
+
+function selRicercaChiudi() {
+    if (_selAk) clearTimeout(_selAk.timer);
+    _selAk = null;
+    const el = document.getElementById('selAkinator');
+    if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+}
+
+// chiamate dalla pagina akinator
+function selRicercaPronta() {
+    if (!_selAk) return;
+    _selAk.pronta = true;
+    clearTimeout(_selAk.timer);
+    const st = document.getElementById('selAkStato');
+    if (st) st.textContent = '';
+}
+function selRicercaNonDisponibile() { if (_selAk && !_selAk.pronta) _selAkRiserva(); }
+
+async function selRicercaScelta(s) {
+    if (!_selAk || !s) return;
+    const opz = _selAk.opz;
+    const linguaCarta = _SEL_AK_LINGUA[String(s.lingua || '').toUpperCase()] || opz.lingua || '';
+    let terne = (s.terne || []).filter(t => t && t.sigla && Number.isInteger(t.numero));
+    // la pagina non conosce il collegamento a Bindex di questa stampa: prova l'indice di Bindex
+    // (che lo prende anche dalla stessa stampa inglese), con il testo della carta scelta
+    for (let i = 0; i < 25 && !terne.length && _selRicStato === 'carico'; i++) await new Promise(r => setTimeout(r, 200));
+    if (!terne.length && _selRicStato === 'pronto' && s.testo) {
+        try {
+            const indice = await _selCaricaSigle();
+            const q = _selLeggiTesto(s.testo, indice);
+            const voci = ricercaIndiceCerca(_selRic, q, { lingua: opz.lingua });
+            for (const v of voci.slice(0, 3)) { const t = ricercaIndiceTerne(_selRic, v.g); if (t.length) { terne = t; break; } }
+        } catch (e) { console.warn('[selettore carte] terne dalla scelta:', e); }
+    }
+    let carte = [];
+    if (terne.length && typeof catalogoCartePerNumeri === 'function') {
+        const { data, error } = await catalogoCartePerNumeri(terne.map(t => ({ sigla: t.sigla, numero: t.numero })));
+        if (error) console.warn('[selettore carte] carta scelta nella finestra:', error.message);
+        else carte = _selRighePerPagine(data || []).map(_selCarta);
+    }
+    if (!_selAk) return;
+    if (!carte.length) {
+        // non è in Bindex: in coda va il testo, la cerca l'estensione
+        selRicercaChiudi();
+        if (opz.alTesto) opz.alTesto(s.testo || '', linguaCarta);
+        return;
+    }
+    if (carte.length === 1) {
+        selRicercaChiudi();
+        if (opz.alScelta) opz.alScelta(carte[0], linguaCarta);
+        return;
+    }
+    // più versioni con pagine Cardmarket diverse: quale hai?
+    _selAk.versioni = { carte, lingua: linguaCarta };
+    const box = document.getElementById('selAkVersioni');
+    const pagina = document.getElementById('selAkPagina');
+    if (!box) return;
+    box.innerHTML = `
+        <p class="sel-ak-domanda"><b>Quale versione hai?</b> <span>Hanno prezzi diversi su Cardmarket.</span></p>
+        <div class="sel-griglia sel-griglia-grande">${carte.map((c, i) => _selTesseraHtml(c, i, { azione: '_selAkScegliVersione' })).join('')}</div>
+        <button type="button" class="btn-secondary" onclick="_selAkTornaAllaRicerca()">Torna alla ricerca</button>`;
+    box.hidden = false;
+    if (pagina) pagina.hidden = true;
+}
+
+function _selAkScegliVersione(i) {
+    if (!_selAk || !_selAk.versioni) return;
+    const { carte, lingua } = _selAk.versioni;
+    const opz = _selAk.opz;
+    selRicercaChiudi();
+    if (carte[i] && opz.alScelta) opz.alScelta(carte[i], lingua);
+}
+
+function _selAkTornaAllaRicerca() {
+    const box = document.getElementById('selAkVersioni');
+    const pagina = document.getElementById('selAkPagina');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+    if (pagina) pagina.hidden = false;
+    if (_selAk) _selAk.versioni = null;
 }

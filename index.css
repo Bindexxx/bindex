@@ -7312,3 +7312,27 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
     .ss-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
     .ss-esp { width: 100%; }
 }
+
+/* Finestra "Trova la carta" con la carta disegnata e l'akinator (16/12/2026, fasi 2-3).
+   PC: grande al centro. Telefono: a tutto schermo. */
+.sel-ak-overlay { padding: 2vh 2vw; }
+.sel-ak {
+    position: relative; display: flex; flex-direction: column;
+    width: min(1200px, 96vw); height: 94vh;
+    background: var(--card-bg); color: var(--text-dark);
+    border-radius: 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, .3); overflow: hidden;
+}
+.sel-ak-testa { display: flex; align-items: center; gap: 12px; padding: 10px 56px 10px 18px; border-bottom: 1px solid var(--border-color); }
+.sel-ak-testa h3 { margin: 0; font-size: 1.1rem; }
+.sel-ak-stato { color: var(--text-muted); font-size: .9rem; }
+.sel-ak-testa .close-modal-btn { position: absolute; top: 8px; right: 10px; }
+.sel-ak-pagina { flex: 1; width: 100%; border: 0; background: var(--bg-color); }
+.sel-ak-versioni { flex: 1; overflow: auto; padding: 18px; }
+.sel-ak-domanda { margin: 0 0 12px; }
+.sel-ak-domanda span { color: var(--text-muted); }
+.sel-ak-versioni .btn-secondary { margin-top: 16px; }
+@media (max-width: 700px) {
+    .sel-ak-overlay { padding: 0; }
+    .sel-ak { width: 100vw; height: 100dvh; border-radius: 0;
+        padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+}
