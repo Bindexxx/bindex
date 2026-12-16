@@ -325,7 +325,7 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
             if (i < 12 && solo.length < 4) {
                 const x = ricercaIndiceVoce(_selRic, v.g);
                 const k = (x.nome + '|' + x.sigla + '|' + x.numero).toLowerCase();
-                if (x.setNoto && x.numero && !x.nome.includes('(') && ricercaIndiceLinguaDellaRiga(linguaRiga, x.lingua) && !soloViste.has(k)) { soloViste.add(k); solo.push(x); }
+                if (x.setNoto && x.numero && !x.nome.includes('(') && ricercaIndiceLinguaDellaRiga(linguaRiga, x.lingua) && !soloViste.has(k)) { soloViste.add(k); solo.push({ ...x, g: v.g }); }
             }
             return;
         }
@@ -355,7 +355,7 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
     // una carta che Bindex ha già tra le proposte (stessa sigla e numero) non si ripete come "solo catalogo"
     const mostrate = new Set(tutte.map(c => String(c.siglaVista).toUpperCase() + '|' + c.numero));
     const soloCarte = solo.filter(x => !mostrate.has(String(x.sigla).toUpperCase() + '|' + (parseInt(String(x.numero).replace(/\D/g, ''), 10) || 0))).map(x => ({
-        soloCatalogo: true, sigla: null, siglaVista: x.sigla, numero: null, numeroTesto: x.numero, variante: '',
+        soloCatalogo: true, g: x.g, sigla: null, siglaVista: x.sigla, numero: null, numeroTesto: x.numero, variante: '',
         nome: x.nome, immagine: null, link: null, setNome: x.setNome || x.sigla, lingua: x.lingua || 'INT',
         base: false, versioni: 1, carteBase: parseInt(x.totale, 10) || null, versione: '', codice: null,
     }));
@@ -592,7 +592,7 @@ function _selBloccoHtml(b) {
             <div class="ins-blocco-nome"><i class="fa-solid fa-lock"></i><b>${escapeHtml(b.nome || '(senza nome)')}</b>${b.daSolo ? '<span class="ins-blocco-pill">trovata dal codice</span>' : ''}</div>
             <div class="ins-blocco-cod"><span>${escapeHtml(b.codice)}</span><em>${escapeHtml(b.setNome || '')}${b.versione ? ' · versione ' + escapeHtml(b.versione) : ''}</em></div>
             ${b.daSolo ? `<div class="ins-blocco-nota">hai scritto “${escapeHtml(b.testo || '')}” · unica carta possibile, controlla la miniatura</div>` : ''}
-            ${b.link ? '' : '<div class="ins-blocco-nota">senza link nel catalogo: la cerca l\'estensione dal codice</div>'}
+            ${b.soloCatalogo ? '<div class="ins-blocco-nota">non ancora in Bindex: l\'estensione la apre col link del catalogo</div>' : b.link ? '' : '<div class="ins-blocco-nota">senza link nel catalogo: la cerca l\'estensione dal codice</div>'}
         </div>
         <button type="button" class="ins-blocco-cambia" onclick="selSblocca(this)">${b.daSolo ? 'Non è questa' : 'Cambia'}</button>`;
 }
@@ -619,6 +619,7 @@ function _selBlocca(tr, c, { daSolo = false, testo = '' } = {}) {
         sigla: c.sigla, numero: c.numero, variante: c.variante, nome: c.nome, immagine: c.immagine, link: c.link,
         setNome: c.setNome, codice: _selCodiceVisibile(c), versione: c.versione || '', lingua: c.lingua,
         testoCoda: _selTestoCoda(c), testo: testo || input.value.trim(), daSolo: !!daSolo,
+        soloCatalogo: !!c.soloCatalogo,
     };
     if (_selRigaDelPannello() === tr) _selChiudiPannello();
     selMostraBlocco(tr, b);
@@ -653,7 +654,33 @@ function _selScegliDaPannello(i) {
     const c = tr && tr._selEsito ? tr._selEsito.carte[i] : null;
     if (!tr || !c) return;
     if (c.soloCatalogo) {
-        // non è in Bindex: niente blocco, in coda va il testo giusto e la cerca l'estensione
+        _selScegliSoloCatalogo(tr, c);
+        return;
+    }
+    _selBlocca(tr, c, { testo: tr._selEsito.testo });
+    // avanti con la riga dopo, come con Invio
+    const dopo = _selRigheDati()[_selRigheDati().indexOf(tr) + 1];
+    _selInput(dopo)?.focus();
+}
+
+// Carta che Bindex non ha ancora (fase 4, 16/12/2026): se il catalogo ha la sua pagina Cardmarket o il
+// suo numero di prodotto, la riga si blocca con quel link (l'estensione ci va dritta e, se il numero
+// porta a un'altra carta, cerca per nome); altrimenti in coda va solo il testo, come prima.
+async function _selScegliSoloCatalogo(tr, c) {
+    const testo = tr._selEsito ? tr._selEsito.testo : '';
+    let trovato = null;
+    try {
+        if (_selRic && c.g != null && typeof ricercaFileDettagli === 'function') {
+            const { set, ids } = ricercaIndiceCarteDellaVoce(_selRic, c.g);
+            const dettagli = await ricercaFileDettagli(set);
+            if (dettagli) trovato = ricercaDettagliLink(ids.flatMap(id => dettagli[String(id)] || []));
+        }
+    } catch (e) { console.warn('[selettore carte] dettagli della carta dal catalogo:', e); }
+    if (!tr.isConnected) return;
+    if (trovato) {
+        _selBlocca(tr, { ...c, sigla: c.siglaVista || 'catalogo', link: trovato.link, immagine: trovato.foto || null }, { testo });
+    } else {
+        // nessun link nel catalogo: niente blocco, in coda va il testo giusto e la cerca l'estensione
         const input = _selInput(tr);
         if (input) input.value = _selTestoCoda(c);
         tr.dataset.selManuale = '1';
@@ -661,8 +688,6 @@ function _selScegliDaPannello(i) {
         _selChiudiPannello();
         if (typeof handleEntryInput === 'function') handleEntryInput(tr.querySelector('.qty-input') || input);
         selRiepilogo();
-    } else {
-        _selBlocca(tr, c, { testo: tr._selEsito.testo });
     }
     // avanti con la riga dopo, come con Invio
     const dopo = _selRigheDati()[_selRigheDati().indexOf(tr) + 1];
@@ -1043,9 +1068,19 @@ async function selRicercaScelta(s) {
     }
     if (!_selAk) return;
     if (!carte.length) {
-        // non è in Bindex: in coda va il testo, la cerca l'estensione
         selRicercaChiudi();
-        if (opz.alTesto) opz.alTesto(s.testo || '', linguaCarta);
+        const link = typeof s.link === 'string' && /^https:\/\/www\.cardmarket\.com\//.test(s.link) ? s.link : null;
+        if (link && opz.alScelta) {
+            // non è in Bindex ma il catalogo ha il suo link: in coda col link (fase 4)
+            opz.alScelta({
+                soloCatalogo: true, sigla: s.sigla || 'catalogo', siglaVista: s.sigla || '', numero: parseInt(s.numero, 10) || null,
+                numeroTesto: String(s.numero || ''), variante: '', nome: s.nome || '', immagine: s.immagine || null, link,
+                setNome: s.sigla || '', lingua: linguaCarta, base: false, versioni: 1, carteBase: null, versione: '', codice: null,
+            }, linguaCarta);
+        } else if (opz.alTesto) {
+            // non è in Bindex: in coda va il testo, la cerca l'estensione
+            opz.alTesto(s.testo || '', linguaCarta);
+        }
         return;
     }
     if (carte.length === 1) {

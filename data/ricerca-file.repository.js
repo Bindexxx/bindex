@@ -5,6 +5,7 @@
 // service worker li tiene in cache finché il catalogo non cambia.
 
 let _ricercaFilePromessa = null;
+let _ricercaFileVersione = '';
 
 async function _ricercaFileScarica(nome, versione, tipo) {
     const r = await fetch('ricerca/' + nome + '?v=' + encodeURIComponent(versione));
@@ -26,6 +27,7 @@ function ricercaFileCarica() {
         const rv = await fetch('ricerca/versione.json', { cache: 'no-cache' });
         if (!rv.ok) throw new Error('ricerca/versione.json: HTTP ' + rv.status);
         const versione = (await rv.json()).generated || '';
+        _ricercaFileVersione = versione;
         const [indice, terne, specie, espansioni] = await Promise.all([
             _ricercaFileScarica('indice.bin.gz', versione, 'bin'),
             _ricercaFileScarica('terne.json', versione, 'json'),
@@ -39,4 +41,18 @@ function ricercaFileCarica() {
         return null;
     });
     return _ricercaFilePromessa;
+}
+
+// Dettagli del catalogo per le carte di un'espansione dell'indice (n = posizione nel dizionario "set"):
+// { <numero interno della carta>: [voci] }. null se il file non c'è.
+const _ricercaDettagliCache = new Map();
+function ricercaFileDettagli(n) {
+    const chiave = String(n);
+    if (!_ricercaDettagliCache.has(chiave)) {
+        _ricercaDettagliCache.set(chiave, fetch('ricerca/dettagli/' + encodeURIComponent(chiave) + '.json?v=' + encodeURIComponent(_ricercaFileVersione))
+            .then(r => (r.ok ? r.json() : null))
+            .catch(() => null)
+            .then(d => { if (!d) _ricercaDettagliCache.delete(chiave); return d; }));
+    }
+    return _ricercaDettagliCache.get(chiave);
 }
