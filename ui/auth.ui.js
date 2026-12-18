@@ -44,17 +44,21 @@ function _nomeDaEmail(email) {
                 authError.style.display = 'block';
                 return;
             }
-            // AMBIENTE DI TEST: il nome da solo si completa con @test.local. In produzione
-            // '@cardsyncpro.local', insieme agli altri punti marcati così (sito ed estensione)
-            // e a sql/110_..._ROLLBACK.sql.
-            const email = inputUtente.includes('@') ? inputUtente : `${inputUtente.toLowerCase()}@test.local`;
+            // Il nome da solo si completa (18/12/2026): prima @bindex.it, poi @test.local (account di
+            // prova). Stessa regola in ui/admin-shell.ui.js, utils/shared-public.js, estensione e sql/194.
+            const nomeMin = inputUtente.toLowerCase();
+            const emailDaProvare = inputUtente.includes('@') ? [inputUtente] : [`${nomeMin}@bindex.it`, `${nomeMin}@test.local`];
             authSubmit.disabled = true;
             authSubmit.textContent = 'Accesso in corso…';
             authError.style.display = 'none';
 
             prefMantieniAccessoSet(mantieniAccessoToggle.checked ? 'si' : 'no');
 
-            const { data, error } = await authLogin(email, password);
+            let data = null, error = null;
+            for (const email of emailDaProvare) {
+                ({ data, error } = await authLogin(email, password));
+                if (!error || error.message !== 'Invalid login credentials') break;
+            }
             if (error) {
                 authError.textContent = '❌ ' + (error.message === 'Invalid login credentials' ? 'Nome utente o password errati.' : error.message);
                 authError.style.display = 'block';
