@@ -11,9 +11,11 @@ name: Pubblica sito
 on:
   push:
     branches: [main]
-  # Ogni notte (16/12/2026): ripubblica se il catalogo ha preparato file di ricerca nuovi.
+  # Ripubblica se il catalogo ha preparato file di ricerca nuovi (16/12/2026). Dal 18/12 ogni 3 ore:
+  # GitHub faceva partire il giro delle 03:41 con 6-7 ore di ritardo (10:01, 10:30), quindi dopo la
+  # copia notturna delle 04:30. Se non c'è niente di nuovo il giro si ferma subito.
   schedule:
-    - cron: '41 3 * * *'
+    - cron: '41 */3 * * *'
   workflow_dispatch:
 
 permissions:
