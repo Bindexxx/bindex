@@ -13,15 +13,19 @@ async function tentaLogin() {
     elErr.style.display = 'block';
     return;
   }
-  // AMBIENTE DI TEST: il nome da solo si completa con @test.local. In produzione
-  // '@cardsyncpro.local', insieme agli altri punti marcati così (sito ed estensione)
-  // e a sql/110_..._ROLLBACK.sql.
-  const email = inputUtente.includes('@') ? inputUtente : inputUtente.toLowerCase() + '@test.local';
+  // Il nome da solo si completa (18/12/2026): prima @bindex.it, poi @test.local (account di
+  // prova). Stessa regola in ui/auth.ui.js, utils/shared-public.js, estensione e sql/194.
+  const nomeMin = inputUtente.toLowerCase();
+  const emailDaProvare = inputUtente.includes('@') ? [inputUtente] : [nomeMin + '@bindex.it', nomeMin + '@test.local'];
   elSubmit.disabled = true;
   elSubmit.textContent = 'Accesso in corso…';
   elErr.style.display = 'none';
 
-  const { error } = await adminAuthLogin(email, password);
+  let error = null;
+  for (const email of emailDaProvare) {
+    ({ error } = await adminAuthLogin(email, password));
+    if (!error || error.message !== 'Invalid login credentials') break;
+  }
   if (error) {
     elErr.textContent = '❌ ' + (error.message === 'Invalid login credentials' ? 'Nome utente o password errati.' : error.message);
     elErr.style.display = 'block';

@@ -82,14 +82,18 @@ async function tentaLoginPubblico() {
         errEl.style.display = 'block';
         return;
     }
-    // AMBIENTE DI TEST: il nome da solo si completa con @test.local. In produzione
-    // '@cardsyncpro.local', insieme agli altri punti marcati così (sito ed estensione)
-    // e a sql/110_..._ROLLBACK.sql.
-    const email = inputUtente.includes('@') ? inputUtente : `${inputUtente.toLowerCase()}@test.local`;
+    // Il nome da solo si completa (18/12/2026): prima @bindex.it, poi @test.local (account di
+    // prova). Stessa regola in ui/auth.ui.js, ui/admin-shell.ui.js, estensione e sql/194.
+    const nomeMin = inputUtente.toLowerCase();
+    const emailDaProvare = inputUtente.includes('@') ? [inputUtente] : [`${nomeMin}@bindex.it`, `${nomeMin}@test.local`];
     btn.disabled = true;
     btn.textContent = 'Accesso in corso…';
 
-    const { error } = await pubblicoLogin(email, password);
+    let error = null;
+    for (const email of emailDaProvare) {
+        ({ error } = await pubblicoLogin(email, password));
+        if (!error || error.message !== 'Invalid login credentials') break;
+    }
 
     btn.disabled = false;
     btn.textContent = 'Accedi';
