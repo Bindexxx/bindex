@@ -7316,6 +7316,8 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
 /* Finestra "Trova la carta" con la carta disegnata e l'akinator (16/12/2026, fasi 2-3).
    PC: grande al centro. Telefono: a tutto schermo. */
 .sel-ak-overlay { padding: 2vh 2vw; }
+/* sopra la barra di stato, come la finestra del sealed (.ss-overlay): prima copriva il titolo e la X */
+.sel-ak-overlay.modal-overlay { z-index: 9160; }
 .sel-ak {
     position: relative; display: flex; flex-direction: column;
     width: min(1200px, 96vw); height: 94vh;

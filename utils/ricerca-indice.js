@@ -11,12 +11,25 @@ const _RI_COLONNE = ['name', 'sp', 'set', 'lang', 'num', 'den', 'kind', 'type', 
 const _RI_MANCA = -8;            // dato scritto che la voce non ha
 const _RI_IGNOTO = Math.log(0.4); // dato che il catalogo non registra per quella voce
 const _RI_REFUSO = -1.5;         // nome trovato solo con un errore di battitura
+const _RI_SERIE = -0.4;          // scritto "10" e la carta è la TG10: possibile, ma prima le n. 10
 
 function _riPiega(s) {
     return String(s || '').normalize('NFKC').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');
 }
 function _riParole(s) { return _riPiega(s).split(/[^\p{L}\p{N}\p{M}'.-]+/u).filter(Boolean); }
 function _riNumero(s) { return String(s || '').replace(/\D/g, '').replace(/^0+(?=\d)/, ''); }
+
+// Il numero com'è stampato, senza zeri davanti (23/12/2026): "TG10" → "tg10", "SV045" → "sv45",
+// "13a" → "13a". Le serie speciali (gallerie, tesori) ricominciano da 1 dentro la stessa espansione:
+// tenendo solo le cifre l'Houndoom TG10 di Astri Lucenti diventava la carta n. 10, un'altra.
+// La sigla attaccata delle promo ("SWSH090", "SM126") è quella dell'espansione: si toglie.
+// "" se la carta non ha un numero stampato (nel catalogo "nan1", "unnumbered:27323").
+const _RI_SIGLE_PROMO = new Set(['swsh', 'sm', 'xy', 'bw', 'hgss', 'dp', 'svp', 'mep']);
+function _riNumeroStampato(s) {
+    const m = /^([a-z]*)0*(\d+)([a-z]?)$/.exec(String(s || '').toLowerCase().replace(/[^a-z0-9:]/g, ''));
+    if (!m || m[1] === 'nan') return '';
+    return (_RI_SIGLE_PROMO.has(m[1]) ? '' : m[1]) + m[2] + m[3];
+}
 
 // Distanza di modifica tra a e b, fermandosi appena supera "max".
 function _riDistanza(a, b, max) {
@@ -46,7 +59,8 @@ function ricercaIndiceApri(buffer, terne, specie, espansioni) {
         const [t, inizio, n] = testa.cols[nome];
         ind[nome] = new T[t](buffer, 8 + lung + inizio, n);
     }
-    ind.chiaveNum = testa.dict.num.map(_riNumero);
+    ind.numStampato = testa.dict.num.map(_riNumeroStampato);
+    ind.chiaveNum = ind.numStampato.map(_riNumero);
     ind.chiaveTot = testa.dict.den.map(_riNumero);
     ind.posLingua = new Map(testa.dict.lang.map((l, i) => [l, i]));
     // sigla scritta (OBF, PAL, SV2A, sv03...) → posizioni dell'espansione nell'indice
@@ -55,21 +69,28 @@ function ricercaIndiceApri(buffer, terne, specie, espansioni) {
     testa.dict.set.forEach((s, i) => { const k = String(s).toUpperCase(); if (!posSet.has(k)) posSet.set(k, []); posSet.get(k).push(i); });
     ind.setPerCodice = new Map();
     const aggiungi = (codice, pos) => {
-        const k = String(codice || '').toUpperCase();
-        if (!k || pos == null) return;
-        if (!ind.setPerCodice.has(k)) ind.setPerCodice.set(k, new Set());
-        ind.setPerCodice.get(k).add(pos);
+        const scritto = String(codice || '').toUpperCase();
+        if (!scritto || pos == null) return;
+        // le serie speciali nel catalogo sono "BRS:TG", in Bindex "BRS-TG"
+        for (const k of new Set([scritto, scritto.replace(':', '-')])) {
+            if (!ind.setPerCodice.has(k)) ind.setPerCodice.set(k, new Set());
+            ind.setPerCodice.get(k).add(pos);
+        }
     };
     posSet.forEach((lista, k) => lista.forEach(pos => aggiungi(k, pos)));
     ind.canonDelSet = new Map();     // stessa espansione registrata con codici diversi (HS e HGSS1)
     ind.abbrDelSet = new Map();      // espansione dell'indice → sigla da scrivere (SV03 → OBF)
     ind.nomeDelSet = new Map();
+    ind.serieDelSet = new Map();     // espansione a parte di una serie speciale (SWSH9TG) → { base: 'SWSH9', serie: 'tg' }
+    const codiciNoti = new Set((espansioni || []).map(e => e.code));
     for (const e of (espansioni || [])) {
+        const serie = /^(.+?)(TG|GG|SV)$/.exec(String(e.code || ''));
         const codici = [e.code, e.abbr, ...(e.codes || [])].filter(Boolean);
         const posizioni = codici.flatMap(c => posSet.get(String(c).toUpperCase()) || []);
         for (const c of codici) for (const p of posizioni) aggiungi(c, p);
         for (const p of posizioni) {
             if (!ind.canonDelSet.has(p)) ind.canonDelSet.set(p, e.code);
+            if (serie && codiciNoti.has(serie[1]) && !ind.serieDelSet.has(p)) ind.serieDelSet.set(p, { base: serie[1], serie: serie[2].toLowerCase() });
             if (!ind.abbrDelSet.has(p)) ind.abbrDelSet.set(p, e.abbr || e.code);
             if (!ind.nomeDelSet.has(p)) ind.nomeDelSet.set(p, e.it || e.name || '');
         }
@@ -130,23 +151,38 @@ function _riLinguePreferite(linguaRiga) {
     return mappa[l] || [l, 'INT'];
 }
 
-// q: { nome, numero, totale, codici } come li legge il selettore (_selLeggiTesto).
+// q: { nome, numero, totale, codici, serieStampata } come li legge il selettore (_selLeggiTesto).
+// serieStampata = "TG" se hai scritto "TG10": allora vale solo il numero 10 di quella serie.
 // Restituisce le voci più probabili: [{ g, punti }], le migliori prima (al massimo "limite").
 function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     if (!ind) return [];
     const scritte = _riParole(q.nome || '');
     const numero = q.numero != null ? _riNumero(q.numero) : '';
+    const conSerie = numero && q.serieStampata ? String(q.serieStampata).toLowerCase() + numero : '';
     const totale = q.totale != null ? _riNumero(q.totale) : '';
-    const setOk = new Set();
-    (q.codici || []).forEach(c => (ind.setPerCodice.get(String(c).toUpperCase()) || []).forEach(p => setOk.add(p)));
-    const conSet = (q.codici || []).length > 0 && setOk.size > 0;
+    const setOk = new Set(), setAsia = new Set();
+    (q.codici || []).map(c => String(c).toUpperCase()).forEach(c => {
+        (ind.setPerCodice.get(c) || []).forEach(p => setOk.add(p));
+        // le promo asiatiche sono registrate sia "XY-P" sia "XYP", che per le carte inglesi sono altre promo
+        if (c.endsWith('-P')) (ind.setPerCodice.get(c.slice(0, -2) + 'P') || []).forEach(p => setAsia.add(p));
+    });
+    const conSet = (q.codici || []).length > 0 && setOk.size + setAsia.size > 0;
+    const europea = ind.dict.lang.map(l => _RI_EUROPEE.has(l));
     if (!scritte.length && !(numero && (conSet || totale))) return [];
     const puntiNomi = scritte.length ? _riPuntiNomi(ind, scritte) : null;
+    // un punteggio per ogni modo di scrivere il numero (il primo del dizionario è "nessun numero")
+    const puntiNum = numero ? ind.numStampato.map((n, k) => {
+        if (!k) return _RI_IGNOTO;
+        if (conSerie) return n === conSerie ? 0 : _RI_MANCA;
+        return ind.chiaveNum[k] !== numero ? _RI_MANCA : /^[a-z]/.test(n) ? _RI_SERIE : 0;
+    }) : null;
     const specie = scritte.length ? _riSpecie(ind, scritte) : 0;
     // un nome che non somiglia a nessuna carta, senza sigla: meglio nessuna proposta che carte a caso
     // con lo stesso numero (resta la ricerca di sempre)
     if (puntiNomi && !specie && !conSet && !puntiNomi.some(p => p !== null)) return [];
     const preferite = _riLinguePreferite(lingua).map(l => ind.posLingua.get(l)).filter(x => x != null);
+    // su una riga JP, KOR o CHN la lingua l'hai scelta tu (di partenza è IT): conta più di un totale ignoto
+    const pesoLingua = _RI_EUROPEE.has(_riLinguePreferite(lingua)[0]) ? 0.3 : 1.2;
     const punti = new Float32Array(ind.n);
     let migliore = -Infinity;
     for (let i = 0; i < ind.n; i++) {
@@ -155,9 +191,10 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
             const p = puntiNomi[ind.name[i]];
             v += p !== null ? p : (specie && ind.sp[i] === specie ? 0 : _RI_MANCA);
         }
-        if (conSet) v += setOk.has(ind.set[i]) ? 0 : _RI_MANCA;
-        if (numero) v += ind.chiaveNum[ind.num[i]] === numero ? 0 : (ind.num[i] ? _RI_MANCA : _RI_IGNOTO);
-        if (totale) v += ind.chiaveTot[ind.den[i]] === totale ? 0 : (ind.den[i] ? _RI_MANCA : _RI_IGNOTO);
+        if (conSet) v += setOk.has(ind.set[i]) || (setAsia.has(ind.set[i]) && !europea[ind.lang[i]]) ? 0 : _RI_MANCA;
+        if (puntiNum) v += puntiNum[ind.num[i]];
+        // "RC10/RC32": il totale è quello della serie, il catalogo a volte ha quello dell'espansione (83)
+        if (totale) v += ind.chiaveTot[ind.den[i]] === totale ? 0 : (ind.den[i] && !conSerie ? _RI_MANCA : _RI_IGNOTO);
         punti[i] = v;
         if (v > migliore) migliore = v;
     }
@@ -170,7 +207,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
         if (v < soglia) continue;
         // a parità: prima la lingua della riga, poi il nome identico a quello scritto
         const pl = preferite.indexOf(ind.lang[i]);
-        v += pl < 0 ? 0 : 0.3 * (preferite.length - pl) / preferite.length;
+        v += pl < 0 ? 0 : pesoLingua * (preferite.length - pl) / preferite.length;
         if (scritte.length && ind.paroleNomi[ind.name[i]].join(' ') === scritte.join(' ')) v += 0.2;
         scelte.push({ g: i, punti: v });
     }
@@ -180,40 +217,77 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
 
 // In Bindex una carta europea (inglese, italiano, francese...) è una riga sola per tutte le lingue:
 // se il catalogo ha collegato a Bindex la versione inglese e non quella italiana della stessa stampa
-// (stessa espansione e numero), vale lo stesso collegamento.
+// (stessa espansione e numero), vale lo stesso collegamento. Il numero è quello stampato con la sua
+// serie: la TG10 di Astri Lucenti è la stessa stampa registrata sia in BRS sia nella sua galleria.
 const _RI_EUROPEE = new Set(['INT', 'IT', 'FR', 'DE', 'ES', 'PT', 'NL', 'ES-LA']);
-function _riChiaveStampa(ind, g) { return (ind.canonDelSet.get(ind.set[g]) || ind.set[g]) + '|' + ind.chiaveNum[ind.num[g]]; }
+// Anche le lingue asiatiche hanno la stessa numerazione e la stessa pagina Cardmarket (S12, SV2A...): una
+// carta coreana o thailandese senza collegamento prende quello della giapponese. Controllato il 23/12/2026
+// sul catalogo: stesso Pokémon in 6.702 casi su 6.704. Non le promo (S-P, SM-P...): lì ogni lingua ha i
+// suoi numeri, e il Pokémon è quasi sempre un altro.
+const _RI_ASIATICHE = ['JP', 'KOR', 'CHN-T', 'CHN', 'TH', 'ID'];     // in ordine di preferenza
+function _riChiaveStampa(ind, g) {
+    const set = ind.set[g], lingua = ind.dict.lang[ind.lang[g]];
+    let numero = ind.numStampato[ind.num[g]];
+    if (!numero) return '';
+    if (_RI_ASIATICHE.includes(lingua)) {
+        const codice = String(ind.dict.set[set]).toUpperCase();
+        return codice.endsWith('-P') || (codice.endsWith('P') && !/\d/.test(codice)) ? '' : 'asia|' + codice + '|' + numero;
+    }
+    if (!_RI_EUROPEE.has(lingua)) return '';
+    const s = ind.serieDelSet.get(set);
+    if (s && /^\d/.test(numero)) numero = s.serie + numero;
+    return (s ? s.base : ind.canonDelSet.get(set) || set) + '|' + numero;
+}
 function _riPrepSorelle(ind) {
     if (ind.sorelle) return;
-    ind.sorelle = new Map();
+    ind.sorelle = new Map();         // stampa → [[totale stampato, specie, terne], ...]
     for (const k of Object.keys(ind.terne)) {
         const g = Number(k);
-        if (!_RI_EUROPEE.has(ind.dict.lang[ind.lang[g]]) || !ind.chiaveNum[ind.num[g]]) continue;
         const chiave = _riChiaveStampa(ind, g);
-        const prima = ind.sorelle.get(chiave);
-        ind.sorelle.set(chiave, prima ? prima + ';' + ind.terne[k] : ind.terne[k]);
+        if (!chiave) continue;
+        if (!ind.sorelle.has(chiave)) ind.sorelle.set(chiave, []);
+        ind.sorelle.get(chiave).push([ind.chiaveTot[ind.den[g]], ind.sp[g], ind.terne[k]]);
     }
+}
+// Il codice "G1" è sia Generazioni (83 carte) sia Gym Heroes (132): con un totale diverso non è la stessa stampa.
+function _riDaSorelle(ind, g) {
+    _riPrepSorelle(ind);
+    const chiave = _riChiaveStampa(ind, g), totale = ind.chiaveTot[ind.den[g]];
+    const terne = (chiave && ind.sorelle.get(chiave) || []).filter(([t, sp]) => (!t || !totale || t === totale) && _riStessaSpecie(sp, ind.sp[g]))
+        .flatMap(x => x[2].split(';'));
+    if (!chiave.startsWith('asia|')) return terne.join(';');
+    // in Bindex la stessa carta asiatica può esserci in più lingue, con la stessa pagina: ne basta una
+    const lingua = _RI_ASIATICHE.find(l => terne.some(t => t.split('|')[0].endsWith('@' + l)));
+    return terne.filter(t => t.split('|')[0].endsWith('@' + lingua)).join(';');
 }
 
 // Terne Bindex ("SIGLA|NUMERO|VARIANTE") di una voce dell'indice; [] se il catalogo non l'ha collegata.
 function ricercaIndiceTerne(ind, g) {
     if (!ind) return [];
     let t = ind.terne[String(g)];
-    if (!t && _RI_EUROPEE.has(ind.dict.lang[ind.lang[g]])) { _riPrepSorelle(ind); t = ind.sorelle.get(_riChiaveStampa(ind, g)); }
+    if (!t) t = _riDaSorelle(ind, g);
     if (!t) return [];
     const viste = new Set();
     return t.split(';').filter(x => !viste.has(x) && viste.add(x))
         .map(x => { const [sigla, numero, variante] = x.split('|'); return { sigla, numero: parseInt(numero, 10), variante }; });
 }
 
+// Rete di sicurezza: false solo se la carta di Bindex ("nome") è di sicuro un altro Pokémon rispetto
+// alla voce g. Un collegamento sbagliato nel catalogo non deve far aggiungere un'altra carta.
+const _RI_CONFUSE = [[29, 32], [137, 233, 474]];   // Nidoran♀/♂ e Porygon/2/Z: dal nome non si distinguono
+function ricercaIndiceStessaCarta(ind, g, nome) { return !ind || _riStessaSpecie(ind.sp[g], _riSpecie(ind, _riParole(nome))); }
+function ricercaIndiceStessoNome(ind, nome, altro) { return !ind || _riStessaSpecie(_riSpecie(ind, _riParole(nome)), _riSpecie(ind, _riParole(altro))); }
+function _riStessaSpecie(a, b) { return !a || !b || a === b || _RI_CONFUSE.some(f => f.includes(a) && f.includes(b)); }
+
 // Dati da mostrare per una voce che Bindex non ha ancora (la cercherà l'estensione).
 function ricercaIndiceVoce(ind, g) {
     const set = ind.set[g];
     return {
         nome: ind.dict.name[ind.name[g]] || '',
-        sigla: ind.abbrDelSet.get(set) || ind.dict.set[set] || '',
+        // "BRS:TG" + "tg10" si scrive "BRS TG10", come su Cardmarket
+        sigla: String(ind.abbrDelSet.get(set) || ind.dict.set[set] || '').split(':')[0],
         setNome: ind.nomeDelSet.get(set) || '',
-        numero: ind.dict.num[ind.num[g]] || '',
+        numero: String(ind.dict.num[ind.num[g]] || '').replace(/^[a-z]+(?=\d)/, m => m.toUpperCase()),
         totale: ind.dict.den[ind.den[g]] || '',
         lingua: ind.dict.lang[ind.lang[g]] || '',
         setNoto: ind.abbrDelSet.has(set),

@@ -944,7 +944,27 @@ for (const [code, label, , , short] of LANGS) { const o = new Option(short, code
 /* ---------- stato della ricerca ---------- */
 const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const cleanNum = s => s.trim().toLowerCase().split("/")[0].replace(/[^a-z0-9]/g, "").replace(/^0+(?=\d)/, "");
+/* numero stampato senza zeri davanti: "013" -> "13", "SV045/SV122" -> "sv45"; la sigla attaccata delle promo
+   ("SWSH090", "SM126") è quella dell'espansione e si toglie; "nan1", "unnumbered:123" = nessun numero */
+const cleanNum = s => {
+  const t = s.trim().toLowerCase().split("/")[0].replace(/[^a-z0-9:]/g, ""), m = /^([a-z]*)0*(\d+)([a-z]?)$/.exec(t);
+  return !m ? (/\d/.test(t) && !t.includes(":") ? t : "") : m[1] === "nan" ? "" : (/^(?:swsh|sm|xy|bw|hgss|dp|svp|mep)$/.test(m[1]) ? "" : m[1]) + m[2] + m[3];
+};
+/* Numeri stampati in altri modi (23/12/2026), oltre a 4/102: serie speciali dentro un'espansione (TG10, GG38, SV045,
+   RC5), promo con la sigla attaccata (SM126, SWSH090), codice di Cardmarket (BRSTG10). Le promo giapponesi (013/XY-P)
+   hanno la sigla al posto del totale: resta nel campo del totale, come sulla carta. */
+const SERIE = "TG|GG|SV|RC|CC|SL|SH|RT|H";
+const RE_SERIE = new RegExp("^(?:(?!SV)(?:" + SERIE + ")\\d{1,3}|SV(?:0\\d\\d|1[01]\\d|12[0-2]))$");
+const RE_PROMO = /^[A-Z]{1,4}-?P$/;
+function printedNumber(raw) {
+  const t = raw.toUpperCase();
+  if (RE_SERIE.test(t)) return {num: t, setId: ""};
+  let m = t.match(/^(SWSH|HGSS|SM|XY|BW|DP)\d{1,3}[A-Z]?$/);
+  if (m) { const x = SET_BY_ID.get((m[1] + "P").toLowerCase()); return x ? {num: t, setId: x.code} : null; }
+  m = t.match(/^([A-Z][A-Z0-9]{1,3})-?((?:TG|GG|SV)\d{1,3})$/);
+  if (m) { const x = findSet(m[1]); return x ? {num: m[2], setId: x.code} : null; }
+  return null;
+}
 
 function readFields() {
   return {
@@ -986,6 +1006,8 @@ function fitName() {
   F.name.style.width = Math.ceil(nameMirror.getBoundingClientRect().width + 3) + "px";
   F.dex.style.width = "";
   F.hp.style.width = F.hp.value ? (F.hp.value.length * .5 + .04).toFixed(2) + "em" : "";
+  /* "TG10/TG30", "013/XY-P" non stanno nelle tre cifre */
+  for (const f of [F.num, F.den]) f.style.width = f.value.length > 3 ? (f.value.length * 1.12).toFixed(1) + "ch" : "";
 }
 window.addEventListener("resize", fitName);
 if (document.fonts) document.fonts.ready.then(fitName);
@@ -993,9 +1015,12 @@ if (document.fonts) document.fonts.ready.then(fitName);
 /* testo libero -> campi */
 function parseText(text) {
   const s = {name: "", set: "", setId: "", num: "", den: "", lang: "", finish: "", stage: "", hp: "", full: false, dex: "", illus: "", reg: "", year: "", border: "", stamps: []};
-  let rest = text;
-  const slash = rest.match(/([a-z]*\d+[a-z]*)\s*\/\s*(\d+)/i);
-  if (slash) { s.num = slash[1]; s.den = slash[2]; rest = rest.replace(slash[0], " "); }
+  let rest = text.replace(/\b(TG|GG)\s+(\d{1,2})\b/gi, "$1$2").replace(/\b([A-Z]{2,5})-(TG|GG|SV)\s*(\d{1,3})\b/gi, "$1 $2$3");
+  const slash = rest.match(/\b(\d{1,3}[a-z]?)\s*\/\s*([a-z]{1,4}-?p)\b/i) || rest.match(/([a-z]*\d+[a-z]*)\s*\/\s*((?:tg|gg|sv|rc|cc|sl|sh|rt|h)?\d+)/i);
+  if (slash) {
+    const pn = printedNumber(slash[1]);
+    s.num = pn ? pn.num : slash[1]; s.setId = pn ? pn.setId : ""; s.den = slash[2].toUpperCase(); rest = rest.replace(slash[0], " ");
+  }
   const name = [], set = [];
   for (const raw of rest.split(/\s+/).filter(Boolean)) {
     const t = raw.toLowerCase();
@@ -1020,8 +1045,12 @@ function parseText(text) {
     if (!s.lang && LANG_WORD.has(t)) { s.lang = LANG_WORD.get(t); continue; }
     if (!s.finish && FINISH_WORD.has(t)) { s.finish = FINISH_WORD.get(t); continue; }
     if (!s.num && /^\d{1,3}[a-z]?$/i.test(t)) { s.num = raw; continue; }
-    const known = !s.setId && findSet(raw);
+    /* "mew" è un Pokémon e il set 151 (MEW): è il set se è maiuscolo o seguito dal numero, mai su una riga giapponese */
+    const soloNome = raw === t && t === "mew" && (ASIA.has(BX_LINGUA[BX.lingua]) || !/\bmew\s+\d/i.test(text));
+    const known = !s.setId && !soloNome && findSet(raw);
     if (known) { s.setId = known.code; continue; }
+    const pn = !s.num && printedNumber(raw);
+    if (pn) { s.num = pn.num; if (pn.setId) s.setId ||= pn.setId; continue; }
     if (/\d/.test(t) && /[a-z]/i.test(t)) { set.push(raw); continue; }
     name.push(raw);
   }
@@ -1109,7 +1138,7 @@ function groupCards(rows, nameQuery) {
     const cardRef = cardImageRef(r);
     if (cardRef !== undefined && !c.cardImg) { c.cardImg = r.cards.image_url; if (!(c.cardImg in c.refs)) c.refs[c.cardImg] = cardRef; }
     c.setName ||= r.set_name || "";
-    c.num ||= r.collector_number || "";
+    c.num ||= String(r.collector_number || "").replace(/^[a-z]+(?=\d)/, m => m.toUpperCase());
     c.den ||= r.denominator || "";
     c.rarity ||= r.rarity || "";
     c.market ||= r.cardmarket_url || (r.cards && r.cards.link_cardmarket) || "";
@@ -1154,7 +1183,7 @@ function scheduleSearch() { clearTimeout(timer); timer = setTimeout(search, 220)
    espansione, scaricato una volta sola e poi tenuto in memoria e nella cache del browser). */
 const SHARDS = new Map();
 function shard(n) {
-  if (!SHARDS.has(n)) SHARDS.set(n, fetch(DATA + "dettagli/" + n + ".json?v=" + encodeURIComponent(AK.generated || ""))
+  if (!SHARDS.has(n)) SHARDS.set(n, fetch(DATA + "dettagli/" + n + ".json?v=" + encodeURIComponent(AK.version || ""))
     .then(r => { if (!r.ok) throw new Error("http"); return r.json(); })
     .catch(e => { SHARDS.delete(n); throw e; }));
   return SHARDS.get(n);
@@ -1204,8 +1233,14 @@ const words = s => foldAk(s).split(/[^\p{L}\p{N}\p{M}'.-]+/u).filter(Boolean);
 const COLS = ["name", "sp", "set", "lang", "num", "den", "kind", "type", "stage", "cat", "hp", "rar", "reg", "fin", "illus",
   "idStart", "idVals", "markStart", "markVals"];
 
+/* stessa versione (e stessi indirizzi) di data/ricerca-file.repository.js: l'indice che Bindex ha già scaricato non si riscarica */
+async function readVersion() {
+  try { const r = await fetch(DATA + "versione.json", {cache: "no-cache"}), v = r.ok ? await r.json() : {}; return [v.generated, v.preparazione].filter(Boolean).join("-"); }
+  catch { return ""; }
+}
 async function readIndex() {
-  const r = await fetch(DATA + "indice.bin.gz");
+  AK.version = await readVersion();
+  const r = await fetch(DATA + "indice.bin.gz?v=" + encodeURIComponent(AK.version));
   if (!r.ok) throw new Error("http");
   let bytes = new Uint8Array(await r.arrayBuffer());
   /* compresso con gzip, a meno che il server non l'abbia già decompresso */
@@ -1285,6 +1320,12 @@ function possibleSets() {
   for (let k = 0; k < akInfo.live.length; k++) { const m = setMeta(AK.dict.set[AK.setg[akInfo.live[k]]]); if (m) out.add(m.code); }
   return out.size ? out : null;
 }
+const ASIA = new Set(["JP", "KOR", "CHN", "CHN-T", "TH", "ID"]);
+/* punti per ogni numero del catalogo: scritte solo le cifre vanno bene anche 10a e TG10, ma dopo le carte n. 10 */
+function numPoints(num, miss) {
+  const digits = /^\d+$/.test(num);
+  return AK.numKey.map((k, j) => !j ? P_UNKNOWN : k === num ? 0 : digits && k.replace(/\D/g, "") === num ? (/^\d/.test(k) ? -.2 : -.4) : miss);
+}
 function clues(s) {
   const fns = [];
   const typed = words(s.name);
@@ -1304,9 +1345,18 @@ function clues(s) {
     if (idx.size) fns.push(i => idx.has(AK.set[i]) ? 0 : P_CLUE_MISS);
   }
   const num = cleanNum(s.num);
-  if (num) fns.push(i => AK.numKey[AK.num[i]] === num ? 0 : AK.num[i] ? P_CLUE_MISS : P_UNKNOWN);
+  if (num) { const pts = numPoints(num, P_CLUE_MISS); fns.push(i => pts[AK.num[i]]); }
+  const promo = s.den.trim().toUpperCase();
+  if (RE_PROMO.test(promo)) {
+    /* 013/XY-P: promo asiatiche, registrate sia "XY-P" sia "XYP" (che per le carte inglesi sono altre promo) */
+    const code = promo.replace("-", ""), ok = AK.dict.set.map(x => String(x).toUpperCase().replace("-", "") === code);
+    const asia = AK.dict.lang.map(l => ASIA.has(l));
+    if (ok.some(Boolean)) fns.push(i => ok[AK.set[i]] && asia[AK.lang[i]] ? 0 : P_CLUE_MISS);
+  }
   const den = s.den.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-  if (den) fns.push(i => AK.denKey[AK.den[i]] === den ? 0 : AK.den[i] ? P_CLUE_MISS : P_UNKNOWN);
+  /* "RC10/RC32": il totale è quello della serie, il catalogo a volte ha quello dell'espansione (83) */
+  const serie = /^[a-z]/.test(num);
+  if (den) fns.push(i => AK.denKey[AK.den[i]] === den ? 0 : AK.den[i] && !serie ? P_CLUE_MISS : P_UNKNOWN);
   if (s.lang) { const l = AK.langIdx.get(s.lang === "EN" ? "INT" : s.lang) ?? -1; fns.push(i => AK.lang[i] === l ? 0 : P_CLUE_MISS); }
   if (s.border && AK.border) { const v = s.border === "yellow" ? 1 : 2; fns.push(i => AK.border[i] ? (AK.border[i] === v ? 0 : P_MISS) : P_UNKNOWN); }
   if (s.reg) { const v = " ABCDEFGHIJKLMNOPQRSTUVWXYZ".indexOf(s.reg); fns.push(i => AK.reg[i] ? (AK.reg[i] === v ? 0 : P_MISS) : P_UNKNOWN); }
@@ -1400,8 +1450,8 @@ function answerScore(a) {
   if (a.species) return i => AK.sp[i] ? (AK.sp[i] === a.species ? 0 : P_MISS) : (AK.kind[i] === 2 || AK.kind[i] === 3 ? P_MISS : P_UNKNOWN);
   if (a.notPokemon) return i => AK.kind[i] === 1 || (!AK.kind[i] && AK.type[i]) ? P_MISS : AK.kind[i] ? 0 : P_UNKNOWN;
   if (a.q.input) {
-    const {num, den} = a;
-    return i => (num ? (AK.num[i] ? (AK.numKey[AK.num[i]] === num ? 0 : P_MISS) : P_UNKNOWN) : 0) +
+    const {num, den} = a, pts = num ? numPoints(num, P_MISS) : null;
+    return i => (pts ? pts[AK.num[i]] : 0) +
       (den && AK.den[i] ? (AK.denKey[AK.den[i]] === den ? 0 : P_MISS) : 0);
   }
   if (a.q.fin) return i => AK.fin[i] ? (AK.fin[i] & a.value ? 0 : P_MISS) : P_UNKNOWN;
@@ -1535,7 +1585,7 @@ async function showTop(info) {
     akTop.forEach(({i, p}, k) => {
       const list = byGroup.get(i); if (!list) return;
       const rep = list.find(c => c.img && !c.refs[c.img]) || list.find(c => c.img) || list[0];
-      const t = tile(rep, () => openCard(rep, true)), th = t.querySelector(".thumb");
+      const t = tile(rep, () => openCard(rep, true, i)), th = t.querySelector(".thumb");
       t.dataset.group = i;
       if (k < 3 && p >= 0.05) th.append(el("span", "badge prob", Math.round(p * 100) + "%"));
       const many = AK.idStart[i + 1] - AK.idStart[i];
@@ -1652,7 +1702,7 @@ function renderAsk(fresh) {
     const ok = el("button", "btn primary", "Ok"); ok.type = "submit";
     f.append(inp, ok);
     f.addEventListener("submit", e => { e.preventDefault(); const v = inp.value.trim(); if (!v) return;
-      const m = v.match(/^\s*([a-z]*\s*\d+[a-z]*)\s*(?:\/\s*(\d+))?/i);
+      const m = v.match(/^\s*([a-z]*\s*\d+[a-z]*)\s*(?:\/\s*(?:tg|gg|sv|rc|cc|sl|sh|rt|h)?(\d+))?/i);
       const num = cleanNum(m ? m[1] : v), den = m && m[2] ? m[2].replace(/^0+(?=\d)/, "") : "";
       answers.push({q, num, den, text: "Numero " + v}); update(); });
     btns.append(f);
@@ -1715,7 +1765,8 @@ function tile(c, onClick) {
 }
 
 /* ---------- scheda carta ---------- */
-function openCard(c, save) {
+/* voce = posizione della carta nell'indice: Bindex ha lo stesso indice e ne ricava il collegamento alla sua carta */
+function openCard(c, save, voce) {
   if (save) remember(c);
   const sheet = el("div", "sheet"), info = el("div");
   const title = el("h3", "", c.name); title.id = "dlg-title";
@@ -1743,13 +1794,14 @@ function openCard(c, save) {
   if (/^https:\/\/www\.cardmarket\.com\//.test(c.market)) actions.append(link(c.market, "Apri su Cardmarket"));
   const close = el("button", "btn", "Indietro"); close.type = "button";
   close.addEventListener("click", () => dlg.close());
-  /* la scelta torna a Bindex: le terne (sigla|numero|variante) dicono quale carta di Bindex è; senza
-     terne Bindex prova col suo indice e, se non la trova, mette in coda il testo per l'estensione */
+  /* la scelta torna a Bindex: la voce dell'indice e le terne (sigla|numero|variante) dicono quale carta di
+     Bindex è; se non ce l'ha va in coda il link del catalogo o, in mancanza, il testo per l'estensione */
   const usa = el("button", "btn primary usa", "Usa questa carta"); usa.type = "button";
   usa.addEventListener("click", () => {
     const numero = String(c.num || "").replace(/^0+(?=\d)/, "");
-    const sigla = (meta && (meta.abbr || meta.code)) || c.set;
+    const sigla = String((meta && (meta.abbr || meta.code)) || c.set).split(":")[0];   /* "BRS:TG" + "TG10" si scrive "BRS TG10" */
     bxChiama("selRicercaScelta", {
+      voce: Number.isInteger(voce) ? voce : null, generato: AK.generated || "",
       terne: c.bx.map(t => { const [s, n, v] = t.split("|"); return {sigla: s, numero: parseInt(n, 10), variante: v}; }),
       nome: c.name, sigla, numero, lingua: c.lang, testo: [c.name, sigla, numero].filter(Boolean).join(" "),
       /* se Bindex non ha la carta: pagina Cardmarket del catalogo o, in mancanza, il numero di prodotto */
