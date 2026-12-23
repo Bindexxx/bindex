@@ -11,6 +11,10 @@ const _RI_COLONNE = ['name', 'sp', 'set', 'lang', 'num', 'den', 'kind', 'type', 
 const _RI_MANCA = -8;            // dato scritto che la voce non ha
 const _RI_IGNOTO = Math.log(0.4); // dato che il catalogo non registra per quella voce
 const _RI_REFUSO = -1.5;         // nome trovato solo con un errore di battitura
+const _RI_SUONO = -0.5;          // nome scritto a orecchio: "pica" per Pikachu
+const _RI_STRANIERA = -0.6;      // parola che c'è solo in nomi di altre lingue: "pica" per Picassaut (Pikipek in francese)
+const _RI_FORESTIERO = -0.3;     // nome mai stampato nella lingua della riga: "melo" trova anche Mélofée (Clefairy), ma dopo
+const _RI_SOLO_SPECIE = -0.5;    // "raichu alola": gli altri Raichu vengono dopo quello di Alola
 const _RI_SERIE = -0.4;          // scritto "10" e la carta è la TG10: possibile, ma prima le n. 10
 
 function _riPiega(s) {
@@ -20,6 +24,13 @@ function _riParole(s) { return _riPiega(s).split(/[^\p{L}\p{N}\p{M}'.-]+/u).filt
 // "GRA", "LIG"… le energie senza numero dei set asiatici hanno al suo posto l'inizio del tipo; "" per tutte le altre.
 function _riStampaEnergia(s) { return /^[a-z]{3}$/i.test(String(s || '')) ? String(s).toLowerCase() : ''; }
 function _riNumero(s) { return String(s || '').replace(/\D/g, '').replace(/^0+(?=\d)/, ''); }
+
+// Come suona una parola, per chi scrive a orecchio: "pica" = "pika", "raiciu" = "raichu", "giglipuf" = "jigglypuff".
+function _riSuono(s) {
+    return _riPiega(s).replace(/[^a-z]/g, '').replace(/ph/g, 'f').replace(/gh/g, 'g').replace(/sh/g, 's').replace(/y/g, 'i').replace(/j/g, 'g')
+        .replace(/ck|k|q/g, 'c').replace(/ch/g, 'c').replace(/ci(?=[aou])/g, 'c').replace(/gi(?=[aou])/g, 'g').replace(/z/g, 's')
+        .replace(/(?!^)h/g, '').replace(/(.)\1+/g, '$1');
+}
 
 // Il numero com'è stampato, senza zeri davanti (23/12/2026): "TG10" → "tg10", "SV045" → "sv45",
 // "13a" → "13a". Le serie speciali (gallerie, tesori) ricominciano da 1 dentro la stessa espansione:
@@ -83,22 +94,31 @@ function ricercaIndiceApri(buffer, terne, specie, espansioni) {
     ind.canonDelSet = new Map();     // stessa espansione registrata con codici diversi (HS e HGSS1)
     ind.abbrDelSet = new Map();      // espansione dell'indice → sigla da scrivere (SV03 → OBF)
     ind.nomeDelSet = new Map();
+    ind.annoDelSet = new Map();
+    ind.nomiDelCodice = new Map();   // sigla (OBF, SV03) → nomi dell'espansione, in italiano e in inglese
     ind.serieDelSet = new Map();     // espansione a parte di una serie speciale (SWSH9TG) → { base: 'SWSH9', serie: 'tg' }
     const codiciNoti = new Set((espansioni || []).map(e => e.code));
     for (const e of (espansioni || [])) {
         const serie = /^(.+?)(TG|GG|SV)$/.exec(String(e.code || ''));
         const codici = [e.code, e.abbr, ...(e.codes || [])].filter(Boolean);
         const posizioni = codici.flatMap(c => posSet.get(String(c).toUpperCase()) || []);
+        for (const c of codici) if (!ind.nomiDelCodice.has(String(c).toUpperCase())) ind.nomiDelCodice.set(String(c).toUpperCase(), [e.it, e.name].filter(Boolean));
         for (const c of codici) for (const p of posizioni) aggiungi(c, p);
         for (const p of posizioni) {
             if (!ind.canonDelSet.has(p)) ind.canonDelSet.set(p, e.code);
             if (serie && codiciNoti.has(serie[1]) && !ind.serieDelSet.has(p)) ind.serieDelSet.set(p, { base: serie[1], serie: serie[2].toLowerCase() });
             if (!ind.abbrDelSet.has(p)) ind.abbrDelSet.set(p, e.abbr || e.code);
             if (!ind.nomeDelSet.has(p)) ind.nomeDelSet.set(p, e.it || e.name || '');
+            if (!ind.annoDelSet.has(p)) ind.annoDelSet.set(p, String(e.year || ''));
         }
     }
     ind.paroleNomi = null;           // calcolate alla prima ricerca per nome
     return ind;
+}
+
+// Le tabelle che servono alla prima ricerca, da preparare una alla volta appena l'indice è aperto.
+function ricercaIndicePreparativi(ind) {
+    return [() => _riElencoNomi(ind, 'IT'), () => ricercaIndiceLingueDelCodice(ind, ''), () => _riPrepSorelle(ind)];
 }
 
 function _riPrepNomi(ind) {
@@ -109,41 +129,194 @@ function _riPrepNomi(ind) {
     ind.vocabolario = [...tutte];
 }
 
-// Specie nominata nel testo (in qualunque lingua), 0 se nessuna.
+// true se una parola di un nome comincia così, anche dopo un trattino o un apostrofo: "ex" in "Zacian-ex", "z" in "Porygon-Z".
+function _riComincia(parola, t) { return parola.startsWith(t) || parola.includes('-' + t) || parola.includes("'" + t); }
+
+// Specie nominata nel testo (in qualunque lingua), 0 se nessuna. "ho oh" = "ho-oh".
 function _riSpecie(ind, parole) {
     for (let i = 0; i < parole.length; i++) {
         for (const n of [3, 2, 1]) {
             const pezzo = parole.slice(i, i + n);
-            if (pezzo.length === n && ind.specie[pezzo.join(' ')]) return ind.specie[pezzo.join(' ')];
+            const trovata = pezzo.length === n && (ind.specie[pezzo.join(' ')] || ind.specie[pezzo.join('-')]);
+            if (trovata) return trovata;
         }
     }
     return 0;
 }
 
-// Punteggio per ogni nome del dizionario: 0 = tutte le parole trovate, _RI_REFUSO per ogni parola
-// trovata solo con un errore di battitura, null = no.
-function _riPuntiNomi(ind, scritte) {
+// Le parole e i nomi che si usano per una riga: quelli della sua lingua e quelli inglesi (il nome internazionale); su
+// una riga asiatica anche gli italiani, perché si scrive in lettere latine. Calcolati una volta per lingua.
+function _riNomiDellaRiga(ind, linguaRiga) {
     _riPrepNomi(ind);
+    const lingue = _riLinguePreferite(linguaRiga), tutte = [...new Set([...lingue, 'INT', ...(_RI_EUROPEE.has(lingue[0]) ? [] : ['IT'])])];
+    const chiave = tutte.join();
+    if (!ind.nomiPerRiga) ind.nomiPerRiga = new Map();
+    if (!ind.nomiPerRiga.has(chiave)) {
+        const ok = ind.dict.lang.map(l => tutte.includes(l)), sua = ind.posLingua.get(lingue[0]);
+        const conta = new Uint32Array(ind.dict.name.length), sue = new Uint8Array(ind.dict.name.length);
+        for (let g = 0; g < ind.n; g++) {
+            if (!ok[ind.lang[g]]) continue;
+            conta[ind.name[g]]++;
+            if (ind.lang[g] === sua) sue[ind.name[g]] = 1;
+        }
+        const parole = new Set();
+        conta.forEach((n, k) => { if (n) ind.paroleNomi[k].forEach(x => parole.add(x)); });
+        ind.nomiPerRiga.set(chiave, { ok, conta, sue, parole: [...parole], suoni: null, elenco: null });
+    }
+    return ind.nomiPerRiga.get(chiave);
+}
+
+// Le parole dei nomi di una riga che suonano come quella scritta ("pica" → pikachu); da tre lettere in su.
+function _riSimili(nostri, scritta) {
+    const suono = scritta.length >= 3 ? _riSuono(scritta) : '';
+    if (suono.length < 3) return [];
+    if (!nostri.suoni) nostri.suoni = nostri.parole.map(_riSuono);
+    return nostri.parole.filter((_, i) => nostri.suoni[i].startsWith(suono));
+}
+
+// Punteggio per ogni nome del dizionario: 0 = tutte le parole trovate; _RI_SUONO, _RI_STRANIERA o _RI_REFUSO per ogni
+// parola trovata solo a orecchio, in un'altra lingua o con un errore di battitura; null = no. Due o tre lettere valgono
+// solo per i nomi della lingua della riga: nelle altre lingue ce n'è sempre qualcuno che comincia così.
+function _riPuntiNomi(ind, scritte, linguaRiga) {
+    const nostri = _riNomiDellaRiga(ind, linguaRiga);
     const sostituti = scritte.map(t => {
-        if (ind.vocabolario.some(v => v.startsWith(t))) return null;      // c'è così com'è
-        if (t.length < 4) return [];
+        if (nostri.parole.some(v => _riComincia(v, t))) return null;      // c'è così com'è
+        const simili = new Set(_riSimili(nostri, t));
+        if (t.length < 4 || ind.vocabolario.some(v => v.startsWith(t))) return { simili, refusi: [] };
         const max = t.length >= 8 ? 2 : 1;
-        return ind.vocabolario.filter(v => _riDistanza(t, v.slice(0, Math.max(t.length, Math.min(v.length, t.length + max))), max) <= max
-            || _riDistanza(t, v, max) <= max);
+        return { simili, refusi: ind.vocabolario.filter(v => _riDistanza(t, v.slice(0, Math.max(t.length, Math.min(v.length, t.length + max))), max) <= max
+            || _riDistanza(t, v, max) <= max) };
     });
-    const punti = new Array(ind.dict.name.length);
+    const punti = new Array(ind.dict.name.length), corto = scritte.join('').length <= 3;
     for (let k = 0; k < punti.length; k++) {
-        const nw = ind.paroleNomi[k];
-        let p = 0;
+        const nw = ind.paroleNomi[k], nostro = nostri.conta[k] > 0;
+        let p = nostro ? 0 : corto ? null : _RI_FORESTIERO;
         for (let j = 0; j < scritte.length && p !== null; j++) {
-            if (nw.some(x => x.startsWith(scritte[j]))) continue;
             const alt = sostituti[j];
-            if (alt && alt.length && nw.some(x => alt.includes(x))) p += _RI_REFUSO;
+            if (nw.some(x => _riComincia(x, scritte[j]))) { if (alt) p += _RI_STRANIERA; }
+            else if (alt && nw.some(x => alt.simili.has(x))) p += _RI_SUONO;
+            else if (alt && alt.refusi.length && nw.some(x => alt.refusi.includes(x))) p += _RI_REFUSO;
             else p = null;
         }
         punti[k] = p;
     }
     return punti;
+}
+
+// true se c'è una carta con un nome che ha tutte queste parole, anche solo cominciate ("mew ex", "charizard bra"), e con
+// quel numero, se c'è; false se no, null se l'indice non c'è ancora. Le ultime risposte restano da parte: per le carte di
+// fila la stessa domanda si ripete a ogni numero.
+function ricercaIndiceNomeEsiste(ind, parole, linguaRiga, numero = null) {
+    if (!ind) return null;
+    const scritte = parole.flatMap(_riParole), { ok, conta } = _riNomiDellaRiga(ind, linguaRiga), chiave = linguaRiga + '|' + scritte.join(' ');
+    if (!scritte.length) return false;
+    if (!ind.nomiChiesti || ind.nomiChiesti.size > 200) ind.nomiChiesti = new Map();
+    if (!ind.nomiChiesti.has(chiave)) {
+        const nomi = new Set();
+        ind.paroleNomi.forEach((suoi, k) => { if (conta[k] && scritte.every(t => suoi.some(x => _riComincia(x, t))) && !ind.dict.name[k].includes('(')) nomi.add(k); });
+        ind.nomiChiesti.set(chiave, { nomi, numeri: null });
+    }
+    const r = ind.nomiChiesti.get(chiave);
+    if (numero == null || !r.nomi.size) return r.nomi.size > 0;
+    if (!r.numeri) {
+        r.numeri = new Set();
+        for (let g = 0; g < ind.n; g++) if (ok[ind.lang[g]] && r.nomi.has(ind.name[g])) r.numeri.add(ind.chiaveNum[ind.num[g]]);
+    }
+    return r.numeri.has(_riNumero(numero));
+}
+
+// I nomi di carta di una riga, uno per ogni modo di chiamarla: "Pikachu-ex" = "Pikachu ex", "Charizard e Braixen GX" =
+// "Charizard & Braixen GX", "V ASTRO" = "VSTAR". Il nome che si mostra è il più stampato.
+function _riChiaveNome(s) {
+    return _riPiega(s).replace(/[’`]/g, "'").replace(/[-–]/g, ' ').replace(/ & /g, ' e ').replace(/\bv astro\b/g, 'vstar').replace(/\bv unione\b/g, 'v union').replace(/\s+/g, ' ').trim();
+}
+function _riElencoNomi(ind, linguaRiga) {
+    const nostri = _riNomiDellaRiga(ind, linguaRiga);
+    if (!nostri.elenco) {
+        nostri.elenco = new Map();
+        nostri.conta.forEach((quante, k) => {
+            const nome = ind.dict.name[k];
+            if (!quante || !nome || /[([]/.test(nome)) return;
+            const chiave = _riChiaveNome(nome), pokemon = !!ind.specie[chiave];
+            const e = nostri.elenco.get(chiave) || { chiave, nome, forma: 0, stampe: 0, sua: false, pokemon, suono: pokemon ? _riSuono(chiave) : '' };
+            if (quante > e.forma) { e.nome = nome; e.forma = quante; }
+            e.stampe += quante;
+            e.sua = e.sua || nostri.sue[k] > 0;
+            nostri.elenco.set(chiave, e);
+        });
+    }
+    return nostri.elenco;
+}
+
+// I nomi che cominciano come il testo, per completarlo mentre lo scrivi: prima i Pokémon ("pik" → Pikachu, Pikipek), poi
+// quelli nella lingua della riga, dal più stampato. Vale anche a orecchio ("pica") o, se non c'è altro, con un errore
+// di battitura ("pikahcu").
+function ricercaIndiceNomi(ind, testo, linguaRiga, limite = 5) {
+    const scritto = _riChiaveNome(testo);
+    if (!ind || scritto.length < 2) return [];
+    const finito = /\s$/.test(testo), t = finito ? scritto + ' ' : scritto;
+    const nomi = [..._riElencoNomi(ind, linguaRiga).values()].filter(e => !scritto.startsWith(e.chiave));      // non quello già scritto
+    const suono = finito || scritto.length < 3 || ind.specie[scritto] ? '' : _riSuono(scritto), max = scritto.length >= 8 ? 2 : 1;
+    let trovati = nomi.filter(e => e.chiave.startsWith(t)).map(e => [e, 1]);
+    if (suono.length >= 3) trovati.push(...nomi.filter(e => e.pokemon && e.suono.startsWith(suono) && !e.chiave.startsWith(t)).map(e => [e, 0]));
+    if (!trovati.length && scritto.length >= 5 && !finito) {
+        trovati = nomi.filter(e => e.pokemon && [0, 1].some(n => _riDistanza(scritto, e.chiave.slice(0, scritto.length + n), max) <= max)).map(e => [e, 0]);
+    }
+    return trovati.sort(([a, x], [b, y]) => b.pokemon - a.pokemon || y - x || b.sua - a.sua || b.stampe - a.stampe).slice(0, limite).map(([e]) => e.nome);
+}
+
+// Il Pokémon che hai cominciato a scrivere, se può essere solo lui: "chari" → "charizard", a orecchio "pica" → "pikachu".
+// null se non si sa ancora ("char": Charmander, Charizard…) o se il nome è già intero.
+function ricercaIndiceNomeUnico(ind, testo, linguaRiga) {
+    const [parola, altra] = _riParole(testo);
+    if (!ind || altra || !parola || parola.length < 3 || ind.specie[parola]) return null;
+    const nostri = _riNomiDellaRiga(ind, linguaRiga), cosi = nostri.parole.filter(v => _riComincia(v, parola));
+    const possibili = cosi.length ? cosi : _riSimili(nostri, parola).filter(v => ind.specie[v] || ind.specie[v.split(/['-]/)[0]]);
+    const nome = possibili.filter(v => ind.specie[v]).sort((a, b) => a.length - b.length)[0];
+    return nome && possibili.every(v => v.startsWith(nome)) ? nome : null;
+}
+
+// true se una carta si chiama proprio così ("Pikachu", "Ricerca Accademica").
+function ricercaIndiceNomeIntero(ind, testo, linguaRiga) {
+    const scritto = _riChiaveNome(testo);
+    return !!ind && !!scritto && (!!ind.specie[scritto] || _riElencoNomi(ind, linguaRiga).has(scritto));
+}
+
+// I set in cui c'è una carta con quel nome: le sigle di Bindex, più i codici che ha solo il catalogo per una riga asiatica.
+// Passa tutto l'indice (qualche decina di millisecondi): gli ultimi nomi restano da parte e con "subito" si risponde
+// solo per quelli, null se non si sa ancora.
+function ricercaIndiceSetDelNome(ind, nome, linguaRiga, { subito = false } = {}) {
+    if (!ind) return null;
+    const chiave = linguaRiga + '|' + _riParole(nome).join(' ');
+    if (!ind.setDelNome) ind.setDelNome = new Map();
+    if (subito || ind.setDelNome.has(chiave)) return ind.setDelNome.get(chiave) || null;
+    _riPrepNomi(ind);
+    const scritte = _riParole(nome), specie = ind.specie[scritte.join(' ')] || 0, set = new Set();
+    const riga = _riLinguePreferite(linguaRiga)[0], europea = _RI_EUROPEE.has(riga);
+    const nomeOk = ind.paroleNomi.map(nomi => scritte.length > 0 && scritte.every(t => nomi.some(x => _riComincia(x, t))));
+    for (let g = 0; g < ind.n; g++) {
+        if (!nomeOk[ind.name[g]] && !(specie && ind.sp[g] === specie)) continue;
+        const lingua = ind.dict.lang[ind.lang[g]];
+        if (europea ? !_RI_EUROPEE.has(lingua) : lingua !== riga) continue;
+        const terne = ricercaIndiceTerne(ind, g);
+        terne.forEach(t => set.add(t.sigla));
+        if (!terne.length && !europea) set.add(String(ind.dict.set[ind.set[g]]).toUpperCase());
+    }
+    if (ind.setDelNome.size > 30) ind.setDelNome.clear();
+    ind.setDelNome.set(chiave, set);
+    return set;
+}
+
+// I codici delle espansioni che il catalogo ha in una lingua ("M2A", "SV9A"): servono per completare le sigle asiatiche.
+function ricercaIndiceCodiciDellaLingua(ind, lingua) {
+    if (!ind) return [];
+    ricercaIndiceLingueDelCodice(ind, '');
+    const codici = new Map();
+    ind.lingueDelSet.forEach((lingue, pos) => {
+        const codice = String(ind.dict.set[pos]).toUpperCase();
+        if (lingue.has(lingua) && /^[A-Z0-9]{1,6}(?:-P)?$/.test(codice) && !codici.has(codice)) codici.set(codice, { codice, nome: ind.nomeDelSet.get(pos) || '', anno: ind.annoDelSet.get(pos) || '' });
+    });
+    return [...codici.values()];
 }
 
 // Lingue dell'indice da preferire per la lingua della riga: prima quella, poi le altre.
@@ -172,7 +345,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     const conSet = (q.codici || []).length > 0 && setOk.size + setAsia.size > 0;
     const europea = ind.dict.lang.map(l => _RI_EUROPEE.has(l));
     if (!scritte.length && !(numero && (conSet || totale)) && !(energia && conSet)) return [];
-    const puntiNomi = scritte.length ? _riPuntiNomi(ind, scritte) : null;
+    const puntiNomi = scritte.length ? _riPuntiNomi(ind, scritte, lingua) : null;
     // un punteggio per ogni modo di scrivere il numero (il primo del dizionario è "nessun numero")
     const puntiNum = energia ? ind.dict.num.map(n => (_riStampaEnergia(n) === energia ? 0 : _RI_MANCA)) : numero ? ind.numStampato.map((n, k) => {
         if (!k) return _RI_IGNOTO;
@@ -183,6 +356,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     // un nome che non somiglia a nessuna carta, senza sigla: meglio nessuna proposta che carte a caso
     // con lo stesso numero (resta la ricerca di sempre)
     if (puntiNomi && !specie && !conSet && !puntiNomi.some(p => p !== null)) return [];
+    const soloSpecie = scritte.length > 1 && puntiNomi.some(p => p === 0) ? _RI_SOLO_SPECIE : 0;
     const preferite = _riLinguePreferite(lingua).map(l => ind.posLingua.get(l)).filter(x => x != null);
     // su una riga JP, KOR o CHN la lingua l'hai scelta tu (di partenza è IT): conta più di un totale ignoto
     const pesoLingua = _RI_EUROPEE.has(_riLinguePreferite(lingua)[0]) ? 0.3 : 1.2;
@@ -192,7 +366,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
         let v = 0;
         if (puntiNomi) {
             const p = puntiNomi[ind.name[i]];
-            v += p !== null ? p : (specie && ind.sp[i] === specie ? 0 : _RI_MANCA);
+            v += p !== null ? p : (specie && ind.sp[i] === specie ? soloSpecie : _RI_MANCA);
         }
         if (conSet) v += setOk.has(ind.set[i]) || (setAsia.has(ind.set[i]) && !europea[ind.lang[i]]) ? 0 : _RI_MANCA;
         if (puntiNum) v += puntiNum[ind.num[i]];
@@ -203,7 +377,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     }
     // restano le voci vicine alla migliore (come l'akinator): se il dato sbagliato è uno di quelli
     // scritti, la migliore lo ha già pagato e le altre carte con lo stesso errore restano
-    const soglia = migliore - 4.5;
+    const soglia = migliore - 4.5, scritto = scritte.join(' ').replace(/-/g, ' ');
     const scelte = [];
     for (let i = 0; i < ind.n; i++) {
         let v = punti[i];
@@ -211,7 +385,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
         // a parità: prima la lingua della riga, poi il nome identico a quello scritto
         const pl = preferite.indexOf(ind.lang[i]);
         v += pl < 0 ? 0 : pesoLingua * (preferite.length - pl) / preferite.length;
-        if (scritte.length && ind.paroleNomi[ind.name[i]].join(' ') === scritte.join(' ')) v += 0.2;
+        if (scritto && ind.paroleNomi[ind.name[i]].join(' ').replace(/-/g, ' ') === scritto) v += 0.2;
         scelte.push({ g: i, punti: v });
     }
     scelte.sort((a, b) => b.punti - a.punti || a.g - b.g);
@@ -267,8 +441,7 @@ function _riDaSorelle(ind, g) {
 // Lingue in cui il catalogo ha carte di un'espansione ("M2A" → JP, KOR, CHN-T); [] se non conosce il codice.
 // Serve per le sigle che Bindex non ha ancora.
 function ricercaIndiceLingueDelCodice(ind, codice) {
-    const posizioni = ind ? ind.setPerCodice.get(String(codice || '').toUpperCase()) : null;
-    if (!posizioni) return [];
+    if (!ind) return [];
     if (!ind.lingueDelSet) {
         ind.lingueDelSet = new Map();
         for (let g = 0; g < ind.n; g++) {
@@ -276,6 +449,8 @@ function ricercaIndiceLingueDelCodice(ind, codice) {
             ind.lingueDelSet.get(ind.set[g]).add(ind.dict.lang[ind.lang[g]]);
         }
     }
+    const posizioni = ind.setPerCodice.get(String(codice || '').toUpperCase());
+    if (!posizioni) return [];
     return [...new Set([...posizioni].flatMap(p => [...(ind.lingueDelSet.get(p) || [])]))];
 }
 
@@ -316,7 +491,10 @@ function ricercaIndicePossibili(ind, q, linguaRiga) {
     const linguaOk = ind.dict.lang.map(l => (europea ? _RI_EUROPEE.has(l) : l === riga));
     // "Bastiodon (21/123 … Special Print)": è una stampa particolare di una carta che c'è già
     const stampa = ind.dict.name.map(n => n.includes('('));
-    const nomeOk = ind.paroleNomi.map(nomi => scritte.every(t => nomi.some(x => x.startsWith(t))));
+    const nomeOk = ind.paroleNomi.map(nomi => scritte.every(t => nomi.some(x => _riComincia(x, t))));
+    // "pica 15": è Pikachu scritto a orecchio o Picassaut (Pikipek in francese)? Decide chi scrive.
+    const nostri = _riNomiDellaRiga(ind, linguaRiga);
+    if (scritte.some(t => !nostri.parole.some(v => _riComincia(v, t)) && _riSimili(nostri, t).length)) possibili.add('a orecchio');
     for (let g = 0; g < ind.n; g++) {
         if (!linguaOk[ind.lang[g]] || (numero && ind.chiaveNum[ind.num[g]] !== numero)) continue;
         if (stampa[ind.name[g]] || (posizioni && !posizioni.has(ind.set[g]))) continue;

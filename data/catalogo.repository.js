@@ -58,3 +58,13 @@ async function catalogoCarteDiSet(sigla) {
         .order('numero').order('variante')
         .limit(1000);
 }
+
+// Le prime carte di uno o più set, per l'anteprima mentre scrivi la sigla ("pa" → PAF, PAR, PAL, 23/12/2026).
+async function catalogoPrimeCarte(sigle, quante) {
+    if (!sigle || !sigle.length) return { data: [], error: null };
+    return supabaseClient.from('set_carte')
+        .select('sigla, numero, variante, nome, immagine, cardmarket_id, cardmarket_url, codice, set_espansioni(nome, lingua, data_uscita, carte_base)')
+        .in('sigla', sigle)
+        .lte('numero', quante)
+        .limit(400);
+}

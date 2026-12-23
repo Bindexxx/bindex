@@ -56,10 +56,12 @@ async function _selFilaCerca(testo, indice, lingua) {
     if (!testi) return null;
     const letti = testi.slice(0, 999).map(t => ({ testo: t, q: _selLeggiTesto(t, indice, lingua) }));
     const q = letti[0].q, set = q.codici.join('+');
-    if (!letti.every(x => x.q.preciso && x.q.numero != null && !x.q.nome && x.q.codici.join('+') === set)) return null;
+    if (!letti.every(x => (x.q.preciso || x.q.aMeta || x.q.dalNome) && x.q.numero != null && !x.q.nome && x.q.codici.join('+') === set)) return null;
     const linguaSet = _SEL_LINGUA_SET[String(lingua || '').toUpperCase()] || 'INT';
     const esito = { carte: [], trovate: 0, errore: false, fuoriCatalogo: null, poco: false, sigle: null, linguaSet, q };
-    const fila = esito.fila = { voci: [], mancano: [], troppe: letti.length > _SEL_FILA_MAX ? letti.length : 0, lingue: null, sigla: q.codici[0] };
+    const fila = esito.fila = { voci: [], mancano: [], troppe: letti.length > _SEL_FILA_MAX ? letti.length : 0, lingue: null, quale: null, sigla: q.codici[0] };
+    // "pa 1-20", "evoluzioni 1-20": prima si sceglie il set tra le proposte (ui/selettore-completa.ui.js)
+    if ((q.aMeta || q.dalNome) && q.codici.length > 1) { fila.quale = q.codici; return esito; }
     if (fila.troppe) return esito;
     let sigle;
     if (q.linguaSigla || q.siglaCardmarket) {
@@ -144,6 +146,7 @@ function _selFilaBottone(fila) {
 function _selFilaPannelloHtml(esito) {
     const f = esito.fila, sigla = escapeHtml(f.sigla);
     if (f.troppe) return { testa: `<span>Sono ${f.troppe} carte: se ne compilano al massimo ${_SEL_FILA_MAX} alla volta.</span>`, corpo: '' };
+    if (f.quale) return { testa: `<span>Di quale set? <b>${f.quale.slice(0, 4).map(escapeHtml).join('</b>, <b>')}</b>${f.quale.length > 4 ? '…' : ''}: scegli qui sopra e compilo le righe.</span>`, corpo: '' };
     if (f.lingue) return { testa: `<span><b>${sigla}</b> c'è in più lingue (${escapeHtml(f.lingue.join(', '))}): scegli la lingua della riga.</span>`, corpo: '' };
     const manca = f.mancano.length ? `<div class="sel-altre">Bindex non ha ${escapeHtml(_selFilaMancano(f.mancano))}: se le hai scrivile una per riga, le cerca l'estensione.</div>` : '';
     if (!f.voci.length) return { testa: `<span>Nessuna carta di <b>${sigla}</b> con questi numeri.</span>`, corpo: manca };
