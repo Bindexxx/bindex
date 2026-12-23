@@ -112,7 +112,7 @@ const P = sandbox._p;
   uguale('…anche col nome giapponese', r.carte.slice(0, 2), ['Dedenne XY-P@JP 15 V1', 'Dedenne XY-P@JP 19 V5']);
   r = await cerca('btv 011/021', 'JP');
   uguale('"btv 011/021": Cofagrigus, non Yamask che è alla posizione 11', [r.carte.slice(0, 2), r.sola], [['Cofagrigus BTV@JP 12 V1', 'Cofagrigus BTV@JP 13 V2'], null]);
-  uguale('…codice e testo per la coda senza la sigla due volte', [P._selCodiceVisibile(r.esito.carte[1]), P._selTestoCoda(r.esito.carte[1])], ['BTV · 011', 'Cofagrigus BTV 011']);
+  uguale('…codice e testo per la coda senza la sigla due volte', [P._selCodiceVisibile(r.esito.carte[1] || {}), P._selTestoCoda(r.esito.carte[1] || {})], ['BTV · 011', 'Cofagrigus BTV 011']);
   r = await cerca('duraludon vmax 107/132', 'CHN');
   uguale('"duraludon vmax 107/132" su una riga cinese', r.carte[0], 'Duraludon VMAX CS4AC@CHN 107 V1');
   r = await cerca('mew 151/165', 'JP');
