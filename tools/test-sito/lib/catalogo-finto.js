@@ -142,4 +142,4 @@ function scrivi(cartella) {
   return { catalogo: cat, specie: path.join(cartella, 'specie.json'), espansioni: path.join(cartella, 'espansioni.json'), dict };
 }
 
-module.exports = { VOCI, SPECIE, ESPANSIONI, SET, CARTE, CM, scrivi };
+module.exports = { VOCI, SPECIE, ESPANSIONI, SET, CARTE, CM, scrivi, indice, espansione };
