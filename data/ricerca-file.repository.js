@@ -1,8 +1,9 @@
 // File per la ricerca delle carte nell'Inserimento (16/12/2026, fase 2B).
 // Non sono chiamate a Supabase: sono file fissi pubblicati con il sito in ricerca/, preparati dal
 // catalogo (tools/prepara_ricerca_bindex.py). Nessuna lettura su Turso.
-// versione.json si chiede sempre alla rete; gli altri file hanno ?v=<data del catalogo>: il
-// service worker li tiene in cache finché il catalogo non cambia.
+// versione.json si chiede sempre alla rete; gli altri file hanno ?v=<data del catalogo>-<versione
+// della preparazione>: il service worker li tiene in cache finché non cambia uno dei due. La finestra
+// "Trova la carta" (akinator/index.html) usa gli stessi indirizzi: i file si scaricano una volta sola.
 
 let _ricercaFilePromessa = null;
 let _ricercaFileVersione = '';
@@ -26,7 +27,8 @@ function ricercaFileCarica() {
     _ricercaFilePromessa = (async () => {
         const rv = await fetch('ricerca/versione.json', { cache: 'no-cache' });
         if (!rv.ok) throw new Error('ricerca/versione.json: HTTP ' + rv.status);
-        const versione = (await rv.json()).generated || '';
+        const v = await rv.json();
+        const versione = [v.generated, v.preparazione].filter(Boolean).join('-');
         _ricercaFileVersione = versione;
         const [indice, terne, specie, espansioni] = await Promise.all([
             _ricercaFileScarica('indice.bin.gz', versione, 'bin'),
