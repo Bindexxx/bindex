@@ -10,7 +10,8 @@
 //   - "Esci" sul sito più recente dell'accesso dell'estensione → l'estensione esce, il sito non rientra;
 //     di un altro account → niente in nessun verso;
 //   - due account diversi dentro, interruttore spento, estensione vecchia → niente di nuovo;
-//   - PC usato da più persone: da sola una parte entra solo con l'ultimo account entrato lì;
+//   - PC usato da più persone: da sola una parte entra solo con l'ultimo account entrato lì; il sito
+//     avvisa che l'estensione non è collegata e "Entra come …" la fa entrare (23/12/2026);
 //   - la scheda torna in vista: estensione entrata nel frattempo → sito dentro; estensione uscita →
 //     sito fuori.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
@@ -197,6 +198,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
         uscita: JSON.parse(localStorage.getItem('bindexUscitaSito') || 'null'),
         ultimoUtente: localStorage.getItem('bindexUltimoUtenteSito'),
         avvisoAccount: !!document.querySelector('.avviso-fisso[data-id="account-estensione"]'),
+        avvisoFuori: (() => { const b = [...document.querySelectorAll('.avviso-bolla:not(.avviso-esce)')].find(x => /non è collegata/.test(x.textContent)); return b ? [b.querySelector('.avviso-testo').textContent, b.querySelector('.avviso-azione').textContent] : null; })(),
         benvenutoVisto: localStorage.getItem('cardsyncBenvenutoVisto'),
         benvenutoMostrato: window.__benvenutoMostrato,
       };
@@ -380,6 +382,56 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
     controlla('estensione usata l\'ultima volta da un altro account: non le si porta il proprio',
       c.reg.funzione.length === 0 && c.est.e.userId === null && !c.tipi().includes('CARDSYNC_ACCEDI_CON_BIGLIETTO'), [c.reg.funzione, c.tipi()]);
     uguale('il sito ricorda chi è entrato da qui', s1.ultimoUtente, IO.id);
+    // 23/12/2026: il sito lo dice e con un clic la fa entrare (non sopra la schermata d'ingresso)
+    controlla('avviso "non è collegata": non sopra la schermata d\'ingresso', s1.pannello && s1.avvisoFuori === null, s1);
+    await c.pg.waitForTimeout(3500);
+    const s2 = await c.stato();
+    controlla('avviso "non è collegata" appena dentro, con "Entra come Io"', !s2.pannello && s2.avvisoFuori && /non è collegata/.test(s2.avvisoFuori[0]) && s2.avvisoFuori[1] === 'Entra come Io', s2);
+    controlla('avviso: nessuna email nel testo', s2.avvisoFuori && !/@/.test(s2.avvisoFuori.join(' ')), s2.avvisoFuori);
+    if (process.env.SCATTI) await c.pg.screenshot({ path: path.join(process.env.SCATTI, 'estensione-fuori.png') });
+    uguale('avviso: finché non si preme niente biglietti', c.reg.funzione.length, 0);
+    await c.pg.click('.avviso-bolla:has-text("non è collegata") .avviso-azione');
+    await c.pg.waitForTimeout(1500);
+    const s3 = await c.stato();
+    uguale('"Entra come Io": l\'estensione entra con un biglietto, senza password', [c.reg.funzione.length, c.est.e.userId, c.reg.password.length], [1, IO.id, 0]);
+    uguale('"Entra come Io": l\'avviso sparisce', s3.avvisoFuori, null);
+    await c.pg.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await c.pg.waitForTimeout(800);
+    uguale('e non torna al ritorno sulla scheda', (await c.stato()).avvisoFuori, null);
+    nessunErrore.push(['avviso estensione fuori', c.errori]);
+    await c.contesto.close();
+  }
+  // il clic non riesce (biglietto rifiutato): lo dice e l'avviso resta; se poi entra dall'app, sparisce
+  {
+    const c = await apri({ sito: { sessione: sessioneDi(IO, 'at-sito-u-io'), benvenutoVisto: true }, estensione: { ultimoUtente: ALTRO.id } });
+    await c.pg.waitForTimeout(1800);
+    c.reg.bigliettiFunzione.add = () => {}; // l'estensione non riconoscerà il biglietto
+    await c.pg.click('.avviso-bolla:has-text("non è collegata") .avviso-azione');
+    await c.pg.waitForTimeout(1000);
+    const s1 = await c.stato();
+    const testi = await c.pg.evaluate(() => [...document.querySelectorAll('.avviso-bolla .avviso-testo')].map(x => x.textContent));
+    controlla('clic non riuscito: lo dice, l\'estensione resta fuori', c.est.e.userId === null && testi.some(t => /Non sono riuscito a collegare/.test(t)), [s1.avvisoFuori, testi]);
+    await c.pg.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await c.pg.waitForTimeout(1000);
+    controlla('clic non riuscito: al ritorno sulla scheda si può riprovare', !!(await c.stato()).avvisoFuori);
+    await c.pg.click('.avviso-bolla:has-text("non è collegata") .avviso-chiudi');
+    await c.pg.waitForTimeout(400);
+    await c.pg.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await c.pg.waitForTimeout(1000);
+    uguale('chiuso con la ✕: non torna fino alla prossima apertura del sito', (await c.stato()).avvisoFuori, null);
+    await c.pg.reload({ waitUntil: 'load' });
+    await c.pg.waitForTimeout(1800);
+    controlla('alla prossima apertura del sito torna', !!(await c.stato()).avvisoFuori);
+    Object.assign(c.est.e, { userId: IO.id, ultimoUtente: IO.id, accessoDal: Date.now() });
+    await c.pg.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await c.pg.waitForTimeout(1000);
+    uguale('entrati dall\'app: l\'avviso sparisce', (await c.stato()).avvisoFuori, null);
+    await c.contesto.close();
+  }
+  for (const [nome, estensione] of [['interruttore spento', { attivo: false }], ['estensione vecchia', { vecchia: true }], ['già dentro con lo stesso account', { userId: IO.id }]]) {
+    const c = await apri({ sito: { sessione: sessioneDi(IO, 'at-sito-u-io'), benvenutoVisto: true }, estensione: { ultimoUtente: ALTRO.id, ...estensione } });
+    await c.pg.waitForTimeout(1800);
+    uguale(`${nome}: niente avviso "non è collegata"`, (await c.stato()).avvisoFuori, null);
     await c.contesto.close();
   }
 
@@ -392,7 +444,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
     await c.pg.click('#authSubmit');
     await c.pg.waitForTimeout(2000);
     const s1 = await c.stato();
-    uguale('accesso a mano sul sito: password una volta', c.reg.password, [IO.email]);
+    uguale('accesso a mano col solo nome: prima @bindex.it, poi @test.local (18/12/2026)', c.reg.password, ['io@bindex.it', IO.email]);
     controlla('accesso a mano: ora dell\'accesso del sito salvata', s1.accessoDal && s1.accessoDal.userId === IO.id, s1.accessoDal);
     uguale('accesso a mano: l\'estensione entra con il biglietto', [c.reg.funzione.length, c.est.e.userId], [1, IO.id]);
     nessunErrore.push(['accesso a mano', c.errori]);
