@@ -5,7 +5,8 @@
 -- (280226…280328 in fila, foto TCGdex bw4), ma nome e rarità erano quelli di Vittorie
 -- Regali (NVI): NXD 1 era "Sewaddle, Common", ed è Pinsir, Rare. Sono 198 righe su 201;
 -- erano già giuste la 54 holo-jumbo, la 90 reverse-pokemon-center e la 103.
--- Confrontati col catalogo tutti i set europei: è l'unico coi nomi di un altro.
+-- Controllati tutti i set europei (180 col catalogo, numero per numero; 38 raccolte, che il
+-- catalogo non ha, con la pagina Cardmarket): è l'unico coi nomi di un altro.
 --
 -- Nomi giusti da tre fonti d'accordo su tutte le 103 carte: indice del catalogo, righe
 -- con numero di prodotto nella copia del catalogo, elenco inglese del set.
