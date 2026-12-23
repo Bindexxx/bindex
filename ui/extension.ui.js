@@ -127,6 +127,7 @@ function _piattaformaNonWindows() {
         }
 
         async function _aggiornaControlliApriApp() {
+            _dentroIlSito = true;
             const gruppo = document.getElementById('appLaunchGroup');
             const gruppoImpostazioni = document.getElementById('impostazioniEstensioneGroup');
             if (!_versioneVecchiaRilevata) {
@@ -276,6 +277,40 @@ function _piattaformaNonWindows() {
             return sessione;
         }
 
+        // Sito dentro, estensione fuori e l'ultimo a usarla su questo PC era un altro account: da sola non
+        // entra (regola qui sopra), ma il sito lo dice e con un clic la fa entrare, senza password.
+        // Un avviso che si chiude (non fisso: coprirebbe il tasto in basso), una volta per apertura del sito.
+        let _dentroIlSito = false;
+        let _avvisoEstensioneFuori = null;
+
+        function _avvisaEstensioneFuori(sessione, est, decisione) {
+            if (!sessione || !est || est.userId || decisione !== 'niente') {
+                if (_avvisoEstensioneFuori) { _avvisoEstensioneFuori.chiudi(); _avvisoEstensioneFuori = null; }
+                return;
+            }
+            if (!_dentroIlSito || _avvisoEstensioneFuori) return; // non sopra la schermata d'ingresso: si ricontrolla appena dentro
+            const nome = _nomeDaEmail(sessione.user.email);
+            _avvisoEstensioneFuori = avvisoBreve("L'estensione su questo PC non è collegata: l'ultimo accesso era di un altro account.",
+                { tipo: 'info', durata: 20000, azione: { etichetta: `Entra come ${nome}`, fn: _entraEstensioneDalSito } });
+        }
+
+        async function _entraEstensioneDalSito() {
+            if (_portaAccessoInCorso) return;
+            try {
+                const sessione = await authGetSession();
+                if (!sessione) return;
+                _portaAccessoInCorso = _portaAccessoAllEstensione(sessione.user.id);
+                await _portaAccessoInCorso;
+                mostraAvviso(`Estensione collegata come ${_nomeDaEmail(sessione.user.email)}.`, { tipo: 'ok' });
+            } catch (e) {
+                console.warn("[accesso unico] l'estensione non è entrata:", e && e.message);
+                _avvisoEstensioneFuori = null; // al prossimo ritorno sulla scheda si può riprovare
+                mostraAvviso("Non sono riuscito a collegare l'estensione: apri l'app ed entra da lì.", { tipo: 'errore' });
+            } finally {
+                _portaAccessoInCorso = null;
+            }
+        }
+
         // Un passo: restituisce la sessione del sito dopo il passo (null se il sito è appena uscito).
         // L'accesso portato all'estensione non si aspetta: il sito va avanti intanto.
         function _accessoUnico(sessione) {
@@ -285,6 +320,7 @@ function _piattaformaNonWindows() {
                     if (Date.now() - _accessoUnicoErroreIl < PAUSA_DOPO_ERRORE_ACCESSO_UNICO_MS) return sessione;
                     const est = await _statoAccessoEstensione();
                     const decisione = _decisioneAccessoUnico(_statoAccessoSito(sessione), est);
+                    _avvisaEstensioneFuori(sessione, est, decisione);
                     if (decisione === 'porta_accesso') {
                         if (!_portaAccessoInCorso) {
                             _portaAccessoInCorso = _portaAccessoAllEstensione(sessione.user.id)
