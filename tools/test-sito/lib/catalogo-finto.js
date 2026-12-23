@@ -47,9 +47,12 @@ VOCI.push({ name: 'Borsa di Hop', sp: 0, set: 'JTG', lang: 'IT', num: '147', den
 for (let i = 1; i <= 20; i++) VOCI.push({ name: 'Riempitivo ' + i, sp: 0, set: 'CSV9C', lang: 'CHN', num: String(i), den: '', kind: 2, bx: [`CSV9C@CHN|${i}|normale`] });
 // Dedenne RC10/RC32 di Generazioni: Bindex non ha le RC, e la n. 10 è un'altra carta
 VOCI.push({ name: 'Dedenne', sp: 702, set: 'GEN', lang: 'INT', num: 'rc10', den: '83' }, { name: 'Leafeon EX', sp: 470, set: 'GEN', lang: 'INT', num: '10', den: '83', bx: ['GEN|10|normale'] });
+// Coreane senza collegamento: la Mew ex di SV2A è la stessa carta della giapponese; la promo XY-P n. 13 no,
+// ogni lingua ha la sua numerazione
+VOCI.push({ name: '뮤 ex', sp: 151, set: 'SV2A', lang: 'KOR', num: '151', den: '165' }, { name: '피카츄', sp: 25, set: 'XY-P', lang: 'KOR', num: '13', den: '' });
 
 const SPECIE = { houndoom: 229, wormadam: 413, dedenne: 702, 'デデンネ': 702, cofagrigus: 563, 'デスカーン': 563, elgyem: 605, duraludon: 884, moltres: 146,
-  venusaur: 3, manectric: 310, swablu: 333, tylton: 333, ultranecrozma: 800, necrozma: 800, magikarp: 129, charizard: 6, mew: 151, pinsir: 127, sewaddle: 540, leafeon: 470, eevee: 133, '伊布': 133, tyranitar: 248 };
+  venusaur: 3, manectric: 310, swablu: 333, tylton: 333, ultranecrozma: 800, necrozma: 800, magikarp: 129, charizard: 6, mew: 151, pinsir: 127, sewaddle: 540, leafeon: 470, '뮤': 151, '피카츄': 25, eevee: 133, '伊布': 133, tyranitar: 248 };
 
 const espansione = (code, abbr, codes, langs = ['INT', 'IT']) => ({ code, abbr, codes: [code, ...codes], name: code, it: code, langs, year: '2020', serie: 'Prova', symbols: [], logos: [] });
 const ESPANSIONI = [

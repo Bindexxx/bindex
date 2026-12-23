@@ -1084,7 +1084,8 @@ function selApriIndovinoDaRiga() {
     const input = _selInput(tr);
     const impostaLingua = (lingua) => {
         const sel = tr.querySelector('td:nth-child(2) select');
-        if (sel && lingua && sel.value !== lingua && [...sel.options].some(o => o.value === lingua)) { sel.value = lingua; sel.dataset.manuale = '1'; }
+        // la lingua è quella della carta scelta, anche se in Bindex la stessa carta è registrata in un'altra (S12 coreana e giapponese)
+        if (sel && lingua && [...sel.options].some(o => o.value === lingua)) { sel.value = lingua; sel.dataset.manuale = '1'; }
     };
     selApriIndovino({
         testo: input.value, lingua: _selLinguaRiga(tr),

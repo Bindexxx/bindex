@@ -220,37 +220,52 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
 // (stessa espansione e numero), vale lo stesso collegamento. Il numero è quello stampato con la sua
 // serie: la TG10 di Astri Lucenti è la stessa stampa registrata sia in BRS sia nella sua galleria.
 const _RI_EUROPEE = new Set(['INT', 'IT', 'FR', 'DE', 'ES', 'PT', 'NL', 'ES-LA']);
+// Anche le lingue asiatiche hanno la stessa numerazione e la stessa pagina Cardmarket (S12, SV2A...): una
+// carta coreana o thailandese senza collegamento prende quello della giapponese. Controllato il 23/12/2026
+// sul catalogo: stesso Pokémon in 6.702 casi su 6.704. Non le promo (S-P, SM-P...): lì ogni lingua ha i
+// suoi numeri, e il Pokémon è quasi sempre un altro.
+const _RI_ASIATICHE = ['JP', 'KOR', 'CHN-T', 'CHN', 'TH', 'ID'];     // in ordine di preferenza
 function _riChiaveStampa(ind, g) {
-    const set = ind.set[g];
+    const set = ind.set[g], lingua = ind.dict.lang[ind.lang[g]];
     let numero = ind.numStampato[ind.num[g]];
     if (!numero) return '';
+    if (_RI_ASIATICHE.includes(lingua)) {
+        const codice = String(ind.dict.set[set]).toUpperCase();
+        return codice.endsWith('-P') || (codice.endsWith('P') && !/\d/.test(codice)) ? '' : 'asia|' + codice + '|' + numero;
+    }
+    if (!_RI_EUROPEE.has(lingua)) return '';
     const s = ind.serieDelSet.get(set);
     if (s && /^\d/.test(numero)) numero = s.serie + numero;
     return (s ? s.base : ind.canonDelSet.get(set) || set) + '|' + numero;
 }
 function _riPrepSorelle(ind) {
     if (ind.sorelle) return;
-    ind.sorelle = new Map();         // stampa → [[totale stampato, terne], ...]
+    ind.sorelle = new Map();         // stampa → [[totale stampato, specie, terne], ...]
     for (const k of Object.keys(ind.terne)) {
         const g = Number(k);
-        const chiave = _RI_EUROPEE.has(ind.dict.lang[ind.lang[g]]) ? _riChiaveStampa(ind, g) : '';
+        const chiave = _riChiaveStampa(ind, g);
         if (!chiave) continue;
         if (!ind.sorelle.has(chiave)) ind.sorelle.set(chiave, []);
-        ind.sorelle.get(chiave).push([ind.chiaveTot[ind.den[g]], ind.terne[k]]);
+        ind.sorelle.get(chiave).push([ind.chiaveTot[ind.den[g]], ind.sp[g], ind.terne[k]]);
     }
 }
 // Il codice "G1" è sia Generazioni (83 carte) sia Gym Heroes (132): con un totale diverso non è la stessa stampa.
 function _riDaSorelle(ind, g) {
     _riPrepSorelle(ind);
-    const totale = ind.chiaveTot[ind.den[g]];
-    return (ind.sorelle.get(_riChiaveStampa(ind, g)) || []).filter(([t]) => !t || !totale || t === totale).map(x => x[1]).join(';');
+    const chiave = _riChiaveStampa(ind, g), totale = ind.chiaveTot[ind.den[g]];
+    const terne = (chiave && ind.sorelle.get(chiave) || []).filter(([t, sp]) => (!t || !totale || t === totale) && _riStessaSpecie(sp, ind.sp[g]))
+        .flatMap(x => x[2].split(';'));
+    if (!chiave.startsWith('asia|')) return terne.join(';');
+    // in Bindex la stessa carta asiatica può esserci in più lingue, con la stessa pagina: ne basta una
+    const lingua = _RI_ASIATICHE.find(l => terne.some(t => t.split('|')[0].endsWith('@' + l)));
+    return terne.filter(t => t.split('|')[0].endsWith('@' + lingua)).join(';');
 }
 
 // Terne Bindex ("SIGLA|NUMERO|VARIANTE") di una voce dell'indice; [] se il catalogo non l'ha collegata.
 function ricercaIndiceTerne(ind, g) {
     if (!ind) return [];
     let t = ind.terne[String(g)];
-    if (!t && _RI_EUROPEE.has(ind.dict.lang[ind.lang[g]])) t = _riDaSorelle(ind, g);
+    if (!t) t = _riDaSorelle(ind, g);
     if (!t) return [];
     const viste = new Set();
     return t.split(';').filter(x => !viste.has(x) && viste.add(x))

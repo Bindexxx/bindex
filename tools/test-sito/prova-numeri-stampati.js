@@ -140,6 +140,12 @@ const P = sandbox._p;
   uguale('Elgyem', await scegli(10), 'Elgyem BTV@JP 14');
   uguale('carta non collegata a Bindex: link del catalogo, mai un\'altra carta', await scegli(18, { link: VOCI[18].link }), 'link ' + VOCI[18].link);
   uguale('…e senza link va in coda il testo della carta scelta', [await scegli(13), await scegli(VOCI.findIndex(v => v.num === 'rc10'))], ['testo Blaine’s Moltres G1 1', 'testo Dedenne GEN rc10']);
+  const lingue = [];
+  const coreana = async (nome) => { let esito = null; const g = VOCI.findIndex(v => v.name === nome), v = VOCI[g];
+    await P.scegli({ voce: g, generato: P.ric().generato, terne: [], nome, sigla: v.set, numero: v.num, lingua: v.lang, testo: `${nome} ${v.set} ${v.num}`, link: null }, { lingua: 'IT', alScelta: (c, l) => { esito = `${c.nome} ${c.sigla} ${c.numero}`; lingue.push(l); }, alTesto: (t, l) => { esito = 'testo ' + t; lingue.push(l); } });
+    return esito; };
+  uguale('carta coreana di un set normale: la stessa pagina della giapponese; promo coreana: mai la giapponese con quel numero', [await coreana('뮤 ex'), await coreana('피카츄')], ['Mew ex SV2A@JP 151', 'testo 피카츄 XY-P 13']);
+  uguale('…e la riga resta coreana', lingue, ['KOR', 'KOR']);
   uguale('collegamento che porta a un altro Pokémon (NXD 1 in Bindex si chiama Sewaddle): link del catalogo', await scegli(24, { link: VOCI[24].link }), 'link ' + VOCI[24].link);
   uguale('finestra con un catalogo più nuovo: valgono i collegamenti che manda lei', await scegli(3, { generato: 'altro', terne: [{ sigla: 'PLB', numero: 56, variante: 'normale' }], nome: 'Houndoom' }), 'Houndoom PLB 56');
 
