@@ -17,6 +17,8 @@ function _riPiega(s) {
     return String(s || '').normalize('NFKC').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');
 }
 function _riParole(s) { return _riPiega(s).split(/[^\p{L}\p{N}\p{M}'.-]+/u).filter(Boolean); }
+// "GRA", "LIG"… le energie senza numero dei set asiatici hanno al suo posto l'inizio del tipo; "" per tutte le altre.
+function _riStampaEnergia(s) { return /^[a-z]{3}$/i.test(String(s || '')) ? String(s).toLowerCase() : ''; }
 function _riNumero(s) { return String(s || '').replace(/\D/g, '').replace(/^0+(?=\d)/, ''); }
 
 // Il numero com'è stampato, senza zeri davanti (23/12/2026): "TG10" → "tg10", "SV045" → "sv45",
@@ -158,6 +160,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     if (!ind) return [];
     const scritte = _riParole(q.nome || '');
     const numero = q.numero != null ? _riNumero(q.numero) : '';
+    const energia = q.energia ? String(q.energia).toLowerCase() : '';
     const conSerie = numero && q.serieStampata ? String(q.serieStampata).toLowerCase() + numero : '';
     const totale = q.totale != null ? _riNumero(q.totale) : '';
     const setOk = new Set(), setAsia = new Set();
@@ -168,10 +171,10 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     });
     const conSet = (q.codici || []).length > 0 && setOk.size + setAsia.size > 0;
     const europea = ind.dict.lang.map(l => _RI_EUROPEE.has(l));
-    if (!scritte.length && !(numero && (conSet || totale))) return [];
+    if (!scritte.length && !(numero && (conSet || totale)) && !(energia && conSet)) return [];
     const puntiNomi = scritte.length ? _riPuntiNomi(ind, scritte) : null;
     // un punteggio per ogni modo di scrivere il numero (il primo del dizionario è "nessun numero")
-    const puntiNum = numero ? ind.numStampato.map((n, k) => {
+    const puntiNum = energia ? ind.dict.num.map(n => (_riStampaEnergia(n) === energia ? 0 : _RI_MANCA)) : numero ? ind.numStampato.map((n, k) => {
         if (!k) return _RI_IGNOTO;
         if (conSerie) return n === conSerie ? 0 : _RI_MANCA;
         return ind.chiaveNum[k] !== numero ? _RI_MANCA : /^[a-z]/.test(n) ? _RI_SERIE : 0;
@@ -261,6 +264,70 @@ function _riDaSorelle(ind, g) {
     return terne.filter(t => t.split('|')[0].endsWith('@' + lingua)).join(';');
 }
 
+// Lingue in cui il catalogo ha carte di un'espansione ("M2A" → JP, KOR, CHN-T); [] se non conosce il codice.
+// Serve per le sigle che Bindex non ha ancora.
+function ricercaIndiceLingueDelCodice(ind, codice) {
+    const posizioni = ind ? ind.setPerCodice.get(String(codice || '').toUpperCase()) : null;
+    if (!posizioni) return [];
+    if (!ind.lingueDelSet) {
+        ind.lingueDelSet = new Map();
+        for (let g = 0; g < ind.n; g++) {
+            if (!ind.lingueDelSet.has(ind.set[g])) ind.lingueDelSet.set(ind.set[g], new Set());
+            ind.lingueDelSet.get(ind.set[g]).add(ind.dict.lang[ind.lang[g]]);
+        }
+    }
+    return [...new Set([...posizioni].flatMap(p => [...(ind.lingueDelSet.get(p) || [])]))];
+}
+
+// Le carte di un'espansione nella lingua della riga: numero stampato ("30") → voce dell'indice.
+// Per le espansioni che Bindex non ha ancora, scritte di fila ("m7 1-40", ui/selettore-fila.ui.js).
+function ricercaIndiceVociDelCodice(ind, codice, linguaRiga) {
+    const posizioni = ind ? ind.setPerCodice.get(String(codice || '').toUpperCase()) : null, voci = new Map();
+    if (!posizioni) return voci;
+    const lingue = _riLinguePreferite(linguaRiga);
+    for (let g = 0; g < ind.n; g++) {
+        const l = posizioni.has(ind.set[g]) ? lingue.indexOf(ind.dict.lang[ind.lang[g]]) : -1, n = ind.numStampato[ind.num[g]];
+        if (l < 0 || !/^\d+$/.test(n) || ind.dict.name[ind.name[g]].includes('(')) continue;
+        if (!voci.has(n) || l < voci.get(n).l) voci.set(n, { g, l });
+    }
+    return new Map([...voci].map(([n, v]) => [n, v.g]));
+}
+
+// true se la voce g è proprio la carta scritta con sigla e numero (o sigla ed energia), non una che ha solo il numero giusto.
+function ricercaIndiceHaCodice(ind, g, q) {
+    if (!(q.codici || []).some(c => ind.setPerCodice.get(String(c).toUpperCase())?.has(ind.set[g]))) return false;
+    if (q.energia) return _riStampaEnergia(ind.dict.num[ind.num[g]]) === String(q.energia).toLowerCase();
+    return q.numero == null || ind.chiaveNum[ind.num[g]] === _riNumero(q.numero);
+}
+
+// Tutte le carte del catalogo che corrispondono a quello che è scritto (nome, numero, totale, sigla) nella lingua
+// della riga: "SIGLA|NUMERO" se Bindex le ha, altrimenti la stampa del catalogo. Con lo stesso Pokémon scritto in
+// un'altra forma ("raichu" per Raichu di Alola) conta anche quella: nel dubbio sono due.
+// "altroTotale": quelle con nome e numero giusti ma un altro totale stampato ("011/021").
+function ricercaIndicePossibili(ind, q, linguaRiga) {
+    const possibili = new Set(), altroTotale = new Set();
+    const scritte = _riParole(q.nome || '');
+    if (!ind || !scritte.length) return { possibili, altroTotale };
+    _riPrepNomi(ind);
+    const specie = _riSpecie(ind, scritte), numero = q.numero != null ? _riNumero(q.numero) : '';
+    const totale = q.totale != null ? _riNumero(q.totale) : '';
+    const posizioni = (q.codici || []).length ? new Set(q.codici.flatMap(c => [...(ind.setPerCodice.get(String(c).toUpperCase()) || [])])) : null;
+    const riga = _riLinguePreferite(linguaRiga)[0], europea = _RI_EUROPEE.has(riga);
+    const linguaOk = ind.dict.lang.map(l => (europea ? _RI_EUROPEE.has(l) : l === riga));
+    // "Bastiodon (21/123 … Special Print)": è una stampa particolare di una carta che c'è già
+    const stampa = ind.dict.name.map(n => n.includes('('));
+    const nomeOk = ind.paroleNomi.map(nomi => scritte.every(t => nomi.some(x => x.startsWith(t))));
+    for (let g = 0; g < ind.n; g++) {
+        if (!linguaOk[ind.lang[g]] || (numero && ind.chiaveNum[ind.num[g]] !== numero)) continue;
+        if (stampa[ind.name[g]] || (posizioni && !posizioni.has(ind.set[g]))) continue;
+        if (!nomeOk[ind.name[g]] && !(specie && ind.sp[g] === specie)) continue;
+        const terne = ricercaIndiceTerne(ind, g).map(t => t.sigla + '|' + t.numero);
+        if (totale && ind.den[g] && ind.chiaveTot[ind.den[g]] !== totale) terne.forEach(t => altroTotale.add(t));
+        else (terne.length ? terne : ['catalogo ' + (_riChiaveStampa(ind, g) || g)]).forEach(t => possibili.add(t));
+    }
+    return { possibili, altroTotale };
+}
+
 // Terne Bindex ("SIGLA|NUMERO|VARIANTE") di una voce dell'indice; [] se il catalogo non l'ha collegata.
 function ricercaIndiceTerne(ind, g) {
     if (!ind) return [];
@@ -320,4 +387,10 @@ function ricercaDettagliLink(righe) {
     }
     const link = url || (id ? 'https://www.cardmarket.com/it/Pokemon/Products?idProduct=' + id : null);
     return link ? { link, foto } : null;
+}
+
+// Foto di una carta dalle sue voci nei dettagli del catalogo, anche quando non ha un link. null se non c'è.
+function ricercaDettagliFoto(righe) {
+    const r = (righe || []).find(x => x.image_url || (x.cards && x.cards.image_url));
+    return r ? r.image_url || r.cards.image_url : null;
 }

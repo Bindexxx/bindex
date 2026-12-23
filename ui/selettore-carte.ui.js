@@ -43,13 +43,78 @@ async function _selCaricaSigle() {
     return indice;
 }
 
-function _selCodiceAttaccato(P, indice) {
-    for (let i = P.length - 1; i >= 2; i--) {
-        const testa = P.slice(0, i).replace(/-$/, '');
-        const coda = P.slice(i);
-        if (/^\d{1,4}$/.test(coda) && parseInt(coda, 10) > 0 && indice.codici.has(testa)) return { codice: testa, numero: parseInt(coda, 10) };
+// Sigle che Cardmarket scrive in un altro modo: "tm51" è la n. 51 di TRI (23/12/2026). È la tabella
+// _SIGLE_CATALOGO_CARDMARKET dell'estensione (background.js) letta al contrario: se cambia una cambia l'altra.
+const _SEL_SIGLE_CARDMARKET = {
+    TM: 'TRI', STF: 'SF', UD: 'UND', CL: 'COL', TR: 'RO', FL: 'RG', EPO: 'EP',
+    NG: 'N1', NDI: 'N2', NR: 'N3', NDE: 'N4',
+    POP1: 'P1', POP2: 'P2', POP3: 'P3', POP4: 'P4', POP5: 'P5', POP6: 'P6', POP7: 'P7', POP8: 'P8', POP9: 'P9',
+    SM: 'SMP', SWSH: 'SWSHP', XYPR: 'XYP', HGSS: 'HGSSP', DPPR: 'DPP', MCD25: 'MCD21', M23: 'MCD23', M24: 'MCD24',
+    GH: 'GYM1', GC: 'GYM2', TRR: 'EX7', PK: 'EX16',     // Bindex non le ha: le conosce l'indice del catalogo
+};
+const _SEL_SIGLE_ASIA = ['JP', 'KOR', 'CHN', 'CHN-T'];
+
+// La sigla scritta come la chiama Bindex, o null se non la conosce. Le sigle di Cardmarket valgono per le
+// righe europee: su una riga giapponese "M24" sarebbe un'altra espansione.
+function _selSigla(P, indice, linguaRiga) {
+    if (indice.codici.has(P)) return P;
+    const nostra = _SEL_SIGLE_ASIA.includes(linguaRiga) ? null : _SEL_SIGLE_CARDMARKET[P];
+    return nostra && (indice.codici.has(nostra) || _selLinguaSoloCatalogo(nostra, linguaRiga)) ? nostra : null;
+}
+
+// Versioni speciali che Cardmarket tiene a parte: i Supplementi (Poké Ball, Master Ball, cosmos…) hanno la sigla del
+// set con una x davanti ("xPRE 004"), le promo di un set hanno PR ("PR CRI 049").
+function _selSupplemento(P, indice) {
+    const m = /^(X|PR)([A-Z0-9]{2,4})$/.exec(P);
+    return m && !indice.codici.has(P) && indice.codici.has(m[2]) ? { codice: m[2], supplemento: m[1] } : null;
+}
+
+// Espansioni che Bindex non ha ma il catalogo sì ("M2A", "SV9A"): la lingua in cui cercarle, o null.
+// Per una riga europea la sigla deve avere una cifra: senza, potrebbe essere una parola del nome.
+function _selLinguaSoloCatalogo(P, linguaRiga) {
+    if (_selRicStato !== 'pronto' || !/^(?=.*[A-Z])[A-Z0-9.]{2,6}$/.test(P)) return null;
+    const lingue = ricercaIndiceLingueDelCodice(_selRic, P);
+    if (_SEL_SIGLE_ASIA.includes(linguaRiga)) return [linguaRiga, ..._SEL_SIGLE_ASIA].find(l => lingue.includes(l)) || null;
+    if (!/\d/.test(P)) return null;
+    return lingue.some(l => l === 'INT' || l === 'IT') ? 'IT' : _SEL_SIGLE_ASIA.find(l => lingue.includes(l)) || null;
+}
+
+// "PAL054", "tm51", "xpre004", "m2a198": sigla e numero attaccati. Le sigle di Bindex prima delle altre:
+// "pl31" è la n. 31 di PL, non la n. 1 di "PL3". conNumero = c'è già un altro numero ("sm12 100"): allora "SM12"
+// è un'espansione, non la promo n. 12.
+function _selCodiceAttaccato(P, indice, linguaRiga, conNumero) {
+    const divisioni = [];
+    for (let i = P.length - 1; i >= 2 && /^\d{1,4}$/.test(P.slice(i)); i--) {
+        const numero = parseInt(P.slice(i), 10);
+        if (numero > 0) divisioni.push([P.slice(0, i).replace(/-$/, ''), numero]);
+    }
+    for (const [testa, numero] of divisioni) {
+        const codice = conNumero && !indice.codici.has(testa) ? null : _selSigla(testa, indice, linguaRiga);
+        if (codice) return { codice, numero, siglaCardmarket: indice.codici.has(codice) ? null : testa };
+    }
+    for (const [testa, numero] of divisioni) {
+        const speciale = _selSupplemento(testa, indice);
+        if (speciale) return { ...speciale, numero };
+    }
+    for (const [testa, numero] of divisioni) {
+        const lingua = _selLinguaSoloCatalogo(testa, linguaRiga);
+        if (lingua) return { codice: testa, numero, lingua };
     }
     return null;
+}
+
+// Trainer Kit come li scrive Cardmarket: la lettera del mazzo sta prima del numero ("TK10 A04", "TK9 S-24") o
+// dopo ("TK5 10E", "TK7 16B"). In Bindex ogni mazzo è un set ("TK10A"); i due del TK5 stanno insieme e la
+// carta si riconosce dal codice "TK5 10E".
+const _SEL_MAZZI_KIT = { TK7B: 'TK7A', TK7W: 'TK7B' };      // per Cardmarket B è Bisharp e W Wigglytuff
+function _selCartaDelKit(kit, P, indice) {
+    const prima = /^([A-Z])-?0*(\d{1,2})$/.exec(P), dopo = /^0*(\d{1,2})([A-Z])$/.exec(P);
+    if (!prima && !dopo) return null;
+    const lettera = prima ? prima[1] : dopo[2], numero = parseInt(prima ? prima[2] : dopo[1], 10);
+    if (!numero) return null;
+    if (indice.codici.has(kit)) return { codice: kit, numero, codiceCarta: `${kit} ${numero}${lettera}` };
+    const set = (dopo && _SEL_MAZZI_KIT[kit + lettera]) || kit + lettera;
+    return indice.codici.has(set) ? { codice: set, numero } : null;
 }
 
 // Numeri come sono stampati sulle carte, oltre a "8/12" e "054" (23/12/2026):
@@ -102,12 +167,21 @@ function _selTogliLinguaStampata(pezzi, indice) {
         && indice.codici.has(pezzi[i - 1].toUpperCase().replace(/^[#(\[]+/, ''))));
 }
 
-// "jigglypuff 8", "svi 054", "PAL054", "zubat tk 11", "8/12", "TG10/TG30", "013/XY-P" → cosa cercare nel catalogo.
-function _selLeggiTesto(testo, indice) {
+// Energie senza numero dei set asiatici, come le scrive Cardmarket: "mcGRA", "S10B FIR" → { codice, energia } o null.
+function _selEnergia(P, indice, linguaRiga) {
+    const m = _SEL_SIGLE_ASIA.includes(linguaRiga) && /^([A-Z0-9]{2,6}?)[ -]?(GRA|FIR|WAT|LIG|PSY|FIG|DAR|MET)$/.exec(P);
+    return m && (indice.codici.has(m[1]) || _selLinguaSoloCatalogo(m[1], linguaRiga)) ? { codice: m[1], energia: m[2] } : null;
+}
+
+// "jigglypuff 8", "svi 054", "PAL054", "zubat tk 11", "8/12", "TG10/TG30", "013/XY-P", "ba24 p13", "TK5 10e"
+// → cosa cercare nel catalogo. linguaRiga serve per le sigle: "m2a 198" su una riga JP è un'espansione giapponese.
+function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
     let t = ' ' + String(testo || '') + ' ';
     Object.entries(_SEL_FAMIGLIE).forEach(([f, d]) => { t = t.replace(d.parole, ' ' + f + ' '); });
     t = t.replace(/\b(TG|GG)\s+(\d{1,2})\b/gi, '$1$2');       // "tg 10" = "tg10"
-    const q = { nome: null, numero: null, totale: null, codici: [], famiglia: null, icona: null, alternativa: null, alternativaSempre: false, preciso: false, serieStampata: null };
+    t = t.replace(/\b[a-z0-9]{2,6}\s(?:gra|fir|wat|lig|psy|fig|dar|met)\b/gi, x => (_selEnergia(x.toUpperCase(), indice, linguaRiga) ? x.replace(/\s/, '') : x));   // "mc gra" = "mcgra"
+    const q = { nome: null, numero: null, totale: null, codici: [], famiglia: null, icona: null, alternativa: null, alternativaSempre: false, preciso: false, serieStampata: null,
+        codiceCarta: null, energia: null, supplemento: null, linguaSigla: null, siglaCardmarket: null };
     const parole = [];          // le parole del nome
     const tutte = [];           // parole e sigle nell'ordine in cui le hai scritte
     const sigleScritte = [];    // le sigle scritte staccate ("mew", "pal")
@@ -115,12 +189,30 @@ function _selLeggiTesto(testo, indice) {
     const pezzi = _selTogliLinguaStampata(t.split(/[\s,;]+/).filter(Boolean), indice);
     const conSV = pezzi.some(x => indice.codici.has(x.toUpperCase() + '-SV'));
     const conNumero = pezzi.some(x => /^[#(\[]*\d{1,4}(?:\/\d{1,4})?[)\].]*$/.test(x));
-    pezzi.forEach(pezzo => {
+    // nelle Battle Academy e nei kit la lettera attaccata al numero è il mazzo: "ba24 p13" non è la n. 3 di P1
+    const conBA = pezzi.some(x => /^BA(?:\d{2})?$/i.test(x));
+    const kit = (pezzi.find(x => /^TK\d{1,2}$/i.test(x)) || '').toUpperCase();
+    pezzi.forEach((pezzo, i) => {
         const P = pezzo.toUpperCase().replace(/^[#(\[]+|[)\].]+$/g, '');
         if (!P) return;
         const m = P.match(/^(\d{1,4})\/(\d{1,4})$/);
         if (m) { if (parseInt(m[1], 10) > 0) q.numero = parseInt(m[1], 10); q.totale = parseInt(m[2], 10) || null; return; }
         if (/^\d{1,4}$/.test(P)) { if (parseInt(P, 10) > 0) q.numero = parseInt(P, 10); return; }
+        if (conBA && /^[ACP]\d{1,3}$/.test(P)) { q.famiglia = 'BA'; q.icona = P; q.numero = parseInt(P.slice(1), 10); return; }
+        // il mazzo delle Battle Academy scritto come su Cardmarket ("zorua BA22 EVE"): non è una parola del nome
+        if (conBA && pezzi.length > 2 && /^(?:EVE|DAR|MWT)$/.test(P)) return;
+        const delKit = kit ? _selCartaDelKit(kit, P, indice) : null;
+        if (delKit) {
+            q.famiglia = 'TK'; q.numero = delKit.numero; q.codiceCarta = delKit.codiceCarta || null;
+            q.codici = q.codici.filter(c => !(indice.famiglie.TK || []).includes(c)).concat(delKit.codice);
+            return;
+        }
+        const energia = _selEnergia(P, indice, linguaRiga);
+        if (energia) {
+            q.codici = [energia.codice]; q.energia = energia.energia; q.codiceCarta = `${energia.codice} ${energia.energia}`;
+            if (!indice.codici.has(energia.codice)) q.linguaSigla = _selLinguaSoloCatalogo(energia.codice, linguaRiga);
+            return;
+        }
         const stampato = _selNumeroStampato(P, indice, conSV, conNumero);
         if (stampato && stampato.numero > 0) {
             q.numero = stampato.numero;
@@ -132,20 +224,40 @@ function _selLeggiTesto(testo, indice) {
         const famiglia = (P.match(/^(BOO|PPS|WCD|BA|MFB|MCD|TK)(?=\d|$)/) || [])[1];
         // "boo" da solo è la famiglia (non sai l'anno), anche se il Trick or Trade 2022 ha proprio la sigla BOO
         if (famiglia && P === famiglia) { q.famiglia = famiglia; return; }
-        if (indice.codici.has(P)) {
+        const sigla = _selSigla(P, indice, linguaRiga);
+        if (sigla) {
             // "boo24", "mcd16": un set di una famiglia promo, scritto con l'anno
-            if (famiglia && (indice.famiglie[famiglia] || []).includes(P)) { q.famiglia = famiglia; q.codici.push(P); return; }
-            q.codici.push(P); sigleScritte.push(pezzo); tutte.push(pezzo);
+            const f = Object.keys(indice.famiglie).find(x => indice.famiglie[x].includes(sigla) && sigla !== x);
+            if (f) { q.famiglia = f; if (!q.codici.includes(sigla)) q.codici.push(sigla); return; }
+            if (!indice.codici.has(sigla)) q.siglaCardmarket = P;       // "TRR": per il catalogo è EX7, per Cardmarket TRR
+            q.codici.push(sigla); sigleScritte.push(pezzo); tutte.push(pezzo);
             if (!parole.length) sigleInTesta.push(P);
             return;
         }
-        if (famiglia && /^[A-Z]+\d{0,2}$/.test(P)) { q.famiglia = famiglia; return; }
-        const attaccato = _selCodiceAttaccato(P, indice);
-        if (attaccato) { q.codici.push(attaccato.codice); q.numero = attaccato.numero; return; }
+        if (famiglia && /^[A-Z]+\d{0,2}$/.test(P)) {
+            // "tk10 12": il kit senza il mazzo, tutti e due
+            q.famiglia = famiglia;
+            if (famiglia === 'TK' && P === kit && !q.codici.length) q.codici.push(...indice.famiglie.TK.filter(c => c.length === P.length + 1 && c.startsWith(P) && /[A-Z]$/.test(c)));
+            return;
+        }
+        const speciale = _selSupplemento(P, indice);
+        if (speciale) { q.codici.push(speciale.codice); q.supplemento = speciale.supplemento; return; }
+        if (P === 'PR' && conNumero && pezzi[i + 1] && indice.codici.has(pezzi[i + 1].toUpperCase())) { q.supplemento = 'PR'; return; }
+        // un'espansione che Bindex non ha: con un numero accanto, altrimenti può essere una parola del nome
+        const linguaCatalogo = conNumero ? _selLinguaSoloCatalogo(P, linguaRiga) : null;
+        if (linguaCatalogo) { q.codici.push(P); q.linguaSigla = linguaCatalogo; return; }
+        const attaccato = _selCodiceAttaccato(P, indice, linguaRiga, conNumero);
+        if (attaccato) {
+            q.codici.push(attaccato.codice); q.numero = attaccato.numero;
+            if (attaccato.supplemento) q.supplemento = attaccato.supplemento;
+            if (attaccato.lingua) q.linguaSigla = attaccato.lingua;
+            if (attaccato.siglaCardmarket) q.siglaCardmarket = attaccato.siglaCardmarket;
+            return;
+        }
         // "a42": l'icona delle Battle Academy (lettera del mazzo + numero), anche senza scrivere "ba".
         // Nel catalogo le lettere sono A, C e P (28/11). "p26" vale come icona solo dopo "ba":
         // da sola potrebbe essere altro.
-        if ((/^[A-D]\d{1,3}$/.test(P) || (q.famiglia === 'BA' && /^P\d{1,3}$/.test(P))) && (q.famiglia === 'BA' || (indice.famiglie.BA || []).length)) { q.famiglia = 'BA'; q.icona = P; q.numero = parseInt(P.slice(1), 10); return; }
+        if ((/^[A-D]\d{1,3}$/.test(P) || (q.famiglia === 'BA' && /^P\d{1,3}$/.test(P))) && (q.famiglia === 'BA' || (indice.famiglie.BA || []).length) && (!q.famiglia || q.famiglia === 'BA')) { q.famiglia = 'BA'; q.icona = P; q.numero = parseInt(P.slice(1), 10); return; }
         parole.push(pezzo); tutte.push(pezzo);
     });
     // "p26 ba": la "ba" scritta dopo l'icona del mazzo Pikachu
@@ -174,7 +286,7 @@ function _selLeggiTesto(testo, indice) {
     const pulisci = (lista) => lista.join(' ').toLowerCase().replace(/[%_\\"()\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
     // Senza numero, una sigla scritta per prima ("mew", "mew ex") è più facilmente l'inizio di un nome;
     // dopo un nome ("pikachu pal") è il set.
-    if (q.numero == null && !q.famiglia && sigleInTesta.length) {
+    if (q.numero == null && !q.energia && !q.famiglia && sigleInTesta.length) {
         q.codici = q.codici.filter(c => !sigleInTesta.includes(c));
         q.nome = pulisci(tutte.filter(x => parole.includes(x) || sigleInTesta.includes(x.toUpperCase()))) || null;
         return q;
@@ -196,7 +308,7 @@ function _selLeggiTesto(testo, indice) {
     q.serie = origine.length === 1 ? origine[0] : null;
     q.preciso = q.numero != null && (q.famiglia
         ? (dellaFamiglia.length === 1 || !!q.serie || !!q.icona)
-        : q.codici.length === 1 && !soloSuffisso);
+        : q.codici.length === 1 && !soloSuffisso) || !!q.energia;
     return q;
 }
 
@@ -204,7 +316,12 @@ function _selSiglePerCodici(codici, linguaSet, indice) {
     const sigle = [];
     codici.forEach(c => {
         const voci = indice.codici.get(c) || [];
-        const dellaLingua = voci.filter(v => v.lingua === linguaSet);
+        let dellaLingua = voci.filter(v => v.lingua === linguaSet);
+        // "mee010" su una riga giapponese: sulla carta c'è scritto MEE, ma il set giapponese è MEEV (come su Cardmarket)
+        if (!dellaLingua.length && linguaSet !== 'INT' && voci.length && !_SEL_SUFFISSI.has(c)) {
+            const simili = [...indice.codici].filter(([k]) => k.length === c.length + 1 && k.startsWith(c)).flatMap(([, v]) => v.filter(x => x.lingua === linguaSet));
+            if (simili.length === 1) dellaLingua = simili;
+        }
         (dellaLingua.length ? dellaLingua : voci).forEach(v => sigle.push(v.sigla));
     });
     return sigle;
@@ -225,6 +342,8 @@ function _selEtichettaVariante(variante) {
     if (!v || v === 'normale' || v === 'reverse') return '';
     if (v === 'reverse-pokeball') return 'Poké Ball';
     if (v === 'reverse-masterball') return 'Master Ball';
+    const palla = /^reverse-([a-z]+)ball$/.exec(v);      // Ascesa Eroica: Dusk, Friend, Love, Quick Ball
+    if (palla) return palla[1].charAt(0).toUpperCase() + palla[1].slice(1) + ' Ball';
     return v.replace(/^(?:normale|reverse)-/, '').replace(/-/g, ' ');
 }
 
@@ -266,7 +385,10 @@ function _selCodiceVisibile(c) {
 
 // Il testo che va in coda: nome + codice come lo scriveresti a mano (serve se il link manca).
 function _selTestoCoda(c) {
-    return `${c.nome ? c.nome + ' ' : ''}${c.siglaVista} ${_selCodiceSenzaSigla(c) || c.numeroTesto}`.trim();
+    // carta asiatica solo nel catalogo: il nome è in giapponese o coreano e Cardmarket non lo trova, il codice sì
+    const nome = c.soloCatalogo && /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(c.nome) ? '' : c.nome;
+    if (c.soloCatalogo && /^[A-Z]{3}$/.test(c.numeroTesto)) return c.siglaVista + c.numeroTesto;     // energie: "MCGRA"
+    return `${nome ? nome + ' ' : ''}${c.siglaVista} ${_selCodiceSenzaSigla(c) || c.numeroTesto}`.trim();
 }
 
 async function _selChiama(parametri) {
@@ -282,8 +404,28 @@ async function _selChiama(parametri) {
     return { carte: righe.map(_selCarta), trovate: righe.length ? Number(righe[0].trovate) || righe.length : 0, errore: false };
 }
 
+function _selChiaveCarta(c) { return c.sigla + '|' + c.numero; }
+
 function _selChiaveCodice(codice) {
     return String(codice || '').toUpperCase().replace(/[\s\-_]/g, '').replace(/^(.*?)0*(\d+)$/, '$1$2');
+}
+
+// Carta con un codice preciso che la ricerca del DB non trova perché il numero ha una lettera in fondo ("TK5 10E").
+async function _selCercaCodice(sigle, codice) {
+    if (typeof catalogoCartePerCodice !== 'function' || !sigle.length) return { carte: [], trovate: 0, errore: false };
+    const { data, error } = await catalogoCartePerCodice(sigle, codice);
+    if (error) console.warn('[selettore carte] carta dal codice:', error.message);
+    const carte = _selRighePerPagine(data || []).map(_selCarta);
+    return { carte, trovate: carte.length, errore: !!error };
+}
+
+// Una versione speciale è un Supplemento se la sua pagina sta in un'espansione "…-Additionals", una promo del set se
+// sta in "Promos"; se la pagina non si conosce, tutte tranne le Prize Pack (che sono un set a parte) e le carte giganti.
+function _selDaiSupplementi(c, supplemento) {
+    if (c.base) return false;
+    const espansione = (/\/Singles\/([^/]+)\//.exec(c.link || '') || [])[1];
+    if (espansione) return supplemento === 'PR' ? espansione === 'Promos' : /-Additionals$/.test(espansione);
+    return !/player-rewards|jumbo|staff|championships/.test(c.variante);
 }
 
 // q = quello che esce da _selLeggiTesto (o dal modulo di Indovino); linguaRiga = IT, EN, JP…
@@ -310,17 +452,27 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
         nome: q.nome || null, numero: q.numero, sigle,
         lingue: sigle ? null : [linguaSet], totale: q.totale, limite, serie,
     };
-    // sigle che Bindex non ha ("RC5", "BW-P"): inutile chiederle al DB, le conosce solo l'indice del catalogo
-    let primo = q.soloIndice || (sigle && !sigle.length) ? { carte: [], trovate: 0, errore: false } : await _selChiama(parametri);
+    // sigle che Bindex non ha ("RC5", "BW-P", "M2A"): inutile chiederle al DB, le conosce solo l'indice del catalogo
+    let primo = q.soloIndice || (sigle && !sigle.length) ? { carte: [], trovate: 0, errore: false }
+        : q.codiceCarta ? await _selCercaCodice(sigle, q.codiceCarta) : await _selChiama(parametri);
     // il totale non torna: nei set asiatici Bindex non ha quello stampato ("011/021"). Si riprova senza.
     if (!primo.errore && !primo.carte.length && q.totale != null && !q.soloIndice && (sigle ? sigle.length : haNome)) {
         primo = await _selChiama({ ...parametri, totale: null });
+        esito.senzaTotale = true;
     }
     esito.carte = primo.carte; esito.trovate = primo.trovate; esito.errore = primo.errore; esito.sigle = sigle;
     // Battle Academy: "a42" è lettera del mazzo + numero; il DB cerca il numero, qui si tiene la lettera giusta
     if (q.icona) {
         esito.carte = esito.carte.filter(c => _selChiaveCodice(c.codice) === _selChiaveCodice(q.icona));
         esito.trovate = esito.carte.length;
+    }
+    if (q.supplemento) {
+        // "xpre004": solo le versioni speciali di quella carta. Se Bindex non ne ha si dice di quale carta si tratta
+        // e resta il testo: la carta normale ha un altro prezzo, non si propone al suo posto.
+        esito.supplementoDi = esito.carte.find(c => c.base) || null;
+        esito.carte = esito.carte.filter(c => _selDaiSupplementi(c, q.supplemento));
+        esito.trovate = esito.carte.length;
+        return esito;
     }
     if (q.alternativa && !primo.errore && (q.alternativaSempre || !primo.carte.length)) {
         const secondo = await _selChiama({ nome: q.alternativa, numero: q.numero, sigle: null, lingue: [linguaSet], totale: null, limite: 6 });
@@ -333,7 +485,9 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
     // Ricerca a punti sui file del catalogo (fase 2B): nomi in tutte le lingue, errori tollerati.
     // Non serve quando il codice preciso ("svi 054") o la famiglia promo hanno già trovato le carte.
     if (conIndice && !((q.preciso || q.famiglia) && esito.carte.length)) {
-        try { await _selAggiungiDaIndice(q, linguaRiga, esito); } catch (e) { console.warn('[selettore carte] ricerca a punti:', e); }
+        try { await _selAggiungiDaIndice(q, q.linguaSigla || linguaRiga, esito); } catch (e) { console.warn('[selettore carte] ricerca a punti:', e); }
+    } else if (q.famiglia && !primo.errore) {
+        esito.possibili = new Set(esito.carte.map(_selChiaveCarta));      // le famiglie promo le ha tutte il DB
     }
     return esito;
 }
@@ -404,6 +558,18 @@ function _selRighePerPagine(righe) {
     return uscita;
 }
 
+// Una carta che c'è solo nel catalogo, con la forma di quelle di Bindex. x = ricercaIndiceVoce + g.
+function _selCartaSoloCatalogo(x, q) {
+    return {
+        soloCatalogo: true, g: x.g, sigla: null, numero: null, variante: '',
+        // "trr 28": per il catalogo è EX7, per Cardmarket (e per l'estensione) TRR
+        siglaVista: q.siglaCardmarket && ricercaIndiceHaCodice(_selRic, x.g, q) ? q.siglaCardmarket : x.sigla,
+        numeroTesto: (_SEL_LINGUA_RIGA[x.lingua] && /^\d+$/.test(x.numero) ? x.numero.padStart(3, '0') : x.numero).toUpperCase(),   // "M2A 003", "MC GRA"
+        nome: x.nome, immagine: null, link: null, setNome: x.setNome || x.sigla, lingua: x.lingua || 'INT',
+        base: false, versioni: 1, carteBase: parseInt(x.totale, 10) || null, versione: '', codice: null,
+    };
+}
+
 async function _selAggiungiDaIndice(q, linguaRiga, esito) {
     _selRicPrepara();
     if (_selRicStato !== 'pronto' || typeof catalogoCartePerNumeri !== 'function') return;
@@ -412,7 +578,14 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
     const suffissi = q.codici.filter(c => _SEL_SUFFISSI.has(c));
     const qi = { ...q, codici: q.codici.filter(c => !_SEL_SUFFISSI.has(c)) };
     if (suffissi.length) qi.nome = [q.nome, ...suffissi.map(x => x.toLowerCase())].filter(Boolean).join(' ');
-    const voci = ricercaIndiceCerca(_selRic, qi, { lingua: linguaRiga });
+    let voci = ricercaIndiceCerca(_selRic, qi, { lingua: linguaRiga });
+    // "m7 087": se il catalogo non ha ancora la carta, le n. 87 di altre espansioni non servono
+    if (q.linguaSigla && !qi.nome) voci = voci.filter(v => ricercaIndiceHaCodice(_selRic, v.g, qi));
+    // tutte le carte che corrispondono a quello che hai scritto, per il DB o per il catalogo: se è una sola non c'è da scegliere.
+    // Il DB può averle cercate senza il totale: quelle di un'altra espansione non contano
+    const { possibili, altroTotale } = ricercaIndicePossibili(_selRic, qi, linguaRiga);
+    const delTotale = c => !esito.senzaTotale || (c.carteBase != null ? c.carteBase === q.totale : !altroTotale.has(_selChiaveCarta(c)));
+    esito.possibili = new Set([...esito.carte.filter(delTotale).map(_selChiaveCarta), ...possibili]);
     if (!voci.length) return;
     const ordine = [], viste = new Map(), solo = [], soloViste = new Set();
     voci.forEach((v, i) => {
@@ -470,11 +643,7 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
         const [, base, serie] = /^(.+)-(TG|GG|SV|CC)$/.exec(c.siglaVista) || [null, c.siglaVista, ''];
         return `${base}|${serie}${_selNumeroDellaCarta(c)}`.toUpperCase();
     }));
-    const soloCarte = solo.filter(x => !mostrate.has(`${x.sigla}|${_riNumeroStampato(x.numero)}`.toUpperCase())).map(x => ({
-        soloCatalogo: true, g: x.g, sigla: null, siglaVista: x.sigla, numero: null, numeroTesto: x.numero, variante: '',
-        nome: x.nome, immagine: null, link: null, setNome: x.setNome || x.sigla, lingua: x.lingua || 'INT',
-        base: false, versioni: 1, carteBase: parseInt(x.totale, 10) || null, versione: '', codice: null,
-    }));
+    const soloCarte = solo.filter(x => !mostrate.has(`${x.sigla}|${_riNumeroStampato(x.numero)}`.toUpperCase())).map(x => _selCartaSoloCatalogo(x, qi));
     esito.carte = tutte.slice(0, 18).concat(soloCarte);
     esito.trovate = Math.max(esito.trovate, esito.carte.length);
     if (esito.carte.length) esito.errore = false;
@@ -484,12 +653,35 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
 // Codice preciso ("svi 054") e una sola carta di quel set con quel numero: è lei. Le versioni con
 // una pagina Cardmarket loro (Poké Ball, timbri) e le carte trovate "per nome" non contano.
 function _selUnicaPrecisa(esito) {
-    if (!esito || !esito.q || !esito.q.preciso || esito.errore) return null;
+    if (!esito || !esito.q || esito.errore || esito.q.supplemento) return null;
+    if (!esito.q.preciso) return _selUnicaPossibile(esito);
     const cercate = esito.sigle || [];
-    const basi = esito.carte.filter(c => c.base && !c.altroNome && cercate.includes(c.sigla) && _selNumeroDellaCarta(c) === esito.q.numero);
+    const basi = esito.carte.filter(c => c.base && !c.altroNome && cercate.includes(c.sigla)
+        && (esito.q.energia ? c.codice === esito.q.codiceCarta : _selNumeroDellaCarta(c) === esito.q.numero));
     // "mew 151/165" su una riga giapponese: MEW è un set internazionale, la carta è un'altra
     if (basi.length !== 1 || (esito.linguaSet && esito.linguaSet !== 'INT' && basi[0].lingua === 'INT')) return null;
-    return basi[0];
+    return _selVersioneChiara(esito, basi[0]) ? basi[0] : null;
+}
+
+// La stessa carta può avere più pagine Cardmarket con prezzi diversi. Se c'è la versione normale è lei; se ci sono
+// solo versioni particolari (holo e non holo del McDonald's 2021, Unlimited e Shadowless del Set Base, STAFF e non
+// STAFF delle promo) sceglie chi ha la carta in mano, tranne quando le altre sono solo STAFF o giganti (23/12/2026).
+function _selVersioneChiara(esito, c) {
+    if (c.variante === 'normale' || c.variante === 'reverse') return true;
+    const altre = esito.carte.filter(x => !x.base && _selChiaveCarta(x) === _selChiaveCarta(c));
+    return !altre.length || (!/staff/.test(c.variante) && altre.every(x => /staff|jumbo/.test(x.variante)));
+}
+
+// Nome e numero ("altaria 74"), o nome e set ("zorua ba22"), che corrispondono a una carta sola (23/12/2026).
+// Vale se lo dicono sia il DB sia l'indice del catalogo, che conosce anche le carte che Bindex non ha: con una
+// seconda carta possibile, anche solo nel catalogo, si sceglie a mano.
+function _selUnicaPossibile(esito) {
+    const q = esito.q;
+    if (!q.nome || q.nome.replace(/\s/g, '').length < 3 || (q.numero == null && !q.codici.length)) return null;
+    if (/^energ/.test(q.nome)) return null;       // le energie base ci sono in quasi tutti i set e nei kit, spesso senza numero
+    if (!esito.possibili || esito.possibili.size !== 1) return null;
+    const basi = esito.carte.filter(c => c.base && !c.altroNome && esito.possibili.has(_selChiaveCarta(c)));
+    return basi.length === 1 && (basi[0].lingua || 'INT') === (esito.linguaSet || 'INT') && _selVersioneChiara(esito, basi[0]) ? basi[0] : null;
 }
 
 // ───────────────────────── pezzi di pagina ─────────────────────────
@@ -535,7 +727,12 @@ function _selAggiornaScelta(tr) {
     if (!box) return;
     const e = tr._selEsito;
     const aperto = tr.classList.contains('ins-con-pannello');
-    if (tr.dataset.blocco || !e || aperto || !e.carte.length || !_selInput(tr).value.trim()) { box.innerHTML = ''; return; }
+    if (tr.dataset.blocco || !e || aperto || !(e.carte.length || e.fila) || !_selInput(tr).value.trim()) { box.innerHTML = ''; return; }
+    if (e.fila) {
+        const n = e.fila.voci.length;
+        box.innerHTML = `<button type="button" onclick="selApriSuggerimenti(this)"><i class="fa-solid fa-list-ol"></i> ${n ? `${n} cart${n === 1 ? 'a' : 'e'} di fila · compila le righe` : 'carte di fila · guarda'}</button>`;
+        return;
+    }
     box.innerHTML = `<button type="button" onclick="selApriSuggerimenti(this)"><i class="fa-solid fa-layer-group"></i> ${e.trovate} cart${e.trovate === 1 ? 'a possibile' : 'e possibili'} · scegli</button>`;
 }
 
@@ -545,11 +742,18 @@ function _selMostraPannello(tr, esito) {
     const testo = esito.testo || '';
     let corpo = '';
     let testa = '';
-    if (esito.fuoriCatalogo) {
+    let azione = '';
+    if (esito.fila) {
+        if (esito.errore) return;
+        ({ testa, azione = '', corpo } = _selFilaPannelloHtml(esito));      // ui/selettore-fila.ui.js
+    } else if (esito.fuoriCatalogo) {
         const f = _SEL_FAMIGLIE[esito.fuoriCatalogo];
         testa = `<span>Le carte <b>${escapeHtml(f ? f.lungo : esito.fuoriCatalogo)}</b> non sono ancora nel catalogo: salvala così e la cerca l'estensione.</span>`;
     } else if (esito.errore || esito.poco) {
         return;
+    } else if (esito.q?.supplemento && !esito.carte.length) {
+        const c = esito.supplementoDi;
+        testa = `<span>“${escapeHtml(testo)}” è una versione speciale ${c ? `di <b>${escapeHtml(c.nome)}</b> (${escapeHtml(_selCodiceVisibile(c))}) ` : ''}che Bindex non ha ancora: salvala così e la cerca l'estensione.</span>`;
     } else if (!esito.carte.length) {
         testa = `<span>Nessuna carta nel catalogo per “${escapeHtml(testo)}”. Puoi salvarla lo stesso: la cerca l'estensione.</span>`;
     } else {
@@ -565,7 +769,7 @@ function _selMostraPannello(tr, esito) {
                 <div class="ins-sugg-testa">
                     ${testa}
                     <span class="ins-sugg-azioni">
-                        <button type="button" class="sel-aiuto" onclick="selApriIndovinoDaRiga()"><i class="fa-regular fa-circle-question"></i> Non la trovo, aiutami</button>
+                        ${azione || (esito.fila ? '' : '<button type="button" class="sel-aiuto" onclick="selApriIndovinoDaRiga()"><i class="fa-regular fa-circle-question"></i> Non la trovo, aiutami</button>')}
                         <button type="button" class="sel-chiudi" onclick="selChiudiSuggerimenti()" aria-label="Chiudi i suggerimenti"><i class="fa-solid fa-xmark"></i></button>
                     </span>
                 </div>
@@ -575,6 +779,7 @@ function _selMostraPannello(tr, esito) {
     tr.after(riga);
     tr.classList.add('ins-con-pannello');
     _selRigheDati().forEach(_selAggiornaScelta);
+    _selFotoSoloCatalogo(tr, esito);
 }
 
 function selChiudiSuggerimenti() {
@@ -610,10 +815,15 @@ async function _selAggiornaRiga(tr, { mostra = true } = {}) {
     }
     const giro = (tr._selGiro = (tr._selGiro || 0) + 1);
     const indice = await _selCaricaSigle();
-    const q = _selLeggiTesto(testo, indice);
-    const esito = await _selEsegui(q, lingua, indice, { conIndice: true });
+    // "mez 1-19": tutte le carte della fila, una riga per carta (ui/selettore-fila.ui.js)
+    const fila = typeof _selFilaCerca === 'function' ? await _selFilaCerca(testo, indice, lingua) : null;
+    const q = fila ? fila.q : _selLeggiTesto(testo, indice, lingua);
+    const esito = fila || await _selEsegui(q, lingua, indice, { conIndice: true });
     if (tr._selGiro !== giro || !tr.isConnected || tr.dataset.blocco) return null;   // nel frattempo hai scritto altro
     esito.chiave = chiave; esito.testo = testo; esito.q = q;
+    // quella che si sceglie da sola sta per prima
+    const unica = _selUnicaPrecisa(esito);
+    if (unica) esito.carte = [unica, ...esito.carte.filter(c => c !== unica)];
     tr._selEsito = esito;
     if (mostra && document.activeElement === input) _selMostraPannello(tr, esito);
     else _selAggiornaScelta(tr);
@@ -663,7 +873,7 @@ async function _selBloccoDaSolo(tr) {
     const esito = await _selAggiornaRiga(tr, { mostra: false });
     if (!esito || !tr.isConnected || tr.dataset.blocco || document.activeElement === input) return;
     const unica = _selUnicaPrecisa(esito);
-    if (unica) _selBlocca(tr, unica, { daSolo: true, testo: esito.testo });
+    if (unica) _selBlocca(tr, unica, { daSolo: true, daNome: !esito.q.preciso, testo: esito.testo });
 }
 
 // Al salvataggio (19/11/2026): le righe ancora scollegate con il codice preciso di una sola carta del
@@ -688,7 +898,7 @@ async function selBloccaRigheDaCodice() {
         const unica = _selUnicaPrecisa(esito);
         if (!unica || !unica.link) return;
         try {
-            _selBlocca(tr, unica, { daSolo: true, testo: esito.testo });
+            _selBlocca(tr, unica, { daSolo: true, daNome: !esito.q.preciso, testo: esito.testo });
         } catch (e) {
             console.warn('[selettore carte] collegamento al salvataggio:', e);
         }
@@ -707,7 +917,7 @@ function _selBloccoHtml(b) {
     return `
         ${_selMiniaturaHtml(b.immagine, 160)}
         <div class="ins-blocco-testo">
-            <div class="ins-blocco-nome"><i class="fa-solid fa-lock"></i><b>${escapeHtml(b.nome || '(senza nome)')}</b>${b.daSolo ? '<span class="ins-blocco-pill">trovata dal codice</span>' : ''}</div>
+            <div class="ins-blocco-nome"><i class="fa-solid fa-lock"></i><b>${escapeHtml(b.nome || '(senza nome)')}</b>${b.daSolo ? `<span class="ins-blocco-pill">trovata dal ${b.daNome ? 'nome' : 'codice'}</span>` : ''}</div>
             <div class="ins-blocco-cod"><span>${escapeHtml(b.codice)}</span><em>${escapeHtml(b.setNome || '')}${b.versione ? ' · versione ' + escapeHtml(b.versione) : ''}</em></div>
             ${b.daSolo ? `<div class="ins-blocco-nota">hai scritto “${escapeHtml(b.testo || '')}” · unica carta possibile, controlla la miniatura</div>` : ''}
             ${b.soloCatalogo ? '<div class="ins-blocco-nota">non ancora in Bindex: l\'estensione la apre col link del catalogo</div>' : b.link ? '' : '<div class="ins-blocco-nota">senza link nel catalogo: la cerca l\'estensione dal codice</div>'}
@@ -730,21 +940,30 @@ function selMostraBlocco(tr, b) {
     _selAggiornaScelta(tr);
 }
 
-function _selBlocca(tr, c, { daSolo = false, testo = '' } = {}) {
-    const input = _selInput(tr);
-    if (!tr || !input) return;
-    const b = {
-        sigla: c.sigla, numero: c.numero, variante: c.variante, nome: c.nome, immagine: c.immagine, link: c.link,
-        setNome: c.setNome, codice: _selCodiceVisibile(c), versione: c.versione || '', lingua: c.lingua,
-        testoCoda: _selTestoCoda(c), testo: testo || input.value.trim(), daSolo: !!daSolo,
-        soloCatalogo: !!c.soloCatalogo,
-    };
-    if (_selRigaDelPannello() === tr) _selChiudiPannello();
-    selMostraBlocco(tr, b);
-    // una carta di un set giapponese/coreano/cinese porta la lingua della riga, se non l'hai scelta tu
+// Una carta di un set giapponese/coreano/cinese porta la lingua della riga, se non l'hai scelta tu.
+function _selLinguaDellaCarta(tr, c) {
     const sel = tr.querySelector('td:nth-child(2) select');
     const linguaCarta = _SEL_LINGUA_RIGA[c.lingua];
     if (sel && linguaCarta && sel.value !== linguaCarta && !sel.dataset.manuale) sel.value = linguaCarta;
+}
+
+// Quello che la riga ricorda della carta scelta (va anche nella bozza).
+function _selDatiBlocco(c, { daSolo = false, daNome = false, testo = '' } = {}) {
+    return {
+        sigla: c.sigla, numero: c.numero, variante: c.variante, nome: c.nome, immagine: c.immagine, link: c.link,
+        setNome: c.setNome, codice: _selCodiceVisibile(c), versione: c.versione || '', lingua: c.lingua,
+        testoCoda: _selTestoCoda(c), testo, daSolo: !!daSolo, ...(daNome ? { daNome: true } : {}),
+        soloCatalogo: !!c.soloCatalogo,
+    };
+}
+
+function _selBlocca(tr, c, { daSolo = false, daNome = false, testo = '' } = {}) {
+    const input = _selInput(tr);
+    if (!tr || !input) return;
+    const b = _selDatiBlocco(c, { daSolo, daNome, testo: testo || input.value.trim() });
+    if (_selRigaDelPannello() === tr) _selChiudiPannello();
+    selMostraBlocco(tr, b);
+    _selLinguaDellaCarta(tr, c);
     if (typeof handleEntryInput === 'function') handleEntryInput(tr.querySelector('.qty-input') || input);
     selRiepilogo();
 }
@@ -786,14 +1005,7 @@ function _selScegliDaPannello(i) {
 // porta a un'altra carta, cerca per nome); altrimenti in coda va solo il testo, come prima.
 async function _selScegliSoloCatalogo(tr, c) {
     const testo = tr._selEsito ? tr._selEsito.testo : '';
-    let trovato = null;
-    try {
-        if (_selRic && c.g != null && typeof ricercaFileDettagli === 'function') {
-            const { set, ids } = ricercaIndiceCarteDellaVoce(_selRic, c.g);
-            const dettagli = await ricercaFileDettagli(set);
-            if (dettagli) trovato = ricercaDettagliLink(ids.flatMap(id => dettagli[String(id)] || []));
-        }
-    } catch (e) { console.warn('[selettore carte] dettagli della carta dal catalogo:', e); }
+    const trovato = ricercaDettagliLink(await _selDettagliSolo(c));
     if (!tr.isConnected) return;
     if (trovato) {
         _selBlocca(tr, { ...c, sigla: c.siglaVista || 'catalogo', link: trovato.link, immagine: trovato.foto || null }, { testo });
@@ -801,6 +1013,7 @@ async function _selScegliSoloCatalogo(tr, c) {
         // nessun link nel catalogo: niente blocco, in coda va il testo giusto e la cerca l'estensione
         const input = _selInput(tr);
         if (input) input.value = _selTestoCoda(c);
+        _selLinguaDellaCarta(tr, c);
         tr.dataset.selManuale = '1';
         tr._selEsito = null;
         _selChiudiPannello();
@@ -812,6 +1025,34 @@ async function _selScegliSoloCatalogo(tr, c) {
     _selInput(dopo)?.focus();
 }
 
+// Le voci dei dettagli del catalogo per una carta che Bindex non ha (link e foto), [] se non ci sono.
+async function _selDettagliSolo(c) {
+    if (!_selRic || c.g == null || typeof ricercaFileDettagli !== 'function') return [];
+    try {
+        const { set, ids } = ricercaIndiceCarteDellaVoce(_selRic, c.g);
+        const dettagli = await ricercaFileDettagli(set);
+        return dettagli ? ids.flatMap(id => dettagli[String(id)] || []) : [];
+    } catch (e) {
+        console.warn('[selettore carte] dettagli della carta dal catalogo:', e);
+        return [];
+    }
+}
+
+// Le carte che Bindex non ha si riconoscono dalla foto (il nome può essere in giapponese): sta nei dettagli della loro
+// espansione, che si scaricano solo adesso. Quando arriva si aggiorna la tessera già disegnata.
+async function _selFotoSoloCatalogo(tr, esito) {
+    const carte = esito.fila ? esito.fila.voci.map(v => v.carta) : esito.carte;
+    const senzaFoto = carte.filter(c => c && c.soloCatalogo && !c.immagine);
+    if (!senzaFoto.length) return;
+    await Promise.all(senzaFoto.map(async c => { c.immagine = ricercaDettagliFoto(await _selDettagliSolo(c)); }));
+    if (tr._selEsito !== esito || _selRigaDelPannello() !== tr) return;
+    const tessere = tr.nextElementSibling.querySelectorAll('.sel-griglia .sel-carta');
+    senzaFoto.forEach(c => {
+        const mini = c.immagine && tessere[carte.indexOf(c)]?.querySelector('.sel-mini');
+        if (mini) mini.outerHTML = _selMiniaturaHtml(c.immagine, 160);
+    });
+}
+
 // Tastiera sui suggerimenti (30/11/2026): dal campo nome, ↑/↓ scorrono le tessere del pannello aperto
 // sotto la riga e Invio sceglie quella evidenziata, come un click. Vale per le carte e per il sealed
 // (ui/selettore-sealed.ui.js usa le stesse tessere .sel-carta). Senza tessera evidenziata Invio fa
@@ -819,17 +1060,23 @@ async function _selScegliSoloCatalogo(tr, c) {
 function selTastoNelCampo(e, input) {
     if (!e || e.ctrlKey || e.metaKey || e.altKey) return false;
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return false;
-    const pannello = input && input.closest('tr') ? input.closest('tr').nextElementSibling : null;
-    if (!pannello || !pannello.classList.contains('ins-sugg-riga')) return false;
-    const tessere = [...pannello.querySelectorAll('.sel-griglia .sel-carta')];
-    if (!tessere.length) return false;
+    const tr = input ? input.closest('tr') : null;
+    const pannello = tr && tr.nextElementSibling && tr.nextElementSibling.classList.contains('ins-sugg-riga') ? tr.nextElementSibling : null;
+    const tessere = pannello ? [...pannello.querySelectorAll('.sel-griglia .sel-carta')] : [];
     const attuale = tessere.findIndex(b => b.classList.contains('sel-evid'));
     if (e.key === 'Enter') {
-        if (attuale < 0) return false;
+        if (attuale >= 0) {
+            e.preventDefault();
+            tessere[attuale].click();
+            // nelle carte di fila Invio toglie o rimette quella evidenziata; il prossimo Invio compila le righe
+            if (tessere[attuale].closest('.sel-fila')) tessere[attuale].classList.remove('sel-evid');
+            return true;
+        }
+        if (typeof selFilaDaTastiera !== 'function' || tr?.closest('#entryTableBodySealed') || !selFilaDaTastiera(tr)) return false;
         e.preventDefault();
-        tessere[attuale].click();
         return true;
     }
+    if (!tessere.length) return false;
     e.preventDefault();
     const passo = e.key === 'ArrowDown' ? 1 : -1;
     const nuova = attuale < 0 ? (passo > 0 ? 0 : tessere.length - 1) : (attuale + passo + tessere.length) % tessere.length;
@@ -849,6 +1096,8 @@ function selRiepilogo() {
     const pezzi = [];
     if (bloccate.length) pezzi.push(`<b>${bloccate.length} bloccat${bloccate.length === 1 ? 'a' : 'e'}</b>${daSole ? ` (${daSole} da sol${daSole === 1 ? 'a' : 'e'})` : ''}`);
     if (daScegliere) pezzi.push(`<b>${daScegliere}</b> con più carte possibili`);
+    const diFila = righe.reduce((t, tr) => t + (!tr.dataset.blocco && tr._selEsito && tr._selEsito.fila ? tr._selEsito.fila.voci.filter(v => !v.tolta).length : 0), 0);
+    if (diFila) pezzi.push(`<b>${diFila}</b> di fila da compilare`);
     el.innerHTML = pezzi.join(' · ');
 }
 
@@ -918,7 +1167,7 @@ function _selIndovinoCrea() {
 async function _selApriIndovinoVecchio(opz = {}) {
     const el = _selIndovinoCrea();
     const indice = await _selCaricaSigle();
-    const q = _selLeggiTesto(opz.testo || '', indice);
+    const q = _selLeggiTesto(opz.testo || '', indice, opz.lingua || 'IT');
     _selInd = { simbolo: q.famiglia || 'nessuno', mazzo: q.icona ? q.icona[0] : '', carte: [], scelta: -1, giro: 0, alScelta: opz.alScelta || null, alTesto: opz.alTesto || null };
     document.getElementById('selIndNome').value = q.nome || '';
     document.getElementById('selIndSigla').value = q.codici.join(' ');

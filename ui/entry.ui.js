@@ -154,6 +154,10 @@ async function caricaSelectLocationComune() {
                 return;
             }
 
+            // "mez 1-19" non ancora compilato (ui/selettore-fila.ui.js): prima le righe, così le guardi; poi salvi
+            const daGuardare = typeof selFilaPrimaDiSalvare === 'function' ? await selFilaPrimaDiSalvare() : '';
+            if (daGuardare) { mostraAvviso(daGuardare); return; }
+
             // Righe scritte a codice e mai uscite dal campo: si collegano al catalogo come all'uscita,
             // così partono col link e l'estensione non le cerca su Cardmarket (ui/selettore-carte.ui.js).
             let collegateDalCodice = 0;
@@ -313,7 +317,7 @@ async function caricaSelectLocationComune() {
             if(label) {
                 label.innerHTML = `<i class="fa-solid fa-check" style="color:var(--success)"></i> Bozza salvata`;
                 setTimeout(() => {
-                    label.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Bozza salvata automaticamente<span class="ins-solo-pc"> · Invio = riga sotto</span>`;
+                    label.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> <span>Bozza salvata<span class="ins-solo-pc"> automaticamente · Invio = riga sotto</span> · più carte di fila: <b>mez&nbsp;1-19</b></span>`;
                 }, 1200);
             }
         }

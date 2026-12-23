@@ -39,3 +39,22 @@ async function catalogoCartePerNumeri(coppie) {
         .select('sigla, numero, variante, nome, immagine, cardmarket_id, cardmarket_url, codice, set_espansioni(nome, lingua, data_uscita, carte_base)')
         .or(filtro);
 }
+
+// Carta di un set con un codice preciso ("TK5 10E", 23/12/2026): catalogo_cerca guarda solo il numero in fondo
+// al codice e quelli con una lettera non li trova.
+async function catalogoCartePerCodice(sigle, codice) {
+    if (!sigle || !sigle.length || !codice) return { data: [], error: null };
+    return supabaseClient.from('set_carte')
+        .select('sigla, numero, variante, nome, immagine, cardmarket_id, cardmarket_url, codice, set_espansioni(nome, lingua, data_uscita, carte_base)')
+        .in('sigla', sigle)
+        .eq('codice', codice);
+}
+
+// Tutte le carte di un set, per le carte di fila ("mez 1-19", 23/12/2026). Il set più grande ha meno di 700 righe.
+async function catalogoCarteDiSet(sigla) {
+    return supabaseClient.from('set_carte')
+        .select('sigla, numero, variante, nome, immagine, cardmarket_id, cardmarket_url, codice, set_espansioni(nome, lingua, data_uscita, carte_base)')
+        .eq('sigla', sigla)
+        .order('numero').order('variante')
+        .limit(1000);
+}
