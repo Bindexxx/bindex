@@ -294,6 +294,25 @@ function _selNomeInSigla(testo, indice, linguaRiga) {
     return null;
 }
 
+// Le posizioni delle parole che da sole sarebbero un numero o una sigla ma qui stanno nel nome intero di una carta: "energy
+// removal 2", "rotom dex", "holon energy wp", "ancient mew". "mew ex" e "mew v" no: li legge _selLeggiTesto.
+function _selEPokemon(sigla) { return _selRicStato === 'pronto' && !!_selRic.specie[String(sigla).toLowerCase()]; }
+function _selPezziDelNome(pezzi, indice, linguaRiga) {
+    const trovati = new Set(), suffisso = x => _SEL_SUFFISSI.has(x.toUpperCase());
+    const dubbio = x => /^\d{1,3}$/.test(x) || (!suffisso(x) && !!_selSigla(x.toUpperCase(), indice, linguaRiga)), sicura = x => /[a-z]{3}/i.test(x) && !suffisso(x) && !dubbio(x);
+    if (_selRicStato !== 'pronto' || pezzi.length < 2 || !pezzi.some(dubbio)) return trovati;
+    const intero = f => ricercaIndiceNomeIntero(_selRic, f, linguaRiga) || f.toLowerCase() === 'distruzione di energia 2';      // questo in italiano il catalogo non ce l'ha
+    for (let i = 0; i < pezzi.length; i++) {
+        for (let j = pezzi.length; j > i + 1; j--) {
+            const frase = pezzi.slice(i, j);
+            if (!frase.some(dubbio) || !frase.some(sicura) || !intero(frase.join(' '))) continue;
+            for (let k = i; k < j; k++) trovati.add(k);
+            break;
+        }
+    }
+    return trovati;
+}
+
 // Il testo con sigle e numeri scritti come sempre: { testo, solo, conNome, incerto }. solo = la sigla, se hai scritto solo il nome di un set.
 function _selTestoChiaro(testo, indice, linguaRiga) {
     const scritto = _selRiscriviNumeri(String(testo || ''), indice, linguaRiga), conNome = _selNomeInSigla(scritto, indice, linguaRiga);
@@ -313,7 +332,7 @@ function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
     // "xy p 13" = "xy-p 13": le promo asiatiche col trattino
     t = t.replace(/\b([a-z0-9]{1,5})\s+p(?=\s|$)/gi, (x, s) => (indice.codici.has(s.toUpperCase() + '-P') || _selLinguaSoloCatalogo(s.toUpperCase() + '-P', linguaRiga) ? s + '-p' : x));
     const q = { nome: null, numero: null, totale: null, codici: [], famiglia: null, icona: null, alternativa: null, alternativaSempre: false, preciso: false, serieStampata: null,
-        codiceCarta: null, energia: null, supplemento: null, linguaSigla: null, siglaCardmarket: null, aMeta: null, dalNome: false, setDiRiserva: [], anteprima: null, setForse: null,
+        codiceCarta: null, energia: null, supplemento: null, linguaSigla: null, siglaCardmarket: null, aMeta: null, dalNome: false, setDiRiserva: [], anteprima: null, setForse: null, conSigle: null,
         incerto: chiaro.incerto };      // incerto = la carta non si sceglie mai da sola
     if (chiaro.solo) return { ...q, codici: [chiaro.solo], famiglia: Object.keys(indice.famiglie).find(f => indice.famiglie[f].includes(chiaro.solo)) || null, anteprima: { codici: [chiaro.solo], esatta: true } };
     const parole = [];          // le parole del nome
@@ -328,9 +347,11 @@ function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
     const conBA = pezzi.some(x => /^BA(?:\d{2})?$/i.test(x));
     const kit = (pezzi.find(x => /^TK\d{1,2}$/i.test(x)) || '').toUpperCase();
     let nelCodice = false;      // il numero è già scritto insieme alla sigla: "svi054", "tg10", "ba24 a19"
+    const delNome = _selPezziDelNome(pezzi, indice, linguaRiga);
     const leggi = (pezzo, i) => {
         const P = pezzo.toUpperCase().replace(/^[#(\[]+|[)\].]+$/g, '');
         if (!P) return;
+        if (delNome.has(i)) { parole.push(pezzo); tutte.push(pezzo); return; }
         const m = P.match(/^(\d{1,4})\/(\d{1,4})$/);
         if (m) { if (parseInt(m[1], 10) > 0) q.numero = parseInt(m[1], 10); q.totale = parseInt(m[2], 10) || null; return; }
         if (/^\d{1,4}$/.test(P)) {
@@ -429,11 +450,19 @@ function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
         tutte.splice(0, tutte.length, ...tutte.filter(x => !copia(x)));
         q.incerto = true;
     }
-    if (q.famiglia && parole.length) {
-        // "reshiram ex pps8": dopo un nome EX è della carta. Nei mazzi dei Mondiali "ex 138" è il codice di una carta di Expedition
+    // "mew fst", "mew v crz 60", "mew ex wcd24": se c'è un altro set, "mew" è il Pokémon. "wcd24 mew 151" è il codice della ristampa
+    if (q.codici.some(_selEPokemon) && (q.famiglia ? q.numero == null : q.codici.some(c => !_selEPokemon(c) && !_SEL_SUFFISSI.has(c)))) {
+        const dove = sigleInTesta.findIndex(_selEPokemon);
+        if (dove >= 0) { sigleInTesta.splice(dove); codiciInTesta.splice(dove); }
+        q.codici = q.codici.filter(c => !_selEPokemon(c));
+        tieni(tutte.filter(x => parole.includes(x) || _selEPokemon(x)));
+    }
+    if (parole.length && (q.famiglia || q.codici.some(c => !_SEL_SUFFISSI.has(c)))) {
+        // "reshiram ex pps8", "mew ex lm": dopo un nome, e con un altro set, EX è della carta. Nei mazzi dei Mondiali "ex 138" è il codice di una carta di Expedition
         const suffissi = q.codici.filter(c => _SEL_SUFFISSI.has(c) && !(q.famiglia === 'WCD' && q.numero != null && new RegExp(`\\b${c} 0*${q.numero}\\b`, 'i').test(t)));
         q.codici = q.codici.filter(c => !suffissi.includes(c));
         tieni(tutte.filter(x => parole.includes(x) || suffissi.includes(x.toUpperCase())));
+        if (q.famiglia) q.conSigle = tutte.join(' ');
         // "sv 056 wcd10": Supreme Victors, che da sola non è una sigla
         if (q.famiglia === 'WCD' && q.numero != null && parole.some(x => /^sv$/i.test(x))) { tieni(parole.filter(x => !/^sv$/i.test(x))); q.codici.push('PL3'); }
     }
@@ -459,6 +488,9 @@ function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
     if (q.numero == null && !q.energia && !q.famiglia && sigleInTesta.length && !setENome) {
         q.codici = q.codici.filter(c => !codiciInTesta.includes(c));
         q.nome = pulisci(tutte.filter(x => parole.includes(x) || sigleInTesta.includes(x.toUpperCase()))) || null;
+        // "ro rattata": Rattata del Team Rocket, o quello del set RO
+        const davanti = codiciInTesta.filter(c => !_selEPokemon(c) && !_SEL_SUFFISSI.has(c));
+        if (parole.length && davanti.length) q.setForse = { codici: davanti, nome: pulisci(parole) };
         // "mew" è anche un Pokémon: si vedono le sue carte, il set MEW è tra le proposte (ui/selettore-completa.ui.js)
         if (_selRicStato === 'pronto' && _selRic.specie[q.nome]) return q;
         // "par", "swsh": la sigla e basta. Si vedono le prime carte del set, più quelle che si chiamano così ("par": Paras)
@@ -472,14 +504,14 @@ function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
         return set && promo && set.totale && q.numero > set.totale && !(q.numero > promo.totale) ? c + 'P' : c;
     });
     q.nome = pulisci(parole) || null;
-    // "pps" e basta: le prime carte delle ultime serie; "pps8": le sue
-    if (q.famiglia && !q.nome && q.numero == null && !q.icona) _selAnteprima(q, q.codici.length ? q.codici.slice() : _selSetCheIniziano(q.famiglia, 'INT', indice).map(x => x.codice), q.codici.length === 1, linguaRiga);
+    // "pps" e basta: le prime carte delle ultime serie; "pps8": le sue. "pal pps8" sono le sue carte che vengono da PAL
+    if (q.famiglia && !q.nome && q.numero == null && !q.icona && q.codici.every(c => (indice.famiglie[q.famiglia] || []).includes(c))) _selAnteprima(q, q.codici.length ? q.codici.slice() : _selSetCheIniziano(q.famiglia, 'INT', indice).map(x => x.codice), q.codici.length === 1, linguaRiga);
     // "charizard 151": è anche il nome di un set. Se un Charizard è la n. 151 si vedono tutti e due
     const setNumero = q.nome && q.numero != null && q.totale == null && !q.codici.length && !q.famiglia && !q.serieStampata
         ? _selNomiInteri(_SEL_LINGUA_SET[String(linguaRiga || '').toUpperCase()] || 'INT', indice).get(String(q.numero)) : null;
     if (setNumero) {
         q.incerto = true;
-        if (_selNomeEsiste(parole, linguaRiga, q.numero)) q.setForse = setNumero;
+        if (_selNomeEsiste(parole, linguaRiga, q.numero)) q.setForse = { codici: [setNumero], nome: q.nome };
         else { q.codici = [setNumero]; q.numero = null; }
     }
     if (!q.codici.length && !q.famiglia && !q.serieStampata && parole.length) _selLeggiSetAMeta(q, parole, indice, linguaRiga);
@@ -974,6 +1006,8 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
         primo = await cerca({ ...parametri, totale: null });
         esito.senzaTotale = true;
     }
+    // "energia holon fl wcd06": FL è nel nome, non il set RossoFuoco e VerdeFoglia
+    if (!primo.errore && !primo.carte.length && serie && q.numero == null && q.nome) primo = await _selChiama({ ...parametri, nome: q.conSigle, serie: null });
     esito.carte = primo.carte; esito.trovate = primo.trovate; esito.errore = primo.errore; esito.sigle = sigle;
     // "sole e luna 5": prima il set che si chiama proprio così, poi i Trainer Kit
     if (q.dalNome) esito.carte.sort((a, b) => sigle.indexOf(a.sigla) - sigle.indexOf(b.sigla));
@@ -1000,11 +1034,6 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
         esito.trovate += nuove.length;
         esito.alternative = nuove.length;
     }
-    if (q.setForse && !primo.errore) {
-        const delSet = await _selChiama({ nome: q.nome, sigle: _selSiglePerCodici([q.setForse], linguaSet, indice), limite: 8 }), gia = new Set(esito.carte.map(_selChiaveCarta));
-        esito.carte = esito.carte.concat(delSet.carte.filter(c => !gia.has(_selChiaveCarta(c))));
-        esito.trovate = Math.max(esito.trovate, esito.carte.length);
-    }
     // Ricerca a punti sui file del catalogo (fase 2B): nomi in tutte le lingue, errori tollerati.
     // Non serve quando il codice preciso ("svi 054") o la famiglia promo hanno già trovato le carte.
     if (conIndice && !soloAnteprima && !((q.preciso || q.famiglia) && esito.carte.length)) {
@@ -1014,6 +1043,13 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
         } catch (e) { console.warn('[selettore carte] ricerca a punti:', e); }
     } else if (q.famiglia && !primo.errore) {
         esito.possibili = new Set(esito.carte.map(_selChiaveCarta));      // le famiglie promo le ha tutte il DB
+    }
+    // "ro rattata", "gyarados 151": anche quello del set, dopo i primi trovati col nome
+    if (q.setForse && !esito.errore) {
+        const delSet = (await _selChiama({ nome: q.setForse.nome, sigle: _selSiglePerCodici(q.setForse.codici, linguaSet, indice), limite: 8 })).carte, sue = new Set(delSet.map(_selChiaveCarta));
+        const altre = esito.carte.filter(c => !sue.has(_selChiaveCarta(c)));
+        esito.carte = altre.slice(0, 6).concat(delSet, altre.slice(6));
+        esito.trovate = Math.max(esito.trovate, esito.carte.length);
     }
     if ((q.setDiRiserva || []).length && !esito.errore && esito.carte.every(c => c.altroNome)) {
         const dalSet = await _selEsegui({ ...q, nome: null, codici: q.setDiRiserva, dalNome: true, setDiRiserva: [] }, linguaRiga, indice, { limite, conIndice });
@@ -1246,6 +1282,7 @@ function _selUnicaPossibile(esito) {
     const q = esito.q;
     if (q.aMeta || !q.nome || q.nome.replace(/\s/g, '').length < 3 || (q.numero == null && !q.codici.length)) return null;
     if (/^energ/.test(q.nome)) return null;       // le energie base ci sono in quasi tutti i set e nei kit, spesso senza numero
+    if (esito.alternative && q.codici.some(c => !_SEL_SUFFISSI.has(c))) return null;      // "la ricerca" letta come nome: non è una carta del set LA
     if (!esito.possibili || esito.possibili.size !== 1) return null;
     const basi = esito.carte.filter(c => c.base && !c.altroNome && esito.possibili.has(_selChiaveCarta(c)));
     // "ltr 10": per il DB è anche Moltres, ma nessuna carta con quel numero comincia così
