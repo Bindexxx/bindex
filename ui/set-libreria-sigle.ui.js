@@ -57,6 +57,7 @@ const _ballALIAS_TESTA = {
     'POP1': 'P1', 'POP2': 'P2', 'POP3': 'P3', 'POP4': 'P4', 'POP5': 'P5', 'POP6': 'P6', 'POP7': 'P7', 'POP8': 'P8', 'POP9': 'P9',
     'SM': 'SMP', 'SWSH': 'SWSHP', 'BW': 'BWP', 'XYPR': 'XYP', 'HGSS': 'HGSSP', 'DPPR': 'DPP', 'MCD25': 'MCD21', 'M23': 'MCD23', 'M24': 'MCD24',
     'DPPR-DP': 'DPP',                       // "DPPR DP01"
+    'CL-SL': 'COL-SL', 'STF-SH': 'SF-SH',   // "CL SL7", "STF SH1": le cromatiche di due espansioni che Cardmarket scrive in un altro modo
     'TK7-B': 'TK7A', 'TK7-W': 'TK7B',       // Bisharp e Wigglytuff: per Bindex sono i mazzi A e B
 };
 

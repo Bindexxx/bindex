@@ -14,17 +14,18 @@ const _SEL_COMPLETA_GIRO = 60;     // quante proposte si disegnano per volta: le
 function _selCompletaProposte(testo, lingua, indice, { conCarte = false } = {}) {
     const scritto = String(testo || '').trimStart(), parole = scritto.split(/\s+/).filter(Boolean), n = parole.length;
     if (!indice) return [];
+    const daScrivere = codice => (codice === 'SV' ? 'Supreme Victors' : codice);      // "SV" può essere anche l'inizio di SVI e SVP
     // "pa 1-20", "pa1-pa20": manca solo il set
     const fila = _selFilaTesti(scritto);
     if (fila) {
         const q = _selLeggiTesto(fila[0], indice, lingua), staccati = /\s\d/.test(fila[0]);
         const pezzo = (staccati ? /^.*?[a-z]\S*\s+(\d.*)$/i : /^([a-z]{2,4})\d/i).exec(scritto);      // i numeri, o le lettere del set
         if (!pezzo || q.nome || !(q.aMeta || q.dalNome) || q.codici.length < 2) return [];
-        const con = codice => (staccati ? `${codice} ${pezzo[1]}` : scritto.replace(new RegExp('\\b' + pezzo[1] + '(?=\\d)', 'gi'), codice));
+        const con = codice => (staccati || codice === 'SV' ? `${daScrivere(codice)} ${staccati ? pezzo[1] : scritto.replace(/[a-z]+(?=\d)/gi, '')}` : scritto.replace(new RegExp('\\b' + pezzo[1] + '(?=\\d)', 'gi'), codice));
         return q.codici.slice(0, _SEL_COMPLETA_MAX).map(codice => ({ sigla: codice, nome: _selNomeDelSet(codice, indice), testo: con(codice) }));
     }
     if (!n || n > 10) return [];
-    const set = (davanti, trovati) => trovati.map(x => ({ sigla: x.codice, nome: x.nome, testo: [...davanti, x.codice].join(' ') + ' ' }));
+    const set = (davanti, trovati) => trovati.map(x => ({ sigla: x.codice, nome: x.nome, testo: [...davanti, daScrivere(x.codice)].join(' ') + ' ' }));
     let perNome = _selSetDalNome(parole, indice, lingua);
     const ric = _selRicStato === 'pronto' ? _selRic : null, finita = /\s$/.test(scritto), prima = parole[0].toUpperCase();
     const inNomi = l => l.map(({ nome, vero, pokemon }) => ({ nome, testo: nome + ' ', vero, pokemon }));

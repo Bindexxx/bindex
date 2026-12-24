@@ -3,7 +3,8 @@
 // indice finto fatto dagli elenchi veri:
 //   elenchi/pokemon.txt   numero|carte in italiano e in inglese|nome
 //   elenchi/set.txt       sigla|carte|uscita|nome in Bindex|nomi inglesi…
-// Se esce un set nuovo non serve aggiungerlo qui: gli elenchi sono quelli del 24/12/2026 e bastano a provare le regole.
+// Se esce un set nuovo non serve aggiungerlo qui: gli elenchi sono quelli del 24/12/2026, con le espansioni della sql/198, e
+// bastano a provare le regole.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -18,7 +19,7 @@ const SET = elenco('set.txt').map(([sigla, carte, uscita, nome, ...inglesi]) => 
 // una voce ogni dieci carte: basta per sapere quali Pokémon ne hanno di più
 const VOCI = POKEMON.flatMap(p => Array.from({ length: Math.ceil(p.carte / 10) }, () => ({ name: p.nome, sp: p.id, set: 'JU', lang: 'IT', num: '1', den: '' })));
 VOCI.push({ name: 'Giardino Fatato', sp: 0, set: 'JU', lang: 'IT', num: '2', den: '' }, { name: 'Poké Ball', sp: 0, set: 'JU', lang: 'IT', num: '3', den: '' }, { name: 'Glurak', sp: 6, set: 'JU', lang: 'DE', num: '1', den: '' },
-  { name: 'Snivy', sp: 495, set: 'BW11', lang: 'INT', num: '5', den: '113' }, { name: 'リザードンex', sp: 6, set: 'M2A', lang: 'JP', num: '7', den: '' });
+  { name: 'Snivy', sp: 495, set: 'FUT20', lang: 'INT', num: '5', den: '5' }, { name: 'リザードンex', sp: 6, set: 'M2A', lang: 'JP', num: '7', den: '' });
 // carte che non sono Pokémon, e i nomi più strani: anche queste ci devono essere tutte dalla prima lettera
 const ALTRE = ['Ricerca Accademica', 'Ricerca di Energia', 'Ordini del Capo', 'N', 'Affare di Lt. Surge', 'Pokégear 3.0', 'Pozione', 'PP-su di N', 'Energia Doppia Incolore', 'Pikachu & Zekrom GX', 'Pikachu V', 'Charizard VMAX', 'Imakuni?', 'Città Perduta', 'Zona Safari'];
 ALTRE.forEach(name => VOCI.push({ name, sp: 0, set: 'JU', lang: 'IT', num: '4', den: '' }));
@@ -26,7 +27,7 @@ const piano = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').norm
 const SPECIE = { glurak: 6 };
 POKEMON.forEach(p => [piano(p.nome), piano(p.nome).replace(/-/g, ' ')].forEach(k => { SPECIE[k] = p.id; }));
 const ESPANSIONI = SET.filter(s => s.lingua === 'INT').map(s => ({ code: s.codice, abbr: s.codice, codes: [s.codice], it: s.inglesi.length > 1 ? s.inglesi[0] : s.nome, name: s.inglesi[s.inglesi.length - 1] || s.nome, langs: ['INT', 'IT'], year: s.uscita.slice(0, 4) }))
-  .concat({ code: 'BW11', abbr: 'LTR', codes: ['BW11', 'LTR'], name: 'Legendary Treasures', langs: ['INT', 'IT'], year: '2013' }, { code: 'M2A', abbr: null, codes: ['M2A'], name: 'Mega Dream ex', langs: ['JP'], year: '2025' });
+  .concat({ code: 'FUT20', abbr: null, codes: ['FUT20'], name: 'Pokémon Futsal 2020', langs: ['INT', 'IT'], year: '2020' }, { code: 'M2A', abbr: null, codes: ['M2A'], name: 'Mega Dream ex', langs: ['JP'], year: '2025' });
 
 const sandbox = {
   console: { error() {}, log() {}, warn() {} }, document: { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, activeElement: null },
@@ -111,7 +112,7 @@ const ERRORI = [['una lettera in meno', s => s.slice(0, 3) + s.slice(4)], ['due 
   const q = t => { const x = P._selLeggiTesto(t, sigle, 'IT'); return [x.codici.join(), x.numero, x.nome]; };
   uguale('il numero che fa parte del nome non è quello della carta', ['pop serie 5 12', 'mcdonald 2021 5', 'wcd 2010 3', 'battle academy 2024 a12', 'pikachu pop serie 5', '151 pikachu'].map(q), [['P5', 12, null], ['MCD21', 5, null], ['WCD10', 3, null], ['BA24', 12, null], ['P5', null, 'pikachu'], ['MEW', null, 'pikachu']]);
   uguale('…nel dubbio è quello della carta: "base set 2", "151 165" (la n. 151 su 165)', [q('base set 2')[1], q('151 165')], [2, ['', 151, null]]);
-  uguale('un set che ha solo il catalogo, dalla sigla o dal nome', [q('ltr 5'), q('legendary treasures 5'), P._selLeggiTesto('ltr', sigle, 'IT').anteprima, proposte('legendary t').map(x => x.sigla)], [['LTR', 5, null], ['LTR', 5, null], { codici: ['LTR'], esatta: true }, ['LTR']]);
+  uguale('un set che ha solo il catalogo, dalla sigla o dal nome', [q('fut20 5'), q('futsal 2020 5'), P._selLeggiTesto('fut20', sigle, 'IT').anteprima, proposte('futsa').map(x => x.sigla)], [['FUT20', 5, null], ['FUT20', 5, null], { codici: ['FUT20'], esatta: true }, ['FUT20']]);
   uguale('le promo asiatiche scritte col trattino su una riga italiana: mai le internazionali che si chiamano uguale', ['xy-p 13', 'xyp 13'].map(t => [q(t)[0], proposte(t.slice(0, -3)).map(x => x.sigla)[0]]), [['XY-P', 'XY-P'], ['XYP', 'XYP']]);
   uguale('un set giapponese su una riga italiana', [q('mega dream ex 7'), proposte('mega dre').map(x => x.sigla)], [['M2A', 7, null], ['M2A']]);
   chiudi();

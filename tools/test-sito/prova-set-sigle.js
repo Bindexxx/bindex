@@ -22,7 +22,7 @@ const leggi = (codice) => { ctx.__codice = codice; const l = chiedi('_ballLeggiC
   const selettore = fs.readFileSync(path.join(RADICE, 'ui/selettore-carte.ui.js'), 'utf8');
   const daQui = selettore.indexOf('const _SEL_SIGLE_CARDMARKET = {');
   const ricerca = vm.runInNewContext(selettore.slice(daQui, selettore.indexOf('};', daQui) + 2) + ';_SEL_SIGLE_CARDMARKET');
-  const soloCatalogo = ['GH', 'GC', 'TRR', 'PK'];      // espansioni che Bindex non ha: non c'è una pagina Set
+  const soloCatalogo = ['GH', 'GC', 'TRR', 'PK', 'SMA'];      // sigle che Cardmarket scrive come Bindex dalla sql/198, e quella che HIF-SV aveva prima
   const alias = chiedi('_ballALIAS_TESTA');
   uguale('sigle di Cardmarket: le stesse della ricerca', Object.entries(ricerca).filter(([k, v]) => !soloCatalogo.includes(k) && alias[k] !== v), []);
   uguale('… e nessuna in più, a parte quelle con la lettera del mazzo', Object.keys(alias).filter(k => !k.includes('-') && !ricerca[k]), []);
@@ -36,6 +36,7 @@ const leggi = (codice) => { ctx.__codice = codice; const l = chiedi('_ballLeggiC
     'X30C 057': '30C|57|ball', 'XPRE 040': 'PRE|40|ball', 'XYA 24': 'XYA|24', 'XYP 12': 'XYP|12', 'XY 12': 'XY|12', 'XY-P 100': 'XY-P|100',
     'BA24 DAR': 'BA24|null|BA24:DAR', 'BA22 EVE': 'BA22|null|BA22:EVE', 'BA20 MWT': 'BA20|null|BA20:MWT', 'WCD22 BRS': 'WCD22|null|WCD22:BRS',
     'S8B': 'S8B|null', 'S10B DAR': 'S10B|null', '30THC DAR': '30THC|null', 'MC DAR': 'MC|null', 'MFB': 'MFB|null', 'S-P': 'S-P|null',
+    'LTR 45': 'LTR|45', 'LTR RC21': 'LTR-RC|21', 'GEN RC5': 'GEN-RC|5', 'HIF SV49': 'HIF-SV|49', 'AQ H14': 'AQ-H|14', 'SK H14': 'SK-H|14', 'CL SL7': 'COL-SL|7', 'STF SH1': 'SF-SH|1', 'PL SH4': 'PL-SH|4', 'RR RT2': 'RR-RT|2', 'AR AR3': 'AR-AR|3', 'SV SH7': 'SV-SH|7', 'SV 056': 'SV|56', 'GC 129': 'GC|129', 'POP6 14': 'P6|14', 'BW 04': 'BWP|4', 'XYPR 110': 'XYP|110',
     'BRS TG07': 'BRS-TG|7', 'CRZ GG01': 'CRZ-GG|1', 'SHF SV1': 'SHF-SV|1', 'PAL 050': 'PAL|50', 'pal050': 'PAL|50', '123': null, '': null,
   };
   uguale('come si legge il codice', Object.entries(casi).filter(([c, v]) => leggi(c) !== v).map(([c, v]) => `${c}: ${leggi(c)} invece di ${v}`), []);

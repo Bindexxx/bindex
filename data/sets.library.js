@@ -65,7 +65,7 @@ const CARDSYNC_SET_LIBRARY = {
     SWSHP: { nome: "SPSC Promo", base: 307, totale: 307 },
     CEC: { nome: "Eclissi Cosmica", base: 236, totale: 271 },
     MCD19: { nome: "McDonald's Collection 2019", base: 12, totale: 12 },
-    SMA: { nome: "Destino Sfuggente Tesoro Lucente", base: 94, totale: 94 },
+    'HIF-SV': { nome: "Destino Sfuggente Tesoro Lucente", base: 94, totale: 94 },
     HIF: { nome: "Destino Sfuggente", base: 68, totale: 68 },
     UNM: { nome: "Sintonia Mentale", base: 236, totale: 258 },
     UNB: { nome: "Legami Inossidabili", base: 214, totale: 234 },

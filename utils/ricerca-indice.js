@@ -127,28 +127,69 @@ function ricercaIndiceApri(buffer, terne, specie, espansioni) {
     };
     posSet.forEach((lista, k) => lista.forEach(pos => aggiungi(k, pos)));
     ind.canonDelSet = new Map();     // stessa espansione registrata con codici diversi (HS e HGSS1)
+    ind.altriDelSet = new Map();     // due espansioni registrate con lo stesso codice ("G1": Generazioni e Gym Heroes)
     ind.abbrDelSet = new Map();      // espansione dell'indice → sigla da scrivere (SV03 → OBF)
     ind.nomeDelSet = new Map();
     ind.annoDelSet = new Map();
     ind.nomiDelCodice = new Map();   // sigla (OBF, SV03) → nomi dell'espansione, in italiano e in inglese
     ind.serieDelSet = new Map();     // espansione a parte di una serie speciale (SWSH9TG) → { base: 'SWSH9', serie: 'tg' }
     const codiciNoti = new Set((espansioni || []).map(e => e.code));
+    const nomiInglesi = new Set((espansioni || []).filter(e => (e.langs || []).includes('INT')).map(e => e.name));
     for (const e of (espansioni || [])) {
+        const it = e.it !== e.name && nomiInglesi.has(e.it) ? '' : e.it;      // Supreme Victors in italiano è registrato come "Arceus", che è un altro set
         const serie = /^(.+?)(TG|GG|SV)$/.exec(String(e.code || '')), sigla = _RI_SIGLE_CARDMARKET[e.code] || e.abbr;
         const codici = [e.code, e.abbr, sigla, ...(e.codes || [])].filter(Boolean);
         const posizioni = codici.flatMap(c => posSet.get(String(c).toUpperCase()) || []);
-        for (const c of codici) if (!ind.nomiDelCodice.has(String(c).toUpperCase())) ind.nomiDelCodice.set(String(c).toUpperCase(), [e.it, e.name].filter(Boolean));
+        for (const c of codici) if (!ind.nomiDelCodice.has(String(c).toUpperCase())) ind.nomiDelCodice.set(String(c).toUpperCase(), [it, e.name].filter(Boolean));
         for (const c of codici) for (const p of posizioni) aggiungi(c, p);
         for (const p of posizioni) {
             if (!ind.canonDelSet.has(p)) ind.canonDelSet.set(p, e.code);
+            else if (ind.canonDelSet.get(p) !== e.code) ind.altriDelSet.set(p, [...(ind.altriDelSet.get(p) || []), e.code]);
             if (serie && codiciNoti.has(serie[1]) && !ind.serieDelSet.has(p)) ind.serieDelSet.set(p, { base: serie[1], serie: serie[2].toLowerCase() });
             if (!ind.abbrDelSet.has(p)) ind.abbrDelSet.set(p, sigla || e.code);
-            if (!ind.nomeDelSet.has(p)) ind.nomeDelSet.set(p, e.it || e.name || '');
+            if (!ind.nomeDelSet.has(p)) ind.nomeDelSet.set(p, it || e.name || '');
             if (!ind.annoDelSet.has(p)) ind.annoDelSet.set(p, String(e.year || ''));
         }
     }
     ind.paroleNomi = null;           // calcolate alla prima ricerca per nome
     return ind;
+}
+
+// Le espansioni che Bindex ha e il catalogo non ha ancora collegato, perché messe direttamente nel DB (sql/198): la carta si
+// riconosce dall'espansione (tcgdex_id) e dal numero, "LTR rc5" è la n. 5 di LTR-RC. Solo dove il catalogo non collega quasi
+// niente (e allora per nome, a un'altra carta: Turtwig di POP Serie 6 a quello di POP Serie 9) e ogni numero è lo stesso Pokémon
+// in tutte le lingue (nella Collezione Classica del 30° no). Che la carta in Bindex ci sia lo dice poi il DB
+// (_selAggiungiDaIndice). sigle = [{ sigla, lingua, tcgdex, stampato }].
+function ricercaIndiceCollega(ind, sigle) {
+    const note = new Set(sigle.map(s => s.sigla)), delCodice = new Map(sigle.filter(s => s.tcgdex && s.lingua === 'INT').map(s => [String(s.tcgdex).toUpperCase(), s]));
+    const europea = ind.dict.lang.map(l => _RI_EUROPEE.has(l)), numeri = ind.numStampato.map(n => /^([a-z]*)(\d+)$/.exec(n)), gruppi = new Map();
+    // le espansioni di Bindex di ogni codice dell'indice, quasi sempre una; se sono due decide il totale stampato ("96/132")
+    const delSet = ind.dict.set.map((_, p) => [ind.canonDelSet.get(p), ...(ind.altriDelSet.get(p) || [])].map(c => delCodice.get(String(c).toUpperCase())).filter(Boolean)
+        .map(s => ({ sigla: s.sigla, totale: String(s.stampato || ''), serie: new Map() })));
+    // le lettere del numero dicono la serie speciale; null se Bindex non ce l'ha
+    const gruppo = (suo, serie) => {
+        const sigla = !serie || suo.endsWith('-' + serie) ? suo : `${suo}-${serie}`;
+        if (note.has(sigla) && !gruppi.has(sigla)) gruppi.set(sigla, { voci: [], stampe: new Map(), diversa: false });
+        return gruppi.get(sigla) || null;
+    };
+    for (let g = 0; g < ind.n; g++) {
+        const sue = delSet[ind.set[g]], n = sue.length && europea[ind.lang[g]] ? numeri[ind.num[g]] : null;
+        if (!n) continue;
+        const set = sue.length > 1 ? sue.find(s => s.totale === ind.chiaveTot[ind.den[g]]) || sue[0] : sue[0];
+        if (!set.serie.has(n[1])) set.serie.set(n[1], gruppo(set.sigla, n[1].toUpperCase()));
+        const x = set.serie.get(n[1]);
+        if (!x) continue;
+        const stampa = x.stampe.get(n[2]) || { specie: ind.sp[g], collegata: false };
+        x.stampe.set(n[2], stampa);
+        if (!_riStessaSpecie(stampa.specie, ind.sp[g])) x.diversa = true;
+        stampa.specie = stampa.specie || ind.sp[g];
+        if (ind.terne[g]) stampa.collegata = true;
+        x.voci.push(g);
+    }
+    ind.presunte = new Map();
+    gruppi.forEach(({ voci, stampe, diversa }, sigla) => {
+        if (!diversa && [...stampe.values()].filter(s => s.collegata).length < stampe.size / 5) voci.forEach(g => ind.presunte.set(g, `${sigla}|${numeri[ind.num[g]][2]}|normale`));
+    });
 }
 
 // Le tabelle che servono alla prima ricerca, da preparare una alla volta appena l'indice è aperto.
@@ -414,7 +455,7 @@ function ricercaIndiceEspansioniSole(ind, lingua) {
         if (!espansioni.has(codice)) espansioni.set(codice, { codici: inglese ? [String(ind.abbrDelSet.get(pos)).toUpperCase(), codice] : [codice], nomi: ind.nomiDelCodice.get(codice) || [], anno: ind.annoDelSet.get(pos) || '', carte: 0, collegate: 0 });
         const e = espansioni.get(codice);
         e.carte++;
-        if (ind.terne[g]) e.collegate++;
+        if (ind.terne[g] || (ind.presunte && ind.presunte.has(g))) e.collegate++;
     }
     return [...espansioni.values()].filter(e => e.codici[e.codici.length - 1] && e.collegate < e.carte / 5);
 }
@@ -614,10 +655,11 @@ function ricercaIndicePossibili(ind, q, linguaRiga) {
     return { possibili, altroTotale };
 }
 
-// Terne Bindex ("SIGLA|NUMERO|VARIANTE") di una voce dell'indice; [] se il catalogo non l'ha collegata.
+// Terne Bindex ("SIGLA|NUMERO|VARIANTE") di una voce dell'indice; [] se il catalogo non l'ha collegata. Quelle in
+// ind.presunte (ricercaIndiceCollega) sono da controllare sul DB.
 function ricercaIndiceTerne(ind, g) {
     if (!ind) return [];
-    let t = ind.terne[String(g)];
+    let t = (ind.presunte && ind.presunte.get(g)) || ind.terne[String(g)];
     if (!t) t = _riDaSorelle(ind, g);
     if (!t) return [];
     const viste = new Set();
