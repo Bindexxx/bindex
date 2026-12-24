@@ -27,7 +27,8 @@ function _selCompletaProposte(testo, lingua, indice, { conCarte = false } = {}) 
     const ric = _selRicStato === 'pronto' ? _selRic : null, finita = /\s$/.test(scritto), prima = parole[0].toUpperCase();
     const linguaSet = _SEL_LINGUA_SET[String(lingua || '').toUpperCase()] || 'INT';
     const inizianoCosi = (P, minimo) => {
-        for (const l of linguaSet === 'INT' ? ['INT', ..._SEL_SIGLE_ASIA] : [linguaSet]) {
+        // col trattino sono le promo asiatiche: "xy-p" non è XYP
+        for (const l of linguaSet !== 'INT' ? [linguaSet] : /-P?$/.test(P) ? [..._SEL_SIGLE_ASIA, 'INT'] : ['INT', ..._SEL_SIGLE_ASIA]) {
             const trovati = _selSetCheIniziano(P, l, indice, minimo);
             if (trovati.length) return trovati;
         }
@@ -35,7 +36,7 @@ function _selCompletaProposte(testo, lingua, indice, { conCarte = false } = {}) 
     };
     const intero = ricercaIndiceNomeIntero(ric, scritto, lingua);
     const sigle = [], dalNome = [], ultimi = [];
-    const sigla = n === 1 ? _selSigla(prima, indice, linguaSet === 'INT' ? 'IT' : linguaSet) : null, esatta = x => x.codice === sigla && !!x.sigla;
+    const sigla = n === 1 ? _selSigla(prima, indice, linguaSet === 'INT' ? 'IT' : linguaSet) : null, esatta = x => x.codice === (sigla || prima) && (!!x.sigla || !indice.codici.has(x.codice));
     const cominciano = n === 1 ? inizianoCosi(prima) : [];
     // "par " è già il set; "mew " può essere anche il Pokémon
     sigle.push(...set([], cominciano.filter(x => !(finita && sigla) || (intero && esatta(x))).sort((a, b) => esatta(b) - esatta(a))));

@@ -66,7 +66,7 @@ function _selUguali(P, indice) {
 // La sigla scritta come la chiama Bindex, o null se non la conosce. Le sigle di Cardmarket valgono per le
 // righe europee: su una riga giapponese "M24" sarebbe un'altra espansione.
 // Le promo asiatiche hanno il trattino ("XY-P", "S-P"), che scrivendo spesso si salta: su una riga giapponese "XYP" è
-// XY-P, su una italiana sono le promo XY.
+// XY-P, su una italiana sono le promo XY. Chi il trattino lo scrive vuole quelle: "sv-p" non è mai SVP.
 function _selSigla(P, indice, linguaRiga) {
     const asiatica = _SEL_SIGLE_ASIA.includes(linguaRiga), uguali = _selUguali(P, indice);
     if (asiatica) {
@@ -76,10 +76,12 @@ function _selSigla(P, indice, linguaRiga) {
         const conTrattino = P.replace(/-?P$/, '-P');
         if (/P$/.test(P) && _selLinguaSoloCatalogo(conTrattino, linguaRiga) === linguaRiga) return conTrattino;
     }
-    if (uguali.length) return uguali.includes(P) ? P : uguali[0];
+    if (uguali.length) return uguali.includes(P) ? P : _selPromoAsiatica(P, linguaRiga) ? null : uguali[0];
     const nostra = asiatica ? null : _SEL_SIGLE_CARDMARKET[P];
     return nostra && (indice.codici.has(nostra) || _selLinguaSoloCatalogo(nostra, linguaRiga)) ? nostra : null;
 }
+
+function _selPromoAsiatica(P, linguaRiga) { return /-P$/.test(P) && _SEL_SIGLE_ASIA.includes(_selLinguaSoloCatalogo(P, linguaRiga)); }
 
 // Versioni speciali che Cardmarket tiene a parte: i Supplementi (Poké Ball, Master Ball, cosmos…) hanno la sigla del
 // set con una x davanti ("xPRE 004"), le promo di un set hanno PR ("PR CRI 049").
@@ -461,6 +463,7 @@ function _selSetCheIniziano(P, linguaSet, indice, minimo = 2) {
 function _selSiglaAMeta(P, indice, linguaRiga, conNumero) {
     const linguaSet = _SEL_LINGUA_SET[String(linguaRiga || '').toUpperCase()] || 'INT';
     const attaccata = conNumero ? null : /^([A-Z]{2,4})0*([1-9]\d{0,2})$/.exec(P);
+    if (!indice.codici.has(P) && _selPromoAsiatica(P, linguaRiga)) return { set: [{ codice: P, lingua: _selLinguaSoloCatalogo(P, linguaRiga) }], numero: null };
     for (const lingua of linguaSet === 'INT' ? ['INT', ..._SEL_SIGLE_ASIA] : [linguaSet]) {
         const intera = _selSetCheIniziano(P, lingua, indice);        // "sv2" su una riga giapponese è SV2A, SV2D e SV2P
         if (intera.length) return { set: intera, numero: null };

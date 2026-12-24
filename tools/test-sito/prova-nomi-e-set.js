@@ -95,6 +95,7 @@ const ERRORI = [['una lettera in meno', s => s.slice(0, 3) + s.slice(4)], ['due 
   uguale('il numero che fa parte del nome non è quello della carta', ['pop serie 5 12', 'mcdonald 2021 5', 'wcd 2010 3', 'battle academy 2024 a12', 'pikachu pop serie 5', '151 pikachu'].map(q), [['P5', 12, null], ['MCD21', 5, null], ['WCD10', 3, null], ['BA24', 12, null], ['P5', null, 'pikachu'], ['MEW', null, 'pikachu']]);
   uguale('…nel dubbio è quello della carta: "base set 2", "151 165"', [q('base set 2')[1], q('151 165')], [2, ['', 165, null]]);
   uguale('un set che ha solo il catalogo, dalla sigla o dal nome', [q('ltr 5'), q('legendary treasures 5'), P._selLeggiTesto('ltr', sigle, 'IT').anteprima, proposte('legendary t').map(x => x.sigla)], [['LTR', 5, null], ['LTR', 5, null], { codici: ['LTR'], esatta: true }, ['LTR']]);
+  uguale('le promo asiatiche scritte col trattino su una riga italiana: mai le internazionali che si chiamano uguale', ['xy-p 13', 'xyp 13'].map(t => [q(t)[0], proposte(t.slice(0, -3)).map(x => x.sigla)[0]]), [['XY-P', 'XY-P'], ['XYP', 'XYP']]);
   uguale('un set giapponese su una riga italiana', [q('mega dream ex 7'), proposte('mega dre').map(x => x.sigla)], [['M2A', 7, null], ['M2A']]);
   chiudi();
 })().catch(e => { console.error(e); process.exit(1); });
