@@ -115,7 +115,7 @@ function _selFilaCodice(c, q) {
 function _selFilaCombacia(c, q) {
     if (q.icona) return _selChiaveCodice(c.codice) === _selChiaveCodice(q.icona);
     if (q.codiceCarta) return c.codice === q.codiceCarta;
-    if (q.serie) return _selChiaveCodice(c.codice) === _selChiaveCodice(q.serie + ' ' + q.numero);
+    if (q.serie) return _selAltreSigle(q.serie).some(s => _selChiaveCodice(c.codice) === _selChiaveCodice(s + ' ' + q.numero));
     return _selNumeroDellaCarta(c) === q.numero;
 }
 

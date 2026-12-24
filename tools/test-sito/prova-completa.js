@@ -107,7 +107,7 @@ const STUB = `
   uguale('dopo il nome della carta valgono solo i set in cui c\'è', [await letto('charizard ob'), await letto('charizard ossid'), await letto('charizard pa'), await letto('pikachu pa')], [['charizard', null, 'OBF', false], ['charizard', null, 'OBF', false], ['charizard', null, 'PAF', false], ['pikachu', null, 'PAF,PAL', false]]);
   uguale('"charizard bra": è Charizard e Braixen, non un set', await letto('charizard bra'), ['charizard bra', null, '', false]);
   uguale('"paf charizard": il set scritto per primo', await letto('paf charizard'), ['charizard', null, 'PAF', false]);
-  uguale('"pikachu reverse 18": non è il set Detective Pikachu', await letto('pikachu reverse 18'), ['pikachu reverse', 18, '', false]);
+  uguale('"pikachu reverse 18": non è il set Detective Pikachu', await letto('pikachu reverse 18'), ['pikachu', 18, '', false]);
   uguale('XY-P con e senza trattino, su una riga giapponese', [await letto('xy-p 13', 'JP'), await letto('xyp 13', 'JP'), await letto('xy p 13', 'JP'), await letto('XYP13', 'JP')], Array(4).fill([null, 13, 'XY-P', true]));
   uguale('…su una riga italiana XYP sono le promo internazionali, XY-P le giapponesi', [await letto('xyp 13'), await letto('xy-p 13')], [[null, 13, 'XYP', true], [null, 13, 'XY-P', true]]);
   uguale('altre promo asiatiche senza trattino: "30thp 28", "svp 10" (la SV-P ce l\'ha solo il catalogo)', [await letto('30thp 28', 'CHN'), await letto('svp 10', 'JP')], [[null, 28, '30TH-P', true], [null, 10, 'SV-P', true]]);

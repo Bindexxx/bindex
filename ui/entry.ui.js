@@ -306,7 +306,9 @@ async function caricaSelectLocationComune() {
                         loc: tr.querySelector('td:nth-child(8) select').value,
                         loc2: tr.querySelector('td.ins-td-loc2 select')?.value || '',
                         notes: tr.querySelector('td.ins-td-note input').value,
-                        ...(_insBloccoRiga(tr) ? { blocco: _insBloccoRiga(tr) } : {})
+                        ...(_insBloccoRiga(tr) ? { blocco: _insBloccoRiga(tr) } : {}),
+                        // "Non è questa" (ui/selettore-carte.ui.js)
+                        ...(tr.dataset.selManuale ? { manuale: tr.dataset.selManuale } : {})
                     });
                 }
             });
@@ -398,6 +400,7 @@ async function caricaSelectLocationComune() {
             `;
 
             tbody.appendChild(tr);
+            if (data && data.manuale) tr.dataset.selManuale = data.manuale;
             if (data && data.blocco && typeof selMostraBlocco === 'function') selMostraBlocco(tr, data.blocco);
             _insSommario(tr);
         }
