@@ -6,7 +6,10 @@
 ADVB@JP|19|2003-01-31|Torchic Constructed Starter Deck
 AOR|101|2015-08-12|Antiche Origini|Ancient Origins
 AQ|147|2003-01-15|Aquapolis
+AQ-H|32|2003-01-15|Aquapolis Holo
 AR|99|2009-11-04|Arceus
+AR-AR|9|2009-11-04|Arceus Serie AR
+AR-SH|3|2009-11-04|Arceus Cromatici
 ASC|295|2026-01-30|Ascesa Eroica|Ascended Heroes
 ASR|216|2022-05-27|Lucentezza Siderale|Astral Radiance
 ASR-TG|30|2022-05-27|Lucentezza Siderale Galleria Allenatori
@@ -41,6 +44,7 @@ CG|100|2006-08-30|EX Guardiani dei Cristalli|Crystal Guardians
 CIN|124|2017-11-03|Invasione Scarlatta|Crimson Invasion
 CLB|34|2023-11-17|Pokémon TCG Classic — mazzo Blastoise
 COL|95|2011-02-09|Richiamo delle Leggende|Call of Legends
+COL-SL|11|2011-02-09|Richiamo delle Leggende Cromatici
 CP2@CHN|27|2015-07-18|Legendary Shine Collection
 CP6@KOR|103|2016-09-16|Expansion Pack 20th Anniversary
 CPA|80|2020-09-25|Futuri Campioni|Champion's Path
@@ -66,6 +70,7 @@ CSV1C@CHN|167|2025-01-17|Eternal Birth
 CSV9.5C@CHN|259|2026-06-12|Terastal Gathering
 CSVH2C@CHN|118|2025-05-16|Happy Set Lucario & Greninja & Zamazenta & Mabosstiff
 DAA|201|2020-08-14|Fiamme Oscure|Darkness Ablaze
+DCR|34|2015-03-25|Doppio Scontro|Double Crisis
 DET|18|2019-03-29|Detective Pikachu
 DEX|111|2012-05-09|Esploratori delle Tenebre|Dark Explorers
 DF|101|2006-11-08|EX L'Isola dei Draghi|Dragon Frontiers
@@ -93,11 +98,15 @@ FLF|110|2014-05-07|Fuoco Infernale|Flashfire
 FLI|146|2018-05-04|Apocalisse Di Luce|Forbidden Light
 FO|62|1999-10-10|Fossil
 FST|284|2021-11-12|Colpo Fusione|Fusion Strike
+GC|132|2000-10-16|Gym Challenge
 GE|106|2008-02-01|Incontri Leggendari|Great Encounters
 GEN|83|2016-02-22|Generazioni|Generations
+GEN-RC|32|2016-02-22|Generazioni Radiant Collection
+GH|132|2000-08-14|Gym Heroes
 GRI|169|2017-05-05|Guardiani Nascenti|Guardians Rising
 HGSSP|25|2010-02-11|HGSS Promo|HGSS Black Star Promos
 HIF|68|2019-08-23|Destino Sfuggente|Hidden Fates
+HIF-SV|94|2019-08-23|Destino Sfuggente Tesoro Lucente|Hidden Fates Shiny Vault
 HL|101|2004-06-01|EX Leggende Nascoste|Hidden Legends
 HP|110|2006-05-03|EX Fantasmi di Holon|Holon Phantoms
 HS|123|2010-02-10|HeartGold SoulSilver|Starting Set BW
@@ -112,6 +121,8 @@ LM|92|2006-02-13|EX La Leggenda di Mew|Legend Maker
 LOR|217|2022-09-09|Origine Perduta|Lost Origin
 LOR-TG|30|2022-09-09|Origine Perduta Galleria Allenatori
 LOT|236|2018-11-02|Tuoni Perduti|Lost Thunder
+LTR|115|2013-11-06|Legendary Treasures
+LTR-RC|25|2013-11-06|Legendary Treasures Radiant Collection
 M-P@JP|171|2025-08-01|M-P Promos
 M1L@JP|92|2025-08-01|Mega Brave
 M1L@KOR|92|2025-08-01|Mega Brave
@@ -153,7 +164,9 @@ P2|17|2005-08-01|POP Serie 2|POP Series 2
 P3|17|2006-04-01|POP Serie 3|POP Series 3
 P4|17|2006-08-01|POP Serie 4|POP Series 4
 P5|17|2007-03-01|POP Serie 5|POP Series 5
+P6|17|2007-09-01|POP Serie 6|POP Series 6
 P7|17|2008-03-01|POP Serie 7|POP Series 7
+P8|17|2008-09-01|POP Serie 8|POP Series 8
 P9|17|2009-03-01|POP Serie 9|POP Series 9
 PAF|245|2024-01-26|Destino di Paldea|Paldean Fates
 PAL|279|2023-06-09|Evoluzioni a Paldea|Paldea Evolved
@@ -164,7 +177,9 @@ PCGA@JP|52|2004-03-19|Venusaur, Charizard & Blastoise Random Constructed Starter
 PFL|130|2025-11-14|Fiamme Spettrali|Phantasmal Flames
 PGO|88|2022-07-01|Pokémon GO
 PHF|124|2014-11-05|Forze Spettrali|Phantom Forces
+PK|108|2007-02-17|EX Power Keepers|Power Keepers
 PL|127|2009-02-11|Platino|Platinum
+PL-SH|3|2009-02-11|Platino Cromatici
 PLB|105|2013-08-14|Esplosione Plasma|Plasma Blast
 PLF|122|2013-05-08|Glaciazione Plasma|Plasma Freeze
 PLS|138|2013-02-06|Uragano Plasma|Plasma Storm
@@ -182,9 +197,11 @@ PRC|164|2015-02-04|Scontro Primordiale|Primal Clash
 PRE|180|2025-01-17|Evoluzioni Prismatiche|Prismatic Evolutions
 RCL|209|2020-05-01|Fragore Ribelle|Rebel Clash
 RG|112|2004-09-01|EX RossoFuoco e VerdeFoglia|FireRed & LeafGreen
+RM|16|2009-12-02|Pokémon Rumble
 RO|82|2000-04-24|Team Rocket
 ROS|112|2015-05-06|Furie Volanti|Roaring Skies
 RR|111|2009-05-16|L'Ascesa dei Rivali|Rising Rivals
+RR-RT|6|2009-05-16|L'Ascesa dei Rivali Rotom
 RS|109|2003-07-01|EX Rubino & Zaffiro|Ruby & Sapphire
 S-P@JP|354|2019-11-17|Sword & Shield Promos
 S10B@JP|102|2022-06-17|Pokémon GO Enhanced Expansion Pack
@@ -207,23 +224,27 @@ SCR|175|2024-09-13|Corona Astrale|Stellar Crown
 SEF|21|2020-12-04|Venusaur Starter Set VMAX|Venusaur VMAX Starter Set
 SEF@JP|21|2020-12-04|VMAX Starter Deck: Venusaur VMAX
 SF|100|2008-11-01|Fronte di Tempesta|Stormfront
+SF-SH|3|2008-11-01|Fronte di Tempesta Cromatici
 SFA|99|2024-08-02|Segreto Fiabesco|Shrouded Fable
 SHF|73|2021-02-19|Destino Splendente|Shining Fates
 SHF-SV|122|2021-02-19|Destino Splendente Tesoro Lucente
+SI|18|2001-07-31|Southern Islands
 SIT|215|2022-11-11|Tempesta Argentata|Silver Tempest
 SIT-TG|30|2022-11-11|Tempesta Argentata Galleria Allenatori
 SK|144|2003-05-12|Skyridge
+SK-H|32|2003-05-12|Skyridge Holo
 SLG|78|2017-10-06|Leggende Iridescenti|Shining Legends
 SM-P@JP|422|2016-11-18|Sun & Moon Promos
 SM10@JP|116|2019-03-01|Double Blaze
 SM4A@JP|62|2017-09-15|Ultradimensional Beasts
-SMA|94|2019-08-23|Destino Sfuggente Tesoro Lucente|Hidden Fates Shiny Vault
 SMP|248|2017-02-03|SL Promo|SM Black Star Promos
 SS|100|2003-09-18|EX Tempesta di Sabbia|Sandstorm
 SSH|216|2020-02-07|Spada e Scudo|Sword & Shield
 SSP|252|2024-11-08|Scintille Folgoranti|Surging Sparks
 STS|116|2016-08-03|Vapori Accesi|Steam Siege
 SUM|163|2017-02-03|Sole e Luna|Sun & Moon
+SV|150|2009-08-19|Supreme Victors
+SV-SH|3|2009-08-19|Supreme Victors Cromatici
 SV10@JP|132|2025-04-18|The Glory of Team Rocket
 SV11B@JP|174|2025-06-06|Black Bolt JP
 SV2A@CHN|210|2023-06-16|Pokémon Card 151
@@ -265,6 +286,7 @@ TK8O|30|2015-04-29|XY trainer Kit (Latios)
 TK9P|30|2016-04-27|XY trainer Kit (Pikachu Libre)
 TK9S|30|2016-04-27|XY trainer Kit (Suicune)
 TRI|102|2010-11-03|Battaglie Trionfali|Triumphant
+TRR|111|2004-11-01|EX Team Rocket Returns|Team Rocket Returns
 TWM|226|2024-05-24|Crepuscolo Mascherato|Twilight Masquerade
 UF|115|2005-08-22|EX Forze Segrete|Unseen Forces
 UL|95|2010-05-12|Forze Scatenate|Unleashed

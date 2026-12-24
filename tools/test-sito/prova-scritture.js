@@ -7,7 +7,9 @@
 //   5. mazzi dei Mondiali con la sigla di Cardmarket ("wcd11 tm 090"), carte ex nelle Prize Pack ("reshiram ex pps8");
 //      "mew fst": con un altro set Mew è il Pokémon; "holon energy wp", "ro rattata": sigle che sono parole del nome;
 //   6. "holo" e "reverse" che non sono nel nome; Set Base: prima le stampe col link; la stessa pagina una volta sola;
-//      "csvh2c a012", dove la lettera fa parte del numero.
+//      "csvh2c a012", dove la lettera fa parte del numero;
+//   7. numeri con le lettere: "SV49/SV94" è di Destino Sfuggente (prima si sceglieva da sola la n. 49 di Destino Splendente),
+//      "RC8/RC32", "gri 121a/145", "AR8"; e un totale che non è quello del set ("obf 125/165").
 // Sulla versione di prima fallisce.
 const fs = require('fs');
 const path = require('path');
@@ -17,7 +19,8 @@ const { controlla, uguale, chiudi } = require('./lib/verifica');
 const { indice: indiceAkn, espansione } = require('./lib/catalogo-finto');
 
 const SET = [['OBF', 197], ['MEW', 165, '151'], ['PAL', 193], ['SIT', 195], ['TRI', 102], ['FCO', 124], ['BS', 102, 'Set Base'], ['B2', 130, 'Set Base 2'], ['N1', 111], ['LOR', 196], ['BKP', 122], ['EX', 165, 'Expedition'], ['P5', 17, 'POP Serie 5'], ['PPS4'], ['PPS8'], ['WCD04'], ['WCD10'], ['WCD11'],
-  ['BOO'], ['BOO24'], ['BA24'], ['MCD16', 12, "McDonald's Collection 2016"], ['MCD21', 25, "McDonald's Collection 2021"], ['TK10A', 30], ['TK10L', 30], ['BRS-TG', 30], ['SWSHP', 307], ['SUM', 149, 'Sole e Luna'], ['PPS3'], ['PGO', 78], ['FST', 264], ['DS', 113], ['WP'], ['RO', 82], ['DRI', 182], ['LA', 146], ['SV2A@JP', null, 'Pokémon Card 151'], ['CSVH2C@CHN']]
+  ['BOO'], ['BOO24'], ['BA24'], ['MCD16', 12, "McDonald's Collection 2016"], ['MCD21', 25, "McDonald's Collection 2021"], ['TK10A', 30], ['TK10L', 30], ['BRS-TG', 30], ['SWSHP', 307], ['SUM', 149, 'Sole e Luna'], ['PPS3'], ['PGO', 78], ['FST', 264], ['DS', 113], ['WP'], ['RO', 82], ['DRI', 182], ['LA', 146], ['SV2A@JP', null, 'Pokémon Card 151'], ['CSVH2C@CHN'],
+  ['HIF', 68], ['SMA', 94], ['SHF', 72], ['SHF-SV', 122], ['GRI', 145], ['AR', 99], ['GEN', 83], ['BWP', 101], ['CEL', 25, 'Gran Festa'], ['MFB'], ['SV6@JP']]
   .map(([sigla, n, nome]) => ({ sigla, nome: nome || 'Set ' + sigla, carte_base: n || null, carte_totali: n ? n + 20 : null, lingua: sigla.split('@')[1] || 'INT', data_uscita: '2024-01-01' }));
 const setDi = new Map(SET.map(s => [s.sigla, s])), CARTE = [];
 const carta = (sigla, numero, nome, codice = null, variante = 'normale', pagina = CARTE.length + 1000) => CARTE.push({ sigla, numero, variante, nome, codice, immagine: null, cardmarket_id: pagina, cardmarket_url: null,
@@ -33,20 +36,25 @@ carta('BS', 4, 'Charizard', null, 'normale-1999-2000-copyright', null); carta('B
 carta('SV2A@JP', 25, 'Pikachu', 'SV2A 025'); carta('CSVH2C@CHN', 29, 'Riolu', 'CSVH2C 012'); carta('CSVH2C@CHN', 30, 'Blocco Amici', 'CSVH2C A012');
 carta('FST', 113, 'Mew V'); carta('FST', 114, 'Mew VMAX'); carta('DS', 106, 'Holon Energy WP'); carta('WP', 8, 'Mew'); carta('RO', 66, 'Rattata'); carta('DRI', 147, 'Rattata del Team Rocket'); carta('WCD04', 28, 'La ricerca del Professor Oak', 'EX 149');
 carta('PGO', 30, 'Mewtwo V', null, 'normale', 501); carta('PGO', 30, 'Mewtwo V', null, 'normale-player-rewards-program', 502); carta('PPS3', 5, 'Mewtwo V', 'PGO 030', 'normale', 502);
+carta('SHF-SV', 49, 'Corsola di Galar'); carta('HIF', 9, 'Charizard GX'); carta('GRI', 121, 'Bendascelta'); carta('AR', 8, 'Salamence'); carta('MFB', 1, 'Arcanine'); carta('CEL', 11, 'Mew'); carta('MEW', 11, 'Metapod'); carta('SV6@JP', 6, 'Sinistcha', 'SV6 006');
 
 const voce = (name, sp, set, num, den, terna = null, lang = 'IT') => ({ name, sp, set, lang, num, den, terna });
 const VOCI = [voce('Charizard-ex', 6, 'SV03', '125', '197', 'OBF|125|normale'), voce('Charizard-ex', 6, 'MEW', '6', '165', 'MEW|6|normale'), voce('Charizard', 6, 'BS', '4', '102', 'BS|4|normale-unlimited'), voce('Pikachu', 25, 'MEW', '25', '165', 'MEW|25|normale'), voce('Gyarados', 130, 'MEW', '130', '165', 'MEW|130|normale'),
   voce('Gyarados', 130, 'SIT', '151', '195', 'SIT|151|normale'), voce('Mew-ex', 151, 'MEW', '151', '165', 'MEW|151|normale'), voce('N', 0, 'FCO', '105', '124', 'FCO|105|normale'), voce('Premura di Komor', 0, 'LOR', '168', '196', 'LOR|168|normale'), voce('Reverse Valley', 0, 'BKP', '110', '122', 'BKP|110|normale'),
   voce('Zubat', 41, 'TK10A', '11', '30', 'TK10A|11|normale'), voce('Reshiram ex', 643, 'JTG', '30', '159'), voce('Mew V', 151, 'FST', '113', '264', 'FST|113|normale'), voce('Mew VMAX', 151, 'FST', '114', '264', 'FST|114|normale'), voce('Holon Energy WP', 0, 'DS', '106', '113', 'DS|106|normale', 'INT'),
-  voce('Rattata del Team Rocket', 19, 'DRI', '147', '182', 'DRI|147|normale'), voce('La ricerca del Professor Oak', 0, 'JTG', '98', '159'), voce('Charizard ex', 6, 'SV2A', '6', '165', 'SV2A@JP|6|normale', 'JP')];
-const ESPANSIONI = [espansione('SV03', 'OBF', ['OBF']), { ...espansione('MEW', 'MEW', ['MEW']), name: '151' }, ...['BS', 'SIT', 'FCO', 'LOR', 'BKP', 'TK10A', 'JTG', 'FST', 'DS', 'DRI'].map(s => espansione(s, s, [s]))];
+  voce('Rattata del Team Rocket', 19, 'DRI', '147', '182', 'DRI|147|normale'), voce('La ricerca del Professor Oak', 0, 'JTG', '98', '159'), voce('Charizard ex', 6, 'SV2A', '6', '165', 'SV2A@JP|6|normale', 'JP'),
+  // SMA, BWP, le RC e le "a" le ha solo il catalogo
+  voce('Charizard-GX', 6, 'SMA', 'sv49', '94', null, 'INT'), voce('Charizard-GX', 6, 'HIF', 'sv49', ''), voce('Charmander', 4, 'HIF', 'sv6', ''), voce('Corsola di Galar', 222, 'SHF-SV', 'sv049', '122', 'SHF-SV|49|normale'),
+  voce('Froslass', 478, 'GEN', 'rc8', ''), voce('Gallade', 475, 'LTR', 'rc8', ''), voce('Arcanine', 59, 'MFB', '', '', 'MFB|1|normale'), voce('Bendascelta', 0, 'GRI', '121', '145', 'GRI|121|normale'), voce('Bendascelta', 0, 'GRI', '121a', ''),
+  voce('Salamence', 373, 'AR', '8', '99', 'AR|8|normale'), voce('Arceus', 493, 'AR', 'ar8', '99'), voce('Mew', 151, 'BWP', '98', '101'), voce('Mew', 151, 'CEL', '11', '25', 'CEL|11|normale'), voce('Metapod', 11, 'MEW', '11', '165', 'MEW|11|normale')];
+const ESPANSIONI = [espansione('SV03', 'OBF', ['OBF']), { ...espansione('MEW', 'MEW', ['MEW']), name: '151' }, ...['BS', 'SIT', 'FCO', 'LOR', 'BKP', 'TK10A', 'JTG', 'FST', 'DS', 'DRI', 'SMA', 'HIF', 'SHF-SV', 'GEN', 'LTR', 'MFB', 'GRI', 'AR', 'BWP', 'CEL'].map(s => espansione(s, s, [s]))];
 const akn = indiceAkn(VOCI).dati;
 
 const supabaseClient = { from: () => { const filtri = [], q = { select: () => q, limit: () => q, in: (k, v) => { filtri.push(c => v.includes(c[k])); return q; }, lte: (k, v) => { filtri.push(c => c[k] <= v); return q; }, then: ok => Promise.resolve({ data: CARTE.filter(c => filtri.every(f => f(c))), error: null }).then(ok) }; return q; } };
 const sandbox = {
   console: { error() {}, log() {}, warn() {} }, document: { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null },
   setTimeout, clearTimeout, TextDecoder, Map, Set, Promise, Date, JSON, Infinity, supabaseClient, escapeHtml: s => String(s == null ? '' : s),
-  ricercaFileCarica: async () => ({ versione: 'x', indice: akn.buffer.slice(akn.byteOffset, akn.byteOffset + akn.byteLength), terne: Object.fromEntries(VOCI.map((v, i) => [i, v.terna]).filter(x => x[1])), specie: { charizard: 6, pikachu: 25, gyarados: 130, mew: 151, rattata: 19, zubat: 41, reshiram: 643 }, espansioni: ESPANSIONI }),
+  ricercaFileCarica: async () => ({ versione: 'x', indice: akn.buffer.slice(akn.byteOffset, akn.byteOffset + akn.byteLength), terne: Object.fromEntries(VOCI.map((v, i) => [i, v.terna]).filter(x => x[1])), specie: { charizard: 6, pikachu: 25, gyarados: 130, mew: 151, rattata: 19, zubat: 41, reshiram: 643, charmander: 4, corsola: 222, froslass: 478, gallade: 475, arcanine: 59, salamence: 373, arceus: 493 }, espansioni: ESPANSIONI }),
   setEspansioniLeggiTutte: async () => SET,
 };
 vm.createContext(sandbox);
@@ -60,7 +68,7 @@ sandbox.catalogoCerca = async (p) => {
   return { data: data.slice(0, p.limite || 12).map(r => ({ ...r, trovate: data.length })), error: null };
 };
 sandbox.catalogoCartePerNumeri = async coppie => ({ data: CARTE.filter(c => coppie.some(x => x.sigla === c.sigla && x.numero === c.numero)), error: null });
-vm.runInContext('this._p = { _selCaricaSigle, _selLeggiTesto, _selEsegui, _selUnicaPrecisa, _selRicPrepara, _selRighePerPagine, _selTestaAnteprima, _selFilaTesti, stato: () => _selRicStato };', sandbox);
+vm.runInContext('this._p = { _selCaricaSigle, _selLeggiTesto, _selEsegui, _selUnicaPrecisa, _selRicPrepara, _selRighePerPagine, _selTestaAnteprima, _selFilaTesti, _selCompletaProposte, stato: () => _selRicStato };', sandbox);
 const P = sandbox._p;
 
 (async () => {
@@ -68,7 +76,7 @@ const P = sandbox._p;
   while (P.stato() !== 'pronto') await new Promise(r => setTimeout(r, 10));
   const indice = await P._selCaricaSigle();
   // [quella che si sceglie da sola, le carte proposte]
-  const cerca = async (t, l = 'IT') => { const q = P._selLeggiTesto(t, indice, l), e = await P._selEsegui(q, l, indice, { conIndice: true }); e.q = q; const u = P._selUnicaPrecisa(e); return { sola: u && !e.ristampe ? `${u.sigla} ${u.numero}` : null, prima: e.carte[0] ? `${e.carte[0].sigla} ${e.carte[0].numero}` : null, carte: e.carte.map(c => `${c.sigla} ${c.numero}`), versioni: e.carte.map(c => c.versione), q }; };
+  const cerca = async (t, l = 'IT') => { const q = P._selLeggiTesto(t, indice, l), e = await P._selEsegui(q, l, indice, { conIndice: true }); e.q = q; const u = P._selUnicaPrecisa(e); return { sola: u && !e.ristampe ? `${u.sigla} ${u.numero}` : null, prima: e.carte[0] ? `${e.carte[0].sigla} ${e.carte[0].numero}` : null, carte: e.carte.map(c => `${c.sigla} ${c.numero}`), viste: e.carte.map(c => (c.soloCatalogo ? `${c.siglaVista} ${c.numeroTesto}*` : `${c.sigla} ${c.numero}`)), versioni: e.carte.map(c => c.versione), q }; };
   const tutte = async (testi, l) => { const r = {}; for (const t of testi) r[t] = (await cerca(t, l)).sola; return r; };
   const uguali = async (nome, testi, atteso, l) => { const r = await tutte(testi, l); uguale(nome, testi.filter(t => r[t] !== atteso).map(t => [t, r[t]]), []); };
 
@@ -126,5 +134,20 @@ const P = sandbox._p;
   uguale('la stessa pagina Cardmarket si vede una volta: la "player rewards" di PGO 30 è la carta della Prize Pack', [(await cerca('mewtwo v')).carte.filter(x => /30|5$/.test(x)).sort(), (await cerca('pgo 30')).carte], [['PGO 30', 'PPS3 5'], ['PGO 30', 'PPS3 5']]);
   uguale('"csvh2c a012": in un set cinese la lettera fa parte del numero', [(await cerca('csvh2c a012', 'CHN')).sola, (await cerca('csvh2c 12', 'CHN')).carte], ['CSVH2C@CHN 30', ['CSVH2C@CHN 29', 'CSVH2C@CHN 30']]);
   controlla('…anche nell\'anteprima del set', await (async () => { const q = P._selLeggiTesto('bs', indice), e = await P._selEsegui(q, 'IT', indice, { conIndice: true }); return e.carte.filter(c => c.sigla === 'BS').length === 1 && e.carte[0].versione === 'unlimited'; })());
+
+  // 7. numeri con le lettere (* = la carta ce l'ha solo il catalogo)
+  const viste = async (testi, l) => { const r = {}; for (const t of testi) { const x = await cerca(t, l); r[t] = [x.viste.slice(0, 2).join(', '), x.sola]; } return r; };
+  uguale('"SV49/SV94" è Charizard GX di Destino Sfuggente, non la n. 49 di Destino Splendente', await viste(['SV49/SV94', 'charizard gx sv49/sv94', 'hif sv49/sv94', 'hif sv49', 'charizard sv49']),
+    Object.fromEntries(['SV49/SV94', 'charizard gx sv49/sv94', 'hif sv49/sv94', 'hif sv49', 'charizard sv49'].map(t => [t, ['HIF SV49*', null]])));
+  await uguali('…"SV049/SV122", "SV049" e "corsola sv49" sono di Destino Splendente', ['SV049/SV122', 'SV049', 'shf sv49', 'corsola sv49'], 'SHF-SV 49');
+  uguale('"SV49" da solo: tutte e due, si sceglie a mano. "charmander sv6" è un numero, "sv6 6" il set giapponese', [await viste(['SV49', 'charmander sv6']), (await cerca('sv6 6', 'JP')).sola], [{ SV49: ['SHF-SV 49, HIF SV49*', null], 'charmander sv6': ['HIF SV6*', null] }, 'SV6@JP 6']);
+  uguale('"RC8": le carte con quel numero, senza quelle che non ne hanno uno', await viste(['RC8', 'RC8/RC32', 'froslass rc8/rc32', 'ltr rc8']), { RC8: ['GEN RC8*, LTR RC8*', null], 'RC8/RC32': ['GEN RC8*, LTR RC8*', null], 'froslass rc8/rc32': ['GEN RC8*', null], 'ltr rc8': ['LTR RC8*', null] });
+  uguale('"gri 121a/145" non è la n. 121: prima quella con la lettera, e si sceglie a mano', [await viste(['gri 121a/145', 'gri 121a', 'bendascelta 121a']), (await cerca('gri 121/145')).sola],
+    [Object.fromEntries(['gri 121a/145', 'gri 121a', 'bendascelta 121a'].map(t => [t, ['GRI 121A*, GRI 121', null]])), 'GRI 121']);
+  uguale('"AR8" può essere l\'Arceus AR8: si sceglie a mano; "ar 8" è la n. 8', [await viste(['ar8']), (await cerca('ar 8')).sola], [{ ar8: ['AR 8, AR AR8*', null] }, 'AR 8']);
+  uguale('"obf 125/165": il totale non è quello di OBF, la carta non si sceglie da sola', [(await cerca('obf 125/165')).prima, (await cerca('obf 125/165')).sola, (await cerca('obf 125/197')).sola], ['OBF 125', null, 'OBF 125']);
+  uguale('"mew 11/25": il totale non è del set 151, quindi è il Mew di Gran Festa e non la n. 11 del 151', [(await cerca('mew 11/25')).sola, (await cerca('mew 11/165')).sola, (await cerca('mew 11')).sola], ['CEL 11', 'MEW 11', 'MEW 11']);
+  uguale('"mew bw98": la promo, anche se Bindex non ce l\'ha', (await cerca('mew bw98')).viste[0], 'BWP 98*');
+  uguale('…e sopra le carte non compaiono nomi che suonano come "sv" o "gri"; con "sala" sì', ['SV49/SV94', 'gri 121a/145', 'gri 121a', 'sala'].map(t => P._selCompletaProposte(t, 'IT', indice).map(x => x.nome).join(', ')), ['', '', '', 'Salamence']);
   chiudi();
 })().catch(e => { console.error(e); process.exit(1); });
