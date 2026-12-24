@@ -12,6 +12,7 @@ const _RI_MANCA = -8;            // dato scritto che la voce non ha
 const _RI_ALTRO_NOME = -10;      // senza sigla il nome conta più del numero: "siking 54" (non c'è) dà i Seaking, non le n. 54
 const _RI_IGNOTO = Math.log(0.4); // dato che il catalogo non registra per quella voce
 const _RI_REFUSO = -1;           // nome trovato solo con un errore di battitura, più quanto è diverso (mezzo punto o più)
+const _RI_DENTRO = -0.3;         // un pezzo in mezzo al nome: "zard" per Charizard, "saur" per Bulbasaur
 const _RI_SUONO = -0.5;          // nome scritto a orecchio: "pica" per Pikachu
 const _RI_ALTRI = -0.6;           // "giar" è l'inizio di Giardino, ma suona come Gyarados: prima il Pokémon
 const _RI_STRANIERA = -0.6;      // parola che c'è solo in nomi di altre lingue: "pica" per Picassaut (Pikipek in francese)
@@ -206,9 +207,9 @@ function _riNomiDellaRiga(ind, linguaRiga) {
 }
 
 // Le parole dei nomi di una riga per una scritta a orecchio, da tre lettere in su: "simili" suonano uguale ("pica" →
-// pikachu), "vicine" quasi ("siking" → seaking). null se non servono: è una parola intera o l'inizio di un Pokémon. Se
-// cominciano così solo altri nomi ("giar": Giardiniere) si aggiungono i Pokémon (Gyarados) e nostra = true. Le ultime
-// risposte restano da parte: per la stessa ricerca servono più volte.
+// pikachu) o la contengono ("zard" → charizard), "vicine" quasi ("siking" → seaking). null se non servono: è una parola
+// intera o l'inizio di un Pokémon. Se cominciano così solo altri nomi ("giar": Giardiniere) si aggiungono i Pokémon
+// (Gyarados) e nostra = true. Le ultime risposte restano da parte: per la stessa ricerca servono più volte.
 function _riDiPokemon(ind, parola) { return !!(ind.specie[parola] || ind.specie[parola.split(/['-]/)[0]]); }
 function _riAOrecchio(ind, nostri, scritta) {
     if (!nostri.sentite.has(scritta)) {
@@ -221,14 +222,17 @@ function _riSentite(ind, nostri, scritta) {
     const cosi = nostri.parole.filter(v => _riComincia(v, scritta));
     if (cosi.some(v => v === scritta || _riDiPokemon(ind, v))) return null;
     const r = { nostra: cosi.length > 0, simili: new Map(), vicine: new Map() }, suono = scritta.length >= 3 && !/\d/.test(scritta) ? _riSuono(scritta) : '', semplice = _riSuonoSemplice(suono);
-    if (semplice.length < (scritta.length > 3 ? 2 : 3)) return r;
     if (!nostri.suoni) nostri.suoni = nostri.parole.map(v => { const x = _riSuono(v); return { v, suono: x, semplice: _riSuonoSemplice(x), pokemon: _riDiPokemon(ind, v) }; });
+    const dentro = punti => nostri.suoni.forEach(x => { if (scritta.length > 2 && x.pokemon && x.v.includes(scritta)) r.simili.set(x.v, punti); });
+    if (!r.nostra) dentro(_RI_DENTRO);
+    if (r.simili.size || semplice.length < (scritta.length > 3 ? 2 : 3)) { if (r.nostra) dentro(_RI_SUONO - 0.2); return r; }
     let pokemon = false;
     nostri.suoni.forEach(x => {
         if (!x.semplice.startsWith(semplice) || (r.nostra && !x.pokemon)) return;
         r.simili.set(x.v, x.suono.startsWith(suono) ? _RI_SUONO : _RI_SUONO - 0.2);
         pokemon = pokemon || x.pokemon;
     });
+    if (r.nostra && !pokemon) dentro(_RI_SUONO - 0.2);      // "chu" è anche l'inizio di Chuck: prima lui, poi Pikachu e Raichu
     // "raiku" suona come Raichu e Rayquaza ma può essere Raikou
     if (r.nostra || (pokemon && scritta.length < 5)) return r;
     const max = _riTolleranza(scritta);
@@ -321,10 +325,11 @@ function _riElencoNomi(ind, linguaRiga) {
 
 // I nomi per completare il testo mentre lo scrivi. Prima i Pokémon che cominciano così, da quello con più carte ("char" →
 // Charizard, Charmander…), poi gli altri nomi, anche se comincia così una parola in mezzo ("koko" → Tapu Koko), poi chi
-// suona uguale. Se nessun Pokémon comincia così, quelli che suonano uguale vanno per primi ("pica" → Pikachu, "giar" →
-// Gyarados prima di Giardiniere), a meno che sia una parola intera ("ball"). Se non c'è niente di tutto questo, quelli che
-// suonano quasi uguale ("siking" → Seaking, "charzard" → Charizard). Un nome straniero intero dà il nostro ("glurak" →
-// Charizard). Con orecchio = false solo chi comincia proprio così. [{ nome, certo }], certo = false per i quasi uguali.
+// suona uguale e chi ha il testo in mezzo. Se nessun Pokémon comincia così, questi vanno per primi ("pica" → Pikachu,
+// "giar" → Gyarados prima di Giardiniere, "zard" → Charizard), a meno che sia una parola intera ("ball"). Se non c'è
+// niente di tutto questo, quelli che suonano quasi uguale ("siking" → Seaking, "charzard" → Charizard). Un nome straniero
+// intero dà il nostro ("glurak" → Charizard). Con orecchio = false solo chi comincia proprio così.
+// [{ nome, certo }], certo = false per i quasi uguali.
 function ricercaIndiceNomi(ind, testo, linguaRiga, limite = 5, { orecchio = true } = {}) {
     const scritto = _riChiaveNome(testo);
     if (!ind || scritto.length < 2) return [];
@@ -333,25 +338,27 @@ function ricercaIndiceNomi(ind, testo, linguaRiga, limite = 5, { orecchio = true
     const suono = !orecchio || finito || scritto.length < 3 || ind.specie[scritto] ? '' : _riSuono(scritto), semplice = _riSuonoSemplice(suono);
     const sente = semplice.length >= (scritto.length > 3 ? 2 : 3);
     const nomi = [...elenco.values()].filter(e => !scritto.startsWith(e.chiave));      // non quello già scritto
-    const pokemon = [], altri = [], sentiti = [], sentitiAltri = [], lontani = [];
+    const pokemon = [], altri = [], sentiti = [], sentitiAltri = [], lontani = [], dentro = [];
     let intera = false;
     for (const e of nomi) {
         const inizio = e.chiave.startsWith(t) || (!finito && unito.length > 2 && e.unito.startsWith(unito));
         if (e.pokemon && (inizio || (straniero && e.specie === straniero))) pokemon.push([e, 1]);
         else if (inizio || (scritto.length > 2 && e.chiave.includes(' ' + t))) { altri.push([e, inizio]); intera = intera || (' ' + e.chiave + ' ').includes(' ' + scritto + ' '); }
         else if (sente && e.semplice.startsWith(semplice)) (e.pokemon ? sentiti : sentitiAltri).push([e, e.suono.startsWith(suono)]);
+        else if (e.pokemon && orecchio && !finito && unito.length > 2 && e.unito.includes(unito)) dentro.push([e, 1]);
     }
     const quasi = tipo => nomi.filter(e => e.pokemon === tipo).map(e => [e, -_riStonatura(semplice, e.semplice, max)]).filter(([, x]) => x && -x <= max)
         .sort(([a, x], [b, y]) => y - x || b.stampe - a.stampe).slice(0, 6);
-    const max = sente && !pokemon.length && !altri.length && (!sentiti.length || scritto.length > 4) ? _riTolleranza(scritto) : 0;
+    const max = sente && !pokemon.length && !altri.length && !dentro.length && (!sentiti.length || scritto.length > 4) ? _riTolleranza(scritto) : 0;
     // "eevi" è Eevee prima di Eviolite, ma "cristalo" è Cristallo prima di Crustle
     if (max) quasi(true).forEach(x => (x[1] < -0.5 && sentitiAltri.length ? lontani : sentiti).push(x));
     if (max && !sentiti.length && !sentitiAltri.length) sentitiAltri.push(...quasi(false));
+    if (!pokemon.length) sentiti.unshift(...dentro.splice(0));
     // i Pokémon dal più stampato, gli altri prima nella lingua della riga
     const ordina = l => l.sort(([a, x], [b, y]) => b.pokemon - a.pokemon || (a.pokemon ? y - x || b.stampe - a.stampe || b.sua - a.sua : b.sua - a.sua || y - x || b.stampe - a.stampe)).map(([e, x]) => ({ nome: e.nome, certo: x >= 0 }));
     const secondi = [altri, sentiti].map(ordina);
     if (!pokemon.length && !intera) secondi.reverse();
-    return [...ordina(pokemon), ...secondi.flat(), ...ordina(sentitiAltri), ...ordina(lontani)].slice(0, limite);
+    return [...ordina(pokemon), ...secondi.flat(), ...ordina(sentitiAltri), ...ordina(lontani), ...ordina(dentro)].slice(0, limite);
 }
 
 // Il Pokémon che hai cominciato a scrivere, se può essere solo lui: "chari" → "charizard", a orecchio "pica" → "pikachu".

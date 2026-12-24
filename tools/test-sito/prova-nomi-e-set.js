@@ -60,7 +60,7 @@ const ERRORI = [['una lettera in meno', s => s.slice(0, 3) + s.slice(4)], ['due 
 
   // 2. il primo proposto: lo scrive la freccia →
   const PRIMI = { char: 'Charizard', cha: 'Charizard', ivy: 'Ivysaur', pica: 'Pikachu', pik: 'Pikachu', bulb: 'Bulbasaur', squir: 'Squirtle', gen: 'Gengar', eev: 'Eevee', luc: 'Lucario', gre: 'Greninja', giar: 'Gyarados', raiciu: 'Raichu', siking: 'Seaking', miutu: 'Mewtwo',
-    ambreon: 'Umbreon', vartort: 'Wartortle', resciram: 'Reshiram', ghengar: 'Gengar', giglipuf: 'Jigglypuff', carizard: 'Charizard', charzard: 'Charizard', squirtol: 'Squirtle', kiogre: 'Kyogre', hooh: 'Ho-Oh', 'mr mi': 'Mr. Mime', porigonz: 'Porygon-Z', koko: 'Tapu Koko', glurak: 'Charizard', eevi: 'Eevee' };
+    ambreon: 'Umbreon', vartort: 'Wartortle', resciram: 'Reshiram', ghengar: 'Gengar', giglipuf: 'Jigglypuff', carizard: 'Charizard', charzard: 'Charizard', squirtol: 'Squirtle', kiogre: 'Kyogre', hooh: 'Ho-Oh', 'mr mi': 'Mr. Mime', porigonz: 'Porygon-Z', koko: 'Tapu Koko', glurak: 'Charizard', eevi: 'Eevee', zard: 'Charizard', saur: 'Venusaur' };
   uguale('"char" → Charizard, "ivy" → Ivysaur, "pica" → Pikachu, "giar" → Gyarados…', Object.keys(PRIMI).map(t => [t, nomi(t)[0]]), Object.entries(PRIMI));
   uguale('"ball" è una parola intera, non Baltoy; "svi" è un set, non Suicune', [nomi('ball')[0], proposte('svi').map(x => x.sigla || x.nome)], ['Poké Ball', ['SVI']]);
 
@@ -73,6 +73,9 @@ const ERRORI = [['una lettera in meno', s => s.slice(0, 3) + s.slice(4)], ['due 
   controlla(`…anche a metà (${r.tutti}): almeno 95 su 100`, r.quota >= 0.95, r);
   r = trovati(ERRORI, false, 6);
   controlla(`con un errore di battitura (${r.tutti}): almeno 95 su 100`, r.quota >= 0.95, r);
+
+  const inMezzo = provati.filter(p => p.nome.length > 6), senzaInizio = inMezzo.filter(p => !nomi(P._riChiaveNome(p.nome).slice(2)).includes(p.nome)).map(p => p.nome);
+  controlla(`senza le prime due lettere (${inMezzo.length}): almeno 98 su 100`, senzaInizio.length <= inMezzo.length * 0.02, senzaInizio);
 
   // 4. ogni set, dalla sigla
   const NOMI_DI_CARTE = ['EX', 'MEW'];      // "ex" e "mew" da soli sono parole di un nome: il set è tra le proposte
