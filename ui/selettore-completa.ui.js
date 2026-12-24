@@ -30,7 +30,8 @@ function _selCompletaProposte(testo, lingua, indice, { conCarte = false } = {}) 
     const inNomi = l => l.map(({ nome, vero, pokemon }) => ({ nome, testo: nome + ' ', vero, pokemon }));
     if (parole.join('').length < 2) return inNomi(ricercaIndiceNomi(ric, scritto, lingua, Infinity));      // una sigla ha almeno due lettere
     // con un numero si cerca già la carta, se non è nel nome di un set ("pop serie 5", "battle academy 2024", "151") o di una carta ("pokégear 3")
-    if (parole.some(p => /^[#(]?\d{1,4}(?:[/-].*)?$/.test(p))) return [...set([], perNome.slice(0, _SEL_COMPLETA_MAX)), ...inNomi(ricercaIndiceNomi(ric, scritto, lingua, _SEL_COMPLETA_MAX, { orecchio: false }).filter(x => x.vero))];
+    // "gri 121a", "SV49/SV94" sono numeri anche loro: altrimenti si proponevano nomi che suonano come "sv"
+    if (parole.some(p => /^[#(]?\d{1,4}[ab]?(?:[/-].*)?$|^[a-z]{1,4}\d{1,3}\//i.test(p))) return [...set([], perNome.slice(0, _SEL_COMPLETA_MAX)), ...inNomi(ricercaIndiceNomi(ric, scritto, lingua, _SEL_COMPLETA_MAX, { orecchio: false }).filter(x => x.vero))];
     const linguaSet = _SEL_LINGUA_SET[String(lingua || '').toUpperCase()] || 'INT';
     const inizianoCosi = (P, minimo) => {
         // col trattino sono le promo asiatiche: "xy-p" non è XYP

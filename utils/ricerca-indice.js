@@ -427,7 +427,7 @@ function _riLinguePreferite(linguaRiga) {
 }
 
 // q: { nome, numero, totale, codici, serieStampata } come li legge il selettore (_selLeggiTesto).
-// serieStampata = "TG" se hai scritto "TG10": allora vale solo il numero 10 di quella serie.
+// serieStampata = "TG" se hai scritto "TG10": allora vale solo il numero 10 di quella serie. lettera = "a" se hai scritto "121a".
 // Restituisce le voci più probabili: [{ g, punti }], le migliori prima (al massimo "limite").
 function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     if (!ind) return [];
@@ -435,6 +435,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     const numero = q.numero != null ? _riNumero(q.numero) : '';
     const energia = q.energia ? String(q.energia).toLowerCase() : '';
     const conSerie = numero && q.serieStampata ? String(q.serieStampata).toLowerCase() + numero : '';
+    const conLettera = numero && q.lettera ? numero + q.lettera : '';
     const totale = q.totale != null ? _riNumero(q.totale) : '';
     const setOk = new Set(), setAsia = new Set();
     (q.codici || []).map(c => String(c).toUpperCase()).forEach(c => {
@@ -444,12 +445,13 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     });
     const conSet = (q.codici || []).length > 0 && setOk.size + setAsia.size > 0;
     const europea = ind.dict.lang.map(l => _RI_EUROPEE.has(l));
-    if (!scritte.length && !(numero && (conSet || totale)) && !(energia && conSet)) return [];
+    if (!scritte.length && !(numero && (conSet || totale || conSerie)) && !(energia && conSet)) return [];
     const puntiNomi = scritte.length ? _riPuntiNomi(ind, scritte, lingua) : null;
     // un punteggio per ogni modo di scrivere il numero (il primo del dizionario è "nessun numero")
     const puntiNum = energia ? ind.dict.num.map(n => (_riStampaEnergia(n) === energia ? 0 : _RI_MANCA)) : numero ? ind.numStampato.map((n, k) => {
-        if (!k) return _RI_IGNOTO;
+        if (!k) return conSerie || conLettera ? _RI_MANCA : _RI_IGNOTO;        // le carte senza numero non sono la "RC6"
         if (conSerie) return n === conSerie ? 0 : _RI_MANCA;
+        if (conLettera) return n === conLettera ? 0 : ind.chiaveNum[k] === numero ? _RI_SERIE : _RI_MANCA;       // "121a": poi la n. 121
         return ind.chiaveNum[k] !== numero ? _RI_MANCA : /^[a-z]/.test(n) ? _RI_SERIE : 0;
     }) : null;
     const specie = scritte.length ? _riSpecie(ind, scritte) : 0;
