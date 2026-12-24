@@ -27,7 +27,7 @@ const carta = (sigla, numero, nome, codice = null) => CARTE.push({ sigla, numero
 for (let i = 1; i <= 20; i++) { carta('PAR', i, 'Carta PAR ' + i); carta('PAL', i, 'Carta PAL ' + i); if (i !== 18) carta('PAF', i, 'Carta PAF ' + i); carta('PFL', i, 'Carta PFL ' + i); carta('MEW', i, 'Carta MEW ' + i); carta('SWSHP', i, 'Carta SWSHP ' + i); }
 carta('PAF', 18, 'Pikachu'); carta('PAF', 54, 'Charizard-ex'); carta('PAR', 54, 'Veluza'); carta('PAL', 54, 'Cetoddle'); carta('PAL', 62, 'Pikachu'); carta('PRE', 54, 'Glaceon'); carta('OBF', 125, 'Charizard-ex'); carta('OBF', 54, 'Pawmot');
 carta('JU', 41, 'Parasect'); carta('JU', 59, 'Paras'); carta('JU', 28, 'Nosepass'); carta('CEC', 22, 'Charizard & Braixen GX'); carta('CEC', 97, 'Mew'); carta('MEW', 151, 'Mew-ex'); carta('RO', 5, 'Dark Dragonite'); carta('DRI', 81, 'Mewtwo ex del Team Rocket');
-carta('SWSHP', 252, 'Infernape V'); carta('XY', 12, 'Chespin'); carta('SUM', 5, 'Parasect'); carta('TK10A', 5, 'Energia Lampo'); carta('P9', 15, 'Pikachu'); carta('TK10A', 15, 'Pikipek'); carta('PPS8', 3, 'Kyurem ex'); carta('PPS7', 3, 'Darmanitan di N');
+carta('RO', 12, 'Moltres'); carta('SWSHP', 252, 'Infernape V'); carta('XY', 12, 'Chespin'); carta('SUM', 5, 'Parasect'); carta('TK10A', 5, 'Energia Lampo'); carta('P9', 15, 'Pikachu'); carta('TK10A', 15, 'Pikipek'); carta('PPS8', 3, 'Kyurem ex'); carta('PPS7', 3, 'Darmanitan di N');
 carta('XY-P@JP', 13, 'Dedenne', 'XY-P 013'); carta('XY-P@JP', 152, 'Kyogre EX', 'XY-P 152'); carta('SV2A@JP', 5, 'Charmeleon', 'SV2A 005'); carta('SM4A@JP', 11, 'Mamoswine', 'SM4A 011'); carta('MEEV@JP', 11, 'Ultra Ball', 'MEEV 011'); carta('30TH-P@CHN', 28, 'Espeon ex', '30TH-P 028');
 
 // ───────────────────────── catalogo: indice ─────────────────────────
@@ -133,6 +133,12 @@ const STUB = `
   uguale('"sole e luna 5": prima il set Sole e Luna, poi il suo Trainer Kit', (await cerca('sole e luna 5')).carte, ['Parasect SUM 5', 'Energia Lampo TK10A 5']);
   uguale('"mew": le carte di Mew, non le prime del set 151', (await cerca('mew')).carte[0], 'Mew CEC 97');
   uguale('"charizard o": con una lettera non si sa di che set, restano i Charizard', (await letto('charizard o'))[0], 'charizard');
+  r = await cerca('ltr 12');
+  uguale('"ltr 12": per il DB è anche in mezzo a "Moltres", ma non si sceglie da sola', [r.carte, r.sola], [['Moltres RO 12'], null]);
+  uguale('…"moltr 12" sì', (await cerca('moltr 12')).sola, 'Moltres RO 12');
+  uguale('"xyp": Bindex ha il set ma non le sue carte, le prime le dà il catalogo', (await cerca('xyp')).carte, ['Machamp XYP XY13', 'Zygarde EX XYP XY152']);
+  r = await cerca('pps8');
+  uguale('"pps8": le carte di quella serie, non di tutte', [r.carte, r.db], [['Kyurem ex PPS8 3'], ['prime PPS8']]);
 
   // 3. le proposte sotto la riga
   const campo = (i = 0) => pg.locator('#entryTableBody tr:not(.ins-sugg-riga)').nth(i).locator('.ins-td-nome input');
@@ -160,6 +166,8 @@ const STUB = `
   uguale('…scelto il set, le sue carte', await pg.evaluate(() => [document.querySelector('.ins-td-nome input').value, document.querySelectorAll('.sel-carta').length, document.querySelector('.sel-testo b').textContent]), ['MEW ', 12, 'Carta MEW 1']);
   await campo().pressSequentially('151'); await fermo();
   uguale('col numero: la carta, niente proposte', [await proposte(), await pg.evaluate(() => document.querySelector('.sel-testo b').textContent)], [[], 'Mew-ex']);
+  await nuovo(); await campo().pressSequentially('pps8'); await fermo();
+  uguale('"pps8": di che serie si tratta e cosa manca', await pg.evaluate(() => document.querySelector('.ins-sugg-testa > span').textContent), 'PPS8 · Prize Pack 8 · aggiungi il numero (pps8 54) o più carte di fila (pps8 1-20)');
   await nuovo(); await campo().pressSequentially('paradosso t');
   uguale('il nome del set, anche a metà', await proposte(), ['PAR Paradosso Temporale']);
   await nuovo(); await campo().pressSequentially('pikahcu'); uguale('un errore di battitura', await proposte(), ['Pikachu']);

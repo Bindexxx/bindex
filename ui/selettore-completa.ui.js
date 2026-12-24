@@ -19,8 +19,11 @@ function _selCompletaProposte(testo, lingua, indice, { conCarte = false } = {}) 
         const con = codice => (staccati ? `${codice} ${pezzo[1]}` : scritto.replace(new RegExp('\\b' + pezzo[1] + '(?=\\d)', 'gi'), codice));
         return q.codici.slice(0, _SEL_COMPLETA_MAX).map(codice => ({ sigla: codice, nome: _selNomeDelSet(codice, indice), testo: con(codice) }));
     }
-    // con un numero si cerca già la carta
-    if (parole.join('').length < 2 || n > 6 || parole.some(p => /^[#(]?\d{1,4}(?:[/-].*)?$/.test(p))) return [];
+    if (parole.join('').length < 2 || n > 10) return [];
+    const set = (davanti, trovati) => trovati.map(x => ({ sigla: x.codice, nome: x.nome, testo: [...davanti, x.codice].join(' ') + ' ' }));
+    // con un numero si cerca già la carta, se non è nel nome di un set: "pop serie 5", "battle academy 2024", "151"
+    let perNome = _selSetDalNome(parole, indice, lingua);
+    if (parole.some(p => /^[#(]?\d{1,4}(?:[/-].*)?$/.test(p))) return set([], perNome.slice(0, _SEL_COMPLETA_MAX));
     const ric = _selRicStato === 'pronto' ? _selRic : null, finita = /\s$/.test(scritto), prima = parole[0].toUpperCase();
     const linguaSet = _SEL_LINGUA_SET[String(lingua || '').toUpperCase()] || 'INT';
     const inizianoCosi = (P, minimo) => {
@@ -30,21 +33,33 @@ function _selCompletaProposte(testo, lingua, indice, { conCarte = false } = {}) 
         }
         return [];
     };
-    const set = (davanti, trovati) => trovati.map(x => ({ sigla: x.codice, nome: x.nome, testo: [...davanti, x.codice].join(' ') + ' ' }));
-    const nomi = ricercaIndiceNomi(ric, scritto, lingua, 4).map(nome => ({ nome, testo: nome + ' ' }));
     const intero = ricercaIndiceNomeIntero(ric, scritto, lingua);
     const sigle = [], dalNome = [], ultimi = [];
-    const sigla = n === 1 ? _selSigla(prima, indice, linguaSet === 'INT' ? 'IT' : linguaSet) : null, esatta = x => x.codice === sigla;
+    const sigla = n === 1 ? _selSigla(prima, indice, linguaSet === 'INT' ? 'IT' : linguaSet) : null, esatta = x => x.codice === sigla && !!x.sigla;
+    const cominciano = n === 1 ? inizianoCosi(prima) : [];
     // "par " è già il set; "mew " può essere anche il Pokémon
-    if (n === 1) sigle.push(...set([], inizianoCosi(prima).filter(x => !(finita && sigla) || (intero && esatta(x))).sort((a, b) => esatta(b) - esatta(a))));
+    sigle.push(...set([], cominciano.filter(x => !(finita && sigla) || (intero && esatta(x))).sort((a, b) => esatta(b) - esatta(a))));
+    // "pps", "wcd", "mcd": tutte le serie, basta la sigla
+    const serie = sigle.length > 5 && Object.entries(indice.famiglie).some(([f, sue]) => !/^(?:TK|MFB)$/.test(f) && cominciano.every(x => sue.includes(x.codice)));
+    if (serie) sigle.forEach(x => { x.nome = ''; });
+    // dopo un nome intero ("pikachu pa") manca il set: si completano solo i nomi che cominciano proprio così
+    const dopoIlNome = parole.some((_, k) => k > 0 && ricercaIndiceNomeIntero(ric, parole.slice(0, k).join(' '), lingua)), cerca = !dopoIlNome && !sigle.length;
+    let trovati = ricercaIndiceNomi(ric, scritto, lingua, _SEL_COMPLETA_MAX, { orecchio: false });
+    // un set giapponese su una riga italiana ("terastal f"), se niente comincia proprio così
+    if (cerca && !perNome.length && !trovati.length) perNome = _selSetDalNome(parole, indice, lingua, { asia: true });
+    // a orecchio solo se non può essere un set: "svi" non è Suicune, "base set" non è Bastiodon
+    if (cerca && !perNome.some(x => x.inizio)) trovati = ricercaIndiceNomi(ric, scritto, lingua, _SEL_COMPLETA_MAX);
+    // "osidiana" suona come un set: prima dei nomi che ci assomigliano soltanto
+    if (cerca && !perNome.length && !trovati.some(x => x.certo)) { perNome = _selSetDalNome(parole, indice, lingua, { orecchio: true }); if (perNome.length) trovati = []; }
+    const nomi = trovati.map(({ nome }) => ({ nome, testo: nome + ' ' }));
     // se ci sono carte che si chiamano così, solo i set il cui nome comincia così: "pika" non è Detective Pikachu
-    if (!intero && !(finita && sigla)) dalNome.push(...set([], _selSetDalNome(parole, indice, lingua).filter(x => x.inizio || !nomi.length)));
+    if (!(finita && sigla)) dalNome.push(...set([], perNome.filter(x => (intero ? x.intero : x.inizio || !nomi.length))));
     // dopo il nome della carta, solo i set in cui c'è: "charizard ob" è OBF e non OP
     const conLaCarta = (carta) => ricercaIndiceSetDelNome(ric, carta.join(' '), lingua, { subito: !conCarte });
     for (let k = n - 1; k >= 1 && !finita; k--) {
         const carta = parole.slice(0, k), resto = parole.slice(k), dove = _selNomeEsiste(carta, lingua) ? conLaCarta(carta) : null;
         if (!dove) continue;
-        const suoi = l => set(carta, l.filter(x => dove.has(x.sigla) || dove.has(x.codice)));
+        const suoi = l => set(carta, l.filter(x => dove.has(x.sigla) || (x.codici || [x.codice]).some(c => dove.has(c))));
         // una lettera sola può essere la sigla o il resto del nome ("charizard e"): se ci sono nomi, bastano quelli
         if (resto.length === 1 && (resto[0].length > 1 || nomi.length < 2)) sigle.push(...suoi(inizianoCosi(resto[0].toUpperCase(), 1)));
         dalNome.push(...suoi(_selSetDalNome(resto, indice, lingua)));
@@ -60,10 +75,10 @@ function _selCompletaProposte(testo, lingua, indice, { conCarte = false } = {}) 
         ultimi.push(...set(parole, _selPiuRecenti(trovati).slice(0, 5)));
     }
     // due o tre lettere sono più spesso una sigla; se sono di più, prima i nomi
-    const corto = n === 1 && prima.length <= 3, quanti = nomi.length ? 5 : _SEL_COMPLETA_MAX;
-    const lista = corto ? [...sigle.slice(0, quanti), ...nomi, ...dalNome, ...ultimi] : [...nomi, ...sigle.slice(0, quanti), ...dalNome, ...ultimi];
+    const corto = n === 1 && prima.length <= 3, massimo = serie ? sigle.length : _SEL_COMPLETA_MAX, quanti = serie ? massimo : nomi.length ? 5 : _SEL_COMPLETA_MAX;
+    const lista = corto ? [...sigle.slice(0, quanti), ...nomi, ...dalNome, ...ultimi] : [...nomi.slice(0, 5), ...sigle.slice(0, quanti), ...dalNome, ...ultimi, ...nomi.slice(5)];
     const viste = new Set(), chi = x => x.sigla || ' ' + x.nome;
-    return lista.filter(x => !viste.has(chi(x)) && viste.add(chi(x))).slice(0, _SEL_COMPLETA_MAX);
+    return (serie ? sigle : lista).filter(x => !viste.has(chi(x)) && viste.add(chi(x))).slice(0, massimo);
 }
 
 function _selCompletaHtml(proposte) {

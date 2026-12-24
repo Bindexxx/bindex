@@ -1,0 +1,302 @@
+151C@CHN|192|2025-01-17|Collect 151
+30C|161|2026-09-16|30° Anniversario|Collezione Classica del 30°|30th Classic Collection
+30C-CC|30|2026-09-16|30° Anniversario Collezione Classica
+30TH-P@CHN|37||30th Celebration Promo
+30THC@CHN|176|2026-09-16|30th Celebration
+ADVB@JP|19|2003-01-31|Torchic Constructed Starter Deck
+AOR|101|2015-08-12|Antiche Origini|Ancient Origins
+AQ|147|2003-01-15|Aquapolis
+AR|99|2009-11-04|Arceus
+ASC|295|2026-01-30|Ascesa Eroica|Ascended Heroes
+ASR|216|2022-05-27|Lucentezza Siderale|Astral Radiance
+ASR-TG|30|2022-05-27|Lucentezza Siderale Galleria Allenatori
+B2|130|2000-02-24|Base Set 2
+BA20|137|2020-07-31|Battle Academy 2020
+BA22|138|2022-03-25|Battle Academy 2022
+BA24|139|2024-06-21|Battle Academy 2024
+BCR|153|2012-11-07|Confini Varcati|Boundaries Crossed
+BKP|126|2016-02-03|Turbo Crash|BREAKpoint
+BKT|165|2015-11-04|Turbo Blitz|BREAKthrough
+BLK|172|2025-07-17|Luce Nera|Black Bolt
+BLW|115|2011-04-25|Nero e Bianco|Black & White
+BOO|30|2022-09-01|Trick or Trade
+BOO23|30|2023-09-01|Trick or Trade 2023
+BOO24|30|2024-08-30|Trick or Trade 2024
+BRS|186|2022-02-25|Astri Lucenti|Brilliant Stars
+BRS-TG|30|2022-02-25|Astri Lucenti Galleria Allenatori
+BS|102|1999-01-09|Set Base|Base Set
+BST|183|2021-03-19|Stili di Lotta|Battle Styles
+BTV@JP|26|2011-06-17|Battle Theme Deck: Victini
+BUS|169|2017-08-04|Ombre Infuocate|Burning Shadows
+BWP|101|2011-04-26|NB Promo|BW Black Star Promos
+CBB1C@CHN|115|2025-01-17|Gem Pack Vol. 1
+CBB1C@JP|115|2025-01-17|Gem Pack Vol. 1
+CBB2C@CHN|140|2025-05-16|Gem Pack Vol. 2
+CBB3C@CHN|136|2025-09-26|Gem Pack Vol. 3
+CEC|271|2019-11-01|Eclissi Cosmica|Cosmic Eclipse
+CEL|25|2021-10-08|Gran Festa|Celebrations
+CEL-CC|25|2021-10-08|Gran Festa Collezione Classica
+CES|183|2018-08-03|Tempesta Astrale|Celestial Storm
+CG|100|2006-08-30|EX Guardiani dei Cristalli|Crystal Guardians
+CIN|124|2017-11-03|Invasione Scarlatta|Crimson Invasion
+CLB|34|2023-11-17|Pokémon TCG Classic — mazzo Blastoise
+COL|95|2011-02-09|Richiamo delle Leggende|Call of Legends
+CP2@CHN|27|2015-07-18|Legendary Shine Collection
+CP6@KOR|103|2016-09-16|Expansion Pack 20th Anniversary
+CPA|80|2020-09-25|Futuri Campioni|Champion's Path
+CRE|233|2021-06-18|Regno Glaciale|Chilling Reign
+CRI|122|2026-05-22|Caos Nascente|Chaos Rising
+CRZ|160|2023-01-20|Zenit Regale|Crown Zenith
+CRZ-GG|70|2023-01-20|Zenit Regale Galleria di Galar
+CS3AC@CHN|184|2023-11-17|Primordial Arts - Overgrow
+CS3AC@JP|184|2023-11-17|Primordial Arts - Overgrow
+CS3BC@CHN|179|2023-11-17|Primordial Arts - Torrent
+CS3BC@JP|179|2023-11-17|Primordial Arts - Torrent
+CS4AC@CHN|184|2024-03-01|Nine Colors Gathering - Friends
+CS5AC@CHN|176|2024-06-18|Brave Stars - Charm
+CS5BC@CHN|178|2024-06-18|Brave Stars - Brave
+CS6BC@CHN|172|2024-09-20|Azure Shadow - Pursuit
+CS6BC@JP|172|2024-09-20|Azure Shadow - Pursuit
+CSDC@CHN|25|2023-12-08|Pikachu Legendary Celebration
+CSFC@CHN|26|2024-03-01|Return of the Dragon
+CSGC@CHN|8|2024-03-01|Pokémon Card Display Set Gift Box Eevee
+CSM2CC@JP|192|2023-01-18|Shining Synergy - Summon
+CSV10C@CHN|287|2026-07-16|Chasing Glory Together
+CSV1C@CHN|167|2025-01-17|Eternal Birth
+CSV9.5C@CHN|259|2026-06-12|Terastal Gathering
+CSVH2C@CHN|118|2025-05-16|Happy Set Lucario & Greninja & Zamazenta & Mabosstiff
+DAA|201|2020-08-14|Fiamme Oscure|Darkness Ablaze
+DET|18|2019-03-29|Detective Pikachu
+DEX|111|2012-05-09|Esploratori delle Tenebre|Dark Explorers
+DF|101|2006-11-08|EX L'Isola dei Draghi|Dragon Frontiers
+DLR|141|2026-11-06|Dominio Delta|Delta Reign
+DP|130|2007-05-01|Diamante & Perla|Diamond & Pearl
+DP-P@JP|127|2006-11-15|DP Promos
+DPP|56|2007-05-01|DP Black Star Promos
+DR|97|2003-11-24|EX Drago|Dragon
+DRI|244|2025-05-30|Rivali Predestinati|Destined Rivals
+DRM|78|2018-09-07|Trionfo Dei Draghi|Dragon Majesty
+DRV|20|2012-10-05|Tesoro dei Draghi|Dragon Vault
+DRX|128|2012-08-15|Stirpe dei Draghi|Dragons Exalted
+DS|113|2005-10-31|EX Specie Delta|Delta Species
+DX|107|2005-02-01|EX Deoxys|Deoxys
+EM|106|2005-05-09|EX Smeraldo|Emerald
+EP|98|2011-08-31|Nuove Forze|Emerging Powers
+EVO|113|2016-11-02|Evoluzioni|Evolutions
+EVS|237|2021-08-27|Evoluzioni Eteree|Evolving Skies
+EX|165|2002-09-15|Expedition Set Base|Expedition Base Set
+EXP@JP|102|1996-10-20|Expansion Pack
+EXU|28|2005-08-22|EX Forze Segrete Unown|Unseen Forces Unown Collection
+FCO|129|2016-05-02|Destini Incrociati|Fates Collide
+FFI|114|2014-08-13|Colpi Furiosi|Furious Fists
+FLF|110|2014-05-07|Fuoco Infernale|Flashfire
+FLI|146|2018-05-04|Apocalisse Di Luce|Forbidden Light
+FO|62|1999-10-10|Fossil
+FST|284|2021-11-12|Colpo Fusione|Fusion Strike
+GE|106|2008-02-01|Incontri Leggendari|Great Encounters
+GEN|83|2016-02-22|Generazioni|Generations
+GRI|169|2017-05-05|Guardiani Nascenti|Guardians Rising
+HGSSP|25|2010-02-11|HGSS Promo|HGSS Black Star Promos
+HIF|68|2019-08-23|Destino Sfuggente|Hidden Fates
+HL|101|2004-06-01|EX Leggende Nascoste|Hidden Legends
+HP|110|2006-05-03|EX Fantasmi di Holon|Holon Phantoms
+HS|123|2010-02-10|HeartGold SoulSilver|Starting Set BW
+HSBW@JP|57|2010-10-29|Beginning Set
+HSZ@JP|48|2012-04-20|National Pokédex Beginning Set
+JTG|190|2025-03-28|Avventure Insieme|Journey Together
+JU|64|1999-06-16|Jungle
+KSS|39|2013-11-08|Benvenuti a Kalos|Kalos Starter Set
+LA|146|2008-08-01|Il Risveglio dei Miti|Legends Awakened
+LC|110|2002-05-24|Legendary Collection
+LM|92|2006-02-13|EX La Leggenda di Mew|Legend Maker
+LOR|217|2022-09-09|Origine Perduta|Lost Origin
+LOR-TG|30|2022-09-09|Origine Perduta Galleria Allenatori
+LOT|236|2018-11-02|Tuoni Perduti|Lost Thunder
+M-P@JP|171|2025-08-01|M-P Promos
+M1L@JP|92|2025-08-01|Mega Brave
+M1L@KOR|92|2025-08-01|Mega Brave
+M1S@JP|92|2025-08-01|Mega Symphonia
+MA|95|2004-03-01|EX Team Magma vs Team Idro|Team Magma vs Team Aqua
+MCD11|12|2011-06-17|McDonald's Collection|McDonald's Collection 2011
+MCD12|12|2012-06-15|McDonald's Collection 2012
+MCD14|12|2014-05-23|McDonald's Collection 2014
+MCD15|12|2015-11-27|McDonald's Collection 2015
+MCD16|12|2016-08-20|McDonald's Collection 2016
+MCD17|12|2017-08-03|McDonald's Collection 2017
+MCD18|12|2018-10-19|McDonald's Collection 2018
+MCD19|12|2019-10-15|McDonald's Collection 2019
+MCD21|25|2021-02-09|McDonald's Collection 2021
+MCD22|15|2022-08-03|McDonald's Collection 2022
+MCD23|15|2023-08-01|McDonald's Collection 2023
+MCD24|15|2024-12-04|McDonald's Collection 2024
+MCD26|15|2026-11-10|McDonald's Collection 2026
+MD|100|2008-05-01|Alba Suprema|Majestic Dawn
+MEE|16|2025-09-25|Megaevoluzione Energia|Mega Evolution Energy
+MEEV@JP|20|2026-07-31|MEGA Starter Set Eevee ex
+MEG|188|2025-09-26|Megaevoluzione|Mega Evolution
+MEM@JP|18|2026-07-31|MEGA Starter Set Sprigatito & Meowscarada ex
+MEP|88|2025-09-26|MEP Black Star Promos
+MEW|207|2023-09-22|151
+MEZ@JP|20|2026-07-31|MEGA Starter Set Zorua & Zoroark ex
+MFB|48|2023-09-29|Prima Lotta (My First Battle)|My First Battle
+MT|123|2007-08-01|Tesori Misteriosi|Mysterious Treasures
+N1|111|2000-12-16|Neo Genesis
+N2|75|2001-06-01|Neo Discovery
+N3|64|2001-09-21|Neo Revelation
+N4|105|2002-02-28|Neo Destiny
+NP|40|2003-10-01|Nintendo Black Star Promos
+NVI|102|2011-11-16|Vittorie Regali|Noble Victories
+NXD|103|2012-02-08|Destini Futuri|Next Destinies
+OBF|230|2023-08-11|Ossidiana Infuocata|Obsidian Flames
+P1|17|2004-09-01|POP Serie 1|POP Series 1
+P2|17|2005-08-01|POP Serie 2|POP Series 2
+P3|17|2006-04-01|POP Serie 3|POP Series 3
+P4|17|2006-08-01|POP Serie 4|POP Series 4
+P5|17|2007-03-01|POP Serie 5|POP Series 5
+P7|17|2008-03-01|POP Serie 7|POP Series 7
+P9|17|2009-03-01|POP Serie 9|POP Series 9
+PAF|245|2024-01-26|Destino di Paldea|Paldean Fates
+PAL|279|2023-06-09|Evoluzioni a Paldea|Paldea Evolved
+PAR|266|2023-11-03|Paradosso Temporale|Paradox Rift
+PBL|120|2026-07-17|Buio Pesto|Pitch Black
+PCG8@CHN|75|2006-03-10|Miracle Crystal
+PCGA@JP|52|2004-03-19|Venusaur, Charizard & Blastoise Random Constructed Starter Decks
+PFL|130|2025-11-14|Fiamme Spettrali|Phantasmal Flames
+PGO|88|2022-07-01|Pokémon GO
+PHF|124|2014-11-05|Forze Spettrali|Phantom Forces
+PL|127|2009-02-11|Platino|Platinum
+PLB|105|2013-08-14|Esplosione Plasma|Plasma Blast
+PLF|122|2013-05-08|Glaciazione Plasma|Plasma Freeze
+PLS|138|2013-02-06|Uragano Plasma|Plasma Storm
+POR|124|2026-03-27|Equilibrio Perfetto|Perfect Order
+PPS1|210|2022-11-11|Play! Pokémon Prize Pack Series One
+PPS2|186|2023-02-17|Play! Pokémon Prize Pack Series Two
+PPS3|199|2023-08-02|Play! Pokémon Prize Pack Series Three
+PPS4|113|2024-02-14|Play! Pokémon Prize Pack Series Four
+PPS5|114|2024-08-14|Play! Pokémon Prize Pack Series Five
+PPS6|118|2025-02-14|Play! Pokémon Prize Pack Series Six
+PPS7|118|2025-08-14|Play! Pokémon Prize Pack Series Seven
+PPS8|118|2026-01-01|Play! Pokémon Prize Pack Series Eight
+PPS9|108|2026-07-01|Play! Pokémon Prize Pack Series Nine
+PRC|164|2015-02-04|Scontro Primordiale|Primal Clash
+PRE|180|2025-01-17|Evoluzioni Prismatiche|Prismatic Evolutions
+RCL|209|2020-05-01|Fragore Ribelle|Rebel Clash
+RG|112|2004-09-01|EX RossoFuoco e VerdeFoglia|FireRed & LeafGreen
+RO|82|2000-04-24|Team Rocket
+ROS|112|2015-05-06|Furie Volanti|Roaring Skies
+RR|111|2009-05-16|L'Ascesa dei Rivali|Rising Rivals
+RS|109|2003-07-01|EX Rubino & Zaffiro|Ruby & Sapphire
+S-P@JP|354|2019-11-17|Sword & Shield Promos
+S10B@JP|102|2022-06-17|Pokémon GO Enhanced Expansion Pack
+S10D@JP|88|2022-04-08|Time Gazer
+S12@CHN|125|2022-10-21|Paradigm Trigger
+S12@CHN-T|125|2022-10-21|Paradigm Trigger
+S12@JP|125|2022-10-21|Paradigm Trigger
+S12A@JP|262|2022-12-02|VSTAR Universe
+S12A@KOR|262|2022-12-02|VSTAR Universe
+S1H@KOR|75|2019-12-06|Shield
+S1W@JP|75|2019-12-06|Sword
+S4A@JP|330|2020-11-20|Shiny Star V
+S5R@JP|91|2021-01-22|Rapid Strike Master
+S6K@KOR|95|2021-04-23|Jet Black Spirit
+S8A@CHN|38|2021-10-22|25th Anniversary Collection
+S8A@JP|38|2021-10-22|25th Anniversary Collection
+S8B@JP|293|2021-12-03|VMAX Climax
+S9A@JP|93|2022-02-25|Battle Region
+SCR|175|2024-09-13|Corona Astrale|Stellar Crown
+SEF|21|2020-12-04|Venusaur Starter Set VMAX|Venusaur VMAX Starter Set
+SEF@JP|21|2020-12-04|VMAX Starter Deck: Venusaur VMAX
+SF|100|2008-11-01|Fronte di Tempesta|Stormfront
+SFA|99|2024-08-02|Segreto Fiabesco|Shrouded Fable
+SHF|73|2021-02-19|Destino Splendente|Shining Fates
+SHF-SV|122|2021-02-19|Destino Splendente Tesoro Lucente
+SIT|215|2022-11-11|Tempesta Argentata|Silver Tempest
+SIT-TG|30|2022-11-11|Tempesta Argentata Galleria Allenatori
+SK|144|2003-05-12|Skyridge
+SLG|78|2017-10-06|Leggende Iridescenti|Shining Legends
+SM-P@JP|422|2016-11-18|Sun & Moon Promos
+SM10@JP|116|2019-03-01|Double Blaze
+SM4A@JP|62|2017-09-15|Ultradimensional Beasts
+SMA|94|2019-08-23|Destino Sfuggente Tesoro Lucente|Hidden Fates Shiny Vault
+SMP|248|2017-02-03|SL Promo|SM Black Star Promos
+SS|100|2003-09-18|EX Tempesta di Sabbia|Sandstorm
+SSH|216|2020-02-07|Spada e Scudo|Sword & Shield
+SSP|252|2024-11-08|Scintille Folgoranti|Surging Sparks
+STS|116|2016-08-03|Vapori Accesi|Steam Siege
+SUM|163|2017-02-03|Sole e Luna|Sun & Moon
+SV10@JP|132|2025-04-18|The Glory of Team Rocket
+SV11B@JP|174|2025-06-06|Black Bolt JP
+SV2A@CHN|210|2023-06-16|Pokémon Card 151
+SV2A@JP|210|2023-06-16|Pokémon Card 151
+SV2A@KOR|210|2023-06-16|Pokémon Card 151
+SV3@JP|141|2023-07-28|Ruler of the Black Flame
+SV3@KOR|141|2023-07-28|Ruler of the Black Flame
+SV4A@JP|360|2023-12-01|Shiny Treasure ex
+SV7@JP|135|2024-07-19|Stellar Miracle
+SV7A@JP|94|2024-09-13|Paradise Dragona
+SV8@JP|138|2024-10-18|Super Electric Breaker
+SV8A@JP|237|2024-12-06|Terastal Festival ex
+SV9@KOR|132|2025-01-24|Battle Partners
+SVE|24|2023-03-31|Scarlatto e Violetto Energia|Scarlet & Violet Energy
+SVI|258|2023-03-31|Scarlatto e Violetto|Scarlet & Violet
+SVJL@JP|22|2024-05-17|Battle Master Deck Tera Charizard ex
+SVP|225|2023-03-31|SVP Black Star Promos
+SW|132|2007-11-01|Prodigi Segreti|Secret Wonders
+SWSHP|307|2019-11-15|SPSC Promo|SWSH Black Star Promos
+TEF|218|2024-03-22|Cronoforze|Temporal Forces
+TEU|196|2019-01-31|Gioco di Squadra|Team Up
+TK10A|30|2017-04-21|Sole e Luna trainer Kit (Alolan Raichu)|SM trainer Kit (Alolan Raichu)
+TK10L|30|2017-04-21|Sole e Luna trainer Kit (Lycanroc)|SM trainer Kit (Lycanroc)
+TK1A|10|2004-07-01|EX trainer Kit (Latias)
+TK1O|10|2004-07-01|EX trainer Kit (Latios)
+TK2M|12|2006-03-01|EX trainer Kit (Ninun)|EX trainer Kit 2 (Minun)
+TK2P|12|2006-03-01|EX trainer Kit (Plusle)|EX trainer Kit 2 (Plusle)
+TK3L|11|2007-09-01|Diamond & Pearl trainer Kit (Lucario)|DP trainer Kit (Lucario)
+TK3M|12|2007-09-01|Diamond & Pearl trainer Kit (Manaphy)|DP trainer Kit (Manaphy)
+TK4G|30|2010-05-01|HS trainer Kit (Gyarados)
+TK4R|30|2010-05-01|HS trainer Kit (Raichu)
+TK5|60|2011-09-12|BW Trainer Kit (Excadrill e Zoroark)
+TK6N|30|2014-03-12|XY trainer Kit (Noivern)
+TK6S|30|2014-03-12|XY trainer Kit (Sylveon)
+TK7A|30|2014-11-01|XY trainer Kit (Bisharp)
+TK7B|30|2014-11-01|XY trainer Kit (Wigglytuff)
+TK8A|30|2015-04-29|XY trainer Kit (Latias)
+TK8O|30|2015-04-29|XY trainer Kit (Latios)
+TK9P|30|2016-04-27|XY trainer Kit (Pikachu Libre)
+TK9S|30|2016-04-27|XY trainer Kit (Suicune)
+TRI|102|2010-11-03|Battaglie Trionfali|Triumphant
+TWM|226|2024-05-24|Crepuscolo Mascherato|Twilight Masquerade
+UF|115|2005-08-22|EX Forze Segrete|Unseen Forces
+UL|95|2010-05-12|Forze Scatenate|Unleashed
+UNB|234|2019-05-03|Legami Inossidabili|Unbroken Bonds
+UND|90|2010-08-18|Senza Paura|Undaunted
+UNM|258|2019-08-02|Sintonia Mentale|Unified Minds
+UPR|173|2018-02-02|Ultraprisma|Ultra Prism
+VIV|203|2020-11-13|Voltaggio Sfolgorante|Vivid Voltage
+WAK@JP|72|2012-11-16|Everyone's Exciting Battle
+WCD04|96|2004-11-01|World Championship Decks 2004
+WCD05|89|2005-10-31|World Championship Decks 2005
+WCD06|95|2006-10-31|World Championship Decks 2006
+WCD07|101|2007-11-19|World Championship Decks 2007
+WCD08|95|2008-10-28|World Championship Decks 2008
+WCD09|111|2009-10-28|World Championship Decks 2009
+WCD10|109|2010-11-17|World Championship Decks 2010
+WCD11|90|2011-10-29|World Championship Decks 2011
+WCD12|88|2012-11-20|World Championship Decks 2012
+WCD13|88|2013-11-04|World Championship Decks 2013
+WCD14|99|2014-11-22|World Championship Decks 2014
+WCD15|94|2015-11-18|World Championship Decks 2015
+WCD16|93|2016-11-01|World Championship Decks 2016
+WCD17|96|2017-11-17|World Championship Decks 2017
+WCD18|94|2018-11-18|World Championship Decks 2018
+WCD19|92|2019-11-22|World Championship Decks 2019
+WCD22|104|2023-03-03|World Championship Decks 2022
+WCD23|105|2024-03-01|World Championship Decks 2023
+WCD24|98|2025-03-07|World Championship Decks 2024
+WCD25|107|2026-04-03|World Championship Decks 2025
+WHT|173|2025-07-17|Fuoco Bianco|White Flare
+WP|53|1999-07-01|Wizards Black Star Promos
+XY|146|2014-02-05|XY
+XY-P@JP|412|2013-08-17|XY Promos
+XYA|6|2014-02-05|Carta Alternatica A Gialla|Yellow A Alternate
+XYP|211|2013-10-12|XY Promo|XY Black Star Promos
