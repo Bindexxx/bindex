@@ -149,8 +149,8 @@ const S = sandbox._prova;
   const promo = (c) => { const l = L._ballLeggiCodice(c); return l && l.promo ? l.promo.set + '|' + l.promo.codice : null; };
   uguale('carte promo: masterset e chiave', ['BOO24 PAL 012', 'BOO ASR 103', 'PPS6 SFA 063', 'PPS8 MEE 006', 'WCD16 BKP 39', 'WCD25 086', 'BA24 A19', 'BA20 C42'].map(promo),
     ['BOO24|PAL12', 'BOO|ASR103', 'PPS6|SFA63', 'PPS8|MEE6', 'WCD16|BKP39', 'WCD25|86', 'BA24|A19', 'BA20|C42']);
-  uguale('non promo', ['PAL 050', 'BASEP 4', 'MCD22 8', 'xPRE 040', 'BA22 EVE', 'PUMPKABOO 5', 'MFB', 'PPS'].map(promo), [null, null, null, null, null, null, null, null]);
-  uguale('carte promo senza numero (energie): solo il masterset', ['WCD25', 'BA22', 'PPS8', 'BOO', 'BOO24'].map(promo), ['WCD25|', 'BA22|', 'PPS8|', 'BOO|', 'BOO24|']);
+  uguale('non promo', ['PAL 050', 'BASEP 4', 'MCD22 8', 'xPRE 040', 'PUMPKABOO 5', 'MFB', 'PPS'].map(promo), [null, null, null, null, null, null, null]);
+  uguale('carte promo senza numero (energie): il masterset, con le lettere se ci sono', ['WCD25', 'BA22', 'PPS8', 'BOO', 'BOO24', 'BA22 EVE'].map(promo), ['WCD25|', 'BA22|', 'PPS8|', 'BOO|', 'BOO24|', 'BA22|EVE']);
   uguale('i campi di prima restano (rarità e missioni li usano)', L._ballLeggiCodice('BOO24 PAL 012'), { set: 'PAL', variante: 'halloween', numero: 12, promo: { set: 'BOO24', codice: 'PAL12' } });
   uguale('chiave del codice del catalogo', ['PAL 012', 'ASR 103', 'A42', '086', '8', 'BKP 039', 'SFA-063', '100'].map(L._ballChiaveCodice), ['PAL12', 'ASR103', 'A42', '86', '8', 'BKP39', 'SFA63', '100']);
 

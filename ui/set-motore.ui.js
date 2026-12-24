@@ -92,8 +92,19 @@ function _setMNumeroPromo(sigla, chiave, link) {
 // Set letti pagina per pagina da Cardmarket (sql/142): i set asiatici ("SV2A@JP") e My First Battle.
 // Ogni pagina Cardmarket è una carta del set, anche le versioni con lo stesso numero (V1, V2…): la tua
 // carta si riconosce dalla sua pagina, poi dal codice se nel set ce n'è una sola con quel codice.
+// Così anche TK5, che ha dentro due mazzi: la n. 10 è sia "TK5 10E" sia "TK5 10Z".
 function _setMAPagine(sigla) {
-    return String(sigla || '').includes('@') || sigla === 'MFB';
+    return String(sigla || '').includes('@') || sigla === 'MFB' || sigla === 'TK5';
+}
+
+// Carte che nel catalogo non hanno la versione normale, solo versioni speciali (le promo col timbro, le McDonald's del
+// 25°): la tua è quella della sua pagina Cardmarket, o l'unica che c'è. Se non si sa, null: non si indovina.
+function _setMVersioneSpeciale(sigla, numero, link) {
+    const sue = (_setM.righe.get(sigla) || []).filter(r => r.numero === numero);
+    if (!sue.length || sue.some(r => r.variante === 'normale')) return null;
+    const pagina = _setMPagina(link);
+    const r = (pagina && sue.find(x => x.pagina === pagina)) || (sue.length === 1 ? sue[0] : null);
+    return r ? r.variante : null;
 }
 
 function setMPossedute() {
@@ -119,7 +130,8 @@ function setMPossedute() {
         if (numero == null) { s.senzaNumero++; return; }
         let v = s.numeri.get(numero);
         if (!v) { v = new Map(); s.numeri.set(numero, v); }
-        const varianti = (promo || aPagine) ? [...new Set(['normale', ...setMVariantiPossedute({ variante: null }, c)])] : setMVariantiPossedute(letto, c);
+        let varianti = (promo || aPagine) ? [...new Set(['normale', ...setMVariantiPossedute({ variante: null }, c)])] : setMVariantiPossedute(letto, c);
+        if (!promo && !aPagine && !c.variante && varianti.join() === 'normale') varianti = [_setMVersioneSpeciale(sigla, numero, c.link) || 'normale'];
         varianti.forEach(k => { if (!v.has(k)) v.set(k, c); });
     });
     return per;
@@ -333,7 +345,7 @@ async function setMCaricaRighe(sigle) {
                 immagine: r.immagine || '',
                 cardmarketId: r.cardmarket_id != null ? Number(r.cardmarket_id) : null,
                 codice: r.codice || '',
-                pagina: r.codice != null || /^(?:BOO|PPS|WCD|BA)\d*$/.test(sigla) ? _setMPagina(r.cardmarket_url) : ''
+                pagina: _setMPagina(r.cardmarket_url)
             });
         });
         gruppi.forEach((righe, sigla) => {
@@ -386,12 +398,14 @@ function setMDaClassificare() {
         const speciali = delNumero
             .filter(r => r.variante.indexOf('-') > 0 && r.cardmarketId)
             .sort((a, b) => a.cardmarketId - b.cardmarketId);
-        if (!speciali.length) return;
+        if (!delNumero.length) return;
 
         const link = String(c.link || '');
         const mv = /-V(\d+)-/.exec(link);
         let proposta = null, metodo = 'scegli a mano';
-        if (mv && /Additionals/.test(link)) {
+        if (!speciali.length) {
+            metodo = 'versione che il catalogo non ha: scegli Normale per contarla';
+        } else if (mv && /Additionals/.test(link)) {
             const k = parseInt(mv[1], 10);
             if (speciali[k - 1]) { proposta = speciali[k - 1].variante; metodo = 'dal link (V' + k + ')'; }
             else metodo = 'V' + k + ' non trovata nel catalogo';
