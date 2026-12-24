@@ -32,7 +32,7 @@ const sandbox = {
   console: { error() {}, log() {}, warn() {} }, document: { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, activeElement: null },
   setTimeout, clearTimeout, TextDecoder, Map, Set, Promise, Date, JSON, Infinity, escapeHtml: s => String(s == null ? '' : s),
   ricercaFileCarica: async () => { const b = indiceAkn(VOCI).dati; return { versione: 'x', indice: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), terne: {}, specie: SPECIE, espansioni: ESPANSIONI }; },
-  setEspansioniLeggiTutte: async () => SET.map(s => ({ sigla: s.sigla, nome: s.nome, lingua: s.lingua, carte_totali: s.carte, data_uscita: s.uscita || null })),
+  setEspansioniLeggiTutte: async () => SET.map(s => ({ sigla: s.sigla, nome: s.nome, lingua: s.lingua, carte_totali: s.carte, carte_base: s.sigla === 'MEW' ? 165 : null, data_uscita: s.uscita || null })),
 };
 vm.createContext(sandbox);
 for (const f of ['utils/ricerca-indice.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
@@ -107,10 +107,10 @@ const ERRORI = [['una lettera in meno', s => s.slice(0, 3) + s.slice(4)], ['due 
   const POKEMON_E_SET = ['Arceus', 'Deoxys'], leggeSet = (q, s) => (q.anteprima ? q.anteprima.codici : q.codici.concat(q.setDiRiserva || [])).includes(s.codice);
   uguale(`dal nome, italiano o inglese (${tuttiINomi.length})`, tuttiINomi.filter(({ s, nome }) => !leggeSet(letta(nome.toLowerCase(), s), s)).map(x => x.nome), POKEMON_E_SET);
   uguale('…e sono tra le proposte, anche quelli che si chiamano come un Pokémon', tuttiINomi.filter(({ s, nome }) => !proposte(nome, RIGA[s.lingua] || s.lingua).some(x => x.sigla === s.codice)).map(x => x.nome), []);
-  uguale('…col numero dopo: "ex smeraldo 7", "pop serie 5 7", "xy promo 7"', tuttiINomi.filter(({ s, nome }) => { const q = letta(nome.toLowerCase() + ' 7', s); return !leggeSet(q, s) && !q.famiglia || q.numero !== 7; }).map(x => x.nome), ['151']);
+  uguale('…col numero dopo: "ex smeraldo 7", "pop serie 5 7", "xy promo 7"', tuttiINomi.filter(({ s, nome }) => { const q = letta(nome.toLowerCase() + ' 7', s); return !leggeSet(q, s) && !q.famiglia || q.numero !== 7; }).map(x => x.nome), []);
   const q = t => { const x = P._selLeggiTesto(t, sigle, 'IT'); return [x.codici.join(), x.numero, x.nome]; };
   uguale('il numero che fa parte del nome non è quello della carta', ['pop serie 5 12', 'mcdonald 2021 5', 'wcd 2010 3', 'battle academy 2024 a12', 'pikachu pop serie 5', '151 pikachu'].map(q), [['P5', 12, null], ['MCD21', 5, null], ['WCD10', 3, null], ['BA24', 12, null], ['P5', null, 'pikachu'], ['MEW', null, 'pikachu']]);
-  uguale('…nel dubbio è quello della carta: "base set 2", "151 165"', [q('base set 2')[1], q('151 165')], [2, ['', 165, null]]);
+  uguale('…nel dubbio è quello della carta: "base set 2", "151 165" (la n. 151 su 165)', [q('base set 2')[1], q('151 165')], [2, ['', 151, null]]);
   uguale('un set che ha solo il catalogo, dalla sigla o dal nome', [q('ltr 5'), q('legendary treasures 5'), P._selLeggiTesto('ltr', sigle, 'IT').anteprima, proposte('legendary t').map(x => x.sigla)], [['LTR', 5, null], ['LTR', 5, null], { codici: ['LTR'], esatta: true }, ['LTR']]);
   uguale('le promo asiatiche scritte col trattino su una riga italiana: mai le internazionali che si chiamano uguale', ['xy-p 13', 'xyp 13'].map(t => [q(t)[0], proposte(t.slice(0, -3)).map(x => x.sigla)[0]]), [['XY-P', 'XY-P'], ['XYP', 'XYP']]);
   uguale('un set giapponese su una riga italiana', [q('mega dream ex 7'), proposte('mega dre').map(x => x.sigla)], [['M2A', 7, null], ['M2A']]);

@@ -4,7 +4,8 @@
 // solo il catalogo (catalogoCerca), le sigle (setEspansioniLeggiTutte) e la coda (queueInsertRighe).
 //   - codice preciso, una sola carta nel catalogo → link della pagina (o ?idProduct=) e testo
 //     normalizzato;
-//   - due carte possibili, solo un nome, "Non è questa" → riga lasciata com'era (testo);
+//   - due carte possibili, solo un nome, "Non è questa" (anche ritrovata nella bozza) → riga lasciata com'era (testo);
+//     se dopo "Non è questa" scrivi un'altra carta, quella si collega;
 //   - riga già scelta dal catalogo → resta la sua scelta;
 //   - avviso finale con quanti codici sono stati collegati.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
@@ -25,7 +26,7 @@ const STUB = `
   async function queueInsertRighe(righe) { window.__coda.push(...righe); return { error: null }; }
   function mostraAvviso(t) { window.__avvisi.push(String(t)); }
   function prefEntryDraftClear() {}
-  function prefEntryDraftSet() {}
+  function prefEntryDraftSet(t) { window.__bozza = t; }
   async function setEspansioniLeggiTutte() {
     return ['DRI', 'JTG', 'ASC', 'MEP', 'SVI', 'PAL'].map(s => ({ sigla: s, lingua: 'INT' }));
   }
@@ -60,27 +61,29 @@ const STUB = `
     // righe come le crea la pagina (addNewEntryRow), mai uscite dal campo
     document.getElementById('entryTableBody').innerHTML = '';
     addNewEntryRow({ name: 'dri210' });                    // codice preciso, una carta con pagina
-    addNewEntryRow({ name: 'jtg 163' });                   // come sopra, ma "Non è questa"
+    addNewEntryRow({ name: 'jtg 163', manuale: 'jtg 163' });   // come sopra, ma "Non è questa": la ricorda la bozza
     addNewEntryRow({ name: 'asc080' });                    // due carte base possibili
     addNewEntryRow({ name: 'pikachu' });                   // solo un nome
     addNewEntryRow({ name: 'mep098' });                    // una carta, solo numero di prodotto
     addNewEntryRow({ name: 'Scelta Dal Catalogo PAL 54', blocco: { sigla: 'PAL', numero: 54, variante: 'normale', nome: 'Scelta', link: B + 'Paldea-Evolved/Scelta-PAL054', codice: 'PAL · 054', testo: 'pal 54', testoCoda: 'Scelta Dal Catalogo PAL 54' } });
-    const righe = [...document.querySelectorAll('#entryTableBody tr')];
-    righe[1].dataset.selManuale = '1';
+    addNewEntryRow({ name: 'dri 210', manuale: 'jtg 163' });   // "Non è questa" era per un'altra carta
+    saveEntryDraft();
     await salvaCarteReali();
-    return { coda: window.__coda.map(r => ({ nome: r.nome, url: r.url_diretto || null })), avvisi: window.__avvisi, ricerche: window.__ricerche.length };
+    return { bozza: JSON.parse(window.__bozza).map(r => r.manuale || null), coda: window.__coda.map(r => ({ nome: r.nome, url: r.url_diretto || null })), avvisi: window.__avvisi, ricerche: window.__ricerche.length };
   }, B);
 
-  uguale('6 righe in coda', esito.coda.length, 6);
+  uguale('7 righe in coda', esito.coda.length, 7);
   uguale('codice preciso, una carta: parte col link della pagina e il testo del catalogo', esito.coda[0], { nome: 'Garchomp ex di Camilla DRI 210', url: B + 'Destined-Rivals/Cynthias-Garchomp-ex-DRI210' });
   uguale('"Non è questa": resta testo', esito.coda[1], { nome: 'jtg 163', url: null });
+  uguale('…e lo ricorda la bozza, con il testo che avevi scritto', esito.bozza.slice(0, 7), [null, 'jtg 163', null, null, null, null, 'jtg 163']);
+  uguale('…ma vale per quel testo: un\'altra carta scritta nella stessa riga si collega', esito.coda[6].url, B + 'Destined-Rivals/Cynthias-Garchomp-ex-DRI210');
   uguale('due carte possibili: resta testo', esito.coda[2], { nome: 'asc080', url: null });
   uguale('solo un nome: resta testo', esito.coda[3], { nome: 'pikachu', url: null });
   uguale('una carta col solo numero di prodotto: link ?idProduct=', esito.coda[4].url, 'https://www.cardmarket.com/it/Pokemon/Products?idProduct=912345');
   uguale('riga già scelta dal catalogo: resta la sua scelta', esito.coda[5], { nome: 'Scelta Dal Catalogo PAL 54', url: B + 'Paldea-Evolved/Scelta-PAL054' });
-  controlla('avviso: 2 codici trovati nel catalogo', esito.avvisi.length === 1 && /2 codici trovati nel catalogo/.test(esito.avvisi[0]), esito.avvisi);
+  controlla('avviso: 3 codici trovati nel catalogo', esito.avvisi.length === 1 && /3 codici trovati nel catalogo/.test(esito.avvisi[0]), esito.avvisi);
   controlla('avviso breve che sparisce da solo (una riga, ≤ 110 caratteri: niente finestra da chiudere)', esito.avvisi.length === 1 && !esito.avvisi[0].includes('\n') && esito.avvisi[0].length <= 110, esito.avvisi);
-  controlla('ricerca nel catalogo solo per le righe da guardare (non per quella già scelta né per "Non è questa")', esito.ricerche >= 4 && esito.ricerche <= 6, esito.ricerche);
+  controlla('ricerca nel catalogo solo per le righe da guardare (non per quella già scelta né per "Non è questa")', esito.ricerche >= 5 && esito.ricerche <= 7, esito.ricerche);
   controlla('nessun errore nella pagina', errori.length === 0, errori);
   await browser.close();
   chiudi();
