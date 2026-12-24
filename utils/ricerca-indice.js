@@ -328,16 +328,16 @@ function _riElencoNomi(ind, linguaRiga) {
 // suona uguale e chi ha il testo in mezzo. Se nessun Pokémon comincia così, questi vanno per primi ("pica" → Pikachu,
 // "giar" → Gyarados prima di Giardiniere, "zard" → Charizard), a meno che sia una parola intera ("ball"). Se non c'è
 // niente di tutto questo, quelli che suonano quasi uguale ("siking" → Seaking, "charzard" → Charizard). Un nome straniero
-// intero dà il nostro ("glurak" → Charizard). Con orecchio = false solo chi comincia proprio così.
-// [{ nome, certo }], certo = false per i quasi uguali.
+// intero dà il nostro ("glurak" → Charizard). Con orecchio = false solo chi comincia proprio così. Basta una lettera.
+// [{ nome, certo, vero, pokemon }], certo = false per i quasi uguali, vero = comincia proprio così (il nome o una parola).
 function ricercaIndiceNomi(ind, testo, linguaRiga, limite = 5, { orecchio = true } = {}) {
     const scritto = _riChiaveNome(testo);
-    if (!ind || scritto.length < 2) return [];
+    if (!ind || !scritto) return [];
     const finito = /\s$/.test(testo), t = finito ? scritto + ' ' : scritto, unito = _riUnito(scritto);
     const elenco = _riElencoNomi(ind, linguaRiga), straniero = elenco.has(scritto) ? 0 : ind.specie[scritto] || 0;
     const suono = !orecchio || finito || scritto.length < 3 || ind.specie[scritto] ? '' : _riSuono(scritto), semplice = _riSuonoSemplice(suono);
     const sente = semplice.length >= (scritto.length > 3 ? 2 : 3);
-    const nomi = [...elenco.values()].filter(e => !scritto.startsWith(e.chiave));      // non quello già scritto
+    const nomi = [...elenco.values()].filter(e => scritto.length < 2 || !scritto.startsWith(e.chiave));      // non quello già scritto, tranne "N"
     const pokemon = [], altri = [], sentiti = [], sentitiAltri = [], lontani = [], dentro = [];
     let intera = false;
     for (const e of nomi) {
@@ -355,7 +355,7 @@ function ricercaIndiceNomi(ind, testo, linguaRiga, limite = 5, { orecchio = true
     if (max && !sentiti.length && !sentitiAltri.length) sentitiAltri.push(...quasi(false));
     if (!pokemon.length) sentiti.unshift(...dentro.splice(0));
     // i Pokémon dal più stampato, gli altri prima nella lingua della riga
-    const ordina = l => l.sort(([a, x], [b, y]) => b.pokemon - a.pokemon || (a.pokemon ? y - x || b.stampe - a.stampe || b.sua - a.sua : b.sua - a.sua || y - x || b.stampe - a.stampe)).map(([e, x]) => ({ nome: e.nome, certo: x >= 0 }));
+    const ordina = l => l.sort(([a, x], [b, y]) => b.pokemon - a.pokemon || (a.pokemon ? y - x || b.stampe - a.stampe || b.sua - a.sua : b.sua - a.sua || y - x || b.stampe - a.stampe)).map(([e, x]) => ({ nome: e.nome, certo: x >= 0, vero: l === pokemon || l === altri, pokemon: e.pokemon }));
     const secondi = [altri, sentiti].map(ordina);
     if (!pokemon.length && !intera) secondi.reverse();
     return [...ordina(pokemon), ...secondi.flat(), ...ordina(sentitiAltri), ...ordina(lontani), ...ordina(dentro)].slice(0, limite);

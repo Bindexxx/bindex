@@ -371,7 +371,7 @@ async function caricaSelectLocationComune() {
 
             tr.innerHTML = `
                 <td data-label="Nome/Codice" class="ins-td-nome">
-                    <input type="text" placeholder="+ Scrivi nome o codice..." value="${escapeHtml(nameVal)}" autocomplete="off" oninput="handleEntryInput(this)" onkeydown="handleEntryCodiceKeydown(event, this)" onfocus="if (typeof selEntraCampo === 'function') selEntraCampo(this)" onclick="if (typeof selEntraCampo === 'function') selEntraCampo(this)" onblur="if (typeof selLasciaCampo === 'function') selLasciaCampo(this)">
+                    <input type="text" placeholder="+ Scrivi nome o codice..." value="${escapeHtml(nameVal)}" autocomplete="off" autocorrect="off" spellcheck="false" oninput="handleEntryInput(this)" onkeydown="handleEntryCodiceKeydown(event, this)" onfocus="if (typeof selEntraCampo === 'function') selEntraCampo(this)" onclick="if (typeof selEntraCampo === 'function') selEntraCampo(this)" onblur="if (typeof selLasciaCampo === 'function') selLasciaCampo(this)">
                     <div class="ins-sommario"></div>
                     <div class="ins-gia"></div>
                     <div class="ins-scelta"></div>

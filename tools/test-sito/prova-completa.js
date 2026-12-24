@@ -5,7 +5,9 @@
 //   2. cosa si trova: le prime carte dei set, i nomi scritti a orecchio, i doppioni del catalogo, quello che non si deve
 //      scegliere da solo ("swsh" uscendo dal campo bloccava Infernape V SWSHP 252);
 //   3. le proposte sotto la riga: compaiono senza chiedere niente al DB, si scelgono con un tocco o con →;
-//   4. quante volte si chiama il DB.
+//   4. quante volte si chiama il DB;
+//   5. dalla prima lettera (24/12/2026): tutti i nomi, il primo che si completa da solo nel campo, con lo stile vero;
+//   6. le ristampe con lo stesso codice (PPS, WCD…): si vedono, e uscendo dal campo si sceglie a mano (prova-ristampe.js).
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const fs = require('fs');
 const path = require('path');
@@ -30,6 +32,8 @@ carta('JU', 41, 'Parasect'); carta('JU', 59, 'Paras'); carta('JU', 28, 'Nosepass
 carta('RO', 12, 'Moltres'); carta('SWSHP', 252, 'Infernape V'); carta('XY', 12, 'Chespin'); carta('SUM', 5, 'Parasect'); carta('TK10A', 5, 'Energia Lampo'); carta('P9', 15, 'Pikachu'); carta('TK10A', 15, 'Pikipek'); carta('PPS8', 3, 'Kyurem ex'); carta('PPS7', 3, 'Darmanitan di N');
 carta('XY-P@JP', 13, 'Dedenne', 'XY-P 013'); carta('XY-P@JP', 152, 'Kyogre EX', 'XY-P 152'); carta('SV2A@JP', 5, 'Charmeleon', 'SV2A 005'); carta('SM4A@JP', 11, 'Mamoswine', 'SM4A 011'); carta('MEEV@JP', 11, 'Ultra Ball', 'MEEV 011'); carta('30TH-P@CHN', 28, 'Espeon ex', '30TH-P 028');
 
+carta('PPS8', 40, 'Cetoddle', 'PAL 054'); carta('PPS7', 41, 'Cetoddle', 'PAL 054'); carta('JU', 60, 'N');
+
 // ───────────────────────── catalogo: indice ─────────────────────────
 const voce = (name, sp, set, lang, num, terna = null) => ({ name, sp, set, lang, num, den: '', terna });
 const VOCI = [
@@ -40,6 +44,8 @@ const VOCI = [
   voce('Mew', 151, 'SM12', 'IT', '97', 'CEC|97|normale'), voce('Mew-ex', 151, 'SV03.5', 'IT', '151', 'MEW|151|normale'), voce('Mewtwo ex del Team Rocket', 150, 'SV10', 'IT', '81', 'DRI|81|normale'),
   voce('Infernape V (SWSH252)', 392, 'SWSHP', 'INT', 'swsh252', 'SWSHP|252|normale'), voce('Dedenne', 702, 'XY-P', 'JP', '13', 'XY-P@JP|13|normale'), voce('デデンネ', 702, 'XYP', 'JP', '13', 'XY-P@JP|13|normale'), voce('Ultra Ball', 0, 'SV01', 'INT', '196'), voce('Reverse Valley', 0, 'BKT', 'INT', '145'),
   voce('Zygarde EX', 718, 'XYP', 'INT', '152'), voce('Zygarde EX', 718, 'XYP', 'INT', 'xy152'), voce('Zygarde EX', 718, 'XYP', 'IT', 'xy152'), voce('Machamp', 68, 'XYP', 'INT', 'xy13'),
+  voce('N', 0, 'JU', 'IT', '60', 'JU|60|normale'), voce('Energia Lampo', 0, 'SV01', 'IT', '9'), voce('Energia Fuoco', 0, 'SV01', 'IT', '8'),
+  ...Array.from({ length: 400 }, (_, i) => voce('Zaffiro ' + 'abcdefghijklmnopqrst'[i % 20] + 'abcdefghijklmnopqrst'[Math.floor(i / 20)], 0, 'SV01', 'IT', String(300 + i))),
   voce('フォレトスex', 205, 'SV2D', 'JP', '5'), voce('ユキカブリ', 459, 'SV2P', 'JP', '5'), voce('モンスターボール', 0, 'SV-P', 'JP', '10'), voce('Raichu', 26, 'SV4.5', 'IT', '19'),
 ];
 const SPECIE = { pikachu: 25, raichu: 26, pikipek: 731, picassaut: 731, charizard: 6, paras: 46, parasect: 47, mew: 151, mewtwo: 150, infernape: 392, dedenne: 702, zygarde: 718, machamp: 68 };
@@ -62,7 +68,7 @@ const STUB = `
   const __aspetta = () => new Promise(r => setTimeout(r, window.__lento || 5));
   async function setEspansioniLeggiTutte() { return SET; }
   async function catalogoCarteDiSet(sigla) { window.__db.push('set ' + sigla); await __aspetta(); return { data: CARTE.filter(c => c.sigla === sigla), error: null }; }
-  async function catalogoCartePerCodice() { window.__db.push('codice'); return { data: [], error: null }; }
+  async function catalogoCartePerCodice(sigle, codici) { window.__db.push('codici'); await __aspetta(); return { data: CARTE.filter(c => sigle.includes(c.sigla) && [].concat(codici).includes(c.codice)), error: null }; }
   async function catalogoCartePerNumeri(l) { window.__db.push('numeri'); await __aspetta(); return { data: CARTE.filter(c => l.some(x => x.sigla === c.sigla && x.numero === c.numero)), error: null }; }
   async function catalogoPrimeCarte(sigle, quante) { window.__db.push('prime ' + sigle.join(',')); await __aspetta(); return { data: CARTE.filter(c => sigle.includes(c.sigla) && c.numero <= quante), error: null }; }
   async function catalogoCerca(p) {
@@ -78,10 +84,11 @@ const STUB = `
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   const errori = [];
-  const apri = async (prima = '') => {
-    const pg = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const apri = async (prima = '', stile = '', viewport = { width: 1280, height: 900 }) => {
+    const pg = await browser.newPage({ viewport });
     pg.on('pageerror', (e) => errori.push(String(e.message || e).slice(0, 200)));
     await pg.setContent(`<!doctype html><html><body><div id="inserimento"><select id="selectLocationComune"></select><select id="selectLocation2Comune"></select><table><tbody id="entryTableBody"></tbody></table><span id="autosaveLabel"></span><span id="insSelRiepilogo"></span></div></body></html>`);
+    if (stile) { await pg.addStyleTag({ content: stile }); await pg.evaluate(() => { document.body.style.cssText = 'margin: 0; container-type: inline-size;'; }); }
     await pg.addScriptTag({ content: STUB + prima });
     for (const f of ['utils/ricerca-indice.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) {
       await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
@@ -200,6 +207,58 @@ const STUB = `
   const primaDelFile = await lenta.evaluate(() => [_selRicStato, document.querySelectorAll('.sel-carta').length]);
   await lenta.waitForFunction(() => document.querySelectorAll('.sel-carta').length > 0, null, { timeout: 4000 }).catch(() => {});
   uguale('quando l\'indice arriva la riga si aggiorna da sola: proposte e carte', [primaDelFile, await lenta.evaluate(() => [document.querySelector('.sel-prop')?.firstChild.textContent, document.querySelector('.sel-testo b')?.textContent])], [['carico', 0], ['Pikachu', 'Pikachu']]);
+  await lenta.close();
+
+  // 5. dalla prima lettera, con lo stile vero della pagina, su PC e su telefono
+  const stile = fs.readFileSync(path.join(RADICE, 'index.css'), 'utf8');
+  for (const [dove, viewport] of [['PC', { width: 1280, height: 900 }], ['telefono', { width: 390, height: 844 }]]) {
+    const p = await apri('window.__indiceLento = 300;', stile, viewport), c = (i = 0) => p.locator('#entryTableBody tr:not(.ins-sugg-riga)').nth(i).locator('.ins-td-nome input');
+    const calma = () => p.waitForTimeout(420), daCapo = async (t) => { await p.evaluate(() => { clearEntryDraft(); _selUltime.clear(); window.__db = []; }); await c().click(); await c().pressSequentially(t); };
+    const stato = () => p.evaluate(() => { const b = document.querySelector('.sel-completa'), g = document.querySelector('.ins-fantasma'), i = document.querySelector('.ins-td-nome input');
+      return { scritto: i.value, resto: g ? g.lastChild.textContent : '', testa: document.querySelector('.ins-sugg-testa > span')?.textContent || '', disegnate: b ? b.children.length : 0, carte: document.querySelectorAll('.sel-carta').length, db: window.__db }; });
+    await c().click(); await c().pressSequentially('z');
+    const prima = await stato(); await p.waitForFunction(() => document.querySelectorAll('.sel-prop').length > 0, null, { timeout: 4000 }).catch(() => {});
+    let x = await stato();
+    uguale(`${dove}: "z", col catalogo che arriva dopo: tutti i nomi con la Z, nessuna chiamata al DB`, [prima.disegnate, x.testa, x.carte, x.db], [0, '1 Pokémon e 400 altre carte con la “Z” · continua a scrivere o scegli dall\'elenco', 0, []]);
+    controlla('…se ne disegnano un po\' per volta', x.disegnate >= 60 && x.disegnate < 401, x.disegnate);
+    for (let i = 0; i < 12; i++) { await p.evaluate(() => { const b = document.querySelector('.sel-completa'); b.scrollTop = b.scrollHeight; b.scrollLeft = b.scrollWidth; }); await p.waitForTimeout(50); }
+    uguale('…e scorrendo ci sono tutti', (await stato()).disegnate, 401);
+    await daCapo('pik'); x = await stato();
+    uguale('"pik": nel campo si legge Pikachu, ma il testo resta quello che hai scritto', [x.scritto, x.resto, await p.evaluate(() => [...document.querySelectorAll('.sel-prop')].slice(0, 2).map(b => b.firstChild.textContent))], ['pik', 'achu', ['Pikachu', 'Pikipek']]);
+    controlla('…attaccato a quello che hai scritto, sopra al campo', await p.evaluate(() => { const g = document.querySelector('.ins-fantasma'), i = g.previousElementSibling, a = g.getBoundingClientRect(), b = i.getBoundingClientRect(), s = getComputedStyle(i), t = document.createElement('canvas').getContext('2d'); t.font = s.font;
+      const inizio = b.left + parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth), fine = g.firstChild.getBoundingClientRect(); return Math.abs(a.left - b.left) < 1.5 && Math.abs(a.top - b.top) < 1.5 && Math.abs(a.height - b.height) < 1.5 && Math.abs(fine.left - inizio) < 1.5 && Math.abs(fine.width - t.measureText('pik').width) < 1.5 && getComputedStyle(g).pointerEvents === 'none'; }));
+    await c().press('Enter'); x = await stato();
+    uguale('…Invio finisce la parola e resta nel campo', [x.scritto, x.resto, await p.evaluate(() => document.activeElement === document.querySelector('.ins-td-nome input'))], ['Pikachu ', '', true]);
+    await calma(); await c().press('Enter'); uguale('…il secondo Invio va alla riga sotto', await p.evaluate(() => _selRigheDati().indexOf(document.activeElement.closest('tr'))), 1);
+    await daCapo('pik'); await c().press('ArrowRight'); uguale('…la freccia → lo scrive', (await stato()).scritto, 'Pikachu ');
+    await daCapo('energia'); x = await stato(); await c().press('Enter');
+    uguale('"energia" è una parola finita: si vede " Lampo" ma Invio va alla riga sotto', [x.resto, (await stato()).scritto, await p.evaluate(() => _selRigheDati().indexOf(document.activeElement.closest('tr')))], [' Lampo', 'energia', 1]);
+    const resti = []; for (const t of ['pa', 'pikachu', 'pikachu 1', 'zard', 'par 54']) { await daCapo(t); resti.push((await stato()).resto); }
+    uguale('niente nel campo se la prima proposta è un set, se il nome è intero, se c\'è un numero o se non comincia così', resti, ['', '', '', '', '']);
+    await daCapo('pik'); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(50); uguale('…né quando esci dal campo', (await stato()).resto, '');
+    await daCapo('pi'); await calma(); await c().press('Backspace'); await calma(); x = await stato();
+    uguale('tornando a una lettera restano i nomi e non le carte', [x.scritto, x.carte, /con la “P”/.test(x.testa)], ['p', 0, true]);
+    await c().press('Backspace'); await calma(); uguale('…e a campo vuoto si chiude', await p.evaluate(() => document.querySelectorAll('.ins-sugg-riga, .ins-fantasma').length), 0);
+    await daCapo('p'); await c().press('Backspace'); await c().press('5'); uguale('nessun nome comincia con "5": il pannello si chiude subito', await p.evaluate(() => document.querySelectorAll('.ins-sugg-riga').length), 0);
+    await daCapo('p'); uguale('se cambiano solo i nomi in fondo all\'elenco si ridisegna: il tocco sceglie quello che c\'è scritto', await p.evaluate(() => { const vera = _selCompletaProposte, tr = _selRigheDati()[0], box = () => document.querySelector('.sel-completa');
+      const elenco = f => () => Array.from({ length: 130 }, (_, i) => ({ nome: (i < 70 ? 'A' : f) + i, testo: '', vero: true })), fondo = () => { while (box().children.length < 130) { box().scrollTop = box().scrollHeight; selCompletaAltre(box()); } return box().lastChild.textContent; };
+      window._selCompletaProposte = elenco('B'); selCompletaAggiorna(tr); const a = fondo(); window._selCompletaProposte = elenco('C'); selCompletaAggiorna(tr); const b = fondo(); window._selCompletaProposte = vera; return [a, b]; }), ['B129', 'C129']);
+    await daCapo('n'); await calma(); x = await stato(); await c().press(' '); await calma();
+    uguale('"n" è l\'inizio di altri nomi, "n " la carta N', [x.carte, await p.evaluate(() => [...document.querySelectorAll('.sel-testo b')].map(b => b.textContent))], [0, ['N']]);
+
+    // 6. ristampe
+    await daCapo('pal 54'); await calma();
+    uguale(`${dove}: "pal 54": la carta e le sue ristampe, col segno per riconoscerle`, await p.evaluate(() => [...document.querySelectorAll('.sel-carta')].map(b => [b.querySelector('.sel-cod').textContent, b.querySelector('.sel-segno')?.textContent || ''])), [['PAL · 054/279', ''], ['PPS8 · PAL 054', 'timbro Play! Pokémon'], ['PPS7 · PAL 054', 'timbro Play! Pokémon']]);
+    uguale('…su PC con un titolo, su telefono in fila accanto alla prima', await p.evaluate(() => { const [a, b] = [...document.querySelectorAll('.sel-carta')].map(x => x.getBoundingClientRect()); return [document.querySelector('.sel-ristampe').offsetHeight > 0, b.top > a.top]; }), dove === 'PC' ? [true, true] : [false, false]);
+    await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(500);
+    uguale('…uscendo dal campo non si sceglie da sola', await p.evaluate(() => [document.querySelectorAll('.ins-blocco').length, document.querySelector('.ins-td-nome input').value]), [0, 'pal 54']);
+    await p.evaluate(() => selChiudiSuggerimenti()); uguale('…la riga dice quante sono', await p.evaluate(() => document.querySelector('.ins-scelta').textContent.trim()), '3 carte possibili · scegli');
+    await p.evaluate(() => { window.__lento = 250; }); await daCapo('pal 54'); await c().press('Enter'); await p.waitForSelector('.ins-blocco', { timeout: 4000 }).catch(() => {}); await p.evaluate(() => { window.__lento = 5; });
+    uguale('…Invio prende la prima, anche se arriva prima delle carte, e avvisa delle altre', await p.evaluate(() => [document.querySelector('.ins-blocco-cod span')?.textContent.split(' ')[0], document.querySelector('.ins-blocco-nota')?.textContent]), ['PAL', 'hai scritto “pal 54” · lo stesso codice c\'è anche in PPS8 e PPS7: se ha un timbro o una firma non è questa']);
+    await p.locator('.ins-blocco-cambia').first().click(); await calma(); await p.locator('.sel-carta').nth(1).click();
+    uguale('…"Non è questa" e si sceglie la Prize Pack', await p.evaluate(() => { const b = JSON.parse(document.querySelector('#entryTableBody tr').dataset.blocco); return [b.sigla, b.numero, b.daSolo, /PPS8/.test(b.link)]; }), ['PPS8', 40, false, true]);
+    await p.close();
+  }
   controlla('nessun errore nella pagina', errori.length === 0, errori);
   await browser.close();
   chiudi();

@@ -7183,6 +7183,11 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
 .sel-set { font-size: 0.76rem; font-weight: 700; color: var(--primary-text, var(--primary)); }
 .sel-versione, .sel-nolink { font-size: 0.72rem; color: var(--text-muted); }
 .sel-altre { font-size: 0.76rem; color: var(--text-muted); }
+/* ristampe con lo stesso codice (PPS, BOO, WCD, BA): sotto la carta dell'espansione, con il segno per riconoscerle */
+.sel-gruppi { display: flex; flex-direction: column; gap: 10px; }
+.sel-ristampe { font-size: 0.78rem; color: var(--text-muted); }
+.sel-ristampe b { color: var(--text-dark); }
+.sel-segno { align-self: flex-start; padding: 1px 8px; border-radius: 8px; background: var(--primary-light); color: var(--primary-text, var(--primary)); font-size: 0.72rem; font-weight: 700; }
 /* carte di fila ("mez 1-19", ui/selettore-fila.ui.js): tutte comprese, un tocco toglie quelle che non hai */
 .sel-griglia.sel-fila { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); max-height: 430px; overflow-y: auto; padding: 2px; }
 .sel-fila .sel-carta { position: relative; padding-right: 30px; }
@@ -7192,14 +7197,20 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
 .sel-fila .sel-tolta .sel-fila-si { visibility: hidden; }
 
 #inserimento .ins-sugg { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border-color); background: var(--bg-color); }
-/* proposte per completare quello che scrivi (ui/selettore-completa.ui.js): sigle dei set e nomi di carta */
-#inserimento .sel-completa { display: flex; flex-wrap: wrap; gap: 6px; }
+/* proposte per completare quello che scrivi (ui/selettore-completa.ui.js): sigle dei set e nomi di carta. I nomi ci sono
+   tutti: se ne vedono tre file (su telefono una) e il resto scorre; con una o due lettere (sel-completa-elenco) di più */
+#inserimento .sel-completa { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; max-height: 134px; overflow-y: auto; scrollbar-width: thin; }
+#inserimento .sel-completa.sel-completa-elenco { max-height: min(46vh, 330px); }
 #inserimento .sel-completa:empty, #inserimento .ins-sugg-corpo:empty { display: none; }
 #inserimento .ins-sugg-corpo { display: flex; flex-direction: column; gap: 10px; }
 #inserimento .sel-prop { display: inline-flex; align-items: center; gap: 6px; max-width: min(100%, 300px); min-height: 34px; padding: 5px 12px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--card-bg); color: var(--text-dark); font-family: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
 #inserimento .sel-prop:hover, #inserimento .sel-prop:focus-visible { border-color: var(--primary); }
 #inserimento .sel-prop b { color: var(--primary-text, var(--primary)); font-weight: 800; }
 #inserimento .sel-prop kbd { font: inherit; font-weight: 600; color: var(--text-muted); opacity: .75; }
+/* il nome che si completa da solo nel campo ("pik" + "achu"): sta sopra al campo, quello che hai scritto è trasparente */
+#inserimento .ins-td-nome { position: relative; }
+#inserimento .ins-fantasma { position: absolute; box-sizing: border-box; display: flex; align-items: center; overflow: hidden; white-space: pre; pointer-events: none; color: var(--text-muted); opacity: .7; }
+#inserimento .ins-fantasma i { visibility: hidden; font-style: normal; }
 #inserimento .sel-prop span { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-muted); }
 #inserimento .ins-sugg-testa { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-muted); }
 #inserimento .ins-sugg-testa b { color: var(--text-dark); }
@@ -7231,10 +7242,13 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
 @container (max-width: 979px) {
     #inserimento tbody tr.ins-sugg-riga { display: block; margin: -4px 0 10px; padding: 0; border: 0; background: none; }
     #inserimento tbody tr.ins-sugg-riga td.ins-sugg-td { display: block !important; }
-    #inserimento .sel-completa { flex-wrap: nowrap; margin: 0 -14px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
+    #inserimento .sel-completa { flex-wrap: nowrap; margin: 0 -14px; padding: 0 14px; overflow: auto hidden; scrollbar-width: none; }
+    #inserimento .sel-completa.sel-completa-elenco { flex-wrap: wrap; max-height: 40vh; overflow: hidden auto; }
     #inserimento .sel-completa::-webkit-scrollbar { display: none; }
     #inserimento .sel-prop { flex: 0 0 auto; max-width: 240px; min-height: 40px; }
-    #inserimento .ins-sugg .sel-griglia { display: flex; overflow-x: auto; padding-bottom: 4px; }
+    #inserimento .ins-sugg .sel-griglia, #inserimento .ins-sugg .sel-gruppi { display: flex; flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+    #inserimento .ins-sugg .sel-gruppi .sel-griglia { display: contents; }
+    #inserimento .ins-sugg .sel-ristampe { display: none; }
     #inserimento .ins-sugg .sel-carta { flex: 0 0 132px; flex-direction: column; }
     #inserimento .ins-sugg .sel-mini { width: 100%; }
     /* le carte di fila possono essere tante: griglia da scorrere in giù, non una striscia */
