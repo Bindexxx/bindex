@@ -6562,6 +6562,7 @@
 #set .pg-filtri { gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 #set .pg-filtri::-webkit-scrollbar { display: none; }
 #set .pg-filtro { white-space: nowrap; flex: 0 0 auto; }
+#set .set-nota .page-azione { display: inline-block; }     /* da solo in riga copriva mezza riga di testo sopra */
 #set .pg-filtro.attivo { background: var(--primary-light); border-color: var(--primary-light); color: var(--primary-text, var(--primary)); }
 #set .set-ordine { font-size: 0.74rem; color: var(--text-muted); }
 #set .set-sigla { font-size: 0.66rem; font-weight: 700; color: var(--text-muted); letter-spacing: .3px; margin-left: 2px; }
@@ -6586,6 +6587,7 @@
     }
     #set .set-sx { position: sticky; top: 0; max-height: calc(100vh - 170px); }
     #set .set-sx #setElenco { overflow-y: auto; min-height: 0; flex: 1; }
+    #set .set-sx .pg-filtri { flex-shrink: 0; }     /* scorre solo l'elenco: con tanti set i filtri si schiacciavano */
     #set .set-sx .set-riga { padding: 8px 8px; }
     #set .set-dx .pg-intro { display: flex; flex-direction: row; align-items: baseline; gap: 14px; text-align: left; }
     #set .set-dx .set-griglia { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
