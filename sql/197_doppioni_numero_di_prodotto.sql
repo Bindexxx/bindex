@@ -1,5 +1,5 @@
 -- ============================================================================
--- 197 (24/12/2026) — DOPPIONI NELLA RICERCA: NUMERO DI PRODOTTO ANCHE SULLA VERSIONE NORMALE
+-- 197 (24/12/2026) — DOPPIONI NELLA RICERCA: NUMERO DI PRODOTTO ANCHE SULLA VERSIONE NORMALE (già lanciata)
 --
 -- 736 carte avevano il numero di prodotto di Cardmarket solo su una loro versione e la riga
 -- "normale" vuota: la ricerca le mostrava due volte, una senza link ("bcr 1" dava due Oddish).
