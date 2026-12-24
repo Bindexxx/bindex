@@ -4,12 +4,13 @@
 // Se la ricerca sul DB non c'è ancora (sql/132 non eseguita) il selettore resta spento e
 // l'Inserimento funziona come prima.
 
+// "segno" = come si riconosce la ristampa di una carta di un'altra espansione, che ha lo stesso codice stampato.
 const _SEL_FAMIGLIE = {
-    BOO: { nome: 'BOO', lungo: 'BOO (Trick or Trade)', parole: /\btrick\s*or\s*trade\b/gi, aiuto: 'Masterset a parte (BOO, BOO23, BOO24…), solo in inglese.' },
-    PPS: { nome: 'PPS', lungo: 'PPS (bustine premio)', parole: /\bprize\s*pack\b/gi, aiuto: 'Masterset a parte per ogni serie PPS.' },
-    BA:  { nome: 'Battle Academy', lungo: 'Battle Academy', parole: /\bbattle\s*academy\b/gi, aiuto: 'In basso a destra hanno un piccolo Pokémon con un numero: conta quello, non il numero del set.' },
+    BOO: { nome: 'BOO', lungo: 'BOO (Trick or Trade)', segno: 'zucca di Pikachu', parole: /\btrick\s*or\s*trade\b/gi, aiuto: 'Masterset a parte (BOO, BOO23, BOO24…), solo in inglese.' },
+    PPS: { nome: 'PPS', lungo: 'PPS (bustine premio)', segno: 'timbro Play! Pokémon', parole: /\bprize\s*pack\b/gi, aiuto: 'Masterset a parte per ogni serie PPS.' },
+    BA:  { nome: 'Battle Academy', lungo: 'Battle Academy', segno: 'simbolo in basso a destra', parole: /\bbattle\s*academy\b/gi, aiuto: 'In basso a destra hanno un piccolo Pokémon con un numero: conta quello, non il numero del set.' },
     MCD: { nome: "McDonald's", lungo: "McDonald's", parole: /\bmc\s*donald(?:'?s)?(?:\s+collection)?\b/gi, aiuto: "Promo McDonald's: un masterset per anno." },
-    WCD: { nome: 'WCD', lungo: 'WCD (mazzi dei Mondiali)', parole: /\bworld\s*championships?(?:\s*decks?)?\b/gi, aiuto: 'Mazzi dei Mondiali: masterset a parte per anno.' },
+    WCD: { nome: 'WCD', lungo: 'WCD (mazzi dei Mondiali)', segno: 'firma e retro diverso', parole: /\bworld\s*championships?(?:\s*decks?)?\b/gi, aiuto: 'Mazzi dei Mondiali: masterset a parte per anno.' },
     TK:  { nome: 'Trainer Kit', lungo: 'Trainer Kit', parole: /\btrainer\s*kit\b/gi, aiuto: 'Non serve sapere né il kit né il mazzo.' },
     MFB: { nome: 'My First Battle', lungo: 'My First Battle', parole: /\bmy\s*first\s*battle\b/gi, aiuto: 'Mazzi per bambini col logo in basso a destra: un masterset per mazzo.' },
 };
@@ -649,6 +650,7 @@ function _selCarta(r) {
         base: r.base !== false, versioni: r.versioni || 1, carteBase: r.carte_base ?? null,
         versione: _selEtichettaVariante(r.variante) || (v ? 'V' + v : ''),
         codice: r.codice || null,      // masterset promo: "PAL 050" in BOO24, "A42" in BA24
+        pagina: r.cardmarket_id || null,
     };
 }
 
@@ -698,13 +700,79 @@ function _selChiaveCodice(codice) {
     return String(codice || '').toUpperCase().replace(/[\s\-_]/g, '').replace(/^(.*?)0*(\d+)$/, '$1$2');
 }
 
-// Carta con un codice preciso che la ricerca del DB non trova perché il numero ha una lettera in fondo ("TK5 10E").
+// Carta con un codice preciso che la ricerca del DB non trova perché il numero ha una lettera in fondo ("TK5 10E"), o le
+// carte che hanno uno di questi codici (le ristampe).
 async function _selCercaCodice(sigle, codice) {
     if (typeof catalogoCartePerCodice !== 'function' || !sigle.length) return { carte: [], trovate: 0, errore: false };
     const { data, error } = await catalogoCartePerCodice(sigle, codice);
     if (error) console.warn('[selettore carte] carta dal codice:', error.message);
     const carte = _selRighePerPagine(data || []).map(_selCarta);
     return { carte, trovate: carte.length, errore: !!error };
+}
+
+// Prize Pack, Trick or Trade, mazzi dei Mondiali e Battle Academy ristampano carte di altre espansioni lasciando sigla e
+// numero (24/12/2026): su una Prize Pack c'è scritto "PAL 185" come sulla carta di Evoluzioni a Paldea, ma è un altro
+// prodotto con un altro prezzo. Chi non lo sa scrive "pal 185" e deve vederle. In Bindex il loro codice è "PAL 185".
+const _SEL_RISTAMPE = ['PPS', 'BOO', 'WCD', 'BA'];
+function _selFamigliaRistampa(c) { return _SEL_RISTAMPE.find(f => new RegExp('^' + f + '\\d*$').test(c.siglaVista || '')) || null; }
+
+// Le ristampe delle carte [sigla, numero]. Nei mazzi dei Mondiali la sigla può essere quella di Cardmarket ("TM 051" è la
+// n. 51 di TRI, "SV 056" quella di Supreme Victors, che per il catalogo è PL3) e qualche carta ha solo il numero ("177"):
+// quelle valgono se si chiamano come la carta trovata.
+async function _selCercaRistampe(coppie, indice) {
+    const sigle = _SEL_RISTAMPE.flatMap(f => indice.famiglie[f] || []), codici = new Set(), cardmarket = Object.entries({ ..._SEL_SIGLE_CARDMARKET, SV: 'PL3' });
+    coppie.forEach(([sigla, numero]) => {
+        const nomi = [sigla, ...cardmarket.filter(x => x[1] === sigla).map(x => x[0])], tre = String(numero).padStart(3, '0');
+        nomi.forEach(s => [String(numero), String(numero).padStart(2, '0'), tre].forEach(n => codici.add(`${s} ${n}`)));
+        codici.add(tre);
+    });
+    return codici.size ? (await _selCercaCodice(sigle, [...codici])).carte : [];
+}
+
+// true per le carte trovate che hanno proprio la sigla, o il totale, e il numero che hai scritto: hanno loro le ristampe.
+function _selProprioLei(c, q) {
+    const numero = c.soloCatalogo ? parseInt(c.numeroTesto, 10) : _selNumeroDellaCarta(c), codici = q.codici.filter(x => !q.nome || !_SEL_SUFFISSI.has(x));      // "mew ex 81": EX è della carta
+    return !_selFamigliaRistampa(c) && !c.altroNome && numero === q.numero && !_SEL_SIGLE_ASIA.includes(c.lingua)
+        && (!codici.length || codici.includes(c.siglaVista) || (c.soloCatalogo && ricercaIndiceHaCodice(_selRic, c.g, q))) && (q.totale == null || c.carteBase == null || c.carteBase === q.totale);
+}
+
+// Mette le ristampe subito dopo la carta dell'espansione, una serie dopo l'altra dalla più recente. esito.ristampe =
+// { da, quante }: con quelle non si sceglie niente da solo uscendo dal campo (_selBloccoDaSolo).
+async function _selAggiungiRistampe(esito, trovate, q, indice) {
+    const sue = esito.carte.filter(c => _selProprioLei(c, q)), nomi = new Set(sue.map(c => c.nome));
+    let ristampe = trovate.filter(c => /\s/.test(c.codice) || nomi.has(c.nome));
+    if (q.nome && !sue.length) {      // il nome lo hanno solo loro
+        ristampe = esito.carte.filter(c => _selFamigliaRistampa(c) && /^\S+ \d+$/.test(c.codice || '') && _selNumeroDellaCarta(c) === q.numero);
+        sue.push(...await _selCarteOriginali(ristampe, indice));
+    }
+    if (!ristampe.length) return;
+    const posto = c => _SEL_RISTAMPE.indexOf(_selFamigliaRistampa(c)), anno = c => parseInt(c.siglaVista.replace(/\D/g, ''), 10) || 22;      // "BOO" è quella del 2022
+    ristampe.sort((a, b) => posto(a) - posto(b) || anno(b) - anno(a) || a.numero - b.numero);
+    // "versione trick or trade" di OBF 130 è la stessa pagina Cardmarket di BOO24 OBF 130: si vede una volta
+    const pagine = new Set(ristampe.map(c => c.pagina).filter(Boolean)), prime = sue.filter(c => c.base || !pagine.has(c.pagina)), messe = new Set([...sue, ...ristampe].map(_selChiaveCarta));
+    esito.carte = [...prime, ...ristampe, ...esito.carte.filter(c => !messe.has(_selChiaveCarta(c)))];
+    esito.trovate = Math.max(esito.trovate, esito.carte.length);
+    if (!prime.length) return;
+    esito.ristampe = { da: prime.length, quante: ristampe.length };
+    if (esito.possibili) ristampe.forEach(c => esito.possibili.delete(_selChiaveCarta(c)));
+}
+
+// Le carte delle espansioni da cui vengono, se si chiamano in un altro modo: "ordini del capo ghecis 172" trova solo le
+// ristampe, in Bindex quella di PAL è "Ordini del Capo".
+async function _selCarteOriginali(ristampe, indice) {
+    const coppie = new Map();
+    ristampe.forEach(c => { const [sigla, numero] = String(c.codice).split(' '), sua = numero && _selSigla(sigla, indice, 'IT'); if (sua) coppie.set(sua, { sigla: sua, numero: parseInt(numero, 10) }); });
+    if (!coppie.size || typeof catalogoCartePerNumeri !== 'function') return [];
+    const { data, error } = await catalogoCartePerNumeri([...coppie.values()].slice(0, 4));
+    if (error) console.warn('[selettore carte] carta delle ristampe:', error.message);
+    return _selRighePerPagine(data || []).map(_selCarta);
+}
+
+// "PPS4, PPS5 e WCD23": dove si trova la stessa carta.
+function _selElencoRistampe({ carte, ristampe }) {
+    const sigle = ristampe ? [...new Set(carte.slice(ristampe.da, ristampe.da + ristampe.quante).map(c => c.siglaVista))] : [];
+    if (sigle.length > 6) sigle.splice(5, sigle.length, 'altre');
+    return sigle.length > 1 ? sigle.slice(0, -1).join(', ') + ' e ' + sigle[sigle.length - 1] : sigle.join('');
 }
 
 // Una versione speciale è un Supplemento se la sua pagina sta in un'espansione "…-Additionals", una promo del set se
@@ -772,21 +840,25 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
     } else if (q.codici.length) {
         sigle = _selSiglePerCodici(q.codici, linguaSet, indice);
     }
-    const haNome = !!(q.nome && q.nome.replace(/\s/g, '').length >= 2);
+    const unaLettera = q.nome && q.nome.length < 2, haNome = !!q.nome && (!unaLettera || (conIndice && ricercaIndiceNomeIntero(_selRic, q.nome, linguaRiga)));      // "n 105": la carta N
     if (!sigle && !haNome && !(q.numero != null && q.totale != null)) { esito.poco = true; return esito; }
     const parametri = {
         nome: q.nome || null, numero: q.numero, sigle,
-        lingue: sigle ? null : [linguaSet], totale: q.totale, limite, serie,
+        // "iono 185": con dodici carte le ristampe più recenti lasciavano fuori quella dell'espansione
+        lingue: sigle ? null : [linguaSet], totale: q.totale, limite: conIndice && q.numero != null && haNome ? 40 : limite, serie,
     };
     // Al DB non si chiedono le sigle che Bindex non ha ("RC5", "BW-P", "M2A": le conosce solo l'indice del catalogo), né
     // le prime due o tre lettere di un nome: lì cerca anche in mezzo alle parole ("pa" → Nosepass), l'indice solo all'inizio.
     const pronto = conIndice && _selRicStato === 'pronto';
-    const corto = !sigle && pronto && q.numero == null && haNome && q.nome.replace(/\s/g, '').length <= 3 && !_selRic.specie[q.nome];
+    const corto = !sigle && pronto && haNome && (unaLettera || (q.numero == null && q.nome.replace(/\s/g, '').length <= 3 && !_selRic.specie[q.nome]));
     const soloAnteprima = q.anteprima && sigle && !q.nome;
-    const [giro, prime] = await Promise.all([
+    // "pal 185": insieme alla carta si cercano le sue ristampe. Se c'è un nome, o il totale al posto della sigla, prima serve la carta
+    const conRistampe = conIndice && linguaSet === 'INT' && q.numero != null && !q.famiglia && !q.aMeta && !q.serieStampata && !q.supplemento && !q.codiceCarta;
+    const [giro, prime, diQuesti] = await Promise.all([
         q.soloIndice || corto || soloAnteprima || (sigle && !sigle.length) ? { carte: [], trovate: 0, errore: false }
             : q.codiceCarta ? _selCercaCodice(sigle, q.codiceCarta) : _selChiama(parametri),
         q.anteprima && conIndice ? _selPrimeCarte(q.anteprima, linguaSet, indice, linguaRiga) : [],
+        conRistampe && !q.nome && q.codici.length ? _selCercaRistampe(q.codici.map(c => [c, q.numero]), indice) : null,
     ]);
     let primo = giro;
     // il totale non torna: nei set asiatici Bindex non ha quello stampato ("011/021"). Si riprova senza.
@@ -834,6 +906,10 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
         const dalSet = await _selEsegui({ ...q, nome: null, codici: q.setDiRiserva, dalNome: true, setDiRiserva: [] }, linguaRiga, indice, { limite, conIndice });
         return { ...dalSet, daScegliere: true };
     }
+    if (conRistampe && !esito.errore) {
+        const dalle = () => [...new Map(esito.carte.filter(c => _selProprioLei(c, q)).map(c => [c.siglaVista, [c.siglaVista, q.numero]])).values()].slice(0, 6);
+        await _selAggiungiRistampe(esito, diQuesti || await _selCercaRistampe(dalle(), indice), q, indice);
+    }
     if (prime.length) {
         const gia = new Set(prime.filter(c => c.sigla).map(_selChiaveCarta));
         esito.carte = prime.concat(esito.carte.filter(c => !gia.has(_selChiaveCarta(c))));
@@ -879,7 +955,9 @@ function _selRicPronto() {
     const nomiDeiSet = ['INT', ..._SEL_SIGLE_ASIA].map(l => () => { if (_selSigle) _selNomiInteri(l, _selSigle); });
     [...ricercaIndicePreparativi(_selRic), ...nomiDeiSet].forEach((f, i) => setTimeout(f, i * 60));
     const tr = document.activeElement?.closest?.('#entryTableBody tr');
-    if (!tr || !tr._selEsito || tr._selEsito.fila || document.activeElement !== _selInput(tr)) return;
+    if (!tr || document.activeElement !== _selInput(tr)) return;
+    if (typeof selCompletaAggiorna === 'function') selCompletaAggiorna(tr);
+    if (!tr._selEsito || tr._selEsito.fila) return;
     tr._selEsito = null;
     _selAggiornaRiga(tr);
 }
@@ -1067,7 +1145,7 @@ function _selMiniaturaHtml(immagine, larghezza) {
 }
 
 function _selTesseraHtml(c, i, { scelta = false, azione = '_selScegliDaPannello', prima = i === 0 && c.base } = {}) {
-    const linguaSet = c.lingua && c.lingua !== 'INT' ? ` · ${c.lingua}` : '';
+    const linguaSet = c.lingua && c.lingua !== 'INT' ? ` · ${c.lingua}` : '', segno = _SEL_FAMIGLIE[_selFamigliaRistampa(c)]?.segno;
     return `
         <button type="button" class="sel-carta${prima ? ' sel-top' : ''}${scelta ? ' sel-scelta' : ''}" onclick="${azione}(${i})" aria-pressed="${scelta ? 'true' : 'false'}">
             ${_selMiniaturaHtml(c.immagine, 160)}
@@ -1076,6 +1154,7 @@ function _selTesseraHtml(c, i, { scelta = false, azione = '_selScegliDaPannello'
                 <span class="sel-cod">${escapeHtml(_selCodiceVisibile(c))}</span>
                 <span class="sel-set">${escapeHtml(c.setNome)}${escapeHtml(linguaSet)}</span>
                 ${c.versione ? `<span class="sel-versione">versione ${escapeHtml(c.versione)}</span>` : ''}
+                ${segno ? `<span class="sel-segno">${escapeHtml(segno)}</span>` : ''}
                 ${c.soloCatalogo ? '<span class="sel-nolink">non ancora in Bindex: la cerca l\'estensione</span>' : c.link ? '' : '<span class="sel-nolink">senza link: la cerca l\'estensione dal codice</span>'}
             </span>
         </button>`;
@@ -1123,7 +1202,7 @@ function _selPannello(tr) {
     riga.innerHTML = `
         <td colspan="10" class="ins-sugg-td">
             <div class="ins-sugg" onmousedown="_selUltimoTocco = Date.now()" ontouchstart="_selUltimoTocco = Date.now()">
-                <div class="sel-completa" onmousedown="event.preventDefault()"></div>
+                <div class="sel-completa" onmousedown="event.preventDefault()" onscroll="selCompletaAltre(this)"></div>
                 <div class="ins-sugg-testa">${_selTestaHtml('<span>Cerco le carte…</span>')}</div>
                 <div class="ins-sugg-corpo"></div>
             </div>
@@ -1177,9 +1256,13 @@ function _selMostraPannello(tr, esito) {
     } else if (!esito.carte.length) {
         testa = `<span>Nessuna carta nel catalogo per “${escapeHtml(testo)}”. Puoi salvarla lo stesso: la cerca l'estensione.</span>`;
     } else {
-        const unica = !!_selUnicaPrecisa(esito);
-        testa = `<span><b>${esito.trovate} cart${esito.trovate === 1 ? 'a' : 'e'} nel catalogo</b> per “${escapeHtml(testo)}” · ${unica ? 'Invio (o esci dal campo) e la prima si blocca da sola' : 'clicca quella giusta (o ↓ e Invio) per bloccarla'}</span>`;
-        corpo = `<div class="sel-griglia">${esito.carte.map((c, i) => _selTesseraHtml(c, i)).join('')}</div>${esito.trovate > esito.carte.length ? `<div class="sel-altre">Ce ne sono altre ${esito.trovate - esito.carte.length}: aggiungi il numero o la sigla del set per restringere.</div>` : ''}`;
+        const unica = !!_selUnicaPrecisa(esito), { da, quante } = esito.ristampe || { da: esito.carte.length, quante: 0 };
+        const tessere = esito.carte.map((c, i) => _selTesseraHtml(c, i)), griglia = (l) => (l.length ? `<div class="sel-griglia">${l.join('')}</div>` : '');
+        testa = `<span><b>${esito.trovate} cart${esito.trovate === 1 ? 'a' : 'e'} nel catalogo</b> per “${escapeHtml(testo)}” · ${!unica ? 'clicca quella giusta (o ↓ e Invio) per bloccarla' : quante ? 'Invio blocca la prima; se la tua ha un timbro o una firma clicca la sua' : 'Invio (o esci dal campo) e la prima si blocca da sola'}</span>`;
+        const altre = griglia(tessere.slice(da + quante));
+        // su PC le ristampe hanno un titolo; su telefono sono tutte in fila, così la seconda si vede accanto alla prima
+        const gruppi = quante ? `<div class="sel-gruppi">${griglia(tessere.slice(0, da))}<div class="sel-ristampe"><b>Stesso codice, ma con un segno in più sulla carta:</b> hanno un altro prezzo, guarda bene la tua.</div>${griglia(tessere.slice(da, da + quante))}${altre ? `<div class="sel-ristampe"><b>Altre carte possibili</b></div>${altre}` : ''}</div>` : '';
+        corpo = `${gruppi || griglia(tessere)}${esito.trovate > esito.carte.length ? `<div class="sel-altre">Ce ne sono altre ${esito.trovate - esito.carte.length}: aggiungi il numero o la sigla del set per restringere.</div>` : ''}`;
     }
     const riga = _selPannello(tr), box = riga.querySelector('.ins-sugg-corpo');
     riga.querySelector('.ins-sugg-testa').innerHTML = _selTestaHtml(testa, azione);
@@ -1219,11 +1302,12 @@ async function _selAggiornaRiga(tr, { mostra = true } = {}) {
     const input = _selInput(tr);
     if (!input) return null;
     const testo = input.value.trim();
-    if (testo.length < 2) {
+    if (testo.length < 2 && (!testo || typeof _selSoloNomi !== 'function' || _selSoloNomi(tr))) {
+        const nomi = testo && document.activeElement === input && (tr._selProposte || []).length;      // restano i nomi che cominciano così
         tr._selEsito = null;
-        tr._selProposte = [];
+        if (!nomi) tr._selProposte = [];
         tr._selGiro = (tr._selGiro || 0) + 1;
-        if (_selRigaDelPannello() === tr) _selChiudiPannello();
+        if (!nomi && _selRigaDelPannello() === tr) _selChiudiPannello();
         _selAggiornaScelta(tr);
         return null;
     }
@@ -1283,6 +1367,7 @@ function selEntraCampo(input) {
     const aperta = _selRigaDelPannello();
     if (aperta && aperta !== tr) selChiudiSuggerimenti();
     if (tr._selEsito && input.value.trim().length >= 2) _selMostraPannello(tr, tr._selEsito);
+    else if (input.value.trim().length === 1 && typeof selCompletaAggiorna === 'function') selCompletaAggiorna(tr);
 }
 
 // Uscendo dal campo: se hai scritto un codice preciso e nel catalogo c'è una sola carta, si blocca
@@ -1290,6 +1375,7 @@ function selEntraCampo(input) {
 function selLasciaCampo(input) {
     const tr = input.closest('tr');
     if (!tr || _selSpento) return;
+    if (typeof selFantasma === 'function') selFantasma(tr);
     setTimeout(() => { _selBloccoDaSolo(tr); }, 200);
 }
 
@@ -1300,10 +1386,12 @@ async function _selBloccoDaSolo(tr) {
     if (Date.now() - _selUltimoTocco < 600) return;                         // stai scegliendo dal pannello
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.ins-sugg-riga, #selIndovino')) return;
     clearTimeout(tr._selTimer);
+    const invio = Date.now() - (tr._selInvio || 0) < 2000;
     const esito = await _selAggiornaRiga(tr, { mostra: false });
     if (!esito || !tr.isConnected || tr.dataset.blocco || document.activeElement === input) return;
     const unica = _selUnicaPrecisa(esito);
-    if (unica) _selBlocca(tr, unica, { daSolo: true, daNome: !esito.q.preciso, testo: esito.testo });
+    // con lo stesso codice ci sono anche delle ristampe: uscendo dal campo si sceglie a mano, con Invio è la prima
+    if (unica && (!esito.ristampe || invio)) _selBlocca(tr, unica, { daSolo: true, daNome: !esito.q.preciso, testo: esito.testo, ristampe: _selElencoRistampe(esito) });
 }
 
 // Al salvataggio (19/11/2026): le righe ancora scollegate con il codice preciso di una sola carta del
@@ -1326,9 +1414,10 @@ async function selBloccaRigheDaCodice() {
         try { esito = await _selAggiornaRiga(tr, { mostra: false }); } catch (_) { esito = null; }
         if (!esito || !tr.isConnected || tr.dataset.blocco) return;
         const unica = _selUnicaPrecisa(esito);
-        if (!unica || !unica.link) return;
+        // con un codice preciso e delle ristampe vale la carta dell'espansione, che è quella che troverebbe l'estensione
+        if (!unica || !unica.link || (esito.ristampe && !esito.q.preciso)) return;
         try {
-            _selBlocca(tr, unica, { daSolo: true, daNome: !esito.q.preciso, testo: esito.testo });
+            _selBlocca(tr, unica, { daSolo: true, daNome: !esito.q.preciso, testo: esito.testo, ristampe: _selElencoRistampe(esito) });
         } catch (e) {
             console.warn('[selettore carte] collegamento al salvataggio:', e);
         }
@@ -1349,7 +1438,7 @@ function _selBloccoHtml(b) {
         <div class="ins-blocco-testo">
             <div class="ins-blocco-nome"><i class="fa-solid fa-lock"></i><b>${escapeHtml(b.nome || '(senza nome)')}</b>${b.daSolo ? `<span class="ins-blocco-pill">trovata dal ${b.daNome ? 'nome' : 'codice'}</span>` : ''}</div>
             <div class="ins-blocco-cod"><span>${escapeHtml(b.codice)}</span><em>${escapeHtml(b.setNome || '')}${b.versione ? ' · versione ' + escapeHtml(b.versione) : ''}</em></div>
-            ${b.daSolo ? `<div class="ins-blocco-nota">hai scritto “${escapeHtml(b.testo || '')}” · unica carta possibile, controlla la miniatura</div>` : ''}
+            ${b.daSolo ? `<div class="ins-blocco-nota">hai scritto “${escapeHtml(b.testo || '')}” · ${b.ristampe ? `lo stesso codice c'è anche in ${escapeHtml(b.ristampe)}: se ha un timbro o una firma non è questa` : 'unica carta possibile, controlla la miniatura'}</div>` : ''}
             ${b.soloCatalogo ? '<div class="ins-blocco-nota">non ancora in Bindex: l\'estensione la apre col link del catalogo</div>' : b.link ? '' : '<div class="ins-blocco-nota">senza link nel catalogo: la cerca l\'estensione dal codice</div>'}
         </div>
         <button type="button" class="ins-blocco-cambia" onclick="selSblocca(this)">${b.daSolo ? 'Non è questa' : 'Cambia'}</button>`;
@@ -1378,19 +1467,19 @@ function _selLinguaDellaCarta(tr, c) {
 }
 
 // Quello che la riga ricorda della carta scelta (va anche nella bozza).
-function _selDatiBlocco(c, { daSolo = false, daNome = false, testo = '' } = {}) {
+function _selDatiBlocco(c, { daSolo = false, daNome = false, testo = '', ristampe = '' } = {}) {
     return {
         sigla: c.sigla, numero: c.numero, variante: c.variante, nome: c.nome, immagine: c.immagine, link: c.link,
         setNome: c.setNome, codice: _selCodiceVisibile(c), versione: c.versione || '', lingua: c.lingua,
-        testoCoda: _selTestoCoda(c), testo, daSolo: !!daSolo, ...(daNome ? { daNome: true } : {}),
+        testoCoda: _selTestoCoda(c), testo, daSolo: !!daSolo, ...(daNome ? { daNome: true } : {}), ...(ristampe ? { ristampe } : {}),
         soloCatalogo: !!c.soloCatalogo,
     };
 }
 
-function _selBlocca(tr, c, { daSolo = false, daNome = false, testo = '' } = {}) {
+function _selBlocca(tr, c, { daSolo = false, daNome = false, testo = '', ristampe = '' } = {}) {
     const input = _selInput(tr);
     if (!tr || !input) return;
-    const b = _selDatiBlocco(c, { daSolo, daNome, testo: testo || input.value.trim() });
+    const b = _selDatiBlocco(c, { daSolo, daNome, testo: testo || input.value.trim(), ristampe });
     if (_selRigaDelPannello() === tr) _selChiudiPannello();
     selMostraBlocco(tr, b);
     _selLinguaDellaCarta(tr, c);
@@ -1503,6 +1592,8 @@ function selTastoNelCampo(e, input) {
             if (tessere[attuale].closest('.sel-fila')) tessere[attuale].classList.remove('sel-evid');
             return true;
         }
+        if (typeof selCompletaDaTastiera === 'function' && !tr?.closest('#entryTableBodySealed') && selCompletaDaTastiera(input, true)) { e.preventDefault(); return true; }
+        if (tr) tr._selInvio = Date.now();
         if (typeof selFilaDaTastiera !== 'function' || tr?.closest('#entryTableBodySealed') || !selFilaDaTastiera(tr)) return false;
         e.preventDefault();
         return true;

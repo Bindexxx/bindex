@@ -41,13 +41,13 @@ async function catalogoCartePerNumeri(coppie) {
 }
 
 // Carta di un set con un codice preciso ("TK5 10E", 23/12/2026): catalogo_cerca guarda solo il numero in fondo
-// al codice e quelli con una lettera non li trova.
-async function catalogoCartePerCodice(sigle, codice) {
-    if (!sigle || !sigle.length || !codice) return { data: [], error: null };
+// al codice e quelli con una lettera non li trova. Con più codici, le ristampe di una carta ("PAL 185" nelle Prize Pack).
+async function catalogoCartePerCodice(sigle, codici) {
+    if (!sigle || !sigle.length || !codici || !codici.length) return { data: [], error: null };
     return supabaseClient.from('set_carte')
         .select('sigla, numero, variante, nome, immagine, cardmarket_id, cardmarket_url, codice, set_espansioni(nome, lingua, data_uscita, carte_base)')
         .in('sigla', sigle)
-        .eq('codice', codice);
+        .in('codice', [].concat(codici));
 }
 
 // Tutte le carte di un set, per le carte di fila ("mez 1-19", 23/12/2026). Il set più grande ha meno di 700 righe.

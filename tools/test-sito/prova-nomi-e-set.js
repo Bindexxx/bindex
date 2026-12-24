@@ -1,5 +1,5 @@
-// Le proposte dell'Inserimento su tutti i nomi e su tutti i set (24/12/2026): "pica" → Pikachu e "pa" → PAR devono valere
-// per ogni Pokémon e per ogni set di Bindex, non solo per gli esempi. Senza browser: le funzioni vere del sito con un
+// Le proposte dell'Inserimento su tutti i nomi e su tutti i set (24/12/2026): "p" → tutti i Pokémon con la P, "pica" →
+// Pikachu e "pa" → PAR devono valere per ogni Pokémon e per ogni set di Bindex, non solo per gli esempi. Senza browser: le funzioni vere del sito con un
 // indice finto fatto dagli elenchi veri:
 //   elenchi/pokemon.txt   numero|carte in italiano e in inglese|nome
 //   elenchi/set.txt       sigla|carte|uscita|nome in Bindex|nomi inglesi…
@@ -19,6 +19,9 @@ const SET = elenco('set.txt').map(([sigla, carte, uscita, nome, ...inglesi]) => 
 const VOCI = POKEMON.flatMap(p => Array.from({ length: Math.ceil(p.carte / 10) }, () => ({ name: p.nome, sp: p.id, set: 'JU', lang: 'IT', num: '1', den: '' })));
 VOCI.push({ name: 'Giardino Fatato', sp: 0, set: 'JU', lang: 'IT', num: '2', den: '' }, { name: 'Poké Ball', sp: 0, set: 'JU', lang: 'IT', num: '3', den: '' }, { name: 'Glurak', sp: 6, set: 'JU', lang: 'DE', num: '1', den: '' },
   { name: 'Snivy', sp: 495, set: 'BW11', lang: 'INT', num: '5', den: '113' }, { name: 'リザードンex', sp: 6, set: 'M2A', lang: 'JP', num: '7', den: '' });
+// carte che non sono Pokémon, e i nomi più strani: anche queste ci devono essere tutte dalla prima lettera
+const ALTRE = ['Ricerca Accademica', 'Ricerca di Energia', 'Ordini del Capo', 'N', 'Affare di Lt. Surge', 'Pokégear 3.0', 'Pozione', 'PP-su di N', 'Energia Doppia Incolore', 'Pikachu & Zekrom GX', 'Pikachu V', 'Charizard VMAX', 'Imakuni?', 'Città Perduta', 'Zona Safari'];
+ALTRE.forEach(name => VOCI.push({ name, sp: 0, set: 'JU', lang: 'IT', num: '4', den: '' }));
 const piano = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');
 const SPECIE = { glurak: 6 };
 POKEMON.forEach(p => [piano(p.nome), piano(p.nome).replace(/-/g, ' ')].forEach(k => { SPECIE[k] = p.id; }));
@@ -33,7 +36,7 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 for (const f of ['utils/ricerca-indice.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
-vm.runInContext('this._p = { _selRicPrepara, _selCaricaSigle, _selCompletaProposte, _selLeggiTesto, _riChiaveNome, ricercaIndiceCerca, ric: () => _selRic, stato: () => _selRicStato };', sandbox);
+vm.runInContext('this._p = { _selRicPrepara, _selCaricaSigle, _selCompletaProposte, _selLeggiTesto, _selRestoDelNome, _riChiaveNome, ricercaIndiceCerca, ric: () => _selRic, stato: () => _selRicStato };', sandbox);
 const P = sandbox._p;
 
 // Come si scrivono a orecchio, con gli scambi di lettere più comuni.
@@ -50,12 +53,20 @@ const ERRORI = [['una lettera in meno', s => s.slice(0, 3) + s.slice(4)], ['due 
   while (P.stato() !== 'pronto') await new Promise(r => setTimeout(r, 10));
   const sigle = await P._selCaricaSigle(), RIGA = { INT: 'IT' };
   const proposte = (t, l = 'IT') => P._selCompletaProposte(t, l, sigle, { conCarte: false });
-  const nomi = (t, l) => proposte(t, l).filter(x => !x.sigla).map(x => x.nome);
+  const tutti = (t, l) => proposte(t, l).filter(x => !x.sigla).map(x => x.nome), nomi = (t, l) => proposte(t, l).slice(0, 8).filter(x => !x.sigla).map(x => x.nome);      // nomi = quelli che si vedono senza scorrere
+
+  // 0. ogni carta, dalla prima lettera all'ultima
+  const elenchi = new Map(), inizia = k => { if (!elenchi.has(k)) elenchi.set(k, new Set(tutti(k))); return elenchi.get(k); }, OGNUNA = [...POKEMON.map(p => p.nome), ...ALTRE];
+  uguale(`tutti i ${POKEMON.length} Pokémon e le altre carte: ci sono dalla prima lettera, e restano finché il nome non è finito`, OGNUNA.filter(nome => { const k = P._riChiaveNome(nome); return ![...k].every((_, n) => n === 0 || k[n - 1] === ' ' || inizia(k.slice(0, n)).has(nome)) || !inizia(k[0]).has(nome); }), []);
+  uguale('con una lettera sola, solo chi comincia così: prima i Pokémon', 'abcdefghijklmnopqrstuvwxyz'.split('').filter(l => { const x = proposte(l), ultimo = x.map(y => y.pokemon).lastIndexOf(true), primo = x.findIndex(y => !y.pokemon); return !x.length || x.some(y => y.sigla || P._riChiaveNome(y.nome)[0] !== l) || (primo >= 0 && primo < ultimo); }), []);
+  uguale('"pik" → Pikachu e Pikipek, poi le altre carte che cominciano così', tutti('pik').slice(0, 4), ['Pikachu', 'Pikipek', 'Pikachu & Zekrom GX', 'Pikachu V']);
+  uguale('nel campo si completa ogni nome, da qualunque punto', OGNUNA.filter(nome => [...nome].some((_, n) => n > 0 && nome.slice(0, n) + P._selRestoDelNome(nome.slice(0, n), nome) !== nome || n > 0 && nome.slice(0, n).toLowerCase() + P._selRestoDelNome(nome.slice(0, n).toLowerCase(), nome) !== nome.slice(0, n).toLowerCase() + nome.slice(n))), []);
+  uguale('…anche senza accenti e punteggiatura; niente se non comincia così', [['flabe', 'Flabébé'], ['mr mi', 'Mr. Mime'], ['mr ', 'Mr. Mime'], ['ho', 'Ho-Oh'], ['zard', 'Charizard'], ['pikachu', 'Pikachu']].map(([s, n]) => P._selRestoDelNome(s, n)), ['bé', 'me', 'Mime', '-Oh', '', '']);
 
   // 1. ogni Pokémon, con le prime lettere
   const servono = POKEMON.map(p => { const k = P._riChiaveNome(p.nome); for (let n = 2; n < k.length; n++) if (nomi(k.slice(0, n)).includes(p.nome)) return n; return k.length; });
   const tardi = POKEMON.filter((p, i) => servono[i] > 4 && !(servono[i] === p.nome.indexOf(' ') + 2)).map(p => p.nome);      // "Iron Moth": sono dieci a chiamarsi Iron, serve "iron m"
-  uguale(`tutti i ${POKEMON.length} Pokémon sono tra le proposte entro la quarta lettera, o la prima della seconda parola`, tardi, []);
+  uguale('senza scorrere l\'elenco si vedono entro la quarta lettera, o la prima della seconda parola', tardi, []);
   controlla('…quasi tutti già con tre', servono.filter(n => n <= 3).length > POKEMON.length * 0.97, servono.filter(n => n > 3).length);
 
   // 2. il primo proposto: lo scrive la freccia →
@@ -89,7 +100,7 @@ const ERRORI = [['una lettera in meno', s => s.slice(0, 3) + s.slice(4)], ['due 
   uguale('…col numero: quella carta ("boo" e "mfb" sono anche il nome di tutta la famiglia)', SET.filter(s => { const q = letta(s.codice.toLowerCase() + ' 7', s); return !q.codici.includes(s.codice) || q.numero !== 7; }).map(s => s.sigla), ['BOO', 'MFB']);
   const aMeta = SET.filter(s => s.codice.length > 2), mancano = aMeta.filter(s => !proposte(s.codice.toLowerCase().slice(0, -1), RIGA[s.lingua] || s.lingua).some(x => x.sigla === s.codice)).map(s => s.sigla);
   controlla('senza l\'ultima lettera ci sono quasi tutti: manca chi ha più di otto set che cominciano uguale', mancano.length <= 8, mancano);
-  uguale('"pps", "wcd", "mcd": tutte le serie, dalla più recente', ['pps', 'wcd', 'mcd'].map(t => proposte(t).map(x => x.sigla).join()), ['PPS', 'WCD', 'MCD'].map(f => SET.filter(s => s.codice.startsWith(f)).sort((a, b) => b.uscita.localeCompare(a.uscita) || a.codice.localeCompare(b.codice)).map(s => s.codice).join()));
+  uguale('"pps", "wcd", "mcd": tutte le serie, dalla più recente', ['pps', 'wcd', 'mcd'].map(t => proposte(t).map(x => x.sigla).filter(Boolean).join()), ['PPS', 'WCD', 'MCD'].map(f => SET.filter(s => s.codice.startsWith(f)).sort((a, b) => b.uscita.localeCompare(a.uscita) || a.codice.localeCompare(b.codice)).map(s => s.codice).join()));
 
   // 5. ogni set, dal nome
   const tuttiINomi = SET.flatMap(s => [...new Set([s.nome, ...s.inglesi].filter(Boolean))].map(nome => ({ s, nome })));
