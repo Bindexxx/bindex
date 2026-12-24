@@ -7192,6 +7192,15 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
 .sel-fila .sel-tolta .sel-fila-si { visibility: hidden; }
 
 #inserimento .ins-sugg { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border-color); background: var(--bg-color); }
+/* proposte per completare quello che scrivi (ui/selettore-completa.ui.js): sigle dei set e nomi di carta */
+#inserimento .sel-completa { display: flex; flex-wrap: wrap; gap: 6px; }
+#inserimento .sel-completa:empty, #inserimento .ins-sugg-corpo:empty { display: none; }
+#inserimento .ins-sugg-corpo { display: flex; flex-direction: column; gap: 10px; }
+#inserimento .sel-prop { display: inline-flex; align-items: center; gap: 6px; max-width: min(100%, 300px); min-height: 34px; padding: 5px 12px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--card-bg); color: var(--text-dark); font-family: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+#inserimento .sel-prop:hover, #inserimento .sel-prop:focus-visible { border-color: var(--primary); }
+#inserimento .sel-prop b { color: var(--primary-text, var(--primary)); font-weight: 800; }
+#inserimento .sel-prop kbd { font: inherit; font-weight: 600; color: var(--text-muted); opacity: .75; }
+#inserimento .sel-prop span { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-muted); }
 #inserimento .ins-sugg-testa { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-muted); }
 #inserimento .ins-sugg-testa b { color: var(--text-dark); }
 #inserimento .ins-sugg-azioni { display: flex; align-items: center; gap: 6px; margin-left: auto; }
@@ -7222,6 +7231,9 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
 @container (max-width: 979px) {
     #inserimento tbody tr.ins-sugg-riga { display: block; margin: -4px 0 10px; padding: 0; border: 0; background: none; }
     #inserimento tbody tr.ins-sugg-riga td.ins-sugg-td { display: block !important; }
+    #inserimento .sel-completa { flex-wrap: nowrap; margin: 0 -14px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
+    #inserimento .sel-completa::-webkit-scrollbar { display: none; }
+    #inserimento .sel-prop { flex: 0 0 auto; max-width: 240px; min-height: 40px; }
     #inserimento .ins-sugg .sel-griglia { display: flex; overflow-x: auto; padding-bottom: 4px; }
     #inserimento .ins-sugg .sel-carta { flex: 0 0 132px; flex-direction: column; }
     #inserimento .ins-sugg .sel-mini { width: 100%; }

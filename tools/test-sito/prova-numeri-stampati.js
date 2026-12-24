@@ -124,8 +124,7 @@ const P = sandbox._p;
   r = await cerca('tyranitar ex 66');
   uguale('"tyranitar ex 66": non solo il set EX (Expedition), e niente blocco da solo', [r.sola, r.carte.some(c => /Tyranitar-ex OBF 66/.test(c)), r.carte.some(c => /Tyranitar EX 66/.test(c))], [null, true, true]);
   r = await cerca('borsa di hop 195', 'CHN');
-  uguale('carta di un\'espansione che il catalogo non ha ancora: per prima, non tagliata in fondo', r.carte[0], 'Borsa di Hop CSV10C@CHN 195');
-  controlla('…tra tante altre col numero 195', r.carte.length >= 18, r.carte.length);
+  uguale('carta di un\'espansione che il catalogo non ha ancora: solo lei, non altre venti col numero 195', r.carte, ['Borsa di Hop CSV10C@CHN 195']);
 
   // 3. "Usa questa carta"
   const scegli = async (g, altro = {}) => {
