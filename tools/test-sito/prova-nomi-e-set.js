@@ -33,7 +33,7 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 for (const f of ['utils/ricerca-indice.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
-vm.runInContext('this._p = { _selRicPrepara, _selCaricaSigle, _selCompletaProposte, _selLeggiTesto, _riChiaveNome, stato: () => _selRicStato };', sandbox);
+vm.runInContext('this._p = { _selRicPrepara, _selCaricaSigle, _selCompletaProposte, _selLeggiTesto, _riChiaveNome, ricercaIndiceCerca, ric: () => _selRic, stato: () => _selRicStato };', sandbox);
 const P = sandbox._p;
 
 // Come si scrivono a orecchio, con gli scambi di lettere più comuni.
@@ -76,6 +76,9 @@ const ERRORI = [['una lettera in meno', s => s.slice(0, 3) + s.slice(4)], ['due 
 
   const inMezzo = provati.filter(p => p.nome.length > 6), senzaInizio = inMezzo.filter(p => !nomi(P._riChiaveNome(p.nome).slice(2)).includes(p.nome)).map(p => p.nome);
   controlla(`senza le prime due lettere (${inMezzo.length}): almeno 98 su 100`, senzaInizio.length <= inMezzo.length * 0.02, senzaInizio);
+
+  const prima = p => P.ricercaIndiceCerca(P.ric(), P._selLeggiTesto(p.nome, sigle, 'IT'), { lingua: 'IT' })[0];
+  uguale('scelta la proposta, la prima carta è di quel Pokémon: anche Porygon, Porygon2 e i due Nidoran', POKEMON.filter(p => { const v = prima(p); return !v || P.ric().sp[v.g] !== p.id; }).map(p => p.nome), []);
 
   // 4. ogni set, dalla sigla
   const NOMI_DI_CARTE = ['EX', 'MEW'];      // "ex" e "mew" da soli sono parole di un nome: il set è tra le proposte

@@ -478,6 +478,8 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     // restano le voci vicine alla migliore (come l'akinator): se il dato sbagliato è uno di quelli
     // scritti, la migliore lo ha già pagato e le altre carte con lo stesso errore restano
     const soglia = migliore - 4.5, scritto = scritte.join(' ').replace(/-/g, ' ');
+    // tra le parole il segno non c'è: con "nidoran♀" prima i suoi, poi quelli maschi
+    const altroSegno = /♀/.test(q.nome) ? '♂' : /♂/.test(q.nome) ? '♀' : '';
     const scelte = [];
     for (let i = 0; i < ind.n; i++) {
         let v = punti[i];
@@ -486,6 +488,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
         const pl = preferite.indexOf(ind.lang[i]);
         v += pl < 0 ? 0 : pesoLingua * (preferite.length - pl) / preferite.length;
         if (scritto && ind.paroleNomi[ind.name[i]].join(' ').replace(/-/g, ' ') === scritto) v += 0.2;
+        if (altroSegno && ind.dict.name[ind.name[i]].includes(altroSegno)) v -= 1;
         scelte.push({ g: i, punti: v });
     }
     scelte.sort((a, b) => b.punti - a.punti || a.g - b.g);
