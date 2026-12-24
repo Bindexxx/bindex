@@ -36,7 +36,7 @@ async function _ballCaricaLibreriaDaDb() {
 }
 
 function _ballSetBase(testa) {
-    const mX = testa.match(/^X([A-Z]{2,6})(-.*)?$/);
+    const mX = testa.match(/^X(?!Y)([A-Z0-9]{2,6})(-.*)?$/);     // "X30C" è una versione speciale di 30C, "XYA" è un set
     if (mX) return { set: mX[1] + (mX[2] || ''), variante: 'ball' };
 
     const mPPS = testa.match(/^PPS\d+-(.+)$/);
@@ -48,24 +48,21 @@ function _ballSetBase(testa) {
     return { set: testa, variante: null };
 }
 
+// Sigle che Cardmarket scrive in un altro modo: la stessa tabella è in ui/selettore-carte.ui.js
+// (_SEL_SIGLE_CARDMARKET, per la ricerca). La prova tools/test-sito/prova-set-sigle.js controlla che siano uguali.
 const _ballALIAS_TESTA = {
-    'SM': 'SMP',
-    'TR': 'RO',
+    'TM': 'TRI', 'STF': 'SF', 'UD': 'UND', 'CL': 'COL', 'TR': 'RO', 'EPO': 'EP',
     'FL': 'RG',      // Cardmarket scrive "FL" per EX RossoFuoco e VerdeFoglia (Bulbasaur-FL55); Legami Inossidabili è UNB
-    'TM': 'TRI',
-    'NG': 'N1',
-    'NDI': 'N2',
-    'NR': 'N3',
-    'NDE': 'N4',
-    'UD': 'UND',
-    'CL': 'COL',
-    'TK2-M': 'TK2M',
-    'TK10-A': 'TK10A',
-    'M24': 'MCD24',
+    'NG': 'N1', 'NDI': 'N2', 'NR': 'N3', 'NDE': 'N4',
+    'POP1': 'P1', 'POP2': 'P2', 'POP3': 'P3', 'POP4': 'P4', 'POP5': 'P5', 'POP6': 'P6', 'POP7': 'P7', 'POP8': 'P8', 'POP9': 'P9',
+    'SM': 'SMP', 'SWSH': 'SWSHP', 'BW': 'BWP', 'XYPR': 'XYP', 'HGSS': 'HGSSP', 'DPPR': 'DPP', 'MCD25': 'MCD21', 'M23': 'MCD23', 'M24': 'MCD24',
+    'DPPR-DP': 'DPP',                       // "DPPR DP01"
+    'TK7-B': 'TK7A', 'TK7-W': 'TK7B',       // Bisharp e Wigglytuff: per Bindex sono i mazzi A e B
 };
 
 function _ballSetBaseConAlias(testa) {
-    return _ballSetBase(_ballALIAS_TESTA[testa] || testa);
+    // "TK10-L" → "TK10L": il mazzo di un Trainer Kit fa parte della sigla
+    return _ballSetBase(_ballALIAS_TESTA[testa] || testa.replace(/^(TK\d{1,2})-([A-Z])$/, '$1$2'));
 }
 
 // Set in altre lingue (sql/131): sigla "CODICE@LINGUA" (es. "SV2A@JP", "SV2A@KOR", "CBB2C@CHN"),
@@ -81,6 +78,9 @@ function _ballSiglaPerLingua(set, linguaCarta) {
     if (l && lib[set + '@' + l]) return set + '@' + l;
     if (lib[set]) return set;
     for (const alt of ['JP', 'KOR', 'CHN', 'CHN-T']) if (lib[set + '@' + alt]) return set + '@' + alt;
+    // "CSVH2C A001": in qualche mazzo asiatico la lettera sta davanti al numero e non fa parte della sigla
+    const senza = l ? set.replace(/-[A-Z]$/, '') : set;
+    if (senza !== set) for (const alt of [l, 'JP', 'KOR', 'CHN', 'CHN-T']) if (lib[senza + '@' + alt]) return senza + '@' + alt;
     return set;
 }
 
@@ -106,11 +106,12 @@ function _ballPromo(testa, numero) {
     return { set: m[1], codice: (m[2] || '').replace(/-/g, '') + String(numero) };
 }
 
-// Una carta senza numero (le energie dei mazzi) ha come codice solo la sigla del set: "WCD25", "BA22".
-// Nel masterset si riconosce dalla sua pagina Cardmarket.
+// Una carta senza numero (le energie dei mazzi) ha come codice solo la sigla del set ("WCD25", "BA22"), a volte
+// con delle lettere ("BA24 DAR", "BA22 EVE", "WCD22 BRS"). Nel masterset si riconosce dalla sua pagina Cardmarket.
 function _ballPromoSenzaNumero(t) {
-    const m = t.replace(/[\s\-_]/g, '').match(/^(BOO\d{0,2}|PPS\d{1,2}|WCD\d{2}|BA\d{2})$/);
-    return m ? { set: m[1], codice: '' } : null;
+    const m = t.replace(/[\s\-_]/g, '').match(/^(BOO\d{0,2}|PPS\d{1,2}|WCD\d{2}|BA\d{2})$/)
+        || t.match(/^(PPS\d{1,2}|WCD\d{2}|BA\d{2})[\s\-_]+([A-Z]{2,4})$/);
+    return m ? { set: m[1], codice: m[2] || '' } : null;
 }
 
 // "PAL 050" → "PAL50", "A42" → "A42", "086" → "86": stessa chiave per il catalogo e per le tue carte.
@@ -120,7 +121,11 @@ function _ballChiaveCodice(codice) {
 
 function _ballLeggiCodice(codice) {
     if (!codice) return null;
-    const t = String(codice).trim().toUpperCase();
+    const t = String(codice).trim().toUpperCase()
+        .replace(/^(TK(?:1[01]|[1-46-9]))[\s\-_]*([1-9]\d?)([A-Z])$/, '$1 $3$2');     // "TK1 10A", "TK6 15S": nei primi kit la lettera del mazzo va dopo il numero
+
+    // Trainer Kit Nero e Bianco: un set solo coi due mazzi dentro ("TK5 10E", "TK5 10Z"), la carta si riconosce dal codice intero
+    if (/^TK5[\s\-_]*\d{1,2}[EZ]$/.test(t)) return { set: 'TK5', variante: null, numero: null };
 
     const m = t.match(/^(.*?)[\s\-_]*(\d{1,3})$/);
     if (m) {
@@ -133,8 +138,10 @@ function _ballLeggiCodice(codice) {
         }
     }
 
-    if (/^[A-Z][A-Z\-]{0,7}$/.test(t)) {
-        const b = _ballSetBaseConAlias(t);
+    // senza numero: "MFB", "S-P", "S8B", "S10B DAR", "BA24 DAR". Il set è la prima parte, la carta si riconosce dalla sua pagina
+    const n = t.match(/^((?=[^-]*[A-Z])[A-Z0-9][A-Z0-9.]{0,7}(?:-[A-Z]+)?)(?:[\s_]+[A-Z]{2,4})?$/);
+    if (n) {
+        const b = _ballSetBaseConAlias(n[1]);
         const promo = _ballPromoSenzaNumero(t);
         return { set: b.set, variante: b.variante, numero: null, ...(promo ? { promo } : {}) };
     }
