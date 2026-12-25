@@ -129,7 +129,7 @@ async function caricaPreferenzeUtente() {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `cardsync-export-${new Date().toISOString().slice(0, 10)}.${estensione}`;
+            a.download = `bindex-export-${new Date().toISOString().slice(0, 10)}.${estensione}`;
             a.click();
             URL.revokeObjectURL(url);
         }

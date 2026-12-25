@@ -62,7 +62,7 @@
     installPrompt: true,
     systemNotifications: true,
     notificationIcon: null,
-    appName: "CardSync Pocket",
+    appName: "Bindex",
 
     themeAttribute: "data-tema",
     persistTheme: false,

@@ -118,6 +118,20 @@ async function adminRegistraAzione(action, target, details) {
     return supabaseClient.rpc('log_admin_action', { p_action: action, p_target: target, p_details: details });
 }
 
+async function adminSegnalazioni(tabella) {
+    return supabaseClient.from(tabella).select('*').order('creato_il', { ascending: false }).limit(300);
+}
+async function adminSegnalazioneGestita(tabella, id, gestitaIl) {
+    return supabaseClient.from(tabella).update({ gestita_il: gestitaIl }).eq('id', id).select('id');
+}
+async function adminConversazioniSegnalate(ids) {
+    return supabaseClient.from('conversazioni').select('id, owner_a, owner_b').in('id', ids);
+}
+async function adminMessaggiSegnalati(conversazioneId, limite) {
+    return supabaseClient.from('messaggi').select('id, mittente_id, testo, creato_il, richiesta_etichetta')
+        .eq('conversazione_id', conversazioneId).order('creato_il', { ascending: false }).limit(limite);
+}
+
 async function adminActivityLog(userId, limite) {
     return supabaseClient.from('activity_log').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(limite);
 }

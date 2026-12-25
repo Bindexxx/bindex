@@ -70,7 +70,7 @@ function _bustinaCostruisciOverlay() {
                             <canvas id="bustinaLaserCanvas"></canvas>
                             <div class="bs-booster-pack" id="bustinaBoosterPack">
                                 <div class="bs-booster-shine"></div>
-                                <div class="bs-booster-top">CARDSYNC</div>
+                                <div class="bs-booster-top">BINDEX</div>
                                 <div class="bs-booster-bottom">
                                     <img src="favicon.ico" class="bs-booster-logo" alt="Logo">
                                 </div>
@@ -209,7 +209,7 @@ async function _bustinaClickPokeball() {
             _bustinaCutsceneData = {
                 background: '', music: '',
                 actors: [],
-                events: [{ id: 1, type: 'dialogue', speaker: 'CARDSYNC', text: 'Hai aperto una nuova bustina!', start: 0, duration: 3 }]
+                events: [{ id: 1, type: 'dialogue', speaker: 'BINDEX', text: 'Hai aperto una nuova bustina!', start: 0, duration: 3 }]
             };
         }
     })();

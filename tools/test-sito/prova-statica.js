@@ -5,7 +5,10 @@
 //    di primo livello ridefinita da un altro script (la seconda vincerebbe in silenzio);
 // 3) supabaseClient usato solo in config/ e data/ (regola del progetto);
 // 4) le funzioni chiamate negli attributi on…="…" (nell'HTML e nei testi generati dagli script)
-//    esistono tra quelle di primo livello della pagina.
+//    esistono tra quelle di primo livello della pagina;
+// 5) il vecchio nome "CardSync" in nessun testo delle pagine, degli script e dell'app installata
+//    (25/12/2026): si chiama Bindex. Resta solo dove si dice di cercare l'estensione in Chrome, che nel
+//    manifest ha ancora quel nome.
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -57,6 +60,10 @@ function chiamate(codice) {
   return nomi;
 }
 
+// "CardSync" e "CARDSYNC" da soli; non i nomi interni (CARDSYNC_GET_VERSION, cardsyncTema, .cardsync-motivo-tema)
+const VECCHIO_NOME = /CardSync|CARDSYNC(?![A-Z_])/;
+const vecchioNome = (testo) => VECCHIO_NOME.test(testo.replace('Trova "CardSync Pro"', ''));
+
 for (const pagina of PAGINE) {
   const script = scriptDi(pagina);
   const mancanti = script.filter(s => s.tipo === 'file' && !s.esiste).map(s => s.nome);
@@ -67,6 +74,7 @@ for (const pagina of PAGINE) {
   const globali = new Set();
   const usiClient = [];
   const stringhe = [];
+  const vecchi = [];
   for (const s of script) {
     if (!s.esiste && s.tipo === 'file') continue;
     let ast;
@@ -85,9 +93,13 @@ for (const pagina of PAGINE) {
     if (!ammesso) {
       walk.full(ast, (n) => { if (n.type === 'Identifier' && n.name === 'supabaseClient') usiClient.push(`${s.nome}:${n.loc.start.line}`); });
     }
+    const testo = (n, t) => {
+      if (/\son[a-z]+\s*=/.test(t)) stringhe.push({ script: s.nome, testo: t });
+      if (vecchioNome(t)) vecchi.push(`${s.nome}:${n.loc.start.line}`);
+    };
     walk.simple(ast, {
-      Literal(n) { if (typeof n.value === 'string' && /\son[a-z]+\s*=/.test(n.value)) stringhe.push({ script: s.nome, testo: n.value }); },
-      TemplateLiteral(n) { const t = n.quasis.map(q => q.value.raw).join('${0}'); if (/\son[a-z]+\s*=/.test(t)) stringhe.push({ script: s.nome, testo: t }); },
+      Literal(n) { if (typeof n.value === 'string') testo(n, n.value); },
+      TemplateLiteral(n) { testo(n, n.quasis.map(q => q.value.raw).join('${0}')); },
     });
   }
   uguale(`${pagina}: tutti gli script si leggono (sintassi)`, errori, []);
@@ -104,6 +116,8 @@ for (const pagina of PAGINE) {
   uguale(`${pagina}: supabaseClient solo in config/ e data/`, usiClient, []);
 
   const html = fs.readFileSync(path.join(RADICE, pagina), 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+  if (vecchioNome(html.replace(/<!--[\s\S]*?-->/g, ''))) vecchi.push(pagina);
+  uguale(`${pagina}: nessun testo col vecchio nome`, vecchi, []);
   const fonti = [{ script: pagina, testi: gestori(html) }, ...stringhe.map(s => ({ script: s.script, testi: gestori(s.testo) }))];
   const sconosciute = new Set();
   let contati = 0;
@@ -117,5 +131,7 @@ for (const pagina of PAGINE) {
   }
   controlla(`${pagina}: le funzioni dei ${contati} attributi on…= esistono`, sconosciute.size === 0, [...sconosciute]);
 }
+const installata = JSON.parse(fs.readFileSync(path.join(RADICE, 'manifest.webmanifest'), 'utf8'));
+uguale('app installata: si chiama Bindex', [installata.name, installata.short_name, vecchioNome(installata.description)], ['Bindex', 'Bindex', false]);
 
 chiudi();

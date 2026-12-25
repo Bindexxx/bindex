@@ -89,7 +89,7 @@ document.getElementById('btn-esporta-richieste').addEventListener('click', () =>
     r.admin_note || '',
     r.reviewed_at ? fmtData(r.reviewed_at) : ''
   ]);
-  _scaricaCSV('richieste_cardsync_' + new Date().toISOString().slice(0, 10) + '.csv', intestazioni, righe);
+  _scaricaCSV('richieste_bindex_' + new Date().toISOString().slice(0, 10) + '.csv', intestazioni, righe);
 });
 
 document.getElementById('btn-esporta-log-admin').addEventListener('click', async () => {
@@ -111,7 +111,7 @@ document.getElementById('btn-esporta-log-admin').addEventListener('click', async
     r.target_user_id ? (mappaU[r.target_user_id] || r.target_user_id) : '',
     r.details ? JSON.stringify(r.details) : ''
   ]);
-  _scaricaCSV('log_admin_cardsync_' + new Date().toISOString().slice(0, 10) + '.csv', intestazioni, righe);
+  _scaricaCSV('log_admin_bindex_' + new Date().toISOString().slice(0, 10) + '.csv', intestazioni, righe);
 });
 
 document.getElementById('btn-archivia-gestite').addEventListener('click', async () => {
