@@ -116,7 +116,7 @@ async function _avviaPresenzaLive() {
         canale
             .on('presence', { event: 'sync' }, () => {
                 const stato = canale.presenceState();
-                CSBar.setPresence({ count: Object.keys(stato).length, label: 'persone stanno usando CardSync' });
+                CSBar.setPresence({ count: Object.keys(stato).length, label: 'persone stanno usando Bindex' });
             })
             .subscribe(async (status) => {
                 if (status === 'SUBSCRIBED') {

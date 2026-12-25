@@ -264,7 +264,7 @@ const CATALOGO_MISSIONI = [
       ricompensa: { tipo: 'polvere', quantita: 20, bonus: 'possibilita_stampino' },
       nota: 'duplicato concettuale di m53, stessa metrica speciale' },
 
-    { id: 'm96_una_giornata_cardsync', titolo: 'Una giornata CardSync', categoria: 'meta',
+    { id: 'm96_una_giornata_cardsync', titolo: 'Una giornata Bindex', categoria: 'meta',
       finestra: 'settimanale', metrica: 'tutte_categorie_coperte_settimana', operatore: '==', valore: true,
       ricompensa: { tipo: 'polvere', quantita: 12 } },
 
@@ -380,7 +380,7 @@ const SCALA_ACCESSI = _generaScalaTraguardi('t_accessi', 'accessi_totali', 'cost
     { soglia: 100,  titolo: 'Presenza costante',    ricompensa: { tipo: 'bustina', quantita: 1 } },
     { soglia: 250,  titolo: 'Veterano',             ricompensa: { tipo: 'polvere', quantita: 50 } },
     { soglia: 500,  titolo: 'Punto fermo',          ricompensa: { tipo: 'stampino', riferimento: 'raro' } },
-    { soglia: 1000, titolo: 'Storico CardSync',     ricompensa: { tipo: 'bustina', quantita: 2 } },
+    { soglia: 1000, titolo: 'Storico Bindex',       ricompensa: { tipo: 'bustina', quantita: 2 } },
     { soglia: 2500, titolo: 'Leggenda del Pokédex', ricompensa: { tipo: 'stampino', riferimento: 'leggendario' } },
     { soglia: 5000, titolo: 'Sempre qui',           ricompensa: { tipo: 'polvere', quantita: 250 } },
 ]);
@@ -456,11 +456,11 @@ const TRAGUARDI_SINGOLI = [
       metrica: 'categorie_traguardi_distinte_totale', operatore: '>=', valore: 5,
       ricompensa: { tipo: 'bustina', quantita: 2 } },
 
-    { id: 't_maestro_cardsync', titolo: 'Maestro CardSync', categoria: 'meta',
+    { id: 't_maestro_cardsync', titolo: 'Maestro Bindex', categoria: 'meta',
       metrica: 'percentuale_traguardi_sbloccati', operatore: '>=', valore: 50,
       ricompensa: { tipo: 'stampino', riferimento: 'maestro_cardsync' } },
 
-    { id: 't_leggenda_cardsync', titolo: 'Leggenda CardSync', categoria: 'meta',
+    { id: 't_leggenda_cardsync', titolo: 'Leggenda Bindex', categoria: 'meta',
       metrica: 'percentuale_traguardi_sbloccati', operatore: '>=', valore: 100,
       ricompensa: { tipo: 'stampino', riferimento: 'leggendario_esclusivo' },
       nota: 'Documento originale: "stampino leggendario esclusivo + 250 Polvere + Bustina speciale" — ricompensa composta semplificata a un solo tipo (stampino), coerente con TUTTI gli altri traguardi del catalogo (nessuno ha mai più di una ricompensa contemporanea, il campo "bonus" esistente è per premi PROBABILISTICI di missione, non applicabile qui). Da rivedere con Claudio se vuole davvero il pacchetto multiplo.' },

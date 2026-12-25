@@ -20,6 +20,8 @@ function _fraseRegistro(r, nome) {
     case 'chat_minorenne_change': return `${chi} ha ${d.minorenne ? 'segnato come minorenne' : 'tolto il segno di minorenne a'} ${target}`;
     case 'shop_ritira': return `${chi} ha ritirato un articolo dallo Shop${d.rimborsati != null ? ' (rimborsate ' + d.rimborsati + ' persone)' : ''}`;
     case 'richieste_archiviate': return `${chi} ha archiviato ${d.count != null ? d.count : ''} richieste gestite`;
+    case 'segnalazione_gestita': return `${chi} ha segnato gestita una segnalazione di ${target}`;
+    case 'segnalazione_riaperta': return `${chi} ha riaperto una segnalazione di ${target}`;
     default: return `${chi}: ${r.action}${target ? ' (' + target + ')' : ''}`;
   }
 }
