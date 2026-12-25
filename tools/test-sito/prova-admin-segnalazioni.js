@@ -222,6 +222,12 @@ function supabaseFinto(DB, reg) {
   }));
   uguale('telefono: barra con 7 schede e segnalazioni dentro lo schermo', [misure.largo <= 390, misure.tab, misure.schede], [true, Array(7).fill(true), true]);
   await scatta(t, 'segnalazioni-telefono');
+  await t.pg.setViewportSize({ width: 360, height: 780 });
+  const fuori = await t.pg.evaluate(() => [...document.querySelectorAll('.tab-btn')].filter(b => {
+    const r = document.createRange(); r.selectNodeContents(b.querySelector('.tab-lbl'));
+    return r.getBoundingClientRect().width > b.getBoundingClientRect().width;
+  }).map(b => b.dataset.tab));
+  uguale('telefono stretto (360): ogni nome della barra sta nel suo spazio', fuori, []);
   uguale('telefono: nessun errore nella pagina', t.reg.errori, []);
   await t.c.close();
 
