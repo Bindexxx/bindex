@@ -105,6 +105,8 @@ globale**.
   fallisce il sito resta alla versione di prima.
 - Prima di ogni PR dell'estensione: `cd tools/test-estensione && npm install
   && npm test` (di default sullo zip pubblicato; vedi il suo README).
+- Copia di sicurezza del database: `tools/copia-database/` (il file va montato
+  in un repository privato, vedi il suo LEGGIMI).
 
 ## Sessione e logout
 
