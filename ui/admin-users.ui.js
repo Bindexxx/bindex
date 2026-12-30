@@ -247,7 +247,7 @@ function renderModaleBody(u) {
 
     <div class="section-title">Zona pericolosa</div>
     <div class="danger-box">
-      <p>⚠️ Hard delete: cancella DEFINITIVAMENTE l'account e tutti i dati collegati. Azione irreversibile — usala solo per ripulire account di test.</p>
+      <p>⚠️ Hard delete: cancella DEFINITIVAMENTE l'account, tutti i dati collegati e le foto. Azione irreversibile — usala solo per ripulire account di test.</p>
       <button class="btn-small btn-danger" data-act="hard-delete">🗑 Hard delete</button>
     </div>
 
@@ -258,6 +258,22 @@ function renderModaleBody(u) {
   modalBody.querySelectorAll('[data-act]').forEach(btn => {
     btn.addEventListener('click', () => gestisciAzioneUtente(u, btn.dataset.act));
   });
+}
+
+// Foto e copertine stanno nello Storage: si tolgono prima dell'account, a gruppi, finché l'elenco è vuoto.
+async function _eliminaFileUtente(userId) {
+  for (;;) {
+    const { data, error } = await adminFileUtente(userId);
+    if (error) throw error.code === 'PGRST202' ? new Error('prima lancia lo script 210 in Supabase. L\'account non è stato toccato.') : error;
+    if (!data.length) return;
+    let tolti = 0;
+    for (const bucket of new Set(data.map(f => f.bucket))) {
+      const r = await adminEliminaFile(bucket, data.filter(f => f.bucket === bucket).map(f => f.percorso));
+      if (r.error) throw r.error;
+      tolti += r.data.length;
+    }
+    if (!tolti) throw new Error('le foto di questo utente non si eliminano. L\'account non è stato toccato.');
+  }
 }
 
 async function gestisciAzioneUtente(u, azione) {
@@ -328,11 +344,16 @@ async function gestisciAzioneUtente(u, azione) {
       };
       const { error } = await adminAggiornaAnagrafica(u.id, payload);
       if (error) throw error;
-      await adminRegistraAzione('anagrafica_update', u.id, payload);
+      // nel Registro solo quali dati sono cambiati, non i valori
+      const campi = Object.keys(payload).filter(k => (payload[k] || '') !== (u[k] || ''));
+      Object.assign(u, payload);
+      await adminRegistraAzione('anagrafica_update', u.id, { campi });
       mostraStatus('Dati anagrafici salvati.', true);
     }
     else if (azione === 'hard-delete') {
-      if (!await adminDialog({ titolo: '⚠️ Cancellazione definitiva', testo: `Cancella DEFINITIVAMENTE l'account "${u.username}" e tutti i suoi dati. Non si può annullare.`, conferma: 'Cancella per sempre', pericolo: true, scriviPerConfermare: u.username })) return;
+      if (!await adminDialog({ titolo: '⚠️ Cancellazione definitiva', testo: `Cancella DEFINITIVAMENTE l'account "${u.username}", tutti i suoi dati e le sue foto. Non si può annullare.`, conferma: 'Cancella per sempre', pericolo: true, scriviPerConfermare: u.username })) return;
+      mostraStatus('Cancello le foto e l\'account…', true);
+      await _eliminaFileUtente(u.id);
       const { error } = await adminHardDeleteUtente(u.id);
       if (error) throw error;
       mostraStatus('Account cancellato definitivamente.', true);

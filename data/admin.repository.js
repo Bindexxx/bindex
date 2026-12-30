@@ -154,6 +154,12 @@ async function adminRipristinaUtente(userId) {
 async function adminResetPassword(userId, nuovaPassword) {
     return supabaseClient.rpc('admin_reset_password', { p_target: userId, p_new_password: nuovaPassword });
 }
+async function adminFileUtente(userId) {
+    return supabaseClient.rpc('admin_file_utente', { p_target: userId });
+}
+async function adminEliminaFile(bucket, percorsi) {
+    return supabaseClient.storage.from(bucket).remove(percorsi);
+}
 async function adminHardDeleteUtente(userId) {
     return supabaseClient.rpc('admin_hard_delete_user', { p_target: userId });
 }

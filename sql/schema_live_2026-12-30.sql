@@ -4,7 +4,9 @@
 -- È il riferimento per sapere com'è fatto il DB: i file numerati di questa cartella sono lo STORICO.
 -- Contenuto: 86 tabella, 173 funzione, 2 vista, 275 vincolo, 52 indice, 86 rls, 115 policy, 26 trigger, 11 bucket, 27 policy storage, 173 permessi funzione
 -- Dopo la fotografia: sql/204 ha tolto la tabella cancellati_193, sql/205 toglie le note da quello che vedono gli altri,
--- sql/206 controlla per intero il percorso delle foto reali, sql/207 copia ban e disattivazione in auth.users.
+-- sql/206 controlla per intero il percorso delle foto reali, sql/207 copia ban e disattivazione in auth.users,
+-- sql/208 blocca la riga mentre si gestisce una richiesta di scambio, sql/209 toglie dal Cestino quello che passa con
+-- uno scambio, sql/210 riscrive admin_hard_delete_user e lascia eliminare all'admin i file degli utenti.
 -- NON contiene dati e NON va eseguita sul DB (è documentazione, tutto esiste già). Per ricreare lo schema
 -- in un progetto vuoto va rivista a mano: mancano ruoli, estensioni, sequenze e il trigger su auth.users
 -- (sql/14_schema_trigger.sql), le colonne calcolate sono scritte come default e i vincoli non sono in ordine.
