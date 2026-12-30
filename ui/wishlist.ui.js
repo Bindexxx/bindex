@@ -120,6 +120,12 @@ async function caricaCatalogo() {
         immagine: r.immagine || null,
     }));
 
+    if (!_binderInfo && !carte.length) {
+        document.getElementById('statRiepilogo').textContent = '';
+        container.innerHTML = '<div class="stato-vuoto"><i class="fa-solid fa-lock"></i><br>Questa wishlist è privata. Chi te l\'ha mandata può renderla pubblica da Bindex: poi basta riaprire questo link.</div>';
+        return;
+    }
+
     if (carte.length === 0) {
         container.innerHTML = '<div class="stato-vuoto"><i class="fa-solid fa-box-open"></i><br>Nessuna carta in wishlist al momento.</div>';
         document.getElementById('statRiepilogo').textContent = '';
@@ -251,7 +257,7 @@ async function caricaCatalogoSealed() {
     }));
 
     if (carteSealed.length === 0) {
-        container.innerHTML = '<div class="stato-vuoto"><i class="fa-solid fa-box-open"></i><br>Nessun prodotto sealed in wishlist al momento.</div>';
+        container.innerHTML = !_binderInfo ? '<div class="stato-vuoto"><i class="fa-solid fa-lock"></i><br>Questa wishlist è privata.</div>' : '<div class="stato-vuoto"><i class="fa-solid fa-box-open"></i><br>Nessun prodotto sealed in wishlist al momento.</div>';
         aggiornaTotaleSealed();
         return;
     }

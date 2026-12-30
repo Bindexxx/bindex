@@ -3,12 +3,6 @@
 let _idsNelBinder = new Set();
         let _idsInScambio = new Set();
         let _quantitaOfferteScambio = {};
-        const BINDER_LAYOUTS = {
-            '2x2': { cols: 2, rows: 2 },
-            '3x3': { cols: 3, rows: 3 },
-            '3x4': { cols: 4, rows: 3 },
-            '4x4': { cols: 4, rows: 4 },
-        };
         const CHIAVE_BINDER_LAYOUT = 'cardsync_binder_layout';
         let _binderLayout = '3x3';
         let _binderPagina = 0;

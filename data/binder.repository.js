@@ -77,12 +77,18 @@ async function binderExtraRinomina(userId, binderId, nuovoNome) {
         .eq('tipo', 'extra');
 }
 
+// Rilegge lo stato salvato: se il DB non lo cambia è un errore, mai "privato" sullo schermo e pubblico davvero.
 async function binderImpostaPubblicazione(userId, binderId, pubblico) {
-    return supabaseClient
+    const stato = pubblico ? 'pubblico' : 'privato';
+    const { data, error } = await supabaseClient
         .from('binders')
-        .update({ stato_pubblicazione: pubblico ? 'pubblico' : 'privato', condivisibile: pubblico })
+        .update({ stato_pubblicazione: stato, condivisibile: pubblico })
         .eq('id', binderId)
-        .eq('owner_id', userId);
+        .eq('owner_id', userId)
+        .select('stato_pubblicazione');
+    if (error) return { data: null, error };
+    if (!data || !data.length || data[0].stato_pubblicazione !== stato) return { data, error: { message: 'pubblicazione non cambiata' } };
+    return { data, error: null };
 }
 
 async function binderProponiNome(userId, binderId, nomeProposto) {
