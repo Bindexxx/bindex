@@ -3,6 +3,8 @@
 //   - tutti i comandi passati a data-clic / data-cambia (utils/admin-azioni.js) fanno quello che facevano:
 //     Shop (nuovo, filtri, apri, categoria, stato, immagine, salva, ritira, chiudi col ✕ e toccando fuori),
 //     Catalogo (conferma, ignora), Lavori in corso (scelta, attiva, interruttore), foto da approvare;
+//   - Utenti: nel Registro finiscono i nomi dei dati anagrafici cambiati, non i valori; Hard delete (sql/210)
+//     toglie prima i file, a gruppi, e poi l'account; se i file non si tolgono o manca lo script si ferma;
 //   - la pagina non ha errori e non prova a eseguire niente che la CSP blocca.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const http = require('http');
@@ -31,6 +33,9 @@ const DB = {
   user_media: [{ id: 'm1', slot: 'avatar', storage_path: 'u-ire/a.png', user_id: 'u-ire' }],
 };
 const scritte = [];
+const registro = [];
+let file = [];            // [bucket, percorso] dell'utente ire
+let storageFermo = false; // le regole dello Storage non lasciano eliminare: risponde senza errore e non toglie niente
 
 async function supabaseFinto(route) {
   const req = route.request();
@@ -46,9 +51,19 @@ async function supabaseFinto(route) {
   const nome = url.pathname.split('/').pop();
   let corpo = null;
   try { corpo = req.postDataJSON(); } catch (_) { /* immagine */ }
+  if (url.pathname.startsWith('/storage/') && req.method() === 'DELETE') {
+    const tolti = storageFermo ? [] : corpo.prefixes;
+    scritte.push(['via da ' + nome, corpo.prefixes]);
+    file = file.filter(([b, p]) => !(b === nome && tolti.includes(p)));
+    return json(200, tolti.map(p => ({ name: p })));
+  }
   if (url.pathname.startsWith('/storage/')) { scritte.push(['immagine']); return json(200, { Key: 'k' }); }
   if (url.pathname.includes('/rpc/')) {
-    if (nome !== 'log_admin_action') scritte.push([nome, corpo]);
+    if (nome === 'admin_file_utente') {
+      if (!file) return json(404, { code: 'PGRST202', message: 'Could not find the function public.admin_file_utente' });
+      return json(200, file.slice(0, 2).map(([bucket, percorso]) => ({ bucket, percorso })));
+    }
+    if (nome === 'log_admin_action') registro.push(corpo); else scritte.push([nome, corpo]);
     return json(200, nome === 'shop_admin_salva' ? 'a1' : nome === 'shop_admin_ritira' ? 1 : null);
   }
   if (req.method() !== 'GET' && req.method() !== 'HEAD') { scritte.push([req.method() + ' ' + nome, corpo, url.searchParams.get('id')]); return json(200, []); }
@@ -155,6 +170,31 @@ async function supabaseFinto(route) {
   await pg.click('[data-clic="attivaWip"]');
   const attivato = await ultima('POST work_in_progress');
   controlla('Lavori in corso: Attiva', attivato && JSON.stringify(attivato[1]).includes('prova-x'), attivato);
+
+  // ---- Utenti
+  await vai('utenti');
+  await pg.click('#utenti-list [data-open="u-ire"]');
+  await pg.fill('#anag-telefono', '333 1234567');
+  await pg.click('[data-act="salva-anagrafica"]');
+  await pg.waitForFunction(() => /anagrafici salvati/.test(document.getElementById('status-msg').textContent));
+  uguale('Utenti: il telefono si salva, nel Registro resta solo quale dato è cambiato', [(await ultima('PATCH profiles'))[1].telefono, registro.pop()],
+    ['333 1234567', { p_action: 'anagrafica_update', p_target: 'u-ire', p_details: { campi: ['telefono'] } }]);
+  const cancella = async (attesa) => {
+    scritte.length = 0;
+    await pg.click('[data-act="hard-delete"]');
+    await pg.fill('#adm-dialog-conferma-testo', 'ire');
+    await pg.click('#adm-dialog-ok');
+    await pg.waitForFunction((r) => new RegExp(r).test(document.getElementById('status-msg').textContent), attesa);
+    return scritte.map(x => x[0] + (Array.isArray(x[1]) ? ' ' + x[1].join('+') : ''));
+  };
+  file = null;
+  uguale('Hard delete senza lo script: si ferma e lo dice', await cancella('lancia lo script 210'), []);
+  file = [['foto-carte', 'u-ire/c1/a.jpg'], ['foto-carte', 'u-ire/c1/b.jpg'], ['user-media', 'u-ire/avatar.jpg']];
+  storageFermo = true;
+  uguale('Hard delete: se i file restano, l\'account non si tocca', await cancella('non si eliminano'), ['via da foto-carte u-ire/c1/a.jpg+u-ire/c1/b.jpg']);
+  storageFermo = false;
+  uguale('Hard delete: prima tutti i file, poi l\'account', await cancella('cancellato definitivamente'),
+    ['via da foto-carte u-ire/c1/a.jpg+u-ire/c1/b.jpg', 'via da user-media u-ire/avatar.jpg', 'admin_hard_delete_user']);
 
   // ---- la CSP
   uguale('usando la pagina la CSP non ha bloccato niente', await pg.evaluate(() => window.bloccati), []);
