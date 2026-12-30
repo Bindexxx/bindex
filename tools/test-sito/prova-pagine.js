@@ -64,6 +64,23 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
     controlla(`${pagina}: nessun console.error`, console_.length === 0, console_);
     const testo = await pg.evaluate(() => (document.body && document.body.innerText || '').trim().length).catch(() => 0);
     controlla(`${pagina}: la pagina mostra qualcosa`, testo > 0, testo);
+    if (pagina === 'index.html') {
+      const font = await pg.evaluate(async () => {
+        await Promise.all(['Space Grotesk', 'JetBrains Mono', 'Press Start 2P'].map(f => document.fonts.load(`16px "${f}"`)));
+        return ['Space Grotesk', 'JetBrains Mono', 'Press Start 2P'].filter(f => ![...document.fonts].some(x => x.family.replace(/"/g, '') === f && x.status === 'loaded'));
+      });
+      controlla('font del sito caricati da vendor/font/', font.length === 0, font);
+      // Menu dalla tastiera: ogni voce si raggiunge con Tab e Invio la apre.
+      const menu = await pg.evaluate(() => {
+        const voci = [...document.querySelectorAll('.sidebar .nav-item')];
+        const aperte = [];
+        window.switchTab = (t) => aperte.push(t);
+        window.apriRicercaGlobale = () => aperte.push('cerca');
+        voci.forEach(v => { if (v.tabIndex >= 0 && v.tagName === 'BUTTON') v.click(); });
+        return { voci: voci.length, aperte };
+      });
+      controlla('menu: tutte le voci sono pulsanti e aprono la loro pagina', menu.voci === 10 && new Set(menu.aperte).size === 10, menu);
+    }
     await pg.close();
   }
   await browser.close();

@@ -2,8 +2,8 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co https://images.weserv.nl https://raw.githubusercontent.com; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://xpfibrzsffurdlypxnrw.supabase.co wss://xpfibrzsffurdlypxnrw.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.supabase.co https://images.weserv.nl https://raw.githubusercontent.com; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://xpfibrzsffurdlypxnrw.supabase.co wss://xpfibrzsffurdlypxnrw.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Bindex</title>
 
     <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
@@ -16,9 +16,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Bindex">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="vendor/font/sito.css">
     <link rel="stylesheet" href="vendor/fontawesome-free-6.4.0/css/all.min.css">
     <link rel="stylesheet" href="statusbar.css">
     <script src="vendor/qrcode-1.0.0.min.js" defer></script>
@@ -40,33 +38,33 @@
         </div>
 
         <nav class="sidebar-nav">
-            <a class="nav-item active" id="mNav-home" onclick="switchTab('home', this)">
+            <button type="button" class="nav-item active" id="mNav-home" onclick="switchTab('home', this)">
                 <i class="fa-solid fa-house"></i><span class="nav-label">Home</span>
-            </a>
-            <a class="nav-item" onclick="apriRicercaGlobale()" aria-label="Cerca ovunque">
+            </button>
+            <button type="button" class="nav-item" onclick="apriRicercaGlobale()" aria-label="Cerca ovunque">
                 <i class="fa-solid fa-magnifying-glass"></i><span class="nav-label">Cerca</span>
-            </a>
-            <a class="nav-item" id="mNav-visualizzazione" onclick="switchTab('visualizzazione', this)">
+            </button>
+            <button type="button" class="nav-item" id="mNav-visualizzazione" onclick="switchTab('visualizzazione', this)">
                 <i class="fa-solid fa-list-check"></i><span class="nav-label">Visualizzazione</span>
-            </a>
-            <a class="nav-item" id="mNav-inserimento" onclick="switchTab('inserimento', this)">
+            </button>
+            <button type="button" class="nav-item" id="mNav-inserimento" onclick="switchTab('inserimento', this)">
                 <i class="fa-solid fa-plus"></i><span class="nav-label">Inserimento</span><span class="badge-pallino" data-badge-tab="inserimento" style="display:none;"></span>
-            </a>
-            <a class="nav-item" id="mNav-prezzi" onclick="switchTab('prezzi', this)">
+            </button>
+            <button type="button" class="nav-item" id="mNav-prezzi" onclick="switchTab('prezzi', this)">
                 <i class="fa-solid fa-chart-line"></i><span class="nav-label">Prezzi</span>
-            </a>
-            <a class="nav-item" id="mNav-scambio" onclick="switchTab('scambio', this)">
+            </button>
+            <button type="button" class="nav-item" id="mNav-scambio" onclick="switchTab('scambio', this)">
                 <i class="fa-solid fa-right-left"></i><span class="nav-label">Scambio</span><span class="badge-pallino" data-badge-tab="scambio" style="display:none;"></span>
-            </a>
-            <a class="nav-item" id="mNav-wishlist" onclick="switchTab('wishlist', this)">
+            </button>
+            <button type="button" class="nav-item" id="mNav-wishlist" onclick="switchTab('wishlist', this)">
                 <i class="fa-solid fa-bookmark"></i><span class="nav-label">Wishlist</span><span class="badge-pallino" data-badge-tab="wishlist" style="display:none;"></span>
-            </a>
-            <a class="nav-item" id="mNav-binder" onclick="switchTab('binder', this)">
+            </button>
+            <button type="button" class="nav-item" id="mNav-binder" onclick="switchTab('binder', this)">
                 <i class="fa-solid fa-layer-group"></i><span class="nav-label">Binder</span>
-            </a>
-            <a class="nav-item" id="mNav-sealed" onclick="switchTab('sealed', this)">
+            </button>
+            <button type="button" class="nav-item" id="mNav-sealed" onclick="switchTab('sealed', this)">
                 <i class="fa-solid fa-box-archive"></i><span class="nav-label">Sealed</span>
-            </a>
+            </button>
         </nav>
 
         <div class="sidebar-bottom">
@@ -77,9 +75,9 @@
                     <span class="app-launch-btn-text nav-label">Apri l'app</span>
                 </button>
             </div>
-            <a class="nav-item" id="mNav-impostazioni" onclick="switchTab('impostazioni', this)">
+            <button type="button" class="nav-item" id="mNav-impostazioni" onclick="switchTab('impostazioni', this)">
                 <i class="fa-solid fa-gear"></i><span class="nav-label">Impostazioni</span>
-            </a>
+            </button>
         </div>
     </aside>
 
@@ -155,8 +153,8 @@
             <button id="btnFisicoTelefono" class="nascosto pokedex-ball" onclick="_clickTastoFisico()" title="Home">
                 <i class="fa-solid fa-house"></i>
             </button>
-            <div id="pokeballSinistra" class="pokedex-ball pokedex-ball-laterale" onclick="_clickPokeballDecorativa('sinistra')" title="Cerca" role="button" aria-label="Cerca"><i class="fa-solid fa-magnifying-glass"></i></div>
-            <div id="pokeballDestra" class="pokedex-ball pokedex-ball-laterale" onclick="_clickPokeballDecorativa('destra')" title="Inserisci" role="button" aria-label="Inserisci"><i class="fa-solid fa-plus"></i></div>
+            <div id="pokeballSinistra" class="pokedex-ball pokedex-ball-laterale" onclick="_clickPokeballDecorativa('sinistra')" title="Cerca" role="button" tabindex="0" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }" aria-label="Cerca"><i class="fa-solid fa-magnifying-glass"></i></div>
+            <div id="pokeballDestra" class="pokedex-ball pokedex-ball-laterale" onclick="_clickPokeballDecorativa('destra')" title="Inserisci" role="button" tabindex="0" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }" aria-label="Inserisci"><i class="fa-solid fa-plus"></i></div>
             <div id="corniceNomeInciso" aria-hidden="true"><svg width="9" height="12" viewBox="0 0 9 12"><rect x=".6" y=".6" width="7.8" height="10.8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.4" y="2.6" width="4.2" height="3" rx=".6" fill="currentColor"/></svg>BINDEX</div>
         </div>
     </div>
@@ -549,7 +547,7 @@
                             </div>
 
                             <div class="pz-blocco">
-                                <p class="pz-nota">Controllo: <b id="pzDiChiTesto">solo le tue carte</b> · <a class="pz-link-sotto" onclick="apriDettaglioWidget('impostazioni'); setTimeout(() => _impostazioniApri('account'), 50);">cambia in Impostazioni</a></p>
+                                <p class="pz-nota">Controllo: <b id="pzDiChiTesto">solo le tue carte</b> · <button type="button" class="pz-link-sotto" onclick="apriDettaglioWidget('impostazioni'); setTimeout(() => _impostazioniApri('account'), 50);">cambia in Impostazioni</button></p>
                                 <div style="display:none;">
                                     <button type="button" id="btnAmbitoSoloMie"></button>
                                     <button type="button" id="btnAmbitoGruppo"></button>
@@ -779,10 +777,10 @@
                     <div id="scaffaleModificaBanner" class="sc-banner" style="display:none;"></div>
                     <p class="pg-sotto" id="scaffaleDettaglioSotto" style="margin:0 0 10px;"></p>
                     <div class="sc-chips" id="scaffaleOrdineChips">
-                        <span class="pg-filtro attivo" data-ord="mio" onclick="scaffaleImpostaOrdinamento('mio')">Come li metto io</span>
-                        <span class="pg-filtro" data-ord="nome" onclick="scaffaleImpostaOrdinamento('nome')">Nome</span>
-                        <span class="pg-filtro" data-ord="tipo" onclick="scaffaleImpostaOrdinamento('tipo')">Tipo</span>
-                        <span class="pg-filtro" data-ord="valore" onclick="scaffaleImpostaOrdinamento('valore')">Valore</span>
+                        <button type="button" class="pg-filtro attivo" data-ord="mio" onclick="scaffaleImpostaOrdinamento('mio')">Come li metto io</button>
+                        <button type="button" class="pg-filtro" data-ord="nome" onclick="scaffaleImpostaOrdinamento('nome')">Nome</button>
+                        <button type="button" class="pg-filtro" data-ord="tipo" onclick="scaffaleImpostaOrdinamento('tipo')">Tipo</button>
+                        <button type="button" class="pg-filtro" data-ord="valore" onclick="scaffaleImpostaOrdinamento('valore')">Valore</button>
                     </div>
 
                     <div id="scaffaleContenutoGrid"></div>
@@ -880,7 +878,7 @@
                             <div class="imp-voce-testo"><h4>Colore secondario</h4><p>Contorni, linee e testo attenuato</p></div>
                             <input type="color" class="imp-colore" id="temaColoreSecondario" value="#756a8a" oninput="setColoreSecondario(this.value); _impAnteprime()">
                         </label>
-                        <div class="imp-voce" onclick="_impApriZaino()" style="cursor:pointer;">
+                        <div class="imp-voce" role="button" tabindex="0" onclick="_impApriZaino()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }" style="cursor:pointer;">
                             <span class="imp-ico"><i class="fa-solid fa-circle-half-stroke"></i></span>
                             <div class="imp-voce-testo"><h4>Sfere e skin <span class="imp-nuovo">nuovo</span></h4><p>Aspetto delle Poké Ball e dei ripiani: le attivi dallo Zaino dello Shop</p></div>
                             <i class="fa-solid fa-chevron-right imp-freccia"></i>
@@ -1164,7 +1162,7 @@
                     <div class="imp-principale">
                     <h3 class="imp-gruppo-titolo">Info e segnalazioni</h3>
                     <div class="imp-card">
-                        <div class="imp-voce" onclick="handleChangelogClick()" style="cursor:pointer; user-select:none;">
+                        <div class="imp-voce" role="button" tabindex="0" onclick="handleChangelogClick()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }" style="cursor:pointer; user-select:none;">
                             <span class="imp-ico"><i class="fa-solid fa-scroll"></i></span>
                             <div class="imp-voce-testo"><h4>changeLog</h4><p>Consulta la cronologia degli aggiornamenti dell'applicazione</p></div>
                             <i class="fa-solid fa-chevron-right imp-freccia"></i>

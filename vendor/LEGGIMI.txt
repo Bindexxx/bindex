@@ -37,5 +37,65 @@ nuova versione ufficiale (e si aggiorna questo elenco e i <script>/<link>).
    sha256: 48444a82d4edcb5bec0f1965faacdde18d9c17db3063d042abada2f705c9f54a
    licenza: MIT (vendor/LICENSE-chart-js.md)
 
-Restano esterni (solo CSS e font, consentiti dalla CSP): Google Fonts
-(fonts.googleapis.com / fonts.gstatic.com).
+5) Font (dal 30/12/2026; prima arrivavano da Google Fonts a ogni apertura)
+   file:   vendor/font/sito.css (le sei pagine del sito) e vendor/font/ricerca.css
+           (akinator/index.html), piu' i .woff2 nella stessa cartella: solo i pesi
+           usati, alfabeto latino e latino esteso
+   fonte:  pacchetti npm @fontsource/<nome>; il numero nel nome del file e' la
+           versione del pacchetto, i .woff2 sono quelli originali
+           - Press Start 2P: @fontsource/press-start-2p@6.0.1
+           - Share Tech Mono: @fontsource/share-tech-mono@6.0.0
+           - Space Grotesk: @fontsource/space-grotesk@6.0.2
+           - JetBrains Mono: @fontsource/jetbrains-mono@6.0.2
+           - Cabin Condensed: @fontsource/cabin-condensed@6.0.2
+           - Hind: @fontsource/hind@6.0.0
+           - Cabin: @fontsource/cabin@6.0.2
+   licenza: SIL OFL 1.1 (vendor/font/LICENSE-<nome>.txt)
+   sha256:
+     a6cffd1434323fce678a7022314f808c948884e60d40fe5284909234cfe483d6  cabin-6.0.2-latin-400.woff2
+     222f6d5d48c19006f845796bc2bcaa899d0d240a98e847b6897aa3a7e0dc12af  cabin-6.0.2-latin-500.woff2
+     3a07fbc57b75930504b5385d0373c0d863fff051e0b1a7eedb864ae69d4f986c  cabin-6.0.2-latin-600-italic.woff2
+     007b9480de89ca67889329c3d66607982230e76255754294940957fb7f447dcd  cabin-6.0.2-latin-600.woff2
+     76d8ea61cf33b429b74b571993b2e803f10c2c0ee2aa368a41e8c1bcbad82b53  cabin-6.0.2-latin-700-italic.woff2
+     6df0d31a967ea98d74eb56e802c9cedf2da3a2fffb96f1715f82ec878c529726  cabin-6.0.2-latin-700.woff2
+     aab958e0d1cc808d18d55b93961e0ded921df60bea62fdae4a74b691d53d81cc  cabin-6.0.2-latin-ext-400.woff2
+     4e80cbcf3f3988299ac07639592cbb08cda27fe06fb9d9b8578c010772b9d02f  cabin-6.0.2-latin-ext-500.woff2
+     118438b7ce1c9ffc28364a6b4051c894d6b2eea66af0d5249688f32b712f29a6  cabin-6.0.2-latin-ext-600-italic.woff2
+     8f1a0e13cbec5197a2c853ad4e45ee677dec549fb83823dd65dbaa92c081f44b  cabin-6.0.2-latin-ext-600.woff2
+     76c119e1b82f2d412835b269e0a139fed1a22e5ef8e4b7efa46f1e11703d8a1b  cabin-6.0.2-latin-ext-700-italic.woff2
+     059f994820cda2b7d3bff4b58f348c30fd43551a7723973028410a910f1a4cb2  cabin-6.0.2-latin-ext-700.woff2
+     029f9e277fc12535eccc620f17508063eea470b390377131e5c81f3fa297403a  cabin-condensed-6.0.2-latin-500.woff2
+     24710555455c9ea2512837f584f8f7c3369869e62e852f454e2fc8cd1d9a098a  cabin-condensed-6.0.2-latin-600.woff2
+     e2ca9b5edccacc3a608d0cae4a375711b69266be058d435c1d7d87ae29878c0b  cabin-condensed-6.0.2-latin-700.woff2
+     aff7b22cdbd72c68a476d559dbce08bf97fda589039f25038768628fa5dfd623  cabin-condensed-6.0.2-latin-ext-500.woff2
+     797cf4786fcb9c6c9192bc59a7bc9a8a0c2af2f1fe53178ba40190e610781f03  cabin-condensed-6.0.2-latin-ext-600.woff2
+     7e2cb1cd77f0dccd270a4e4be1b3558cdfb79b8400a61d1963411d944c385786  cabin-condensed-6.0.2-latin-ext-700.woff2
+     ec3100d2ef3151ecb35c4e805597af4761f695ab14b08c991a60f17dc7534c5d  hind-6.0.0-latin-400.woff2
+     692005205c5ee3c7012283bf0aee311ef483980ea075be0b87245836a1e24f20  hind-6.0.0-latin-500.woff2
+     4c14feff3065c699f2650295aabb4d10aef62c21c9a67ec2990e95a8d207b1eb  hind-6.0.0-latin-600.woff2
+     015c17253387e7b775a1079819fa3f5150609578dd55bc51cc42af825a9235fa  hind-6.0.0-latin-700.woff2
+     5f0a3fce62f429d4ab80158c6a2ac2ef35010b6503b48c4869c53983a4ac3f66  hind-6.0.0-latin-ext-400.woff2
+     860b89cc6e179181054bf6b3ed9eecab814c7cf22f9473468ace891ba21c5b52  hind-6.0.0-latin-ext-500.woff2
+     5d6c862d8ff18eb9dc7f49dfee3d9275952b97b930c878ea55061fa849ca1169  hind-6.0.0-latin-ext-600.woff2
+     bbe6abca827772b0ff0217ed3dc4c4e9c2886aa7752cf3e0aacc58b97a951b2e  hind-6.0.0-latin-ext-700.woff2
+     bec5cb12f6f0ef6b7c4c3629e16c110d5fd5b5a222ad4f7c2af968aa5b21e2e5  jetbrains-mono-6.0.2-latin-400.woff2
+     08a7462d19c39962b6150b98459eb10247a929b2e9feb917447da741a04205bc  jetbrains-mono-6.0.2-latin-500.woff2
+     8a3a6b3c215f3fa0d799328aa8467c60e8069a2dad9b848de8209a9c9d079c76  jetbrains-mono-6.0.2-latin-600.woff2
+     7e2dccc348710f35bc0e0b9396c409bf11a089db8cb3d243e58935860e838a07  jetbrains-mono-6.0.2-latin-700.woff2
+     e9530e9aee18d124a2503e98face17a2bcf14ff4ff9942345c7b02a6f00984ea  jetbrains-mono-6.0.2-latin-ext-400.woff2
+     bc6eb6759ffb584b26ebfa7b0896378e3e62e31aa525deaecf84c05b6f118801  jetbrains-mono-6.0.2-latin-ext-500.woff2
+     c89fe4c41db8b7306865ab0f621df07baa6753cee241077177f321b257892666  jetbrains-mono-6.0.2-latin-ext-600.woff2
+     7782cfe0cd60fbadbd62209b63e23a97cce14f4ab7f0ff83f47170e292b1ddfe  jetbrains-mono-6.0.2-latin-ext-700.woff2
+     232c51e3a989c5db819c4b73a367ab12c018678b23e87868f2a1d02054a23b25  press-start-2p-6.0.1-latin-400.woff2
+     36c78a29ed4f04df257d79479f6838d47fc33cc6a17200fbb1a006eab756f881  press-start-2p-6.0.1-latin-ext-400.woff2
+     c28b2e03075e25450229ec184b1c1c807bb8de87518c08aebef368ebe1b14cb8  share-tech-mono-6.0.0-latin-400.woff2
+     7fa1ae86dda9cc21794f060e5d98fb7b1d1392d02e9b402fe8939b626de9b05c  space-grotesk-6.0.2-latin-400.woff2
+     9105c6ab2d4daeff1f0aa487ea33f02dc68cd1fc469aab6c4917877f241deab7  space-grotesk-6.0.2-latin-500.woff2
+     7e97dcf80817500ecb580bbb8777b79e94843299c5cc9051363392d58e28b445  space-grotesk-6.0.2-latin-600.woff2
+     33d055773b9cbf6fa9efb87dde5eb1605dcf24de375a1ed578d103219dabd095  space-grotesk-6.0.2-latin-700.woff2
+     f45eb2964c5da6085d742292e6030cf9fdf447a7d0c871f9af7cbdd2e861f3b6  space-grotesk-6.0.2-latin-ext-400.woff2
+     611990682346f8fb1ba7c8b3fc8c711abefd7d0b71b5c69fe115d4eca11e3f5e  space-grotesk-6.0.2-latin-ext-500.woff2
+     4092e439ad6f425f9df1524eee3643895712f887f68232f1802ce1d4a86003bc  space-grotesk-6.0.2-latin-ext-600.woff2
+     c500f13ba1be456b46db452cef8d94b0fdd678e23bab5ec901014e3da17fd517  space-grotesk-6.0.2-latin-ext-700.woff2
+
+Niente resta esterno: la CSP non consente piu' script, stili o font da altri siti.

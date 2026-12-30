@@ -5,7 +5,7 @@ async function binderPubblicoLeggiInfo(binderId) {
 }
 
 async function binderPubblicoLeggiCarte(binderId) {
-    return supabaseClient.rpc('leggi_binder_pubblico', { p_binder_id: binderId });
+    return _selectTuttePagine(supabaseClient.rpc('leggi_binder_pubblico', { p_binder_id: binderId }).order('nome').order('id'));
 }
 
 async function binderPubblicoLeggiMedia(binderId) {
