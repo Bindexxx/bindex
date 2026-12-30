@@ -197,7 +197,7 @@ function _fotoSlotHtml(foto, tipo, etichetta) {
     if (foto) {
         const url = fotoRealeUrl(foto.storage_path);
         return `<div class="ft-slot pieno">
-            <img src="${escapeHtml(url)}" alt="" onclick="apriFotoRealeGrande('${escapeHtml(url)}', '${escapeHtml(fotoRealeNome(foto))}')">
+            <img src="${escapeHtml(url)}" alt="" onclick="apriFotoRealeGrande('${escapeJsAttr(url)}', '${escapeJsAttr(fotoRealeNome(foto))}')">
             <span class="ft-slot-ok"><i class="fa-solid fa-check"></i></span>
             <button type="button" class="ft-slot-via" onclick="_fotoElimina('${escapeJsAttr(String(foto.id))}')" aria-label="Elimina la foto"><i class="fa-solid fa-trash"></i></button>
         </div>`;

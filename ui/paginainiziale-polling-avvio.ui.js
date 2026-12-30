@@ -110,7 +110,7 @@ let _ultimoStatoPresenzaRealtime = null;
 async function _avviaPresenzaLive() {
     if (typeof CSBar === 'undefined') return;
     try {
-        const user = await authGetUserVerificato();
+        const user = await utenteVerificato();
         if (!user) return;
         const canale = presenzaCreaCanale(user.id);
         canale

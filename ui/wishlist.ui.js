@@ -67,12 +67,12 @@ function chiudiImmagineIngrandita() {
 
 async function caricaCatalogo() {
     const params = new URLSearchParams(window.location.search);
-    const userId = params.get('u');
+    const userId = eUuid(params.get('u')) ? params.get('u') : null;
     _ownerUserId = userId;
     const container = document.getElementById('listaContainer');
 
     if (!userId) {
-        container.innerHTML = '<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Link non valido — manca il riferimento alla collezione.</div>';
+        container.innerHTML = '<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Link non valido — controlla di averlo copiato tutto.</div>';
         return;
     }
 
@@ -103,7 +103,7 @@ async function caricaCatalogo() {
     const { data, error } = await wishlistLeggiCondivisa(userId);
 
     if (error) {
-        container.innerHTML = `<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Errore nel caricamento: ${error.message}</div>`;
+        container.innerHTML = `<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Errore nel caricamento: ${escapeHtml(error.message)}</div>`;
         return;
     }
 
@@ -239,7 +239,7 @@ async function caricaCatalogoSealed() {
 
     const { data, error } = await wishlistSealedLeggiCondivisa(_ownerUserId);
     if (error) {
-        container.innerHTML = `<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Errore nel caricamento: ${error.message}</div>`;
+        container.innerHTML = `<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Errore nel caricamento: ${escapeHtml(error.message)}</div>`;
         return;
     }
 

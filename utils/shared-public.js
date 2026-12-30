@@ -98,7 +98,7 @@ async function tentaLoginPubblico() {
     btn.disabled = false;
     btn.textContent = 'Accedi';
     if (error) {
-        errEl.textContent = '❌ ' + (error.message === 'Invalid login credentials' ? 'Nome utente o password errati.' : error.message);
+        errEl.textContent = '❌ ' + messaggioErroreAccesso(error);
         errEl.style.display = 'block';
         return;
     }

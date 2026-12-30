@@ -7,7 +7,7 @@ async function caricaListaLocationCheckbox() {
 
             const { data, error } = await locationsList(userId);
             if (error) {
-                wrap.innerHTML = `<p style="font-size:0.78rem; color:var(--danger); margin:0;">Errore: ${error.message}</p>`;
+                wrap.innerHTML = `<p style="font-size:0.78rem; color:var(--danger); margin:0;">Errore: ${escapeHtml(error.message)}</p>`;
                 return;
             }
             const location = (data || []).map(r => r.nome);
@@ -302,7 +302,7 @@ async function caricaListaLocationCheckbox() {
 
             const container = document.getElementById('graficoPrezzoContainer');
             if (error) {
-                container.innerHTML = `<p style="color:var(--danger); font-size:0.85rem;">Errore: ${error.message}</p>`;
+                container.innerHTML = `<p style="color:var(--danger); font-size:0.85rem;">Errore: ${escapeHtml(error.message)}</p>`;
                 return;
             }
             if (!data || data.length < 2) {
@@ -356,7 +356,7 @@ async function caricaListaLocationCheckbox() {
 
             const { data, error } = await scaffaliList(userId);
             if (error) {
-                wrap.innerHTML = `<p style="font-size:0.78rem; color:var(--danger); margin:0;">Errore: ${error.message}</p>`;
+                wrap.innerHTML = `<p style="font-size:0.78rem; color:var(--danger); margin:0;">Errore: ${escapeHtml(error.message)}</p>`;
                 return;
             }
             const scaffali = data || [];

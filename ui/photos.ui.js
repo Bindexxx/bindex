@@ -18,7 +18,7 @@ async function apriFotoDettaglio(id, tabella, nome) {
 
             const { data, error } = await fotoCarteList(_fotoDettaglioCartaId, _fotoDettaglioTabella);
 
-            if (error) { galleria.innerHTML = `<p style="grid-column:1/-1; color:var(--danger);">❌ ${error.message}</p>`; return; }
+            if (error) { galleria.innerHTML = `<p style="grid-column:1/-1; color:var(--danger);">❌ ${escapeHtml(error.message)}</p>`; return; }
             if (!data || data.length === 0) { galleria.innerHTML = '<p style="grid-column:1/-1; color:var(--text-muted); font-size:0.8rem;">Nessuna foto ancora — scattane una con il pulsante sopra.</p>'; return; }
 
             galleria.innerHTML = data.map(f => {
@@ -26,8 +26,8 @@ async function apriFotoDettaglio(id, tabella, nome) {
                 const url = pub.publicUrl;
                 return `
                     <div style="position:relative;">
-                        <img src="${url}" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; cursor:pointer;" onclick="apriUrlIngrandito('${url}')">
-                        <button onclick="eliminaFotoDettaglio('${f.id}', '${f.storage_path}')" title="Elimina" style="position:absolute; top:2px; right:2px; background:rgba(0,0,0,0.65); color:white; border:none; border-radius:50%; width:22px; height:22px; cursor:pointer; font-size:0.7rem;">
+                        <img src="${escapeHtml(url)}" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; cursor:pointer;" onclick="apriUrlIngrandito('${escapeJsAttr(url)}')">
+                        <button onclick="eliminaFotoDettaglio('${escapeJsAttr(f.id)}', '${escapeJsAttr(f.storage_path)}')" title="Elimina" style="position:absolute; top:2px; right:2px; background:rgba(0,0,0,0.65); color:white; border:none; border-radius:50%; width:22px; height:22px; cursor:pointer; font-size:0.7rem;">
                             <i class="fa-solid fa-xmark"></i>
                         </button>
                     </div>`;

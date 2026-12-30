@@ -27,7 +27,8 @@ async function tentaLogin() {
     if (!error || error.message !== 'Invalid login credentials') break;
   }
   if (error) {
-    elErr.textContent = '❌ ' + (error.message === 'Invalid login credentials' ? 'Nome utente o password errati.' : error.message);
+    elErr.textContent = '❌ ' + (error.message === 'Invalid login credentials' ? 'Nome utente o password errati.'
+      : error.code === 'user_banned' ? 'Account sospeso o disattivato.' : error.message);
     elErr.style.display = 'block';
     elSubmit.disabled = false;
     elSubmit.textContent = 'Accedi';

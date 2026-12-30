@@ -17,11 +17,29 @@ function _nomeDaEmail(email) {
                 e.stopPropagation();
                 if (!(await chiediConferma({ titolo: 'Uscire da Bindex?', testo: email, conferma: 'Esci' }))) return;
                 await _accessoUnicoEsciAncheEstensione();
-                await authLogout();
-                if (typeof cacheCarteSvuota === 'function') cacheCarteSvuota();
-                prefActiveTabClear();
+                await esciDalSito();
                 location.reload();
             };
+        }
+
+        async function esciDalSito() {
+            await authLogout();
+            if (typeof cacheCarteSvuota === 'function') cacheCarteSvuota();
+            prefActiveTabClear();
+        }
+
+        // L'accesso salvato nel browser resta buono fino a un'ora anche se intanto l'admin ha sospeso l'account
+        // (sql/207) o chiuso le sessioni: a ogni apertura si chiede al server, e se non vale più si torna
+        // all'ingresso. Senza rete non cambia niente.
+        async function utenteVerificato() {
+            if (!(await authGetSession())) return null;
+            const { utente, sospeso } = await authGetUserVerificato();
+            if (utente || (!sospeso && await authGetSession())) return utente;
+            await esciDalSito();
+            if (await authGetSession()) return null;
+            prefMessaggioIngressoSet(sospeso ? messaggioErroreAccesso({ code: 'user_banned' }) : 'Il tuo accesso è stato chiuso: entra di nuovo.');
+            location.reload();
+            return null;
         }
 
         function toggleMenuProfilo() {
@@ -60,7 +78,7 @@ function _nomeDaEmail(email) {
                 if (!error || error.message !== 'Invalid login credentials') break;
             }
             if (error) {
-                authError.textContent = '❌ ' + (error.message === 'Invalid login credentials' ? 'Nome utente o password errati.' : error.message);
+                authError.textContent = '❌ ' + messaggioErroreAccesso(error);
                 authError.style.display = 'block';
                 authSubmit.disabled = false;
                 authSubmit.textContent = 'Accedi';

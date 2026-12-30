@@ -17,6 +17,13 @@ function formattaEuroVariazione(v) {
     return (n > 0 ? '+' : '−') + formattaEuro(Math.abs(n));
 }
 
+// Perché un accesso è stato rifiutato (app e pagine pubbliche; admin.html ha la sua copia in ui/admin-shell.ui.js).
+function messaggioErroreAccesso(error) {
+    if (error.message === 'Invalid login credentials') return 'Nome utente o password errati.';
+    if (error.code === 'user_banned') return 'Il tuo account è sospeso o disattivato: scrivi a chi gestisce Bindex.';
+    return error.message;
+}
+
 function escapeHtml(str) {
     const div = document.createElement('div');
     div.textContent = str == null ? '' : String(str);
@@ -34,6 +41,11 @@ function escapeJsAttr(str) {
         .replace(/"/g, '&quot;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
+}
+
+// Gli identificativi che arrivano dall'indirizzo della pagina si controllano prima di usarli.
+function eUuid(valore) {
+    return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(valore == null ? '' : valore));
 }
 
 function urlEsternoSicuro(url) {

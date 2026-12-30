@@ -24,6 +24,16 @@ function prefUscitaSitoSet(userId) { localStorage.setItem('bindexUscitaSito', JS
 function prefUltimoUtenteSitoGet() { return localStorage.getItem('bindexUltimoUtenteSito'); }
 function prefUltimoUtenteSitoSet(userId) { if (userId && localStorage.getItem('bindexUltimoUtenteSito') !== userId) localStorage.setItem('bindexUltimoUtenteSito', userId); }
 
+// Perché il sito è uscito da solo: la schermata d'ingresso lo dice una volta.
+function prefMessaggioIngressoSet(testo) { try { sessionStorage.setItem('bindexMessaggioIngresso', testo); } catch (_) {} }
+function prefMessaggioIngressoPrendi() {
+    try {
+        const testo = sessionStorage.getItem('bindexMessaggioIngresso');
+        sessionStorage.removeItem('bindexMessaggioIngresso');
+        return testo;
+    } catch (_) { return null; }
+}
+
 function prefSiteThemeGet() { return localStorage.getItem('siteTheme'); }
 function prefSiteThemeSet(nome) { localStorage.setItem('siteTheme', nome); }
 

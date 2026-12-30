@@ -121,7 +121,7 @@ let _numNuoviMatchScambio = 0;
             ]);
 
             if (errCarte && errSealed) {
-                container.innerHTML = `<div class="card-panel" style="padding:1rem; color:var(--danger); font-size:0.85rem;">Errore nella ricerca match: ${errCarte.message}</div>`;
+                container.innerHTML = `<div class="card-panel" style="padding:1rem; color:var(--danger); font-size:0.85rem;">Errore nella ricerca match: ${escapeHtml(errCarte.message)}</div>`;
                 return;
             }
             if (errCarte) console.error('Errore match carte:', errCarte.message);

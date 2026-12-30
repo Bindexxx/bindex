@@ -79,6 +79,8 @@ globale**.
 4. **Testo dentro l'HTML sempre protetto:** `escapeHtml()` per testo e
    attributi; `escapeJsAttr()` per il testo passato come argomento stringa
    dentro `onclick="f('…')"`, perché gestisce apostrofi, virgolette e a capo.
+   Vale anche per i messaggi d'errore del database. Gli identificativi presi
+   dall'indirizzo della pagina si controllano prima con `eUuid()`.
 5. **Euro:** sempre `formattaEuro()`, che produce "1.234,50 €" (in
    `utils/comuni.js`, unica copia). Eccezione voluta: le tessere compatte
    della home (`ui/widget-render-corpi.ui.js`) usano valori arrotondati.
@@ -100,7 +102,8 @@ globale**.
 
 - A ogni push su `main` il workflow `.github/workflows/pubblica-sito.yml`
   pubblica il sito su GitHub Pages; prima `tools/versiona_file.py` aggiunge
-  `?v=<impronta>` ai file di ogni pagina e la versione in `sw.js`.
+  `?v=<impronta>` ai file di ogni pagina, l'elenco degli script in testa (così
+  si scaricano insieme) e la versione in `sw.js`.
 - Prima di ogni PR del sito: `cd tools/test-sito && npm install && npm test`
   (prova statica: script esistenti, nomi doppi tra script, `supabaseClient`
   solo in `config/` e `data/`; prova delle 6 pagine in Chromium con Supabase

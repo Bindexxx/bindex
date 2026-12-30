@@ -203,7 +203,7 @@ function _ospiteMostraInviata(codice, contatto) {
             <h3>Richiesta inviata!</h3>
             <p>${chi} la vede subito. Se accetta, ${oggetti} da parte per te e ${persona ? 've le scambiate di persona: <b>mostragli questo codice</b>.' : `ti scrive su ${dove}.`}</p>
             <p class="og-ok-etichetta">Il tuo codice richiesta</p>
-            <button type="button" class="og-codice" onclick="_ospiteCopiaCodice('${escapeHtml(codice)}', this)" aria-label="Copia il codice">${escapeHtml(codice)} <i class="fa-regular fa-copy"></i></button>
+            <button type="button" class="og-codice" onclick="_ospiteCopiaCodice('${escapeJsAttr(codice)}', this)" aria-label="Copia il codice">${escapeHtml(codice)} <i class="fa-regular fa-copy"></i></button>
             <p class="og-nota">Con il codice puoi controllare se è stata accettata, da questa stessa pagina.</p>
             <button type="button" class="og-invia" onclick="chiudiFoglioOspite()">${torna}</button>
         </div>`);
