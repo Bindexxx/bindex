@@ -59,6 +59,7 @@ function dati() {
       { id: 'm4', conversazione_id: 'conv2', mittente_id: 'u-bill', testo: 'cosa privata', creato_il: '2026-12-24T17:03:00Z', richiesta_etichetta: null },
     ],
     admin_audit_log: [],
+    activity_log: [{ id: 1, user_id: 'u-fra', source: 'sito', action: '<img src=x onerror="window.colpito=1">', created_at: '2026-12-25T10:00:00Z' }],
   };
 }
 
@@ -173,6 +174,10 @@ function supabaseFinto(DB, reg) {
 
   await p.scheda('c1').locator('.sg-nome').nth(1).click();
   controlla('il nome apre la scheda dell\'utente', await p.pg.locator('#user-modal-backdrop').isVisible() && (await p.pg.locator('#modal-username').innerText()) === 'fra');
+  await p.pg.waitForFunction(() => !/Caricamento/.test(document.getElementById('modal-activity-log').textContent));
+  controlla('scheda utente: il registro attività mostra il testo com\'è, senza eseguirlo', !(await p.pg.evaluate(() => window.colpito))
+    && await p.pg.locator('#modal-activity-log img').count() === 0
+    && /<img src=x onerror="window\.colpito=1"> — sito/.test(await p.pg.locator('#modal-activity-log').innerText()), await p.pg.locator('#modal-activity-log').innerHTML());
   await p.pg.click('#modal-close');
 
   await p.scheda('c1').locator('[data-azione="gestita"]').click();

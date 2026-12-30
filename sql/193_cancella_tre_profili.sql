@@ -1,7 +1,7 @@
 -- 193 (18/12/2026): cancella tre account, deciso da Claudio:
---   francesco@test.local  87048bf9-dcde-4bab-a44d-98651c425871
---   fra@bindex.it         1175b204-55ff-4798-b92e-935ee43c5fdf
---   ire@test.local        d79697dc-a89a-4697-a019-8f617598266a
+--   <email-account-1>  <uuid-account-1>
+--   <email-account-2>         <uuid-account-2>
+--   <email-account-3>        <uuid-account-3>
 -- Con tutto quello che è loro: carte (2.363), raccoglitori, wishlist, sealed, scaffali, missioni,
 -- ricompense, storico, preferenze, dispositivi dell'estensione, coda... e anche le cose in comune
 -- con gli altri: ordini, scambi, chat e messaggi (scelta di Claudio: togliere tutto).
@@ -9,6 +9,7 @@
 -- usate anche dalle carte di Bindex. Restano dove sono.
 -- Prima di cancellare salva TUTTO in public.cancellati_193 (una riga jsonb per riga cancellata,
 -- compresi auth.users e auth.identities): il ROLLBACK la rimette.
+-- Già eseguita. Email e id sono stati tolti dal repo pubblico: per rilanciarla vanno rimessi a mano.
 -- Contiene DELETE: si lancia dall'SQL Editor. Tutto in un solo blocco: o va tutto o niente.
 
 create table if not exists public.cancellati_193 (
@@ -21,16 +22,16 @@ alter table public.cancellati_193 enable row level security;
 
 do $$
 declare
-    ids uuid[] := array['87048bf9-dcde-4bab-a44d-98651c425871',
-                        '1175b204-55ff-4798-b92e-935ee43c5fdf',
-                        'd79697dc-a89a-4697-a019-8f617598266a']::uuid[];
+    ids uuid[] := array['<uuid-account-1>',
+                        '<uuid-account-2>',
+                        '<uuid-account-3>']::uuid[];
     r record;
     n bigint;
     rapporto text := '';
 begin
     -- controlli
     if (select count(*) from auth.users where id = any(ids)
-          and email in ('francesco@test.local', 'fra@bindex.it', 'ire@test.local')) <> 3 then
+          and email in ('<email-account-1>', '<email-account-2>', '<email-account-3>')) <> 3 then
         raise exception '193: i tre account non corrispondono (id/email)';
     end if;
     if exists (select 1 from public.cancellati_193) then
@@ -110,8 +111,8 @@ begin
 end $$;
 
 -- verifica: tutto a zero tranne la copia di sicurezza
-select (select count(*) from auth.users where email in ('francesco@test.local', 'fra@bindex.it', 'ire@test.local')) as account_rimasti,
-       (select count(*) from public.carte where owner_id in ('87048bf9-dcde-4bab-a44d-98651c425871',
-               '1175b204-55ff-4798-b92e-935ee43c5fdf', 'd79697dc-a89a-4697-a019-8f617598266a')) as carte_rimaste,
+select (select count(*) from auth.users where email in ('<email-account-1>', '<email-account-2>', '<email-account-3>')) as account_rimasti,
+       (select count(*) from public.carte where owner_id in ('<uuid-account-1>',
+               '<uuid-account-2>', '<uuid-account-3>')) as carte_rimaste,
        (select count(*) from public.carte) as carte_in_bindex,
        (select count(*) from public.cancellati_193) as righe_salvate;

@@ -3,7 +3,7 @@
 -- dall'estensione, senza link, prezzo, foto, note, scaffali, richieste di scambio o storico prezzi.
 --   prodotti_sealed  06149216-…  "booster box scintille"  (prova)
 --   prodotti_sealed  2f90f387-…  "4wferd"                 (prova)
---   prodotti_sealed  7584e521-…  "gfhfghfh"               (francesco)
+--   prodotti_sealed  7584e521-…  "gfhfghfh"               (utente cancellato con la 193)
 --   wishlist_sealed  2d5d4792-…  "booster box ossidiana"  (prova)
 -- Con loro vanno i 3 movimenti "aggiunta" e le copie che il trigger del cestino crea cancellando
 -- (così non compaiono nel Cestino di nessuno). Il _ROLLBACK le rimette identiche.

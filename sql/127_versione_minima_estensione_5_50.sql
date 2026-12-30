@@ -2,7 +2,7 @@
 -- 127 — VERSIONE MINIMA DELL'ESTENSIONE → 5.50
 -- Letto sul DB LIVE il 2026-11-05: configurazione_app.versione_minima = '5.47'
 -- (sql/125, 28/10). Tabella dei PC (dispositivi_estensione): PC-K9RO4
--- (francesco) su 5.50 (visto 05/11 14:14 UTC), PC-DL8LI (ire) su 5.48 (29/10).
+-- su 5.50 (visto 05/11 14:14 UTC), PC-DL8LI su 5.48 (29/10).
 --
 -- PERCHÉ: la 5.50 (PR #141) porta il login con la grafica del sito e include la
 -- 5.48 (coda in orario in secondo piano) e la 5.49 (carte degli altri anonime).

@@ -183,7 +183,7 @@ commit;
 --   begin;
 --   set local role authenticated;
 --   select set_config('request.jwt.claims',
---       '{"sub":"87048bf9-dcde-4bab-a44d-98651c425871","role":"authenticated"}', true);
+--       '{"sub":"<uuid-utente>","role":"authenticated"}', true);
 --   select public.registra_visita(4);               -- 1a volta: null
 --   select public.registra_visita(4);               -- subito dopo: null
 --   select * from public.leggi_variazioni_da(now() - interval '7 days');
@@ -194,7 +194,7 @@ commit;
 --   begin;
 --   set local role authenticated;
 --   select set_config('request.jwt.claims',
---       '{"sub":"87048bf9-dcde-4bab-a44d-98651c425871","role":"authenticated"}', true);
+--       '{"sub":"<uuid-utente>","role":"authenticated"}', true);
 --   explain (analyze, buffers)
 --     select * from public.leggi_variazioni_da(now() - interval '7 days');
 --   rollback;

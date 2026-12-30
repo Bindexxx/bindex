@@ -154,7 +154,7 @@ $$;
 --
 -- 2. Dopo l'esecuzione, test end-to-end in SQL Editor con una richiesta
 --    reale già in stato 'accettata' (o create una di prova, come già fatto
---    in Fase 4 con "francesco"/"prova"):
+--    in Fase 4 con due account di prova):
 -- select concludi_riga_richiesta('<id riga accettata>', '?');
 -- select * from movimenti_collezione where tipo_evento = 'vendita_scambio' order by avvenuto_il desc limit 5;
 -- -- devono comparire ESATTAMENTE 2 righe nuove: una con owner_id del

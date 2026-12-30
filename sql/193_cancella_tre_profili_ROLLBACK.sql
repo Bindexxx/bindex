@@ -6,9 +6,8 @@
 
 do $$
 declare
-    ids uuid[] := array['87048bf9-dcde-4bab-a44d-98651c425871',
-                        '1175b204-55ff-4798-b92e-935ee43c5fdf',
-                        'd79697dc-a89a-4697-a019-8f617598266a']::uuid[];
+    -- gli id si leggono dalla copia: nel repo pubblico non ci sono
+    ids uuid[] := array(select (riga ->> 'id')::uuid from public.cancellati_193 where tabella = 'auth.users');
     prima text[] := array['profiles', 'carte', 'binders', 'scaffali', 'prodotti_sealed', 'conversazioni',
                           'richieste_scambio', 'ordini'];
     dopo text[] := array['binder_carte', 'user_media', 'scaffale_prodotti', 'richieste_scambio_righe',
@@ -72,6 +71,6 @@ begin
 end $$;
 
 -- verifica
-select (select count(*) from auth.users where email in ('francesco@test.local', 'fra@bindex.it', 'ire@test.local')) as account,
-       (select count(*) from public.carte where owner_id in ('87048bf9-dcde-4bab-a44d-98651c425871',
-               '1175b204-55ff-4798-b92e-935ee43c5fdf', 'd79697dc-a89a-4697-a019-8f617598266a')) as carte;
+with ids as (select (riga ->> 'id')::uuid as id from public.cancellati_193 where tabella = 'auth.users')
+select (select count(*) from auth.users where id in (select id from ids)) as account,
+       (select count(*) from public.carte where owner_id in (select id from ids)) as carte;

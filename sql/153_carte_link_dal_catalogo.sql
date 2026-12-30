@@ -1,5 +1,5 @@
 -- 153: link della carta presi dal catalogo per le carte salvate con un link di ricerca
--- (decisione di Claudio del 19/11/2026). Sono carte di francesco importate il 22/08 con un link
+-- (decisione di Claudio del 19/11/2026). Sono carte di un utente importate il 22/08 con un link
 -- di ricerca ("…/Products/Search?…searchString=svi143…"): fino alla 5.79 il controllo prezzi le
 -- trovava ma poi riscriveva il link di ricerca (corretto nella 5.80). Con il controllo automatico
 -- per fasce (sql/152) quasi tutte sarebbero ripassate solo tra 14-30 giorni: qui si collegano
