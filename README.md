@@ -51,7 +51,7 @@ globale**.
 - `vendor/` — librerie copiate nel repo (supabase-js 2.117.1, Chart.js 4.5.1,
   qrcodejs 1.0.0, Font Awesome 6.4.0): nessun CDN esterno. Dettagli e impronte
   in `vendor/LEGGIMI.txt`.
-- `sql/schema_live_2026-09-25.sql` — **fotografia reale dello schema** del
+- `sql/schema_live_2026-12-30.sql` — **fotografia reale dello schema** del
   database (tabelle, funzioni, policy…), generata dal DB live: è il
   riferimento per sapere com'è fatto il DB oggi.
 - `sql/` (file numerati) — migrazioni **storiche**: NON sono una copia fedele del database
@@ -60,7 +60,8 @@ globale**.
   `sql/verifica_dipendenze_db.sql` (tutto ciò che il codice usa esiste
   davvero? atteso: zero righe) e `sql/esporta_schema_live.sql` (ricostruisce
   dallo stato reale l'intera struttura del DB: tabelle, funzioni, viste,
-  vincoli, indici, RLS, policy, trigger, bucket).
+  vincoli, indici, RLS, policy, trigger, bucket); il risultato, copiato come
+  JSON, diventa la nuova fotografia con `tools/schema_da_export.py`).
 - `releases/` — distribuzione dell'estensione: `cardsync-extension.zip`
   (struttura piatta), `latest-version.txt`, `aggiorna_cardsync.bat`.
 
