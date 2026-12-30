@@ -147,7 +147,7 @@ async function apriModaleUtente(userId) {
     if (!log || log.length === 0) {
       logCont.innerHTML = '<div class="empty-state">Nessuna attività registrata.</div>';
     } else {
-      logCont.innerHTML = log.map(l => `<div class="log-line">${l.action} <span class="lmeta">— ${l.source} · ${fmtData(l.created_at)}</span></div>`).join('');
+      logCont.innerHTML = log.map(l => `<div class="log-line">${escAttr(l.action)} <span class="lmeta">— ${escAttr(l.source)} · ${fmtData(l.created_at)}</span></div>`).join('');
     }
   }
 

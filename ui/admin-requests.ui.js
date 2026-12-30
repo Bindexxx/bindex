@@ -212,7 +212,7 @@ function renderRichieste() {
         const nomeUtente = _mappaUsernameRichieste[riga.dataset.userId] || 'utente';
         riga.querySelector('.row-azioni').innerHTML = `
           <div class="pw-reveal">
-            Nuova password per <b>${nomeUtente}</b>:
+            Nuova password per <b>${escAttr(nomeUtente)}</b>:
             <div class="pw-value">${nuovaPwGenerata}</div>
             <button class="btn-small btn-toggle-role" id="pw-share-${id}">📤 Condividi</button>
           </div>`;

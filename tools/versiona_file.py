@@ -3,7 +3,7 @@
 
 Lo usa la GitHub Action .github/workflows/pubblica-sito.yml a ogni push su main:
 
-  1. copia il repository nella cartella di uscita (senza .git, .github, tools);
+  1. copia il repository nella cartella di uscita (senza .git, .github, tools, sql, supabase);
   2. in ogni pagina .html aggiunge ?v=<impronta del contenuto> a ogni
      <script src="..."> e <link href="..."> che punta a un file del sito.
      Un file cambiato ha un indirizzo nuovo: il browser lo riscarica subito,
@@ -23,7 +23,7 @@ import shutil
 import sys
 
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ESCLUSI_IN_RADICE = {'.git', '.github', 'tools', 'node_modules'}
+ESCLUSI_IN_RADICE = {'.git', '.github', 'tools', 'node_modules', 'sql', 'supabase'}
 TAG = re.compile(r'(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^"]+)(")', re.IGNORECASE)
 SEGNAPOSTO_SW = '__VERSIONE_SITO__'
 
