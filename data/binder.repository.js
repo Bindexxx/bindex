@@ -127,15 +127,15 @@ async function binderImpostaEscludiValore(userId, binderId, escludi) {
 }
 
 function binderCarteQueryTutteAppartenenze(userId) {
-    return supabaseClient.from('binder_carte').select('binder_id, carta_id').eq('owner_id', userId);
+    return supabaseClient.from('binder_carte').select('binder_id, carta_id').eq('owner_id', userId).order('binder_id').order('carta_id');
 }
 
 function binderCarteQuery(userId, binderId) {
-    return supabaseClient.from('binder_carte').select('carta_id').eq('owner_id', userId).eq('binder_id', binderId);
+    return supabaseClient.from('binder_carte').select('carta_id').eq('owner_id', userId).eq('binder_id', binderId).order('carta_id');
 }
 
 function binderCarteQueryConQuantita(userId, binderId) {
-    return supabaseClient.from('binder_carte').select('carta_id, quantita_offerta').eq('owner_id', userId).eq('binder_id', binderId);
+    return supabaseClient.from('binder_carte').select('carta_id, quantita_offerta').eq('owner_id', userId).eq('binder_id', binderId).order('carta_id');
 }
 
 async function binderCarteInsert(righe) {

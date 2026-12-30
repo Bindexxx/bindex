@@ -93,7 +93,9 @@ globale**.
 - Prima di ogni PR del sito: `cd tools/test-sito && npm install && npm test`
   (prova statica: script esistenti, nomi doppi tra script, `supabaseClient`
   solo in `config/` e `data/`; prova delle 6 pagine in Chromium con Supabase
-  finto). Non copre le parti dopo il login.
+  finto). Non copre le parti dopo il login. Le stesse prove partono da sole su
+  ogni PR e prima di pubblicare (`.github/workflows/prove.yml`): se una
+  fallisce il sito resta alla versione di prima.
 - Prima di ogni PR dell'estensione: `cd tools/test-estensione && npm install
   && npm test` (di default sullo zip pubblicato; vedi il suo README).
 

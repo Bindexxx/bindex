@@ -48,7 +48,7 @@ async function scaffaleProdottoRimuovi(userId, scaffaleId, prodottoId) {
 }
 
 async function scaffaleProdottiTuttiUtente(userId) {
-    return supabaseClient.from('scaffale_prodotti').select('scaffale_id, prodotto_id, quantita_offerta').eq('owner_id', userId);
+    return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('scaffale_id, prodotto_id, quantita_offerta').eq('owner_id', userId).order('scaffale_id').order('prodotto_id'));
 }
 
 async function scaffaleProdottiConteggiTutti(userId) {
@@ -68,8 +68,8 @@ async function scaffaleScambioGarantisci(userId) {
         .single();
 }
 
-function scaffaleProdottiQueryConQuantita(userId, scaffaleId) {
-    return supabaseClient.from('scaffale_prodotti').select('prodotto_id, quantita_offerta').eq('owner_id', userId).eq('scaffale_id', scaffaleId);
+async function scaffaleProdottiQueryConQuantita(userId, scaffaleId) {
+    return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('prodotto_id, quantita_offerta').eq('owner_id', userId).eq('scaffale_id', scaffaleId).order('prodotto_id'));
 }
 
 async function scaffaleProdottoImpostaQuantitaScambio(userId, scaffaleId, prodottoId, quantita) {

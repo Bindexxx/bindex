@@ -1,7 +1,7 @@
 // Wishlist dei prodotti sealed: chiamate a Supabase.
 
 async function wishlistSealedListMie(userId) {
-    return supabaseClient.from('wishlist_sealed').select('*').eq('owner_id', userId).order('created_at', { ascending: false });
+    return _selectTuttePagine(supabaseClient.from('wishlist_sealed').select('*').eq('owner_id', userId).order('created_at', { ascending: false }).order('id'));
 }
 
 async function wishlistSealedInsertRighe(righe) {

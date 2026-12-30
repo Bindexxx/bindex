@@ -93,15 +93,22 @@ async function caricaPreferenzeUtente() {
             const userId = await authGetUserId();
             if (!userId) return;
 
-            const [{ data: carte }, { data: wishlistData }] = await Promise.all([
+            const origini = ['carte', 'wishlist', 'sealed', 'wishlist_sealed'];
+            const esiti = await Promise.all([
                 _selectTuttePagine(cardsQueryTutte(userId)),
                 _selectTuttePagine(wishlistQueryTutte(userId)),
+                sealedListTutti(userId),
+                wishlistSealedListMie(userId),
             ]);
+            // Mai un file a metà: se manca una lista non si scarica niente.
+            const fallito = esiti.find(e => e.error);
+            if (fallito) {
+                console.error('esportaDati:', fallito.error.message);
+                mostraAvviso('❌ Esportazione non riuscita, riprova tra poco: ' + fallito.error.message);
+                return;
+            }
 
-            const tutto = [
-                ...(carte || []).map(r => ({ ...r, _origine: 'carte' })),
-                ...(wishlistData || []).map(r => ({ ...r, _origine: 'wishlist' })),
-            ];
+            const tutto = esiti.flatMap((e, i) => (e.data || []).map(r => ({ ...r, _origine: origini[i] })));
             tutto.forEach(r => { delete r.immagine; });
 
             let contenuto, mime, estensione;

@@ -1,0 +1,37 @@
+# Prove del sito (tools/test-sito) su ogni PR e, chiamate da pubblica-sito.yml, prima di ogni
+# pubblicazione. Nessun dato vero e nessuna chiave: Supabase è finto.
+name: Prove del sito
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Scarica il repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Prepara Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Installa gli strumenti delle prove
+        working-directory: tools/test-sito
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Prove del sito
+        working-directory: tools/test-sito
+        run: npm test

@@ -107,3 +107,11 @@ function handleChangelogClick() {
                 filterTable();
             }
         }
+
+// Zoom con le dita permesso ovunque. Su iPhone e iPad Safari ingrandisce da solo la pagina quando
+// si tocca un campo piccolo: lì maximum-scale=1 toglie solo quello, le dita funzionano lo stesso.
+(function () {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (ios && meta && !/maximum-scale/.test(meta.content)) meta.content += ', maximum-scale=1.0';
+})();

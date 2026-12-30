@@ -253,7 +253,14 @@
             font-weight: 600;
             cursor: pointer;
             position: relative;
+            width: 100%;
+            background: none;
+            border: 0;
+            font-family: inherit;
+            line-height: inherit;
+            text-align: left;
         }
+        .nav-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
         .nav-item i { width: 18px; text-align: center; flex-shrink: 0; }
         .nav-label { white-space: nowrap; overflow: hidden; }
 
@@ -3111,6 +3118,7 @@
         #scaffali .sc-banner { padding: 10px 14px; border-radius: 12px; background: var(--primary-light); color: var(--primary-text, var(--primary)); font-weight: 700; font-size: 0.82rem; margin: 0 0 12px; }
         #scaffali .sc-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
         #scaffali .pg-filtro {
+            font-family: inherit; line-height: inherit;
             padding: 7px 11px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg);
             color: var(--text-muted); font-weight: 800; font-size: 0.8rem; cursor: pointer;
         }
@@ -6096,7 +6104,7 @@
         #prezzi .pz-esiti > span { flex: 1; min-width: 0; }
         #prezzi .pz-esiti > .pz-riprova { flex-shrink: 0; }
         #prezzi .pz-allerta { color: #b07800 !important; }
-        #prezzi .pz-link-sotto { font-size: 0.74rem; color: var(--primary-text, var(--primary)); text-decoration: underline; cursor: pointer; }
+        #prezzi .pz-link-sotto { background: none; border: 0; padding: 0; font-family: inherit; font-weight: inherit; line-height: inherit; font-size: 0.74rem; color: var(--primary-text, var(--primary)); text-decoration: underline; cursor: pointer; }
         #prezzi .pz-su { color: #2e7d32; font-weight: 700; }
         #prezzi .pz-giu { color: #d32f2f; font-weight: 700; }
         #prezzi .pz-pallino { width: 10px; height: 10px; border-radius: 50%; background: #b9b6c4; display: inline-block; }

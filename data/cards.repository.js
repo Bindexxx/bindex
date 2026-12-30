@@ -1,20 +1,20 @@
 // Tabelle carte e wishlist (stessa struttura di riga): chiamate a Supabase.
 
 function cardsQueryCollezione(userId) {
-    return supabaseClient.from('carte').select('*').eq('owner_id', userId).eq('stato', 'collezione').order('nome');
+    return supabaseClient.from('carte').select('*').eq('owner_id', userId).eq('stato', 'collezione').order('nome').order('id');
 }
 function cardsQueryTutte(userId) {
-    return supabaseClient.from('carte').select('*').eq('owner_id', userId);
+    return supabaseClient.from('carte').select('*').eq('owner_id', userId).order('id');
 }
 
 async function cardsSelectById(id) {
     return supabaseClient.from('carte').select('*').eq('id', id).single();
 }
 function wishlistQueryOrdinata(userId) {
-    return supabaseClient.from('wishlist').select('*').eq('owner_id', userId).order('nome');
+    return supabaseClient.from('wishlist').select('*').eq('owner_id', userId).order('nome').order('id');
 }
 function wishlistQueryTutte(userId) {
-    return supabaseClient.from('wishlist').select('*').eq('owner_id', userId);
+    return supabaseClient.from('wishlist').select('*').eq('owner_id', userId).order('id');
 }
 
 async function cardsUpdateRecord(isWishlist, id, aggiornamento) {

@@ -54,7 +54,7 @@ function _bindersCartePerStat(binder, idsBinder) {
 async function _calcolaStatBinder(userId, binder) {
     let ids = null;
     if (binder.tipo === 'extra' || binder.tipo === 'scambio') {
-        const { data, error } = await binderCarteQuery(userId, binder.id);
+        const { data, error } = await _selectTuttePagine(binderCarteQuery(userId, binder.id));
         if (error) console.error('_calcolaStatBinder:', error.message);
         ids = (data || []).map(r => r.carta_id);
     }
@@ -185,11 +185,11 @@ async function _calcolaConteggioBinder(userId, binder) {
         return carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione' && c.location === binder.location_valore).length;
     }
     if (binder.tipo === 'wishlist') {
-        const { data, error } = await wishlistQueryTutte(userId);
+        const { data, error } = await _selectTuttePagine(wishlistQueryTutte(userId));
         if (error) { console.error('_calcolaConteggioBinder (wishlist):', error.message); return 0; }
         return (data || []).length;
     }
-    const { data, error } = await binderCarteQuery(userId, binder.id);
+    const { data, error } = await _selectTuttePagine(binderCarteQuery(userId, binder.id));
     if (error) { console.error('_calcolaConteggioBinder (extra):', error.message); return 0; }
     return (data || []).length;
 }
@@ -433,7 +433,7 @@ async function _caricaCarteBinderAttivo(binder) {
     }
 
     if (binder.tipo === 'wishlist') {
-        const { data, error } = await wishlistQueryTutte(userId);
+        const { data, error } = await _selectTuttePagine(wishlistQueryTutte(userId));
         if (error) { console.error('_caricaCarteBinderAttivo (wishlist):', error.message); _carteBinderAttivoCache = []; return; }
         _carteBinderAttivoCache = (data || []).map(r => ({ id: r.id, name: r.nome, immagine: r.immagine, qty: r.qty, createdAt: r.created_at, code: r.codice || '', lang: r.lingua || '', cond: r.condizione || '', price: r.prezzo != null ? Number(r.prezzo) : 0 }));
         return;
@@ -441,8 +441,8 @@ async function _caricaCarteBinderAttivo(binder) {
 
     const usaQuantita = binder.tipo === 'scambio';
     const { data: righe, error } = usaQuantita
-        ? await binderCarteQueryConQuantita(userId, binder.id)
-        : await binderCarteQuery(userId, binder.id);
+        ? await _selectTuttePagine(binderCarteQueryConQuantita(userId, binder.id))
+        : await _selectTuttePagine(binderCarteQuery(userId, binder.id));
     if (error) { console.error('_caricaCarteBinderAttivo:', error.message); _carteBinderAttivoCache = []; return; }
     const mappaQuantita = {};
     if (usaQuantita) (righe || []).forEach(r => { mappaQuantita[String(r.carta_id)] = r.quantita_offerta; });

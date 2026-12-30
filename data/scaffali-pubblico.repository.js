@@ -5,7 +5,7 @@ async function scaffaliPubblicoLeggiInfo(scaffaleId) {
 }
 
 async function scaffaliPubblicoLeggiProdotti(scaffaleId) {
-    return supabaseClient.rpc('leggi_scaffale_pubblico', { p_scaffale_id: scaffaleId });
+    return _selectTuttePagine(supabaseClient.rpc('leggi_scaffale_pubblico', { p_scaffale_id: scaffaleId }).order('nome').order('id'));
 }
 
 async function scaffaliPubblicoRegistraApertura(scaffaleId) {

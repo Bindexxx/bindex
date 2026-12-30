@@ -131,6 +131,21 @@ for (const pagina of PAGINE) {
   }
   controlla(`${pagina}: le funzioni dei ${contati} attributi on…= esistono`, sconosciute.size === 0, [...sconosciute]);
 }
+// Tastiera, zoom e niente da altri siti (30/12/2026).
+for (const pagina of [...PAGINE, 'akinator/index.html']) {
+  const html = fs.readFileSync(path.join(RADICE, pagina), 'utf8');
+  uguale(`${pagina}: nessun link finto (<a onclick> senza href, irraggiungibile da tastiera)`,
+    [...html.matchAll(/<a\b[^>]*\sonclick=[^>]*>/g)].map(m => m[0]).filter(x => !/\shref=/.test(x)), []);
+  controlla(`${pagina}: si può ingrandire con le dita`, !/user-scalable=no|maximum-scale=1/.test(html));
+  uguale(`${pagina}: script, stili e font solo dal sito`, [...html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="(https?:[^"]+)"/g)].map(m => m[1]), []);
+  const regole = (html.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+  controlla(`${pagina}: la CSP non consente stili o font da altri siti`, !/(?:style|font|script)-src[^;]*https:/.test(regole));
+}
+for (const foglio of ['vendor/font/sito.css', 'vendor/font/ricerca.css']) {
+  const css = fs.readFileSync(path.join(RADICE, foglio), 'utf8');
+  const file = [...css.matchAll(/url\('([^']+)'\)/g)].map(m => m[1]);
+  uguale(`${foglio}: i ${file.length} font ci sono tutti`, file.filter(f => !fs.existsSync(path.join(RADICE, 'vendor/font', f))), []);
+}
 const installata = JSON.parse(fs.readFileSync(path.join(RADICE, 'manifest.webmanifest'), 'utf8'));
 uguale('app installata: si chiama Bindex', [installata.name, installata.short_name, vecchioNome(installata.description)], ['Bindex', 'Bindex', false]);
 

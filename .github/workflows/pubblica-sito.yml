@@ -29,7 +29,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Prima di pubblicare si lanciano le prove del sito: se una fallisce non si pubblica niente e
+  # resta online la versione di prima. Non serve per il giro a orario, che non cambia il codice.
+  prove:
+    if: github.event_name != 'schedule'
+    uses: ./.github/workflows/prove.yml
+    permissions:
+      contents: read
+
   pubblica:
+    needs: prove
+    if: ${{ !cancelled() && (needs.prove.result == 'success' || (github.event_name == 'schedule' && needs.prove.result == 'skipped')) }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
