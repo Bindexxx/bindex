@@ -6,7 +6,7 @@ async function caricaWip() {
 
     const { data, error } = await wipListaTutti();
     if (error) {
-        cont.innerHTML = `<div class="empty-state">Errore: ${error.message}</div>`;
+        cont.innerHTML = `<div class="empty-state">Errore: ${escAttr(error.message)}</div>`;
         return;
     }
     if (!data || data.length === 0) {
@@ -22,7 +22,7 @@ async function caricaWip() {
                 <div class="meta">${w.attivo ? 'Attivo' : 'Spento'} — dal ${new Date(w.attivato_il).toLocaleString('it-IT')}</div>
             </div>
             <label class="adm-switch" title="${w.attivo ? 'Spegni' : 'Accendi'}">
-                <input type="checkbox" ${w.attivo ? 'checked' : ''} onchange="this.checked ? riattivaWip('${w.id}') : disattivaWip('${w.id}')">
+                <input type="checkbox" ${w.attivo ? 'checked' : ''} data-cambia="wipInterruttore" data-arg="${escAttr(w.id)}">
                 <span></span>
             </label>
         </div>
@@ -116,3 +116,9 @@ async function riattivaWip(id) {
     mostraStatus('🚧 Work in Progress riattivato.', true);
     caricaWip();
 }
+
+adminAzioni({
+    attivaWip: () => attivaWip(),
+    wipAggiornaCampoId: () => _wipAggiornaCampoId(),
+    wipInterruttore: (id, campo) => (campo.checked ? riattivaWip(id) : disattivaWip(id)),
+});

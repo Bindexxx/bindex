@@ -35,9 +35,9 @@ function _admShopDisegna() {
     const filtri = document.getElementById('shop-admin-filtri');
     if (filtri) {
         const c = (k) => tutti.filter(a => a.categoria === k).length;
-        filtri.innerHTML = [`<button class="ash-chip${_admShop.filtro === 'tutto' ? ' on' : ''}" onclick="admShopFiltro('tutto')">Tutto (${tutti.length})</button>`]
+        filtri.innerHTML = [`<button class="ash-chip${_admShop.filtro === 'tutto' ? ' on' : ''}" data-clic="admShopFiltro" data-arg="tutto">Tutto (${tutti.length})</button>`]
             .concat(Object.keys(ADM_SHOP_CATEGORIE).filter(k => c(k)).map(k =>
-                `<button class="ash-chip${_admShop.filtro === k ? ' on' : ''}" onclick="admShopFiltro('${k}')">${ADM_SHOP_CATEGORIE[k]} (${c(k)})</button>`)).join('');
+                `<button class="ash-chip${_admShop.filtro === k ? ' on' : ''}" data-clic="admShopFiltro" data-arg="${k}">${ADM_SHOP_CATEGORIE[k]} (${c(k)})</button>`)).join('');
     }
     const lista = tutti.filter(a => _admShop.filtro === 'tutto' || a.categoria === _admShop.filtro);
     box.innerHTML = lista.length ? `<div class="ash-griglia">${lista.map(a => {
@@ -45,7 +45,7 @@ function _admShopDisegna() {
         const img = a.immagine_path ? `<img src="${escAttr(shopImmagineUrl(a.immagine_path))}" alt="">` : `<span class="ash-noimg">${escAttr((a.nome || '?').slice(0, 1))}</span>`;
         const extra = a.stato === 'a_tempo' && a.fino_al ? `fino al ${new Date(a.fino_al).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}`
             : (a.stato === 'bozza' ? 'non visibile' : (a.regalabile ? `regalabile · ${n.venduti} venduti` : `${n.venduti} venduti`));
-        return `<button class="ash-tessera${_admShop.aperto && _admShop.aperto.id === a.id ? ' sel' : ''}" onclick="admShopApri('${a.id}')">
+        return `<button class="ash-tessera${_admShop.aperto && _admShop.aperto.id === a.id ? ' sel' : ''}" data-clic="admShopApri" data-arg="${escAttr(a.id)}">
             <span class="ash-img"><span class="ash-stato s-${a.stato}">${ADM_SHOP_STATI[a.stato]}</span>${img}</span>
             <b>${escAttr(a.nome)}</b>
             <span class="ash-sotto">${ADM_SHOP_CATEGORIE[a.categoria] || a.categoria} · ${escAttr(extra)}<em>${a.prezzo} ✧</em></span>
@@ -85,15 +85,15 @@ function _admShopPannello() {
     corpo.innerHTML = `
         <div class="ash-p-testa"><div><h2>${escAttr(a.nome || 'Nuovo articolo')}</h2>
             <small>${ADM_SHOP_CATEGORIE[a.categoria] || ''}${a.in_vendita_dal ? ' · in vendita dal ' + new Date(a.in_vendita_dal).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) : ''}</small></div>
-            <button class="modal-close" onclick="admShopChiudi()">✕</button></div>
+            <button class="modal-close" data-clic="admShopChiudi">✕</button></div>
         <h4>Anteprima</h4>
         <div class="ash-p-img"><span>${img ? `<img src="${escAttr(img)}" alt="">` : 'nessuna immagine'}</span>
-            <label class="btn-secondary ash-carica">⤒ Carica immagine<input type="file" accept="image/png,image/jpeg,image/webp" onchange="admShopImmagine(this.files[0])" ${ritirato ? 'disabled' : ''}></label>
+            <label class="btn-secondary ash-carica">⤒ Carica immagine<input type="file" accept="image/png,image/jpeg,image/webp" data-cambia="admShopImmagine" ${ritirato ? 'disabled' : ''}></label>
             <small>PNG trasparente · max 2 MB · la vedono tutti nello Shop</small></div>
         <h4>Dati</h4>
         <div class="ash-campi">
             <input type="text" id="ash-nome" placeholder="Nome" maxlength="60" value="${escAttr(a.nome || '')}">
-            <select id="ash-cat" onchange="_admShop.aperto.categoria=this.value; if(this.value!=='bustine') _admShop.aperto.regalabile=false; _admShopPannello()">
+            <select id="ash-cat" data-cambia="admShopCategoria">
                 ${Object.keys(ADM_SHOP_CATEGORIE).map(k => `<option value="${k}"${a.categoria === k ? ' selected' : ''}>${ADM_SHOP_CATEGORIE[k]}</option>`).join('')}</select>
             <label class="ash-lab">Prezzo ✧<input type="number" id="ash-prezzo" min="1" max="100000" value="${Number(a.prezzo) || ''}"></label>
             <label class="ash-lab">Limite per utente<input type="number" id="ash-limite" min="1" placeholder="nessuno" value="${a.limite_utente || ''}"></label>
@@ -101,14 +101,14 @@ function _admShopPannello() {
         <textarea id="ash-desc" rows="3" maxlength="400" placeholder="Descrizione">${escAttr(a.descrizione || '')}</textarea>
         <label class="ash-lab">Effetto (parametri, avanzato)<input type="text" id="ash-stile" value="${escAttr(JSON.stringify(a.stile || {}))}"></label>
         <h4>Vendita</h4>
-        <div class="ash-stati">${['bozza', 'in_vendita', 'a_tempo'].map(s => `<button type="button" class="${a.stato === s ? 'on' : ''}" onclick="_admShopLeggiCampi(); _admShop.aperto.stato='${s}'; _admShopPannello()" ${ritirato ? 'disabled' : ''}>${ADM_SHOP_STATI[s]}</button>`).join('')}<button type="button" class="${ritirato ? 'on' : ''}" disabled>Ritirato</button></div>
+        <div class="ash-stati">${['bozza', 'in_vendita', 'a_tempo'].map(s => `<button type="button" class="${a.stato === s ? 'on' : ''}" data-clic="admShopStato" data-arg="${s}" ${ritirato ? 'disabled' : ''}>${ADM_SHOP_STATI[s]}</button>`).join('')}<button type="button" class="${ritirato ? 'on' : ''}" disabled>Ritirato</button></div>
         ${a.stato === 'a_tempo' ? `<label class="ash-lab">In vendita fino al<input type="datetime-local" id="ash-fino" value="${fino}"></label>` : ''}
         <div class="ash-riga"><span>Si può regalare<small>solo le bustine</small></span>
             <label class="adm-switch"><input type="checkbox" id="ash-regalo" ${a.regalabile ? 'checked' : ''} ${a.categoria !== 'bustine' || ritirato ? 'disabled' : ''}><span></span></label></div>
         ${a.id ? `<h4>Numeri</h4><div class="ash-campi"><div class="ash-num">Venduti <b>${n.venduti}</b></div><div class="ash-num">Polvere spesa <b>${n.polvere} ✧</b></div></div>` : ''}
         <div class="ash-p-piede">
-            ${a.id && !ritirato ? '<button class="btn-small btn-danger" onclick="admShopRitira()">🗄 Ritira dallo Shop</button>' : '<span></span>'}
-            ${ritirato ? '<span class="ash-sotto">Ritirato: non si modifica più.</span>' : '<button class="btn-main" id="ash-salva" onclick="admShopSalva()">✓ Salva</button>'}
+            ${a.id && !ritirato ? '<button class="btn-small btn-danger" data-clic="admShopRitira">🗄 Ritira dallo Shop</button>' : '<span></span>'}
+            ${ritirato ? '<span class="ash-sotto">Ritirato: non si modifica più.</span>' : '<button class="btn-main" id="ash-salva" data-clic="admShopSalva">✓ Salva</button>'}
         </div>`;
     bg.style.display = 'flex';
 }
@@ -179,3 +179,20 @@ async function admShopRitira() {
     await caricaShopAdmin();
     admShopApri(a.id);
 }
+
+adminAzioni({
+    admShopNuovo: () => admShopNuovo(),
+    admShopFiltro: (f) => admShopFiltro(f),
+    admShopApri: (id) => admShopApri(id),
+    admShopChiudi: () => admShopChiudi(),
+    admShopSfondo: (_, sfondo, e) => { if (e.target === sfondo) admShopChiudi(); },
+    admShopImmagine: (_, campo) => admShopImmagine(campo.files[0]),
+    admShopCategoria: (_, campo) => {
+        _admShop.aperto.categoria = campo.value;
+        if (campo.value !== 'bustine') _admShop.aperto.regalabile = false;
+        _admShopPannello();
+    },
+    admShopStato: (stato) => { _admShopLeggiCampi(); _admShop.aperto.stato = stato; _admShopPannello(); },
+    admShopRitira: () => admShopRitira(),
+    admShopSalva: () => admShopSalva(),
+});

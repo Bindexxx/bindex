@@ -141,6 +141,26 @@ for (const pagina of [...PAGINE, 'akinator/index.html']) {
   const regole = (html.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
   controlla(`${pagina}: la CSP non consente stili o font da altri siti`, !/(?:style|font|script)-src[^;]*https:/.test(regole));
 }
+// admin.html: niente script dentro l'HTML (la CSP non li eseguirebbe) e ogni data-clic / data-cambia registrato.
+{
+  const html = fs.readFileSync(path.join(RADICE, 'admin.html'), 'utf8');
+  const script = scriptDi('admin.html');
+  const suoi = script.filter(s => s.tipo === 'file' && !s.vendor);
+  const testi = [html, ...suoi.map(s => s.testo)].join('\n');
+  const regola = (html.match(/script-src ([^;"]+)/) || [])[1];
+  uguale('admin.html: la CSP esegue solo i file del sito', regola, "'self'");
+  uguale('admin.html: nessuno script scritto nella pagina', script.filter(s => s.tipo !== 'file').length, 0);
+  uguale('admin.html: nessun attributo on…= nella pagina e nei suoi script', [...gestori(html), ...suoi.filter(s => /admin/.test(s.file)).flatMap(s => gestori(s.testo))], []);
+  const usate = new Set([...testi.matchAll(/data-(?:clic|cambia)="(\w+)"/g)].map(m => m[1]));
+  usate.delete('nome'); // l'esempio nel commento di utils/admin-azioni.js
+  const registrate = new Set();
+  for (const s of suoi) {
+    walk.simple(acorn.parse(s.testo, opz), { CallExpression(n) {
+      if (n.callee.name === 'adminAzioni') for (const p of n.arguments[0].properties) registrate.add(p.key.name);
+    } });
+  }
+  uguale(`admin.html: le ${usate.size} azioni usate sono quelle registrate`, [...usate].sort(), [...registrate].sort());
+}
 for (const foglio of ['vendor/font/sito.css', 'vendor/font/ricerca.css']) {
   const css = fs.readFileSync(path.join(RADICE, foglio), 'utf8');
   const file = [...css.matchAll(/url\('([^']+)'\)/g)].map(m => m[1]);

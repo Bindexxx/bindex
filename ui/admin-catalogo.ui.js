@@ -57,8 +57,8 @@ async function caricaCatalogoAdmin() {
             </div>
             <input type="text" id="cat-sigla-${escAttr(s.tcgdex_id)}" value="${escAttr(s.sigla_proposta || '')}" placeholder="Sigla (es. DLR)" maxlength="12" style="width:110px; text-transform:uppercase;">
             <input type="text" id="cat-nome-${escAttr(s.tcgdex_id)}" value="${escAttr(s.nome_it || s.nome_en || '')}" placeholder="Nome italiano" maxlength="120" style="width:220px;">
-            <button class="btn-small btn-approve" onclick="catalogoConfermaSet('${escAttr(s.tcgdex_id)}')">Conferma</button>
-            <button class="btn-small btn-reject" onclick="catalogoIgnoraSet('${escAttr(s.tcgdex_id)}')">Ignora</button>
+            <button class="btn-small btn-approve" data-clic="catalogoConfermaSet" data-arg="${escAttr(s.tcgdex_id)}">Conferma</button>
+            <button class="btn-small btn-reject" data-clic="catalogoIgnoraSet" data-arg="${escAttr(s.tcgdex_id)}">Ignora</button>
         </div>`).join('')
         : '<div class="empty-state">Nessun set nuovo da confermare.</div>';
 
@@ -108,3 +108,8 @@ async function catalogoIgnoraSet(tcgdexId) {
     mostraStatus('Set ignorato.', true);
     caricaCatalogoAdmin();
 }
+
+adminAzioni({
+    catalogoConfermaSet: (id) => catalogoConfermaSet(id),
+    catalogoIgnoraSet: (id) => catalogoIgnoraSet(id),
+});
