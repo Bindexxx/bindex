@@ -100,7 +100,8 @@ function _sealedCalcola() {
     };
 }
 
-function _sealedApriInserimento() {
+async function _sealedApriInserimento() {
+    if (typeof caricaInserimento === 'function' && !(await caricaInserimento())) return;   // liste e scelta dal catalogo
     switchTab('inserimento', document.getElementById('mNav-inserimento'));
     impostaTipoInserimento('sealed');
 }
@@ -378,6 +379,7 @@ function _sealedCambiaProdotto() {
 }
 
 async function apriModificaSealed(id) {
+    if (typeof caricaInserimento === 'function' && !(await caricaInserimento())) return;   // liste e scelta dal catalogo
     const prodotto = prodottiSealedReali.find(p => String(p.id) === String(id));
     if (!prodotto) return;
     _sealedInModifica = prodotto;

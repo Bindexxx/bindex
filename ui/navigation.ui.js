@@ -99,8 +99,11 @@ function handleChangelogClick() {
                 if (tabId === 'prezzi' && !_locationCaricate) caricaListaLocationCheckbox();
                 if (tabId === 'prezzi' && typeof prezziCaricaControlli === 'function') prezziCaricaControlli();
                 if (tabId === 'prezzi' && !_scaffaliSealedCaricati) caricaListaScaffaliCheckboxSealed();
-                if (tabId === 'inserimento' && !_locationComuneCaricata) caricaSelectLocationComune();
-                if (tabId === 'inserimento') caricaCarteConProblemi();
+                if (tabId === 'inserimento') caricaInserimento().then(ok => {
+                    if (!ok) return;
+                    if (!_locationComuneCaricata) caricaSelectLocationComune();
+                    caricaCarteConProblemi();
+                });
                 if (tabId === 'binder') {   }
                 if (tabId === 'home') { caricaAvvisiHome(); caricaUltimaSincronizzazioneHome(); caricaAttivitaRecentiHome(); renderBinderInPrimoPianoHome(); }
             } else {

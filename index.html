@@ -1098,7 +1098,7 @@
                             <span class="imp-ico"><i class="fa-solid fa-file-import"></i></span>
                             <div class="imp-voce-testo"><h4>Importa da CSV <span class="imp-nuovo">nuovo</span></h4><p>Hai la collezione segnata altrove? Caricala in un colpo solo</p></div>
                             <input type="file" id="importCsvFile" accept=".csv,text/csv" style="display:none;" onchange="importaCsvDaFile(this)">
-                            <button class="btn-main imp-btn" onclick="importCsvApri()"><i class="fa-solid fa-file-import"></i> Importa</button>
+                            <button class="btn-main imp-btn" onclick="caricaInserimento().then(ok => ok && importCsvApri())"><i class="fa-solid fa-file-import"></i> Importa</button>
                         </div>
                     </div>
                     <div id="impCestinoCard" class="imp-card">
@@ -1174,7 +1174,7 @@
                         </div>
                         <div class="imp-corpo">
                             <textarea id="bugDescrizione" rows="5" maxlength="1500" placeholder="Cosa non funzionava come dovrebbe?" style="width:100%; box-sizing:border-box; border-radius:12px; padding:0.7rem; font:inherit;"></textarea>
-                            <button class="btn-main" onclick="(async()=>{const t=document.getElementById('bugDescrizione'); if(!t||!t.value.trim()) return; await segnalaCaterpie(t.value); t.value='';})()"><img class="ico-caterpie" src="assets/icone/caterpie.png" alt="" aria-hidden="true"> Segnala un Caterpie</button>
+                            <button class="btn-main" onclick="(async()=>{const t=document.getElementById('bugDescrizione'); if(!t||!t.value.trim()||!(await caricaInserimento())) return; await segnalaCaterpie(t.value); t.value='';})()"><img class="ico-caterpie" src="assets/icone/caterpie.png" alt="" aria-hidden="true"> Segnala un Caterpie</button>
                         </div>
                     </div>
                     </div>
@@ -2115,6 +2115,7 @@
 
     <script src="vendor/supabase-js-2.117.1.js"></script>    <script src="config/supabase.js" data-client="app"></script>
     <script src="ui/log-diagnostico.ui.js"></script>
+    <script src="ui/carica-dopo.ui.js"></script>
     <script src="data/moderation.repository.js"></script>
     <script src="data/auth.repository.js"></script>
     <script src="data/locations.repository.js"></script>
@@ -2124,7 +2125,7 @@
     <script src="data/binder.repository.js"></script>
     <script src="data/scaffali.repository.js"></script>
     <script src="data/sealed.repository.js"></script>
-    <script src="data/sealed-catalogo.repository.js"></script>
+    <script type="dopo/inserimento" src="data/sealed-catalogo.repository.js"></script>
     <script src="data/wishlist-sealed.repository.js"></script>
     <script src="data/cestino.repository.js"></script>    <script src="data/codici.repository.js"></script>    <script src="data/movimenti.repository.js"></script>
     <script src="data/achievement.repository.js"></script>
@@ -2137,8 +2138,8 @@
     <script src="data/prices.repository.js"></script>
     <script src="data/preferences.repository.js"></script>
     <script src="data/sets.repository.js"></script>
-    <script src="data/catalogo.repository.js"></script>
-    <script src="data/ricerca-file.repository.js"></script>
+    <script type="dopo/inserimento" src="data/catalogo.repository.js"></script>
+    <script type="dopo/inserimento" src="data/ricerca-file.repository.js"></script>
     <script src="data/missioni.repository.js"></script>
     <script src="data/missioni-scrittura.repository.js"></script>
     <script src="data/storico-valore.repository.js"></script>
@@ -2150,16 +2151,16 @@
     <script src="utils/comuni.js"></script>
     <script src="utils/foto-reali.js"></script>    <script src="utils/formatters.js"></script>
     <script src="utils/pagination.utils.js"></script>
-    <script src="utils/ricerca-indice.js"></script>
-    <script src="utils/valore-escluso.js"></script>    <script src="utils/scambi.js"></script>    <script src="utils/sealed-cerca.js"></script>    <script src="utils/theme-colori.js"></script>
+    <script type="dopo/inserimento" src="utils/ricerca-indice.js"></script>
+    <script src="utils/valore-escluso.js"></script>    <script src="utils/scambi.js"></script>    <script type="dopo/inserimento" src="utils/sealed-cerca.js"></script>    <script src="utils/theme-colori.js"></script>
     <script src="ui/avvisi.ui.js"></script>
     <script src="ui/auth.ui.js"></script>
     <script src="ui/prices.ui.js"></script>
-    <script src="ui/entry.ui.js"></script>
-    <script src="ui/selettore-carte.ui.js"></script>
-    <script src="ui/selettore-fila.ui.js"></script>
-    <script src="ui/selettore-completa.ui.js"></script>
-    <script src="ui/selettore-sealed.ui.js"></script>
+    <script type="dopo/inserimento" src="ui/entry.ui.js"></script>
+    <script type="dopo/inserimento" src="ui/selettore-carte.ui.js"></script>
+    <script type="dopo/inserimento" src="ui/selettore-fila.ui.js"></script>
+    <script type="dopo/inserimento" src="ui/selettore-completa.ui.js"></script>
+    <script type="dopo/inserimento" src="ui/selettore-sealed.ui.js"></script>
     <script src="ui/cards.ui.js"></script>
     <script src="ui/cards-modifica.ui.js"></script>
     <script src="ui/cards-selezione.ui.js"></script>
@@ -2168,7 +2169,7 @@
     <script src="ui/home.ui.js"></script>
     <script src="ui/flip-card-detail.ui.js"></script>
     <script src="ui/account.ui.js"></script>
-    <script src="ui/foto-profilo.ui.js"></script>    <script src="ui/import-csv.ui.js"></script>
+    <script src="ui/foto-profilo.ui.js"></script>    <script type="dopo/inserimento" src="ui/import-csv.ui.js"></script>
     <script src="ui/queue.ui.js"></script>
     <script src="ui/queue-correzioni.ui.js"></script>
     <script src="ui/modals.ui.js"></script>
@@ -2250,11 +2251,6 @@
             applicaDiametroAchievement();
             sincronizzaColoriConSupabase();
             document.getElementById('riduciAnimazioniToggle').checked = _animazioniRidotte();
-
-            if (!restoreEntryDraft()) {
-                initEntryTable();
-            }
-            initEntryTableSealed();
 
             const ingresso = controlloIngressoCardsync();
 
