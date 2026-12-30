@@ -64,61 +64,22 @@ async function missioniWishlistObiettiviRaggiunti(userId) {
     return { count: conteggio, error: null };
 }
 
+// Quante carte hanno avuto un prezzo nuovo nel periodo (alle missioni ne bastano poche: 1.000 righe avanzano).
 async function missioniPrezziAggiornatiPeriodo(userId, tabella, inizioISO, fineISO) {
-    const { data: carte, error: errCarte } = await supabaseClient.from('carte').select('id')
-        .eq('owner_id', userId).eq('stato', 'collezione');
-    if (errCarte) return { data: 0, error: errCarte };
-    const ids = (carte || []).map(c => c.id);
-    if (ids.length === 0) return { data: 0, error: null };
-
-    const DIMENSIONE_BLOCCO = 500;
-    const blocchi = [];
-    for (let i = 0; i < ids.length; i += DIMENSIONE_BLOCCO) blocchi.push(ids.slice(i, i + DIMENSIONE_BLOCCO));
-
-    const risultati = await Promise.all(blocchi.map(blocco =>
-        supabaseClient.from('storico_prezzi').select('carta_id')
-            .eq('tabella', tabella).in('carta_id', blocco)
-            .gte('registrato_il', inizioISO).lt('registrato_il', fineISO)
-    ));
-    const distinti = new Set();
-    for (const { data, error } of risultati) {
-        if (error) return { data: 0, error };
-        (data || []).forEach(r => distinti.add(r.carta_id));
-    }
-    return { data: distinti.size, error: null };
+    const { data, error } = await supabaseClient.from('storico_prezzi').select('carta_id')
+        .eq('owner_id', userId).eq('tabella', tabella)
+        .gte('registrato_il', inizioISO).lt('registrato_il', fineISO)
+        .limit(1000);
+    if (error) return { data: 0, error };
+    return { data: new Set((data || []).map(r => r.carta_id)).size, error: null };
 }
 
+// Stessa regola di _prezzoLettoIl (ui/home.ui.js): ultimo controllo o, se manca, inserimento col prezzo.
 async function missioniPrezziScadutiTotale(userId) {
-    const { data: carte, error: errCarte } = await supabaseClient.from('carte').select('id')
-        .eq('owner_id', userId).eq('stato', 'collezione');
-    if (errCarte) return { count: 0, error: errCarte };
-    const ids = (carte || []).map(c => c.id);
-    if (ids.length === 0) return { count: 0, error: null };
-
-    const DIMENSIONE_BLOCCO = 500;
-    const blocchi = [];
-    for (let i = 0; i < ids.length; i += DIMENSIONE_BLOCCO) blocchi.push(ids.slice(i, i + DIMENSIONE_BLOCCO));
-
-    const risultati = await Promise.all(blocchi.map(blocco => storicoPrezziQuery('carte', blocco)));
-    const ultimoPerCarta = {};
-    for (const { data, error } of risultati) {
-        if (error) return { count: 0, error };
-        (data || []).forEach(r => {
-            if (!ultimoPerCarta[r.carta_id] || r.registrato_il > ultimoPerCarta[r.carta_id]) {
-                ultimoPerCarta[r.carta_id] = r.registrato_il;
-            }
-        });
-    }
-
-    const sogliaMs = SOGLIA_GIORNI_PREZZO_SCADUTO * 24 * 60 * 60 * 1000;
-    const adesso = Date.now();
-    const scadute = ids.filter(id => {
-        const ultimo = ultimoPerCarta[id];
-        if (!ultimo) return true;
-        return (adesso - new Date(ultimo).getTime()) > sogliaMs;
-    }).length;
-
-    return { count: scadute, error: null };
+    const soglia = new Date(Date.now() - SOGLIA_GIORNI_PREZZO_SCADUTO * 24 * 60 * 60 * 1000).toISOString();
+    return supabaseClient.from('carte').select('id', { count: 'exact', head: true })
+        .eq('owner_id', userId).eq('stato', 'collezione')
+        .or(`ultimo_controllo.lt.${soglia},and(ultimo_controllo.is.null,or(prezzo.is.null,prezzo.lte.0,created_at.lt.${soglia}))`);
 }
 
 async function missioniMatchAttiviTotale(userId) {

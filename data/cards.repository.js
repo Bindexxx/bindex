@@ -41,17 +41,18 @@ async function cardsAzzeraEsitoControllo(id) {
     return supabaseClient.from('carte').update({ esito_controllo: null, esito_controllo_il: null }).eq('id', id);
 }
 
+// Su più righe insieme: a blocchi, vedi _aBlocchi. Restituiscono { error, fatti }.
 async function cardsDeleteBatch(tabella, ids) {
-    return supabaseClient.from(tabella).delete().in('id', ids);
+    return _aBlocchi(ids, blocco => supabaseClient.from(tabella).delete().in('id', blocco));
 }
 
 async function cardsUpdateLocationBatch(tabella, ids, valore) {
-    return supabaseClient.from(tabella).update({ location: valore || null }).in('id', ids);
+    return _aBlocchi(ids, blocco => supabaseClient.from(tabella).update({ location: valore || null }).in('id', blocco));
 }
 
 // Location secondaria (sql/158): solo carte, la wishlist non ce l'ha.
 async function cardsUpdateLocationSecondariaBatch(ids, valore) {
-    return supabaseClient.from('carte').update({ location_secondaria: valore || null }).in('id', ids);
+    return _aBlocchi(ids, blocco => supabaseClient.from('carte').update({ location_secondaria: valore || null }).in('id', blocco));
 }
 
 function cardsRealtimeSubscribe(userId, onChange) {

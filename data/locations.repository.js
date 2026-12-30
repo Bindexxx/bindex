@@ -21,15 +21,15 @@ async function locationRinomina(nomeDa, nomeA) {
 }
 
 async function locationDeleteBatch(userId, nomi, tipo = 'carta') {
-    return supabaseClient.from('location').delete().eq('owner_id', userId).eq('tipo', tipo).in('nome', nomi);
+    return _aBlocchi(nomi, blocco => supabaseClient.from('location').delete().eq('owner_id', userId).eq('tipo', tipo).in('nome', blocco));
 }
 
 async function locationSpostaCarte(userId, nomiDa, nomeA) {
-    return supabaseClient.from('carte')
-        .update({ location: nomeA }, { count: 'exact' })
+    return _aBlocchi(nomiDa, blocco => supabaseClient.from('carte')
+        .update({ location: nomeA })
         .eq('owner_id', userId)
         .eq('stato', 'collezione')
-        .in('location', nomiDa);
+        .in('location', blocco));
 }
 
 // ── Contenitori (sql/162): dove sta fisicamente la carta, facoltativo. Sulla carta: location_secondaria.

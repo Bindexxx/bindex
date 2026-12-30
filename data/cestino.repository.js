@@ -21,13 +21,14 @@ async function cestinoSvuota(userId) {
     return supabaseClient.from('cestino').delete().eq('owner_id', userId);
 }
 
+// Le voci di un oggetto stanno tutte nello stesso blocco: la prima è sempre la più recente.
 async function cestinoVociPerOggetti(tabella, oggettoIds) {
-    return supabaseClient
+    return _aBlocchi(oggettoIds, blocco => supabaseClient
         .from('cestino')
         .select('id, oggetto_id, eliminato_il')
         .eq('tabella', tabella)
-        .in('oggetto_id', oggettoIds)
-        .order('eliminato_il', { ascending: false });
+        .in('oggetto_id', blocco)
+        .order('eliminato_il', { ascending: false }));
 }
 
 async function cestinoPresente() {

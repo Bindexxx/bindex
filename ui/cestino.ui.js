@@ -300,16 +300,21 @@ async function cestinoAnnullaEliminazione(tabella, oggetti, dopo) {
     }
     const daRipristinare = new Map();
     voci.forEach(v => { if (!daRipristinare.has(String(v.oggetto_id))) daRipristinare.set(String(v.oggetto_id), v.id); });
+    const daFare = [...daRipristinare.values()];
+    const attesa = daFare.length > 20 ? avvisoBreve(`Rimetto a posto ${daFare.length} oggetti…`, { tipo: 'info', durata: 120000 }) : null;
     let riusciti = 0;
-    for (const idVoce of daRipristinare.values()) {
-        try {
-            const { error } = await cestinoRipristina(idVoce);
-            if (error) console.error('[cestino] annulla, ripristino:', error.message || error);
-            else riusciti++;
-        } catch (e) {
-            console.error('[cestino] annulla, ripristino:', e);
-        }
+    for (let i = 0; i < daFare.length; i += 10) {   // dieci alla volta: una per una, con mille carte, ci vorrebbero minuti
+        await Promise.all(daFare.slice(i, i + 10).map(async (idVoce) => {
+            try {
+                const { error } = await cestinoRipristina(idVoce);
+                if (error) console.error('[cestino] annulla, ripristino:', error.message || error);
+                else riusciti++;
+            } catch (e) {
+                console.error('[cestino] annulla, ripristino:', e);
+            }
+        }));
     }
+    if (attesa) attesa.chiudi();
     try {
         if (typeof dopo === 'function') await dopo();
         else if (tabella === 'carte' && typeof caricaCarteReali === 'function') await caricaCarteReali();

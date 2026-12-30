@@ -49,17 +49,6 @@ async function ordiniUltimoCompletato(userId) {
         .limit(1);
 }
 
-function storicoPrezziQuery(tabella, ids, { limite } = {}) {
-    let q = supabaseClient
-        .from('storico_prezzi')
-        .select('carta_id, registrato_il')
-        .eq('tabella', tabella)
-        .in('carta_id', ids)
-        .order('registrato_il', { ascending: false });
-    if (limite) q = q.limit(limite);
-    return q;
-}
-
 async function storicoPrezziGrafico(cartaId, tabella) {
     return supabaseClient
         .from('storico_prezzi')

@@ -152,10 +152,6 @@ async function binderCarteDeleteOne(userId, binderId, cartaId) {
     return supabaseClient.from('binder_carte').delete().eq('owner_id', userId).eq('binder_id', binderId).eq('carta_id', cartaId);
 }
 
-async function binderCarteDeleteBatch(userId, binderId, cartaIds) {
-    return supabaseClient.from('binder_carte').delete().eq('owner_id', userId).eq('binder_id', binderId).in('carta_id', cartaIds);
-}
-
 async function userMediaGet(userId, binderId, slot) {
     return supabaseClient.from('user_media').select('*').eq('user_id', userId).eq('binder_id', binderId).eq('slot', slot).maybeSingle();
 }

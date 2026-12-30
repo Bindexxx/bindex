@@ -29,6 +29,11 @@ function toggleSelezionaTutte(checked) {
                 `${selezionate} cart${selezionate === 1 ? 'a selezionata' : 'e selezionate'}`;
         }
 
+        // Le selezioni lunghe si salvano a blocchi: se una richiesta non riesce, le prime carte sono già fatte.
+        function _giaFatte(fatti, cosa) {
+            return fatti ? `\n${fatti} cart${fatti === 1 ? 'a era' : 'e erano'} già stat${fatti === 1 ? 'a' : 'e'} ${cosa}${fatti === 1 ? 'a' : 'e'}.` : '';
+        }
+
         async function eliminaSelezionate() {
             const righe = _righeSelezionate();
             if (righe.length === 0) return;
@@ -47,8 +52,8 @@ function toggleSelezionaTutte(checked) {
             righe.forEach(r => { (idsPerTabella[r.tabella] ||= []).push(r.id); });
 
             for (const [tabella, ids] of Object.entries(idsPerTabella)) {
-                const { error } = await cardsDeleteBatch(tabella, ids);
-                if (error) { mostraAvviso(`❌ Errore nell'eliminazione (${tabella}): ` + error.message); await caricaCarteReali(); return; }
+                const { error, fatti } = await cardsDeleteBatch(tabella, ids);
+                if (error) { mostraAvviso(`❌ Errore nell'eliminazione (${tabella}): ` + error.message + _giaFatte(fatti, 'eliminat')); await caricaCarteReali(); return; }
             }
             svuotaSelezioneMultipla();
             await caricaCarteReali();
@@ -202,8 +207,8 @@ function toggleSelezionaTutte(checked) {
             righe.forEach(r => { (idsPerTabella[r.tabella] ||= []).push(r.id); });
 
             for (const [tabella, ids] of Object.entries(idsPerTabella)) {
-                const { error } = await cardsUpdateLocationBatch(tabella, ids, valore);
-                if (error) { mostraAvviso(`❌ Errore nello spostare la location (${tabella}): ` + error.message); await caricaCarteReali(); return; }
+                const { error, fatti } = await cardsUpdateLocationBatch(tabella, ids, valore);
+                if (error) { mostraAvviso(`❌ Errore nello spostare la location (${tabella}): ` + error.message + _giaFatte(fatti, 'spostat')); await caricaCarteReali(); return; }
             }
             svuotaSelezioneMultipla();
             await caricaCarteReali();
@@ -229,8 +234,8 @@ function toggleSelezionaTutte(checked) {
             if (!(await chiediConferma({ titolo: valore ? 'Mettere nel contenitore?' : 'Togliere il contenitore?', testo, conferma: valore ? 'Metti' : 'Togli' }))) return;
 
             const primaDi = carte.map(c => ({ id: c.id, valore: c.locationSecondaria || '' }));
-            const { error } = await cardsUpdateLocationSecondariaBatch(carte.map(c => c.id), valore);
-            if (error) { mostraAvviso('❌ Errore nel salvare il contenitore: ' + error.message); await caricaCarteReali(); return; }
+            const { error, fatti } = await cardsUpdateLocationSecondariaBatch(carte.map(c => c.id), valore);
+            if (error) { mostraAvviso('❌ Errore nel salvare il contenitore: ' + error.message + _giaFatte(fatti, 'aggiornat')); await caricaCarteReali(); return; }
             svuotaSelezioneMultipla();
             await caricaCarteReali();
             avvisoBreve(valore ? `${quante} nel contenitore "${valore}".` : `${quante}: contenitore tolto.`, {

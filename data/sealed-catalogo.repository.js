@@ -35,7 +35,7 @@ async function sealedCatalogoCerca(gruppi, filtri = {}, limite = 120) {
 async function sealedCatalogoPerUrl(urls) {
     const elenco = [...new Set((urls || []).filter(Boolean))].slice(0, 200);
     if (!elenco.length) return { data: [], error: null };
-    return supabaseClient.from('sealed_catalogo').select(_SEALED_CAT_COLONNE).in('url', elenco);
+    return _aBlocchi(elenco, blocco => supabaseClient.from('sealed_catalogo').select(_SEALED_CAT_COLONNE).in('url', blocco));
 }
 
 // Import CSV: i prodotti che si chiamano proprio così (nome italiano esatto, o slug uguale senza

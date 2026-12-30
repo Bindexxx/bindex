@@ -10,26 +10,25 @@ function aggiornaStatCardHome() {
             if (elValue) elValue.innerText = formattaEuro(totalSum);
         }
 
-        async function _ultimoControlloPerCarta(idsCollezione) {
-            if (idsCollezione.length === 0) return {};
-            const DIMENSIONE_BLOCCO = 500;
-            const blocchi = [];
-            for (let i = 0; i < idsCollezione.length; i += DIMENSIONE_BLOCCO) {
-                blocchi.push(idsCollezione.slice(i, i + DIMENSIONE_BLOCCO));
-            }
+        // Quando è stato letto l'ultima volta il prezzo di una carta: l'ultimo controllo, anche se il prezzo non è
+        // cambiato, oppure l'inserimento per quelle entrate col prezzo e non ancora ricontrollate. 0 = mai.
+        // È tutto già in carteReali: niente richieste sullo storico dei prezzi.
+        function _prezzoLettoIl(c) {
+            return Date.parse(c.ultimoControllo || (c.price > 0 && c.createdAt) || '') || 0;
+        }
 
-            const risultati = await Promise.all(blocchi.map(blocco =>
-                storicoPrezziQuery('carte', blocco)
-            ));
-
-            const ultimoPerCarta = {};
-            risultati.forEach(({ data, error }) => {
-                if (error) { console.error('Errore lettura storico_prezzi:', error.message); return; }
-                (data || []).forEach(r => {
-                    if (!ultimoPerCarta[r.carta_id]) ultimoPerCarta[r.carta_id] = r.registrato_il;
-                });
-            });
-            return ultimoPerCarta;
+        // L'elenco dei prezzi da aggiornare: lo stesso per la home, "Da fare" e la pagina Prezzi.
+        function _aggiornaElencoPrezziScaduti() {
+            const soglia = Date.now() - SOGLIA_GIORNI_PREZZO_SCADUTO * 24 * 60 * 60 * 1000;
+            _elencoPrezziScaduti = carteReali
+                .filter(c => c.tabella === 'carte' && c.stato === 'collezione' && _prezzoLettoIl(c) < soglia)
+                .map(c => ({
+                    name: c.name,
+                    code: c.code,
+                    immagine: c.immagine,
+                    ultimoTesto: _prezzoLettoIl(c) ? _formatoDataAvvisiHome().format(_prezzoLettoIl(c)) : 'mai controllata',
+                }));
+            return _elencoPrezziScaduti;
         }
 
         let _contaCodaErroriRecente = null;
@@ -81,37 +80,14 @@ function aggiornaStatCardHome() {
         }
 
         async function _caricaAvvisiHomeOra() {
-            const collezione = carteReali.filter(c => c.stato === 'collezione');
-            const idsCollezione = collezione.map(c => c.id);
-
-            const [ultimoPerCarta, codaErrori, qualcunoAlLavoro] = await Promise.all([
-                _ultimoControlloPerCarta(idsCollezione),
-                _contaCodaErrori(),
-                _dispositiviAttiviOra(),
-            ]);
-
-            const sogliaMs = SOGLIA_GIORNI_PREZZO_SCADUTO * 24 * 60 * 60 * 1000;
-            const adesso = Date.now();
-            const carteDaAggiornare = collezione.filter(c => {
-                const ultimo = ultimoPerCarta[c.id];
-                if (!ultimo) return true;
-                return (adesso - new Date(ultimo).getTime()) > sogliaMs;
-            });
-
-            _elencoPrezziScaduti = carteDaAggiornare.map(c => ({
-                name: c.name,
-                code: c.code,
-                immagine: c.immagine,
-                ultimoTesto: ultimoPerCarta[c.id]
-                    ? _formatoDataAvvisiHome().format(new Date(ultimoPerCarta[c.id]))
-                    : 'mai controllata',
-            }));
+            const [codaErrori, qualcunoAlLavoro] = await Promise.all([_contaCodaErrori(), _dispositiviAttiviOra()]);
+            const prezziScaduti = _aggiornaElencoPrezziScaduti().length;
 
             const wishlistSottoTarget = carteReali.filter(c =>
                 c.tabella === 'wishlist' && c.prezzoObiettivo != null && c.price > 0 && c.price <= c.prezzoObiettivo
             );
 
-            _renderAvvisiHome({ prezziScaduti: carteDaAggiornare.length, codaErrori, wishlistSottoTarget: wishlistSottoTarget.length, qualcunoAlLavoro });
+            _renderAvvisiHome({ prezziScaduti, codaErrori, wishlistSottoTarget: wishlistSottoTarget.length, qualcunoAlLavoro });
         }
 
         function _renderAvvisiHome({ prezziScaduti, codaErrori, wishlistSottoTarget, qualcunoAlLavoro }) {
@@ -162,53 +138,22 @@ function aggiornaStatCardHome() {
             headerEl.closest('.home-activity-panel').classList.toggle('collassato');
         }
 
-        async function _ultimiPrezziAggiornati(idsCollezione, limite) {
-            if (idsCollezione.length === 0) return [];
-            const DIMENSIONE_BLOCCO = 500;
-            const blocchi = [];
-            for (let i = 0; i < idsCollezione.length; i += DIMENSIONE_BLOCCO) {
-                blocchi.push(idsCollezione.slice(i, i + DIMENSIONE_BLOCCO));
-            }
-
-            const risultati = await Promise.all(blocchi.map(blocco =>
-                storicoPrezziQuery('carte', blocco, { limite })
-            ));
-
-            let tutte = [];
-            risultati.forEach(({ data, error }) => {
-                if (error) { console.error('Errore lettura ultimi prezzi aggiornati:', error.message); return; }
-                tutte = tutte.concat(data || []);
-            });
-
-            return tutte
-                .sort((a, b) => new Date(b.registrato_il) - new Date(a.registrato_il))
+        function _ultimiPrezziAggiornati(limite) {
+            return carteReali
+                .filter(c => c.tabella === 'carte' && c.stato === 'collezione')
+                .map(carta => ({ carta, letto: _prezzoLettoIl(carta) }))
+                .filter(x => x.letto)
+                .sort((a, b) => b.letto - a.letto)
                 .slice(0, limite);
         }
 
-        let _attivitaHomeInCorso = null;
-        let _attivitaHomeDaRifare = false;
         function caricaAttivitaRecentiHome() {
-            if (_attivitaHomeInCorso) { _attivitaHomeDaRifare = true; return _attivitaHomeInCorso; }
-            _attivitaHomeInCorso = (async () => {
-                try {
-                    do { _attivitaHomeDaRifare = false; await _caricaAttivitaRecentiHomeOra(); } while (_attivitaHomeDaRifare);
-                } finally {
-                    _attivitaHomeInCorso = null;
-                }
-            })();
-            return _attivitaHomeInCorso;
-        }
-
-        async function _caricaAttivitaRecentiHomeOra() {
             const elAggiunte = document.getElementById('attivitaCarteAggiunteHome');
             const elPrezzi = document.getElementById('attivitaPrezziAggiornatiHome');
             if (!elAggiunte || !elPrezzi) return;
 
-            const collezione = carteReali.filter(c => c.stato === 'collezione');
-            const idsCollezione = collezione.map(c => c.id);
-
-            const ultimeAggiunte = collezione
-                .slice()
+            const ultimeAggiunte = carteReali
+                .filter(c => c.stato === 'collezione')
                 .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
                 .slice(0, NUMERO_ATTIVITA_RECENTI);
 
@@ -220,17 +165,14 @@ function aggiornaStatCardHome() {
                         <span style="color:var(--text-muted); font-size:0.72rem; flex-shrink:0; margin-left:0.5rem;">${c.createdAt ? new Date(c.createdAt).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '—'}</span>
                     </div>`).join('');
 
-            const ultimiPrezzi = await _ultimiPrezziAggiornati(idsCollezione, NUMERO_ATTIVITA_RECENTI);
-            const righePrezzi = ultimiPrezzi
-                .map(r => ({ evento: r, card: collezione.find(c => String(c.id) === String(r.carta_id)) }))
-                .filter(x => x.card);
+            const ultimiPrezzi = _ultimiPrezziAggiornati(NUMERO_ATTIVITA_RECENTI);
 
-            elPrezzi.innerHTML = righePrezzi.length === 0
+            elPrezzi.innerHTML = ultimiPrezzi.length === 0
                 ? '<p style="text-align:center; color:var(--text-muted); font-size:0.8rem; padding:0.5rem 0;">Nessun controllo prezzi ancora.</p>'
-                : righePrezzi.map(({ evento, card }) => `
+                : ultimiPrezzi.map(({ carta, letto }) => `
                     <div class="home-activity-row" style="display:flex; justify-content:space-between; align-items:center; padding:0.4rem 0; border-bottom:1px solid var(--border-color); font-size:0.82rem;">
-                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(card.name)} <span style="color:var(--text-muted);">${escapeHtml(card.variation)}</span></span>
-                        <span style="color:var(--text-muted); font-size:0.72rem; flex-shrink:0; margin-left:0.5rem;">${new Date(evento.registrato_il).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}</span>
+                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(carta.name)} <span style="color:var(--text-muted);">${escapeHtml(carta.variation)}</span></span>
+                        <span style="color:var(--text-muted); font-size:0.72rem; flex-shrink:0; margin-left:0.5rem;">${new Date(letto).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}</span>
                     </div>`).join('');
         }
 

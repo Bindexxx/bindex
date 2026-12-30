@@ -142,10 +142,5 @@ async function setSoglieSegnaViste(userId, vistaIl) {
 }
 
 async function setCarteVarianteImposta(ids, variante) {
-    for (let i = 0; i < ids.length; i += 100) {
-        const { error } = await supabaseClient.from('carte')
-            .update({ variante }).in('id', ids.slice(i, i + 100));
-        if (error) return { error };
-    }
-    return { error: null };
+    return _aBlocchi(ids, blocco => supabaseClient.from('carte').update({ variante }).in('id', blocco));
 }
