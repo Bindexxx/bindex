@@ -9,6 +9,7 @@
 // 5) il vecchio nome "CardSync" in nessun testo delle pagine, degli script e dell'app installata
 //    (25/12/2026): si chiama Bindex. Resta solo dove si dice di cercare l'estensione in Chrome, che nel
 //    manifest ha ancora quel nome.
+// 6) un messaggio d'errore dentro l'HTML passa sempre da escapeHtml() (31/12/2026): può contenere testo di altri.
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -64,6 +65,21 @@ function chiamate(codice) {
 const VECCHIO_NOME = /CardSync|CARDSYNC(?![A-Z_])/;
 const vecchioNome = (testo) => VECCHIO_NOME.test(testo.replace('Trova "CardSync Pro"', ''));
 
+// Righe dove un .message finisce così com'è in un testo che contiene HTML.
+function messaggiNudi(ast) {
+  const righe = new Set();
+  const nudo = (n) => !!n && (n.type === 'MemberExpression' ? !n.computed && n.property.name === 'message'
+    : n.type === 'LogicalExpression' ? nudo(n.left) || nudo(n.right)
+    : n.type === 'ConditionalExpression' ? nudo(n.consequent) || nudo(n.alternate) : false);
+  const pezzi = (n) => n.type === 'BinaryExpression' && n.operator === '+' ? [...pezzi(n.left), ...pezzi(n.right)] : [n];
+  const guarda = (testo, parti) => { if (/<[a-z/]/i.test(testo)) parti.filter(nudo).forEach(p => righe.add(p.loc.start.line)); };
+  walk.simple(ast, {
+    TemplateLiteral(n) { guarda(n.quasis.map(q => q.value.raw).join(' '), n.expressions); },
+    BinaryExpression(n) { const p = pezzi(n); guarda(p.map(x => typeof x.value === 'string' ? x.value : '').join(' '), p); },
+  });
+  return [...righe];
+}
+
 for (const pagina of PAGINE) {
   const script = scriptDi(pagina);
   const mancanti = script.filter(s => s.tipo === 'file' && !s.esiste).map(s => s.nome);
@@ -75,11 +91,13 @@ for (const pagina of PAGINE) {
   const usiClient = [];
   const stringhe = [];
   const vecchi = [];
+  const nudi = [];
   for (const s of script) {
     if (!s.esiste && s.tipo === 'file') continue;
     let ast;
     try { ast = acorn.parse(s.testo, { ...opz, locations: true }); } catch (e) { errori.push(`${s.nome}: ${e.message}`); continue; }
     if (s.vendor) continue;
+    messaggiNudi(ast).forEach(r => nudi.push(`${s.nome}:${r}`));
     const d = dichiarazioni(ast);
     for (const [tipo, lista] of [['lessicale', d.lessicali], ['funzione', d.funzioni], ['var', d.variabili]]) {
       for (const nome of lista) {
@@ -114,6 +132,7 @@ for (const pagina of PAGINE) {
   }
   uguale(`${pagina}: nessun nome di primo livello dichiarato in due script`, doppi, []);
   uguale(`${pagina}: supabaseClient solo in config/ e data/`, usiClient, []);
+  uguale(`${pagina}: i messaggi d'errore dentro l'HTML passano da escapeHtml()`, nudi, []);
 
   const html = fs.readFileSync(path.join(RADICE, pagina), 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
   if (vecchioNome(html.replace(/<!--[\s\S]*?-->/g, ''))) vecchi.push(pagina);

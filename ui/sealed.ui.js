@@ -22,7 +22,7 @@ async function caricaCatalogo() {
     const { data, error } = await sealedLeggiCondiviso(userId);
 
     if (error) {
-        container.innerHTML = `<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Errore nel caricamento: ${error.message}</div>`;
+        container.innerHTML = `<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Errore nel caricamento: ${escapeHtml(error.message)}</div>`;
         return;
     }
 

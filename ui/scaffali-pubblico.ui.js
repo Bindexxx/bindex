@@ -52,12 +52,12 @@ function prodottoAggiungiAllaScelta() {
 
 async function caricaCatalogo() {
     const params = new URLSearchParams(window.location.search);
-    const scaffaleId = params.get('scaffale');
+    const scaffaleId = eUuid(params.get('scaffale')) ? params.get('scaffale') : null;
     _scaffaleId = scaffaleId;
     const container = document.getElementById('listaContainer');
 
     if (!scaffaleId) {
-        container.innerHTML = '<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Link non valido — manca il riferimento allo scaffale.</div>';
+        container.innerHTML = '<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Link non valido — controlla di averlo copiato tutto.</div>';
         return;
     }
 
@@ -90,7 +90,7 @@ async function caricaCatalogo() {
 
     const { data, error } = await scaffaliPubblicoLeggiProdotti(scaffaleId);
     if (error) {
-        container.innerHTML = `<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Errore nel caricamento: ${error.message}</div>`;
+        container.innerHTML = `<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Errore nel caricamento: ${escapeHtml(error.message)}</div>`;
         return;
     }
 

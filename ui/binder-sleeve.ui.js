@@ -313,7 +313,7 @@ async function _caricaGalleriaDefault(prefix, gridElId, onSelect) {
     gridEl.innerHTML = '<span style="font-size:0.75rem; color:var(--text-muted);">Caricamento…</span>';
 
     const { data, error } = await storageListDefaultAssets(prefix);
-    if (error) { gridEl.innerHTML = '<span style="font-size:0.75rem; color:var(--danger);">Errore: ' + error.message + '</span>'; return; }
+    if (error) { gridEl.innerHTML = '<span style="font-size:0.75rem; color:var(--danger);">Errore: ' + escapeHtml(error.message) + '</span>'; return; }
 
     const files = (data || []).filter(f => f.name && !f.name.startsWith('.'));
     if (!files.length) { gridEl.innerHTML = '<span style="font-size:0.75rem; color:var(--text-muted);">Nessun default disponibile ancora.</span>'; return; }

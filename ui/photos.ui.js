@@ -18,7 +18,7 @@ async function apriFotoDettaglio(id, tabella, nome) {
 
             const { data, error } = await fotoCarteList(_fotoDettaglioCartaId, _fotoDettaglioTabella);
 
-            if (error) { galleria.innerHTML = `<p style="grid-column:1/-1; color:var(--danger);">❌ ${error.message}</p>`; return; }
+            if (error) { galleria.innerHTML = `<p style="grid-column:1/-1; color:var(--danger);">❌ ${escapeHtml(error.message)}</p>`; return; }
             if (!data || data.length === 0) { galleria.innerHTML = '<p style="grid-column:1/-1; color:var(--text-muted); font-size:0.8rem;">Nessuna foto ancora — scattane una con il pulsante sopra.</p>'; return; }
 
             galleria.innerHTML = data.map(f => {

@@ -36,6 +36,11 @@ function escapeJsAttr(str) {
         .replace(/>/g, '&gt;');
 }
 
+// Gli identificativi che arrivano dall'indirizzo della pagina si controllano prima di usarli.
+function eUuid(valore) {
+    return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(valore == null ? '' : valore));
+}
+
 function urlEsternoSicuro(url) {
     if (url == null) return null;
     const valore = String(url).trim();

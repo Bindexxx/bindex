@@ -79,6 +79,8 @@ globale**.
 4. **Testo dentro l'HTML sempre protetto:** `escapeHtml()` per testo e
    attributi; `escapeJsAttr()` per il testo passato come argomento stringa
    dentro `onclick="f('…')"`, perché gestisce apostrofi, virgolette e a capo.
+   Vale anche per i messaggi d'errore del database. Gli identificativi presi
+   dall'indirizzo della pagina si controllano prima con `eUuid()`.
 5. **Euro:** sempre `formattaEuro()`, che produce "1.234,50 €" (in
    `utils/comuni.js`, unica copia). Eccezione voluta: le tessere compatte
    della home (`ui/widget-render-corpi.ui.js`) usano valori arrotondati.

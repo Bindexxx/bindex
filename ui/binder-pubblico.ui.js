@@ -18,12 +18,12 @@ const CARD_BACK_H = 1260;
 
 async function caricaCatalogo() {
     const params = new URLSearchParams(window.location.search);
-    const binderId = params.get('binder');
+    const binderId = eUuid(params.get('binder')) ? params.get('binder') : null;
     _binderId = binderId;
     const container = document.getElementById('listaContainer');
 
     if (!binderId) {
-        container.innerHTML = '<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Link non valido — manca il riferimento al binder.</div>';
+        container.innerHTML = '<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Link non valido — controlla di averlo copiato tutto.</div>';
         return;
     }
 
@@ -64,7 +64,7 @@ async function caricaCatalogo() {
 
     const { data, error } = await binderPubblicoLeggiCarte(binderId);
     if (error) {
-        container.innerHTML = `<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Errore nel caricamento: ${error.message}</div>`;
+        container.innerHTML = `<div class="stato-errore"><i class="fa-solid fa-triangle-exclamation"></i> Errore nel caricamento: ${escapeHtml(error.message)}</div>`;
         return;
     }
 
