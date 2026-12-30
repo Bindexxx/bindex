@@ -1,3 +1,5 @@
+-- NON FUNZIONA PIÙ dal 30/12/2026: sql/204 ha cancellato per sempre cancellati_193, la copia da cui rimetteva i dati.
+--
 -- ROLLBACK di 193 (18/12/2026): rimette i tre account e tutte le righe salvate in cancellati_193.
 -- Va lanciato dall'SQL Editor. Tutto in un solo blocco: o va tutto o niente.
 -- Mentre rimette le righe spegne i trigger delle tabelle public (per non creare movimenti, cestino o

@@ -78,7 +78,7 @@ async function caricaCatalogo() {
         riservato: r.riservato || 0,
         prezzoObiettivo: r.prezzo_obiettivo != null ? Number(r.prezzo_obiettivo) : null,
         price: r.prezzo != null ? Number(r.prezzo) : 0,
-        notes: r.note || '',
+        varianti: variantiDaLink(r.url),
         immagine: r.immagine || null,
     }));
 
@@ -136,7 +136,7 @@ function renderLista() {
                                 : `<span class="badge">${eWishlist ? 'Vuole' : 'Disp.'} ${c.qtyDisponibile}</span>`}
                             ${!eWishlist && !bloccata && c.riservato > 0 ? `<span class="badge badge-riservato">🔒 ${c.riservato} riservat${c.riservato === 1 ? 'a' : 'e'}</span>` : ''}
                             ${eWishlist && c.prezzoObiettivo != null ? `<span class="badge">🎯 max ${formattaEuro(c.prezzoObiettivo)}</span>` : ''}
-                            ${c.notes ? `<span class="badge">✨ ${escapeHtml(c.notes)}</span>` : ''}
+                            ${c.varianti ? `<span class="badge">✨ ${escapeHtml(c.varianti)}</span>` : ''}
                         </div>
                     </div>
                     <div class="qty-control">
@@ -157,7 +157,7 @@ function renderLista() {
                         <span class="badge">${escapeHtml(c.lang)}</span>
                         <span class="badge">${escapeHtml(c.cond)}</span>
                         ${c.qtyDisponibile > 1 ? `<span class="badge">×${c.qtyDisponibile}</span>` : ''}
-                        ${c.notes ? `<span class="badge">✨ ${escapeHtml(c.notes)}</span>` : ''}
+                        ${c.varianti ? `<span class="badge">✨ ${escapeHtml(c.varianti)}</span>` : ''}
                     </div>
                 </div>
                 <div class="card-price">${formattaEuro(c.price)}</div>
@@ -217,7 +217,7 @@ async function apriFlipCard(id) {
         <div style="font-weight:800; font-size:0.95rem; margin-bottom:0.2rem;">${escapeHtml(card.name)}</div>
         <div style="font-size:0.78rem; opacity:0.85; margin-bottom:0.6rem;"><code style="background:none; color:inherit; padding:0;">${escapeHtml(card.code)}</code></div>
         ${eWishlist ? `<div style="font-size:0.85rem;">Vuole: <strong>${card.qtyDisponibile}</strong></div>` : ''}
-        ${card.notes ? `<div style="font-size:0.78rem; opacity:0.85; margin-top:0.4rem;">✨ ${escapeHtml(card.notes)}</div>` : ''}
+        ${card.varianti ? `<div style="font-size:0.78rem; opacity:0.85; margin-top:0.4rem;">✨ ${escapeHtml(card.varianti)}</div>` : ''}
     `;
     await _renderSleeve(card);
 
@@ -286,7 +286,7 @@ async function _renderSleeve(card) {
     } else if (_binderPubblicoESelezionabile()) {
         testoVariazione = 'Disponibili: ' + (card.qtyDisponibile != null ? card.qtyDisponibile : '');
     } else {
-        testoVariazione = card.notes || '';
+        testoVariazione = card.varianti;
     }
     _cbdScrivi('variazione', testoVariazione);
     _cbdScrivi('price', formattaEuro(card.price));

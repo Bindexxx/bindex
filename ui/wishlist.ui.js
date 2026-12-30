@@ -20,7 +20,7 @@ function apriFlipCard(id) {
         <div style="font-weight:800; font-size:0.95rem; margin-bottom:0.2rem;">${escapeHtml(card.name)}</div>
         <div style="font-size:0.78rem; opacity:0.85; margin-bottom:0.6rem;"><code style="background:none; color:inherit; padding:0;">${escapeHtml(card.code)}</code></div>
         <div style="font-size:0.85rem;">Vuole: <strong>${card.qtyDisponibile}</strong></div>
-        ${card.notes ? `<div style="font-size:0.78rem; opacity:0.85; margin-top:0.4rem;">✨ ${escapeHtml(card.notes)}</div>` : ''}
+        ${card.varianti ? `<div style="font-size:0.78rem; opacity:0.85; margin-top:0.4rem;">✨ ${escapeHtml(card.varianti)}</div>` : ''}
     `;
     renderRetroCartaViewer(card);
 
@@ -116,7 +116,7 @@ async function caricaCatalogo() {
         qtyDisponibile: r.qty || 1,
         prezzoObiettivo: r.prezzo_obiettivo != null ? Number(r.prezzo_obiettivo) : null,
         price: r.prezzo != null ? Number(r.prezzo) : 0,
-        notes: r.note || '',
+        varianti: variantiDaLink(r.url),
         immagine: r.immagine || null,
     }));
 
@@ -167,7 +167,7 @@ function renderLista() {
                         <span class="badge">${escapeHtml(c.cond)}</span>
                         <span class="badge">Vuole ${c.qtyDisponibile}</span>
                         ${c.prezzoObiettivo != null ? `<span class="badge">🎯 max ${formattaEuro(c.prezzoObiettivo)}</span>` : ''}
-                        ${c.notes ? `<span class="badge">✨ ${escapeHtml(c.notes)}</span>` : ''}
+                        ${c.varianti ? `<span class="badge">✨ ${escapeHtml(c.varianti)}</span>` : ''}
                     </div>
                 </div>
                 <div class="qty-control">
@@ -252,7 +252,6 @@ async function caricaCatalogoSealed() {
         integrita: r.integrita_minima || 'sigillato_integro',
         qtyDisponibile: r.qty || 1,
         prezzoObiettivo: r.prezzo_obiettivo != null ? Number(r.prezzo_obiettivo) : null,
-        notes: r.note || '',
         immagine: r.immagine || null,
     }));
 
@@ -293,7 +292,6 @@ function renderListaSealed() {
                     <div class="card-meta">
                         <span class="badge">${escapeHtml(p.lang)}</span>
                         ${p.prezzoObiettivo != null ? `<span class="badge">🎯 max ${formattaEuro(p.prezzoObiettivo)}</span>` : ''}
-                        ${p.notes ? `<span class="badge">✨ ${escapeHtml(p.notes)}</span>` : ''}
                     </div>
                 </div>
                 <div class="qty-control">

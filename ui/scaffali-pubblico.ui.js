@@ -104,7 +104,6 @@ async function caricaCatalogo() {
         qtyDisponibile: Math.max(0, (r.qty || 1) - (r.riservato || 0)),
         riservato: r.riservato || 0,
         price: r.prezzo != null ? Number(r.prezzo) : 0,
-        notes: r.note || '',
         immagine: r.immagine || null,
     }));
     selezioni = {};
@@ -175,7 +174,6 @@ function renderLista() {
                                 ? `<span class="badge badge-riservato">🔒 Riservato</span>`
                                 : `<span class="badge">Offerte: ${p.qtyDisponibile}</span>`}
                             ${!bloccata && p.riservato > 0 ? `<span class="badge badge-riservato">🔒 ${p.riservato} riservat${p.riservato === 1 ? 'a' : 'e'}</span>` : ''}
-                            ${p.notes ? `<span class="badge">✨ ${escapeHtml(p.notes)}</span>` : ''}
                         </div>
                     </div>
                     <div class="qty-control">
@@ -244,7 +242,6 @@ function apriImmagineIngrandita(id) {
         <div style="font-size:0.82rem; margin-bottom:0.2rem;">Lingua: ${escapeHtml(p.lang)} · ${eScambio ? 'Offerte' : 'Quantità'}: ${p.qtyDisponibile}</div>
         ${p.integrita ? `<div style="font-size:0.82rem; margin-bottom:0.2rem;">Confezione: ${escapeHtml(p.integrita)}</div>` : ''}
         <div style="font-weight:700; font-size:1rem; margin-top:0.5rem; color:var(--primary);">${formattaEuro(p.price)}</div>
-        ${p.notes ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.4rem;">✨ ${escapeHtml(p.notes)}</div>` : ''}
     `;
 
     document.getElementById('immagineModal').style.display = 'flex';
