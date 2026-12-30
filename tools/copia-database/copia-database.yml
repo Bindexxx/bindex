@@ -1,0 +1,58 @@
+# Copia di sicurezza del database, ogni notte. VA IN UN REPOSITORY PRIVATO, mai in questo che è pubblico:
+# la copia contiene email e password cifrate degli utenti. Come si monta: LEGGIMI.md qui accanto.
+name: Copia del database
+
+on:
+  schedule:
+    - cron: '17 3 * * *' # ora UTC: le 4:17 in Italia d'inverno, le 5:17 d'estate
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copia-database
+
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Si ferma se il repository è pubblico
+        env:
+          PRIVATO: ${{ github.event.repository.private || '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -n "$PRIVATO" ] || PRIVATO=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
+          [ "$PRIVATO" = "true" ] || { echo "::error::Repository pubblico: la copia non si fa."; exit 1; }
+
+      - name: Copia ruoli, struttura e dati
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          [ -n "$SUPABASE_DB_URL" ] || { echo "::error::Manca il segreto SUPABASE_DB_URL."; exit 1; }
+          mkdir copia
+          sb() { npx --yes supabase@3.8.0 db dump --remote="$SUPABASE_DB_URL" "$@"; }
+          sb -f copia/ruoli.sql --role-only
+          sb -f copia/struttura.sql
+          sb -f copia/dati.sql --data-only --use-copy -x storage.buckets_vectors -x storage.vector_indexes
+
+      - name: Controlla che ci sia tutto
+        run: |
+          grep -q 'CREATE TABLE.*"public"."carte"' copia/struttura.sql
+          for t in '"auth"."users"' '"public"."profiles"' '"public"."carte"'; do
+            righe=$(awk -v t="COPY $t " 'index($0, t) == 1 { d = 1; next } d && /^\\\.$/ { exit } d { n++ } END { print n + 0 }' copia/dati.sql)
+            echo "$t: $righe righe"
+            [ "$righe" -gt 0 ] || { echo "::error::$t è vuota o manca: copia non valida."; exit 1; }
+          done
+          tar -czf "bindex-$(date -u +%F).tar.gz" -C copia .
+          ls -lh bindex-*.tar.gz
+
+      - name: Conserva per 14 giorni
+        uses: actions/upload-artifact@v4
+        with:
+          name: bindex-${{ github.run_id }}
+          path: bindex-*.tar.gz
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
