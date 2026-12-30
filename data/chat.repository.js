@@ -1,11 +1,15 @@
 // Chat del widget Match: RPC e letture (nessuna scrittura diretta sulle tabelle).
 
-async function chatMessaggiList(conversazioneId) {
-    return supabaseClient
+// Gli ultimi messaggi (o gli ultimi prima di una data), dal più vecchio al più nuovo; altri = ce ne sono di precedenti.
+async function chatMessaggiList(conversazioneId, quanti, prima = null) {
+    let lettura = supabaseClient
         .from('messaggi')
         .select('*')
-        .eq('conversazione_id', conversazioneId)
-        .order('creato_il', { ascending: true });
+        .eq('conversazione_id', conversazioneId);
+    if (prima) lettura = lettura.lt('creato_il', prima);
+    const { data, error } = await lettura.order('creato_il', { ascending: false }).limit(quanti + 1);
+    if (error) return { error };
+    return { data: data.slice(0, quanti).reverse(), altri: data.length > quanti };
 }
 
 async function chatConversazioniList(userId) {
@@ -14,6 +18,17 @@ async function chatConversazioniList(userId) {
         .select('*')
         .or(`owner_a.eq.${userId},owner_b.eq.${userId}`)
         .order('creato_il', { ascending: false });
+}
+
+// Come sopra, con l'ultimo messaggio di ognuna in messaggi[0].
+async function chatConversazioniConUltimoList(userId) {
+    return supabaseClient
+        .from('conversazioni')
+        .select('*, messaggi(mittente_id, testo, creato_il)')
+        .or(`owner_a.eq.${userId},owner_b.eq.${userId}`)
+        .order('creato_il', { ascending: false })
+        .order('creato_il', { referencedTable: 'messaggi', ascending: false })
+        .limit(1, { referencedTable: 'messaggi' });
 }
 
 async function chatBlocchiSet(userId) {
@@ -30,14 +45,6 @@ async function chatMessaggiNonLettiList(conversazioneIds, userId) {
         .in('conversazione_id', conversazioneIds)
         .neq('mittente_id', userId)
         .is('letto_il', null);
-}
-
-async function chatUltimiMessaggiPerConversazioni(conversazioneIds) {
-    return supabaseClient
-        .from('messaggi')
-        .select('id, conversazione_id, mittente_id, testo, creato_il')
-        .in('conversazione_id', conversazioneIds)
-        .order('creato_il', { ascending: false });
 }
 
 async function chatOttieniOCreaConversazione(altroId) {

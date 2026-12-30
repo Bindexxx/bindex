@@ -66,7 +66,7 @@ async function renderPaginaChat() {
         return;
     }
 
-    const { data: conversazioni, error: errC } = await chatConversazioniList(userId);
+    const { data: conversazioni, error: errC } = await chatConversazioniConUltimoList(userId);
     if (errC) {
         container.innerHTML = `<p style="text-align:center; color:var(--danger); font-size:0.85rem; padding:1rem 0;">Errore nel caricamento: ${escapeHtml(errC.message)}</p>`;
         return;
@@ -82,16 +82,8 @@ async function renderPaginaChat() {
         return;
     }
 
-    const ids = conversazioni.map(c => c.id);
-    const [{ data: messaggi, error: errMsg }, { data: nonLetti, error: errNL }] = await Promise.all([
-        chatUltimiMessaggiPerConversazioni(ids),
-        chatMessaggiNonLettiList(ids, userId),
-    ]);
-    if (errMsg) console.error('renderPaginaChat: errore lettura ultimi messaggi:', errMsg.message);
+    const { data: nonLetti, error: errNL } = await chatMessaggiNonLettiList(conversazioni.map(c => c.id), userId);
     if (errNL) console.error('renderPaginaChat: errore lettura non letti:', errNL.message);
-
-    const ultimoPerConv = {};
-    (messaggi || []).forEach(m => { if (!ultimoPerConv[m.conversazione_id]) ultimoPerConv[m.conversazione_id] = m; });
 
     const nonLettiPerConv = {};
     (nonLetti || []).forEach(m => { nonLettiPerConv[m.conversazione_id] = (nonLettiPerConv[m.conversazione_id] || 0) + 1; });
@@ -110,7 +102,7 @@ async function renderPaginaChat() {
 
     const righe = conversazioni.map(c => {
         const ownerAltro = (c.owner_a === userId) ? c.owner_b : c.owner_a;
-        const ultimo = ultimoPerConv[c.id];
+        const ultimo = c.messaggi?.[0];
         return {
             ownerAltro,
             label: nicknameMap[ownerAltro] || 'Utente',
@@ -125,7 +117,7 @@ async function renderPaginaChat() {
     container.innerHTML = '<div class="pg-elenco">' + righe.map(r => {
         const labelSafe = escapeJsAttr(r.label);
         const anteprima = r.ultimoTesto
-            ? `${r.ultimoMio ? 'Tu: ' : ''}${escapeHtml(r.ultimoTesto).slice(0, 60)}${r.ultimoTesto.length > 60 ? '…' : ''}`
+            ? `${r.ultimoMio ? 'Tu: ' : ''}${escapeHtml(r.ultimoTesto.slice(0, 60))}${r.ultimoTesto.length > 60 ? '…' : ''}`
             : 'Nessun messaggio ancora — scrivi il primo.';
         const rigaAttrs = r.bloccato ? '' : 'data-tocca onclick="apriChat(\'' + r.ownerAltro + '\', \'' + labelSafe + '\')"';
         const iniziale = (r.label || '?').trim().charAt(0).toUpperCase() || '?';
@@ -180,6 +172,12 @@ let _chatConversazioneId = null;
 let _chatAltroId = null;
 let _chatUserId = null;
 let _chatPollingHandle = null;
+let _chatApertura = 0;            // cambia a ogni apertura e chiusura: le risposte arrivate dopo non contano più
+let _chatMessaggi = [];           // letti finora in questa chat, dal più vecchio
+let _chatCiSonoPrecedenti = false;
+let _chatHtml = '';               // ultimo disegno: se non cambia niente non si ridisegna (resta il testo selezionato)
+const _chatBozze = {};            // persona → testo scritto e non ancora inviato
+const CHAT_MESSAGGI_PER_VOLTA = 100;
 
 let _chatRichiestaAllegata = null;
 let _chatAltroNome = '';
@@ -283,12 +281,30 @@ function _chatRenderFrasi() {
     el.innerHTML = frasi.map(f => `<button type="button" onclick="_chatInviaFrase('${escapeJsAttr(f)}')">${escapeHtml(corto[f] || f)}</button>`).join('');
 }
 
+// La chat di prima non conta più: niente aggiornamenti e niente risposte in ritardo. Il testo non inviato si tiene.
+function _chatLascia() {
+    _chatApertura++;
+    _chatFermaPolling();
+    const input = document.getElementById('chatInput');
+    if (_chatAltroId && input) _chatBozze[_chatAltroId] = input.value;
+    _chatConversazioneId = null;
+    _chatAltroId = null;
+    _chatScambiAperti = [];
+    _chatMessaggi = [];
+    _chatCiSonoPrecedenti = false;
+    _chatHtml = '';
+}
+
 async function apriChat(ownerAltro, personaLabel) {
     if (!ownerAltro) return;
+    _chatLascia();
+    const apertura = _chatApertura;
     _chatUserId = await authGetUserId();
-    if (!_chatUserId) return;
+    if (!_chatUserId || apertura !== _chatApertura) return;
 
-    if (await _chatVerificaAccessoConsentito()) {
+    const vietato = await _chatVerificaAccessoConsentito();
+    if (apertura !== _chatApertura) return;
+    if (vietato) {
         mostraAvviso('La chat non è disponibile per questo account.');
         return;
     }
@@ -300,7 +316,6 @@ async function apriChat(ownerAltro, personaLabel) {
     if (!modal || !box) return;
 
     _chatAltroId = ownerAltro;
-    _chatScambiAperti = [];
     const label = personaLabel || 'Utente';
     _chatAltroNome = label;
     if (titolo) titolo.textContent = label;
@@ -310,12 +325,11 @@ async function apriChat(ownerAltro, personaLabel) {
         avatar.dataset.avatarUtente = ownerAltro;
         if (typeof fotoProfiloApplica === 'function') fotoProfiloApplica(avatar.parentNode);
     }
-    _chatMessaggiRenderatiIds = new Set();
     _chatChiudiMenuFuori();
     box.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding-top:1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Apro la chat…</p>';
     modal.style.display = 'flex';
     const inputApertura = document.getElementById('chatInput');
-    if (inputApertura) inputApertura.value = '';
+    if (inputApertura) inputApertura.value = _chatBozze[ownerAltro] || '';
     _chatSuInputCambiato();
     const strisciaScambio = document.getElementById('chatScambio');
     if (strisciaScambio) { strisciaScambio.hidden = true; strisciaScambio.innerHTML = ''; }
@@ -324,25 +338,22 @@ async function apriChat(ownerAltro, personaLabel) {
     _chatRenderScambio();
 
     const { data: convId, error } = await chatOttieniOCreaConversazione(ownerAltro);
+    if (apertura !== _chatApertura) return;
     if (error || !convId) {
         box.innerHTML = `<p style="text-align:center; color:var(--danger); font-size:0.85rem;">${escapeHtml((error && error.message) || 'Errore apertura chat')}</p>`;
         return;
     }
     _chatConversazioneId = convId;
-    await _chatRenderMessaggi();
-    await chatSegnaLetti(convId);
-    _chatAvviaPolling();
+    await _chatAggiorna();
+    if (apertura === _chatApertura) _chatAvviaPolling();
 }
 
 function chiudiChat() {
-    _chatFermaPolling();
+    _chatLascia();
     _chatChiudiMenuFuori();
     const modal = document.getElementById('chatModal');
     if (modal) modal.style.display = 'none';
-    _chatConversazioneId = null;
-    _chatAltroId = null;
     _chatRichiestaAllegata = null;
-    _chatScambiAperti = [];
     _chatRenderAllegato();
     if (typeof _aggiornaBadgeChat === 'function') _aggiornaBadgeChat();
 }
@@ -351,10 +362,8 @@ let _chatGiriPolling = 0;
 function _chatAvviaPolling() {
     _chatFermaPolling();
     _chatPollingHandle = setInterval(async () => {
-        if (!_chatConversazioneId) return;
         if (document.hidden) return;
-        await _chatRenderMessaggi();
-        await chatSegnaLetti(_chatConversazioneId);
+        await _chatAggiorna();
         _chatGiriPolling = (_chatGiriPolling + 1) % 5;
         if (_chatGiriPolling === 0) _chatRenderScambio();
     }, 6000);
@@ -366,13 +375,9 @@ function _chatFermaPolling() {
     document.removeEventListener('visibilitychange', _chatSuVisibilitaCambiata);
 }
 
-async function _chatSuVisibilitaCambiata() {
-    if (document.hidden || !_chatConversazioneId) return;
-    await _chatRenderMessaggi();
-    await chatSegnaLetti(_chatConversazioneId);
+function _chatSuVisibilitaCambiata() {
+    if (!document.hidden) _chatAggiorna();
 }
-
-let _chatMessaggiRenderatiIds = new Set();
 
 function _chatFormattaOra(iso) {
     try { return new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); }
@@ -427,25 +432,56 @@ function _chatBubbleHtml(m, isPrimo, isUltimo, isNuovo) {
     </div>`;
 }
 
-async function _chatRenderMessaggi() {
-    if (!_chatConversazioneId) return;
-    const { data, error } = await chatMessaggiList(_chatConversazioneId);
-    const box = document.getElementById('chatMessaggi');
-    if (!box) return;
+// Legge gli ultimi messaggi della chat aperta, li aggiunge a quelli in vista e segna letti i nuovi.
+async function _chatAggiorna() {
+    const apertura = _chatApertura, conversazione = _chatConversazioneId;
+    if (!conversazione) return;
+    const { data, altri, error } = await chatMessaggiList(conversazione, CHAT_MESSAGGI_PER_VOLTA);
+    if (apertura !== _chatApertura) return;
     if (error) {
-        box.innerHTML = `<p style="text-align:center; color:var(--danger); font-size:0.85rem;">${escapeHtml(error.message)}</p>`;
+        // se un giro non riesce restano i messaggi già in vista
+        if (!_chatMessaggi.length) document.getElementById('chatMessaggi').innerHTML = `<p style="text-align:center; color:var(--danger); font-size:0.85rem;">${escapeHtml(error.message)}</p>`;
         return;
     }
-    if (!data || data.length === 0) {
+    const giaVisti = new Set(_chatMessaggi.map(m => m.id));
+    if (data.some(m => giaVisti.has(m.id))) {
+        const letti = new Set(data.map(m => m.id));
+        _chatMessaggi = _chatMessaggi.filter(m => !letti.has(m.id)).concat(data);
+    } else {
+        // prima lettura, o così tanti messaggi nuovi che in mezzo ne mancherebbero: si riparte dagli ultimi
+        _chatMessaggi = data;
+        _chatCiSonoPrecedenti = altri;
+    }
+    _chatDisegnaMessaggi(giaVisti);
+    if (data.some(m => m.mittente_id !== _chatUserId && !m.letto_il)) await chatSegnaLetti(conversazione);
+}
+
+async function _chatMostraPrecedenti(btn) {
+    const apertura = _chatApertura;
+    btn.disabled = true;
+    const { data, altri, error } = await chatMessaggiList(_chatConversazioneId, CHAT_MESSAGGI_PER_VOLTA, _chatMessaggi[0].creato_il);
+    if (apertura !== _chatApertura) return;
+    if (error) { btn.disabled = false; mostraAvviso('Errore: ' + error.message); return; }
+    _chatMessaggi = data.concat(_chatMessaggi);
+    _chatCiSonoPrecedenti = altri;
+    const box = document.getElementById('chatMessaggi');
+    const daSotto = box.scrollHeight - box.scrollTop;
+    _chatDisegnaMessaggi(new Set(_chatMessaggi.map(m => m.id)));
+    box.scrollTop = box.scrollHeight - daSotto;
+}
+
+function _chatDisegnaMessaggi(giaVisti) {
+    const data = _chatMessaggi;
+    const box = document.getElementById('chatMessaggi');
+    if (data.length === 0) {
         box.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding-top:1.5rem;"><i class="fa-regular fa-comment-dots" style="font-size:1.6rem; display:block; margin-bottom:0.4rem; opacity:.5;"></i>Nessun messaggio ancora — scrivi il primo.</p>';
-        _chatMessaggiRenderatiIds = new Set();
         return;
     }
 
     const eraVicinoAlFondo = (box.scrollTop + box.clientHeight) >= (box.scrollHeight - 60);
-    const primaApertura = _chatMessaggiRenderatiIds.size === 0;
+    const primaApertura = giaVisti.size === 0;
 
-    let html = '';
+    let html = _chatCiSonoPrecedenti ? '<button type="button" class="chat-precedenti" onclick="_chatMostraPrecedenti(this)">Mostra i messaggi precedenti</button>' : '';
     let giornoCorrente = null;
     data.forEach((m, i) => {
         const etichetta = _chatEtichettaGiorno(m.creato_il);
@@ -457,12 +493,12 @@ async function _chatRenderMessaggi() {
         const succ = data[i + 1];
         const precStessoGruppo = prec && _chatEtichettaGiorno(prec.creato_il) === etichetta && prec.mittente_id === m.mittente_id;
         const succStessoGruppo = succ && _chatEtichettaGiorno(succ.creato_il) === etichetta && succ.mittente_id === m.mittente_id;
-        const isNuovo = !_chatMessaggiRenderatiIds.has(m.id);
+        const isNuovo = !giaVisti.has(m.id);
         html += _chatBubbleHtml(m, !precStessoGruppo, !succStessoGruppo, isNuovo);
     });
+    if (html === _chatHtml) return;
+    _chatHtml = html;
     box.innerHTML = html;
-    _chatMessaggiRenderatiIds = new Set(data.map(m => m.id));
-
     if (primaApertura || eraVicinoAlFondo) box.scrollTop = box.scrollHeight;
 }
 
@@ -479,38 +515,51 @@ function _chatChiudiMenuFuori() {
     if (dd) dd.classList.remove('aperto');
 }
 
-async function _chatInviaMessaggioClick() {
-    const input = document.getElementById('chatInput');
-    const avviso = document.getElementById('chatAvviso');
-    if (!input || !_chatConversazioneId) return;
-    const testo = input.value.trim();
-    if (!testo) return;
-
-    if (_chatContieneParolacce(testo)) {
-        if (avviso) { avviso.textContent = 'Messaggio non inviato: contiene linguaggio non consentito.'; avviso.style.display = 'block'; }
-        return;
-    }
-    if (_chatContieneLinkEsterno(testo)) {
-        if (avviso) { avviso.textContent = 'Messaggio non inviato: sono ammessi solo link interni a Bindex.'; avviso.style.display = 'block'; }
-        return;
-    }
-    if (avviso) avviso.style.display = 'none';
-
-    input.value = '';
-    _chatSuInputCambiato();
+// Manda un messaggio nella chat aperta; se non parte risponde col motivo.
+async function _chatInvia(testo) {
+    if (!_chatConversazioneId) return 'la chat si sta ancora aprendo, riprova tra un attimo.';
+    if (_chatContieneParolacce(testo)) return 'contiene linguaggio non consentito.';
+    if (_chatContieneLinkEsterno(testo)) return 'sono ammessi solo link interni a Bindex.';
+    const apertura = _chatApertura;
     const allegata = (_chatRichiestaAllegata && _chatRichiestaAllegata.altro === _chatAltroId) ? _chatRichiestaAllegata.id : null;
     const { error } = await chatInviaMessaggio(_chatConversazioneId, testo, allegata);
-    if (error) { mostraAvviso('Errore invio: ' + error.message); return; }
-    if (allegata) { _chatRichiestaAllegata = null; _chatRenderAllegato(); }
-    await _chatRenderMessaggi();
+    if (error) return error.message;
+    if (apertura === _chatApertura) {
+        if (allegata) _chatTogliAllegato();
+        await _chatAggiorna();
+    }
+    return null;
 }
 
-function _chatInviaFrase(testo) {
+function _chatAvvisaNonInviato(motivo) {
+    const avviso = document.getElementById('chatAvviso');
+    avviso.textContent = 'Messaggio non inviato: ' + motivo;
+    avviso.style.display = 'block';
+}
+
+async function _chatInviaMessaggioClick() {
     const input = document.getElementById('chatInput');
-    if (!input) return;
-    input.value = testo;
+    const testo = input.value.trim();
+    if (!testo) return;
+    const apertura = _chatApertura, altro = _chatAltroId, nome = _chatAltroNome;
+    input.value = '';
     _chatSuInputCambiato();
-    _chatInviaMessaggioClick();
+    const motivo = await _chatInvia(testo);
+    if (!motivo) return;
+    // non è partito: il testo torna nel campo, o si ritrova riaprendo la chat
+    if (apertura !== _chatApertura) {
+        _chatBozze[altro] = _chatBozze[altro] || testo;
+        mostraAvviso(`Messaggio a ${nome} non inviato: ${motivo}`);
+        return;
+    }
+    if (!input.value) { input.value = testo; _chatSuInputCambiato(); }
+    _chatAvvisaNonInviato(motivo);
+}
+
+async function _chatInviaFrase(testo) {
+    const apertura = _chatApertura;
+    const motivo = await _chatInvia(testo);
+    if (motivo && apertura === _chatApertura) _chatAvvisaNonInviato(motivo);
 }
 
 function _chatSuInputCambiato() {
