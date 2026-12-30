@@ -50,6 +50,13 @@ function urlEsternoSicuro(url) {
     return escapeHtml(indirizzo.href);
 }
 
+// Reverse holo e prima edizione, scritte da Cardmarket nel link della carta.
+function variantiDaLink(link) {
+    let p;
+    try { p = new URL(link).searchParams; } catch (_) { return ''; }
+    return [p.get('isReverseHolo') === 'Y' && 'Reverse holo', p.get('isFirstEd') === 'Y' && 'Prima edizione'].filter(Boolean).join(' · ');
+}
+
 function _urlImmagineSicura(url) {
     return String(url).replace(/"/g, '&quot;');
 }

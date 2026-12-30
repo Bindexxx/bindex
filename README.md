@@ -92,6 +92,9 @@ globale**.
    le loro funzioni da un'altra pagina aspetta prima `caricaInserimento()`.
 7. **Testi visibili:** "Bindex" (mai "CardSync Pro"), nickname e mai email,
    badge rossi solo per azioni da fare.
+8. **Le note sono private** (sql/205): le vede solo chi le ha scritte.
+   Pagine pubbliche, scambi e coda del gruppo non le mostrano: una funzione
+   del database che dà carte ad altri non restituisce mai la nota.
 
 ## Pubblicazione e prove
 
