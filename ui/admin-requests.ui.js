@@ -52,7 +52,7 @@ async function caricaRichieste() {
   if (dataA) query = query.lte('created_at', dataA + 'T23:59:59');
 
   const { data, error } = await query;
-  if (error) { cont.innerHTML = `<div class="empty-state">Errore: ${error.message}</div>`; return; }
+  if (error) { cont.innerHTML = `<div class="empty-state">Errore: ${escAttr(error.message)}</div>`; return; }
   _ultimeRichiesteCaricate = data || [];
 
   const userIds = [...new Set(_ultimeRichiesteCaricate.map(r => r.user_id).filter(Boolean))];
@@ -127,7 +127,7 @@ function renderRichieste() {
 
     return `
     <div class="rq-card row" data-id="${r.id}" data-type="${r.type}" data-user-id="${r.user_id || ''}" data-media-id="${r.payload?.media_id || ''}" data-slot="${slotFoto || ''}" data-utente="${utente}">
-      ${urlFoto ? `<img class="rq-foto" src="${urlFoto}" alt="Anteprima" onclick="window.open('${urlFoto}','_blank')">` : ''}
+      ${urlFoto ? `<img class="rq-foto" src="${escAttr(urlFoto)}" alt="Anteprima" data-clic="richiestaApriFoto">` : ''}
       <div class="main">
         <div class="name">${_etichettaTipoRichiesta(r.type, slotFoto)} <span class="badge ${r.status}">${_etichettaStatoRichiesta(r.status)}</span></div>
         <div class="meta mono">${utente} · ${fmtData(r.created_at)}</div>
@@ -235,3 +235,5 @@ function renderRichieste() {
     });
   });
 }
+
+adminAzioni({ richiestaApriFoto: (_, img) => window.open(img.src, '_blank', 'noopener') });

@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.supabase.co https://images.weserv.nl https://raw.githubusercontent.com; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://xpfibrzsffurdlypxnrw.supabase.co wss://xpfibrzsffurdlypxnrw.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.supabase.co https://images.weserv.nl https://raw.githubusercontent.com; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://xpfibrzsffurdlypxnrw.supabase.co wss://xpfibrzsffurdlypxnrw.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bindex — Admin</title>
 <link rel="stylesheet" href="vendor/font/sito.css">
@@ -381,7 +381,7 @@
 
   <div class="panel" id="panel-shop">
     <div class="ash-testa"><div><h2 style="margin:0;">Shop</h2><div class="ash-sotto" id="shop-admin-conti"></div></div>
-      <button class="btn-main" onclick="admShopNuovo()">＋ Nuovo articolo</button></div>
+      <button class="btn-main" data-clic="admShopNuovo">＋ Nuovo articolo</button></div>
     <div class="ash-filtri" id="shop-admin-filtri"></div>
     <div id="shop-admin-lista"><div class="empty-state">Caricamento…</div></div>
   </div>
@@ -407,13 +407,13 @@
     <div class="card">
       <h3 style="margin-top:0;">Metti un lavoro in corso</h3>
       <div class="search-bar" style="flex-wrap:wrap; gap:0.6rem;">
-        <select id="wipTargetTipo" onchange="_wipAggiornaCampoId()">
+        <select id="wipTargetTipo" data-cambia="wipAggiornaCampoId">
           <option value="widget">Widget Home</option>
           <option value="pagina">Pagina</option>
           <option value="binder_speciale">Binder speciale (non ancora verificato lato client)</option>
           <option value="funzione">Singola funzione (non ancora verificato lato client)</option>
         </select>
-        <select id="wipTargetScelta" onchange="_wipAggiornaCampoId()" style="min-width:220px;"></select>
+        <select id="wipTargetScelta" data-cambia="wipAggiornaCampoId" style="min-width:220px;"></select>
         <input type="text" id="wipTargetId" placeholder="id del bersaglio" style="min-width:220px; display:none;">
         <select id="wipMessaggio">
           <option value="Un Ditto ha copiato qualche impostazione di troppo. Stiamo sistemando.">Un Ditto ha copiato qualche impostazione di troppo…</option>
@@ -422,14 +422,14 @@
           <option value="Porygon sta aggiornando questa funzione. Nessun Pokémon è stato danneggiato.">Porygon sta aggiornando questa funzione…</option>
           <option value="Questa funzione è in evoluzione. Torna a trovarci tra poco.">Questa funzione è in evoluzione…</option>
         </select>
-        <button class="btn-main" onclick="attivaWip()">🚧 Attiva</button>
+        <button class="btn-main" data-clic="attivaWip">🚧 Attiva</button>
       </div>
     </div>
     <div class="card" id="wip-list"><div class="empty-state">Caricamento…</div></div>
   </div>
 </div>
 
-<div id="shop-admin-pannello-bg" onclick="if (event.target === this) admShopChiudi()"><div id="shop-admin-pannello"></div></div>
+<div id="shop-admin-pannello-bg" data-clic="admShopSfondo"><div id="shop-admin-pannello"></div></div>
 
 <div id="adm-dialog-bg"><div id="adm-dialog" role="dialog" aria-modal="true">
   <h3 id="adm-dialog-titolo"></h3>
@@ -458,6 +458,7 @@
 <script src="data/wip.repository.js"></script>
 <script src="state/admin.state.js"></script>
 <script src="utils/admin-formatters.js"></script>
+<script src="utils/admin-azioni.js"></script>
 <script src="ui/admin-shell.ui.js"></script>
 <script src="ui/admin-requests.ui.js"></script>
     <script src="ui/admin-requests-utility.ui.js"></script>
@@ -469,8 +470,6 @@
 <script src="ui/admin-segnalazioni.ui.js"></script>
 <script src="data/shop.repository.js"></script>
 <script src="ui/admin-shop.ui.js"></script>
-<script>
-controllaRuoloEAvvia();
-</script>
+<script src="ui/admin-avvio.ui.js"></script>
 </body>
 </html>

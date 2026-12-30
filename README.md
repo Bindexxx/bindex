@@ -35,7 +35,11 @@ globale**.
 - `state/*.state.js` — variabili di stato per dominio.
 - `utils/*.js` — funzioni pure: `comuni.js` (escapeHtml, escapeJsAttr,
   formattaEuro, URL immagini — una sola copia per TUTTE le pagine),
-  `formatters.js` (solo sito), `shared-public.js` (solo pagine pubbliche).
+  `formatters.js` (solo sito), `shared-public.js` (solo pagine pubbliche),
+  `admin-azioni.js` (solo admin). In `admin.html` e nei testi generati da
+  `ui/admin-*.js` niente `onclick=` o `<script>` scritti dentro: la CSP non li
+  esegue. Si scrive `data-clic="nome"` / `data-cambia="nome"` (con `data-arg`)
+  e si registra il nome con `adminAzioni({ … })`.
 - `index.css` — stili di `index.html` (le pagine pubbliche hanno ancora il
   proprio `<style>` interno).
 - `ui/*.ui.js` — DOM, logica, eventi. Home a widget: motore in

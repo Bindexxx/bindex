@@ -89,7 +89,7 @@ function renderSegnalazioni() {
     const aperte = _segnRighe.filter(r => !r.gestita_il);
     const gestite = _segnRighe.filter(r => r.gestita_il);
     document.getElementById('segnalazioni-filtri').innerHTML = [['aperte', 'Da gestire', aperte], ['gestite', 'Gestite', gestite]]
-        .map(([id, nome, righe]) => `<button class="ash-chip${_segnVista === id ? ' on' : ''}" onclick="segnalazioniVista('${id}')">${nome} ${righe.length}</button>`).join('');
+        .map(([id, nome, righe]) => `<button class="ash-chip${_segnVista === id ? ' on' : ''}" data-clic="segnalazioniVista" data-arg="${id}">${nome} ${righe.length}</button>`).join('');
 
     const cont = document.getElementById('segnalazioni-list');
     const elenco = _segnVista === 'gestite' ? gestite : aperte;
@@ -179,3 +179,5 @@ document.getElementById('segnalazioni-list').addEventListener('click', async (ev
         } catch (_) { mostraStatus('Non riesco a copiare: apri il log e copialo a mano.', false); }
     }
 });
+
+adminAzioni({ segnalazioniVista: (id) => segnalazioniVista(id) });

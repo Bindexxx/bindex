@@ -13,7 +13,7 @@ async function caricaUtenti() {
     adminListaUtenti(), adminDispositiviEstensione(), adminVersioneMinimaEstensione(), adminUltimaVersioneEstensione(),
   ]);
 
-  if (error) { cont.innerHTML = `<div class="empty-state">Errore: ${error.message}</div>`; return; }
+  if (error) { cont.innerHTML = `<div class="empty-state">Errore: ${escAttr(error.message)}</div>`; return; }
   ultimaListaUtenti = data || [];
   _estPcPerUtente = {};
   if (pc.error) console.error('caricaUtenti: PC dell\'estensione:', pc.error.message);

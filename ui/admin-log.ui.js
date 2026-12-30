@@ -34,7 +34,7 @@ async function caricaLogAdmin() {
   const cont = document.getElementById('logadmin-list');
   const { data, error } = await adminLogAudit(200);
 
-  if (error) { cont.innerHTML = `<div class="empty-state">Errore: ${error.message}</div>`; return; }
+  if (error) { cont.innerHTML = `<div class="empty-state">Errore: ${escAttr(error.message)}</div>`; return; }
   if (!data || data.length === 0) { cont.innerHTML = '<div class="empty-state">Nessuna azione registrata.</div>'; return; }
 
   let lista = ultimaListaUtenti;
