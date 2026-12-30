@@ -10,7 +10,9 @@ Lo usa la GitHub Action .github/workflows/pubblica-sito.yml a ogni push su main:
      invece di tenerne una copia vecchia fino a 10 minuti (cache di GitHub
      Pages) mescolata ai file nuovi — causa di pagine rotte subito dopo un
      aggiornamento. I file non cambiati restano in cache;
-  3. scrive in sw.js la versione del sito (impronta di tutti i file), così il
+  3. alla fine di <head> elenca gli script della pagina (<link rel="preload">), così il browser
+     li scarica tutti insieme (vedi con_precarichi);
+  4. scrive in sw.js la versione del sito (impronta di tutti i file), così il
      service worker sa che c'è una versione nuova e butta la cache vecchia.
 
 I file nel repository NON vengono toccati: le versioni esistono solo nella
@@ -26,6 +28,8 @@ RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ESCLUSI_IN_RADICE = {'.git', '.github', 'tools', 'node_modules', 'sql', 'supabase'}
 TAG = re.compile(r'(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^"]+)(")', re.IGNORECASE)
 SEGNAPOSTO_SW = '__VERSIONE_SITO__'
+# Tutti gli script del sito tranne quelli che si caricano dopo l'avvio (type="dopo/...").
+SCRIPT = re.compile(r'<script\b(?![^>]*\btype="dopo/)[^>]*?\bsrc="([^"]+\?v=[^"]+)"', re.IGNORECASE)
 
 
 def impronta(percorso):
@@ -36,6 +40,14 @@ def impronta(percorso):
 def indirizzo_locale(url):
     u = url.strip()
     return bool(u) and not re.match(r'^([a-z][a-z0-9+.-]*:|//|#)', u, re.IGNORECASE)
+
+
+def con_precarichi(testo):
+    """Con la CSP in un <meta> Chrome smette di guardare avanti nella pagina e scarica gli script uno alla
+    volta (più di 100 in index.html, 31/12/2026). Elencati alla fine di <head> partono tutti insieme, dopo i
+    fogli di stile."""
+    righe = ''.join(f'<link rel="preload" as="script" href="{url}">\n' for url in SCRIPT.findall(testo))
+    return testo.replace('</head>', righe + '</head>', 1)
 
 
 def main():
@@ -87,7 +99,7 @@ def main():
             totale += 1
             return m.group(1) + pulito + '?v=' + impronta(file_vero) + m.group(3)
 
-        nuovo = TAG.sub(sostituisci, testo)
+        nuovo = con_precarichi(TAG.sub(sostituisci, testo))
         with open(pagina, 'w', encoding='utf-8') as f:
             f.write(nuovo)
         rel = os.path.relpath(pagina, uscita)
