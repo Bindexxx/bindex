@@ -332,9 +332,7 @@ function _piattaformaNonWindows() {
                     if (decisione === 'prendi_accesso') return await _prendiAccessoDallEstensione(est);
                     if (decisione === 'esci_dal_sito') {
                         prefUscitaSitoSet(sessione.user.id);
-                        await authLogout();
-                        if (typeof cacheCarteSvuota === 'function') cacheCarteSvuota();
-                        prefActiveTabClear();
+                        await esciDalSito();
                         return null;
                     }
                     if (decisione === 'fai_uscire_estensione') await _messaggioAccessoEstensione({ type: 'CARDSYNC_ESCI', userId: est.userId });
@@ -552,6 +550,7 @@ function _piattaformaNonWindows() {
 
             document.getElementById('btnDisinstallaDaAccesso').style.display = nonWindows ? 'none' : 'flex';
 
+            const messaggio = prefMessaggioIngressoPrendi();
             let sessione = await assicuraLoginSupabase();
             if (_versioneVecchiaRilevata) {
                 // un solo accesso con l'estensione: dentro da lì → dentro anche qui; uscita da lì → fuori
@@ -579,6 +578,7 @@ function _piattaformaNonWindows() {
                 _annullaIngressoAutomatico();
                 document.getElementById('bossFieroGiaLoggato').style.display = 'none';
                 document.getElementById('bossFieroLoginForm').style.display = 'block';
+                if (messaggio) { authError.textContent = messaggio; authError.style.display = 'block'; }
             }
             _avviaAdattamentoAccesso();
             _adattaAccessoAlloSchermo();

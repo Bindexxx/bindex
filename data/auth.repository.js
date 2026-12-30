@@ -10,9 +10,10 @@ async function authGetUserId() {
     return sessione?.user?.id || null;
 }
 
+// Chiede al server se l'accesso salvato nel browser vale ancora. Sessione chiusa: supabase-js la toglie da solo.
 async function authGetUserVerificato() {
-    const { data } = await supabaseClient.auth.getUser();
-    return data?.user || null;
+    const { data, error } = await supabaseClient.auth.getUser();
+    return { utente: data?.user || null, sospeso: error?.code === 'user_banned' };
 }
 
 async function authLogin(email, password) {

@@ -13,7 +13,9 @@
 //   - PC usato da più persone: da sola una parte entra solo con l'ultimo account entrato lì; il sito
 //     avvisa che l'estensione non è collegata e "Entra come …" la fa entrare (23/12/2026);
 //   - la scheda torna in vista: estensione entrata nel frattempo → sito dentro; estensione uscita →
-//     sito fuori.
+//     sito fuori;
+//   - account sospeso (sql/207) o sessione chiusa dall'admin con l'accesso ancora nel browser → all'apertura
+//     il sito esce e dice perché; se il server non risponde si resta dentro.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const http = require('http');
 const fs = require('fs');
@@ -79,10 +81,12 @@ function supabaseFinto(reg) {
     }
     if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
       reg.password.push(corpo && corpo.email);
+      if (reg.rifiuta === 'user_banned') return json(400, { code: 400, error_code: 'user_banned', msg: 'User is banned' });
       const u = Object.values(UTENTI).find(x => corpo && x.email === corpo.email);
       if (!u) return json(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
       return json(200, sessioneDi(u, `at-pw${reg.password.length}-${u.id}`));
     }
+    if (url.pathname === '/auth/v1/user' && reg.rifiuta) return json(reg.rifiuta === 'guasto' ? 500 : 403, { code: 403, error_code: reg.rifiuta, msg: 'Supabase finto' });
     if (url.pathname === '/auth/v1/user') {
       const u = utenteDalGettone(gettone);
       return u ? json(200, sessioneDi(u, gettone).user) : json(401, { code: 401, error_code: 'bad_jwt', msg: 'invalid' });
@@ -148,8 +152,8 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   console.log(`Sito provato: ${RADICE} (estensione finta ${VERSIONE})\n`);
 
   // Un caso: localStorage del sito, estensione finta, pagina aperta; restituisce gli strumenti.
-  async function apri({ sito = {}, estensione = {} }) {
-    const reg = { verify: [], funzione: [], logout: [], password: [], ordine: [], bigliettiFunzione: new Set(), bigliettiEstensione: new Set(), bigliettiUsati: new Set() };
+  async function apri({ sito = {}, estensione = {}, rifiuta = null }) {
+    const reg = { rifiuta, verify: [], funzione: [], logout: [], password: [], ordine: [], bigliettiFunzione: new Set(), bigliettiEstensione: new Set(), bigliettiUsati: new Set() };
     const est = estensioneFinta(estensione, reg);
     const contesto = await browser.newContext({ serviceWorkers: 'block' });
     await contesto.route(/\.supabase\.co\//, supabaseFinto(reg));
@@ -486,6 +490,31 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
     nessunErrore.push(['ritorno', c.errori]);
     await c.contesto.close();
   }
+
+  // 9. l'accesso è ancora nel browser ma il server non lo accetta più
+  await Promise.all([['account sospeso', 'user_banned', /sospeso o disattivato/], ['sessione chiusa', 'session_not_found', /entra di nuovo/], ['server guasto', 'guasto', null]].map(async ([nome, rifiuta, testo]) => {
+    const c = await apri({ sito: { sessione: sessioneDi(IO, 'at-sito-u-io'), benvenutoVisto: true }, estensione: { attivo: false }, rifiuta });
+    const messaggio = () => c.pg.evaluate(() => { const e = document.getElementById('authError'); return getComputedStyle(e).display === 'none' ? '' : e.textContent; });
+    if (testo) await c.pg.waitForFunction(() => document.getElementById('authError')?.textContent, null, { timeout: 8000 }).catch(() => {});
+    await c.pg.waitForTimeout(2000);
+    const s1 = await c.stato();
+    if (!testo) controlla(`${nome}: si resta dentro`, s1.utenteSito === IO.id && !s1.pannello, s1);
+    else {
+      controlla(`${nome}: all'apertura il sito esce e chiede l'accesso`, s1.utenteSito === null && s1.modulo, s1);
+      controlla(`${nome}: dice perché`, testo.test(await messaggio()), await messaggio());
+      await c.pg.reload(); await c.pg.waitForTimeout(1500);
+      uguale(`${nome}: lo dice una volta sola`, await messaggio(), '');
+    }
+    if (rifiuta === 'user_banned') {
+      await c.pg.fill('#authEmail', 'io@test.local');
+      await c.pg.fill('#authPassword', 'segreta');
+      await c.pg.click('#authSubmit');
+      await c.pg.waitForTimeout(800);
+      controlla(`${nome}: con la password non si entra, e lo dice in italiano`, testo.test(await messaggio()) && (await c.stato()).utenteSito === null, await messaggio());
+    }
+    nessunErrore.push([nome, c.errori]);
+    await c.contesto.close();
+  }));
 
   for (const [nome, errori] of nessunErrore) controlla(`${nome}: nessun errore JavaScript`, errori.length === 0, errori);
   await browser.close();
