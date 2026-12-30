@@ -42,45 +42,20 @@ CATALOGO_WIDGET.prezzi = {
 CATALOGO_WIDGET.prezzi_recenti = {
         titolo: 'Prezzi aggiornati', icona: 'fa-clock-rotate-left',
         tagliaDefault: '6x5',
-        preview: async () => {
-            const righeCache = await _prezziRecentiConCache();
-            if (!righeCache.length) return { righe: ['Nessun controllo ancora'], dati: { lista: [] } };
-            return {
-                righe: righeCache.slice(0, 3).map(r => `${r.nome} · ${r.quando}`),
-                badge: false,
-                dati: { lista: righeCache },
-            };
+        preview: () => {
+            const lista = _ultimiPrezziAggiornati(5).map(({ carta: c, letto }) => ({
+                id: c.id,
+                nome: c.name || '—',
+                variante: c.variation || '',
+                quando: new Date(letto).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }),
+                immagine: c.immagine,
+                rarita: c.rarita,
+            }));
+            if (!lista.length) return { righe: ['Nessun controllo ancora'], dati: { lista } };
+            return { righe: lista.slice(0, 3).map(r => `${r.nome} · ${r.quando}`), badge: false, dati: { lista } };
         },
         tab: 'prezziagg',
 };
-
-const TTL_PREZZI_RECENTI_MS = 5 * 60 * 1000;
-let _cachePrezziRecenti = { quando: 0, righe: [] };
-
-async function _prezziRecentiConCache() {
-    if (Date.now() - _cachePrezziRecenti.quando < TTL_PREZZI_RECENTI_MS) return _cachePrezziRecenti.righe;
-    if (typeof _ultimiPrezziAggiornati !== 'function' || typeof carteReali === 'undefined') return [];
-    try {
-        const collezione = carteReali.filter(c => c.stato === 'collezione');
-        const eventi = await _ultimiPrezziAggiornati(collezione.map(c => c.id), 5);
-        const righe = eventi
-            .map(ev => ({ ev, card: collezione.find(c => String(c.id) === String(ev.carta_id)) }))
-            .filter(x => x.card)
-            .map(({ ev, card }) => ({
-                id: card.id,
-                nome: card.name || '—',
-                variante: card.variation || '',
-                quando: new Date(ev.registrato_il).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }),
-                immagine: card.immagine,
-                rarita: card.rarita,
-            }));
-        if (righe.length) _cachePrezziRecenti = { quando: Date.now(), righe };
-        return righe;
-    } catch (e) {
-        console.error('[widget prezzi_recenti]', e);
-        return [];
-    }
-}
 
 let _pagPeriodo = 'oggi';
 let _pagCache = {};
@@ -460,10 +435,7 @@ async function prezziRiepilogo() {
     const box = document.getElementById('pzStat');
     if (!box) return;
     const carte = _pzCarteColl();
-    const soglia = Date.now() - SOGLIA_GIORNI_PREZZO_SCADUTO * 86400000;
-    const scadute = carte.filter(c => !c.ultimoControllo || new Date(c.ultimoControllo).getTime() < soglia);
-    _elencoPrezziScaduti = scadute.map(c => ({ name: c.name, code: c.code,
-        ultimoTesto: c.ultimoControllo ? new Date(c.ultimoControllo).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : 'mai' }));
+    const scadute = _aggiornaElencoPrezziScaduti();
     _pzDisegnaEsiti(carte);
     const disegna = (ultimo, frecce, attivi) => {
         box.innerHTML = `

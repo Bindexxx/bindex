@@ -52,7 +52,7 @@ async function adminContestoRichiesta(requestId) {
 }
 
 async function adminUserMediaPerIds(ids) {
-    return supabaseClient.from('user_media').select('id, storage_path, slot').in('id', ids);
+    return _aBlocchi(ids, blocco => supabaseClient.from('user_media').select('id, storage_path, slot').in('id', blocco));
 }
 
 async function adminProcessaRichiesta(requestId, decisione, payload) {
@@ -64,7 +64,7 @@ async function adminProcessaRichiesta(requestId, decisione, payload) {
 }
 
 async function adminArchiviaRichieste(ids) {
-    return supabaseClient.from('pending_requests').update({ deleted_at: new Date().toISOString() }).in('id', ids);
+    return _aBlocchi(ids, blocco => supabaseClient.from('pending_requests').update({ deleted_at: new Date().toISOString() }).in('id', blocco));
 }
 
 function adminQueryLogAdminEsportazione() {
