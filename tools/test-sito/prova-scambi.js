@@ -133,6 +133,7 @@ function supabaseFinto(reg) {
         return json(200, 'p-nuova');
       }
       if (nome === 'segna_fatto_proposta') return json(200, 'conclusa');
+      if (nome === 'accetta_riga_richiesta') return json(400, { code: 'P0001', message: 'Questa riga non è più in attesa', details: null, hint: null });
       if (nome === 'ottieni_o_crea_conversazione') return json(200, 'conv1');
       if (nome === 'invia_messaggio') return json(200, 'm-nuovo');
       if (MATCH[nome]) return json(200, MATCH[nome]);
@@ -245,6 +246,20 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   // la richiesta di prima è ancora gestita riga per riga
   await apri('rq');
   controlla('richiesta di prima: Accetta e Rifiuta sulla riga', (await pg.$$eval('#richieste .ric-oggetto .ric-azioni button', b => b.map(x => x.textContent.trim()))).join('|') === 'Accetta|Rifiuta');
+  // un doppio tocco vale uno; se il DB rifiuta (l'ha già gestita qualcun altro) lo dice e rilegge la pagina
+  const letture = reg.letture.length;
+  const finestre = await pg.evaluate(async () => {
+    const b = document.querySelector('#richieste .ric-oggetto .ric-azioni button');
+    b.click(); b.click();
+    await new Promise(ok => setTimeout(ok, 200));
+    return [document.querySelectorAll('.avviso-fondo').length, document.getElementById('richiesteContenuto').inert];
+  });
+  uguale('doppio tocco su Accetta: una conferma sola, bottoni fermi', finestre, [1, true]);
+  await conferma();
+  await pg.waitForTimeout(300);
+  uguale('…e una richiesta sola al DB', [(reg.rpc.accetta_riga_richiesta || []).length, ultima('accetta_riga_richiesta')], [1, { p_riga_id: 'rq1' }]);
+  controlla('rifiutata dal DB: messaggio, pagina riletta e bottoni di nuovo attivi', /non è più in attesa/.test(await testo('.avviso-errore') || '') && reg.letture.length > letture
+    && await pg.evaluate(() => !document.getElementById('richiesteContenuto').inert && document.querySelectorAll('#richieste .ric-oggetto .ric-azioni button').length === 2));
 
   await pg.evaluate(() => _scambiCambiaTab('corso'));
   await apri('p2');

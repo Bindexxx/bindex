@@ -4478,6 +4478,7 @@
         #richieste .ric-btn-pieno { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
         #richieste .ric-btn-rosso { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border-color)); }
         #richieste .ric-btn:active { opacity: .7; }
+        #richiesteContenuto[inert] :is(.ric-btn, .ric-blocca) { opacity: .5; cursor: default; }
         #richieste .ric-fondo {
             display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
             border-top: 1px solid var(--border-color); background: var(--primary-light);

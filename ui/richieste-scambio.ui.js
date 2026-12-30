@@ -40,6 +40,23 @@ async function _scambiProva(fn, nome) {
     catch (e) { console.warn(nome + ':', e); }
 }
 
+// Un'azione alla volta: dal clic alla risposta la pagina non prende altri tocchi (un doppio tocco su "Concludi"
+// faceva partire due richieste; dalla sql/208 la seconda la rifiuta anche il database).
+let _scambiInCorso = false;
+async function _scambiUnaAllaVolta(azione) {
+    if (_scambiInCorso) return;
+    const pagina = document.getElementById('richiesteContenuto');
+    _scambiInCorso = true;
+    if (pagina) pagina.inert = true;
+    try { await azione(); }
+    finally { _scambiInCorso = false; if (pagina) pagina.inert = false; }
+}
+function _scambiAzione(...dati) { return _scambiUnaAllaVolta(() => _scambiAzioneOra(...dati)); }
+function _azioneRichiesta(...dati) { return _scambiUnaAllaVolta(() => _azioneRichiestaOra(...dati)); }
+function _richiesteConcludiTutto(...dati) { return _scambiUnaAllaVolta(() => _richiesteConcludiTuttoOra(...dati)); }
+function _richiesteAccettaTutto(...dati) { return _scambiUnaAllaVolta(() => _richiesteAccettaTuttoOra(...dati)); }
+function _richiesteBloccaOspite(...dati) { return _scambiUnaAllaVolta(() => _richiesteBloccaOspiteOra(...dati)); }
+
 async function apriPaginaRichieste(mantieni) {
     if (typeof _widgetRichiesteSvuotaCache === 'function') _widgetRichiesteSvuotaCache();
     const userId = await authGetUserId();
@@ -59,6 +76,10 @@ async function apriPaginaRichieste(mantieni) {
     if (ric.error) console.error('apriPaginaRichieste (ricevute):', ric.error.message);
     if (inv.error) console.error('apriPaginaRichieste (inviate):', inv.error.message);
     if (prop.error) console.error('apriPaginaRichieste (proposte):', prop.error.message);
+    if (ric.error && inv.error && prop.error) {   // senza rete resta quello che si vedeva
+        if (wrap && !_scambiVoci.length) wrap.innerHTML = '<p class="match-vuoto">Non riesco a leggere gli scambi: controlla la connessione e riprova.</p>';
+        return;
+    }
 
     _richiesteRicevute = ric.data || [];
     _richiesteInviate = inv.data || [];
@@ -477,7 +498,7 @@ function _scambiAzioniHtml(v, n) {
     return `<div class="ric-fondo scb-azioni">${spiega ? `<span>${spiega}</span>` : ''}<div class="scb-bottoni">${bottoni}</div></div>`;
 }
 
-async function _scambiAzione(azione, id) {
+async function _scambiAzioneOra(azione, id) {
     const v = _scambiVoci.find(x => String(x.id) === String(id));
     if (!v || v.kind !== 'proposta') return;
     const nome = _scambiNomeVoce(v);
@@ -628,7 +649,7 @@ function _richiesteDettaglioHtml(g, eRicevute) {
         </div>`;
 }
 
-async function _richiesteConcludiTutto(richiestaId) {
+async function _richiesteConcludiTuttoOra(richiestaId) {
     const righe = _richiesteRicevute.filter(r => String(r.richiesta_id || r.id) === String(richiestaId) && r.stato_riga === 'accettata');
     if (!righe.length) return;
     const conOspite = !!_richiestaOspite(righe[0]);
@@ -647,7 +668,7 @@ async function _richiesteConcludiTutto(richiestaId) {
     await apriPaginaRichieste(true);
 }
 
-async function _richiesteAccettaTutto(richiestaId) {
+async function _richiesteAccettaTuttoOra(richiestaId) {
     const righe = _richiesteRicevute.filter(r => String(r.richiesta_id || r.id) === String(richiestaId) && r.stato_riga === 'in_attesa');
     if (!righe.length) return;
     if (!(await chiediConferma({ titolo: `Accettare ${righe.length} oggetti?`, testo: 'Diventeranno riservati.', conferma: 'Accetta tutto' }))) return;
@@ -659,7 +680,7 @@ async function _richiesteAccettaTutto(richiestaId) {
     await apriPaginaRichieste(true);
 }
 
-async function _richiesteBloccaOspite(richiestaId) {
+async function _richiesteBloccaOspiteOra(richiestaId) {
     if (!(await chiediConferma({ titolo: 'Bloccare questo ospite?', testo: 'Non potrà più inviarti richieste da questo dispositivo e le sue richieste aperte verso di te verranno annullate.', conferma: 'Blocca', pericolo: true }))) return;
     const { error } = await bloccaOspite(richiestaId);
     if (error) { mostraAvviso('❌ ' + error.message); return; }
@@ -672,7 +693,7 @@ async function _richiesteCopiaContatto(testo) {
     catch (_) { await chiediTesto({ titolo: 'Copia il contatto', testo: 'Selezionalo e copialo:', valore: testo, conferma: 'Fatto', annulla: 'Chiudi' }); }
 }
 
-async function _azioneRichiesta(azione, rigaId) {
+async function _azioneRichiestaOra(azione, rigaId) {
     let risultato;
     const riga = [..._richiesteRicevute, ..._richiesteInviate].find(x => String(x.id) === String(rigaId));
 
@@ -697,10 +718,7 @@ async function _azioneRichiesta(azione, rigaId) {
         risultato = await concludiRigaRichiesta(rigaId, '?');
     }
 
-    if (risultato && risultato.error) {
-        mostraAvviso('❌ ' + risultato.error.message);
-        return;
-    }
+    if (risultato && risultato.error) mostraAvviso('❌ ' + risultato.error.message);
 
     if (riga) _scambiDaAprire = riga.richiesta_id || riga.id;
     await apriPaginaRichieste(true);
