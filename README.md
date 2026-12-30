@@ -16,7 +16,7 @@ Sito: https://bindexxx.github.io/bindex/
 | `admin.html` | Pannello admin: richieste da approvare, utenti (con le versioni dell'estensione dei loro PC), Shop, lavori in corso, registro |
 | `binder-pubblico.html` | Binder condiviso (sola lettura, richiesta di scambio) |
 | `scaffali-pubblico.html` | Scaffale sealed condiviso (sola lettura, richiesta di scambio) |
-| `wishlist.html` | Wishlist condivisa: mostra il binder Wishlist del proprietario |
+| `wishlist.html` | Wishlist condivisa: mostra il binder Wishlist del proprietario, solo se l'ha reso pubblico (sql/203: di base è privato) |
 | `sealed.html` | Vecchio link dei sealed condivisi: avvisa che si sono spostati nello Scaffale |
 
 (`scambio.html` è stata ritirata ed eliminata il 2026-09-25: lo Scambio ora

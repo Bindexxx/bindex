@@ -246,7 +246,7 @@ function _aggiornaControlliRinominaPubblicazioneCondivisione(binder) {
     const rinominaWrap = document.getElementById('binderRinominaWrap');
     if (rinominaWrap) rinominaWrap.style.display = 'none';
 
-    const eGiaPubblicoFisso = binder.tipo === 'wishlist' || binder.tipo === 'scambio' || (binder.tipo === 'location' && binder.location_valore === 'SCAMBIO');
+    const eGiaPubblicoFisso = binder.tipo === 'scambio' || (binder.tipo === 'location' && binder.location_valore === 'SCAMBIO');
     const pubblicazioneWrap = document.getElementById('binderPubblicazioneWrap');
     if (pubblicazioneWrap) {
         pubblicazioneWrap.style.display = eGiaPubblicoFisso ? 'none' : 'flex';
@@ -302,6 +302,7 @@ async function impostaPubblicazioneBinderAttivo(pubblico) {
     const { error } = await binderImpostaPubblicazione(userId, binder.id, pubblico);
     if (error) {
         console.error('impostaPubblicazioneBinderAttivo:', error.message);
+        mostraAvviso('❌ Non salvato: il binder è rimasto ' + (pubblico ? 'privato' : 'pubblico') + '.');
         const checkbox = document.getElementById('binderPubblicazioneCheckbox');
         if (checkbox) checkbox.checked = !pubblico;
         return;

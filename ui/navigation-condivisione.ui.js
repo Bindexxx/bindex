@@ -18,6 +18,19 @@ function _paginaPubblicaBinderAttivo() {
             return null;
         }
 
+        // La wishlist è privata finché non la pubblichi (sql/203): senza un sì il link non si dà.
+        async function _wishlistPronta(userId) {
+            const { data: binder, error } = await binderWishlistGarantisci(userId);
+            if (error || !binder) { mostraAvviso('❌ Non riesco a leggere la wishlist, riprova.'); return false; }
+            if (binder.stato_pubblicazione === 'pubblico') return true;
+            if (!(await chiediConferma({ titolo: 'Rendere pubblica la wishlist?', testo: 'Ora la vedi solo tu. Se la rendi pubblica, chi ha il link può vederla. Puoi tornare privato quando vuoi, da Binder → Wishlist → Impostazioni.', conferma: 'Rendi pubblica' }))) return false;
+            const esito = await binderImpostaPubblicazione(userId, binder.id, true);
+            if (esito.error) { mostraAvviso('❌ Non salvato: la wishlist è rimasta privata.'); return false; }
+            const inElenco = (typeof _bindersElenco !== 'undefined' && Array.isArray(_bindersElenco)) ? _bindersElenco.find(b => String(b.id) === String(binder.id)) : null;
+            if (inElenco) { inElenco.stato_pubblicazione = 'pubblico'; inElenco.condivisibile = true; }
+            return true;
+        }
+
         async function _linkPubblicoCondivisione() {
             const sessione = await authGetSession();
             const userId = sessione?.user?.id;
@@ -40,6 +53,7 @@ function _paginaPubblicaBinderAttivo() {
                 binderIdExtra = _binderScambioId;
                 tipoBinderExtra = 'scambio';
             } else {
+                if (currentMode === 'wishlist' && !(await _wishlistPronta(userId))) return '';
                 pagina = currentMode === 'wishlist' ? 'wishlist.html' : 'sealed.html';
             }
             const url = new URL(pagina + '?u=' + encodeURIComponent(userId), window.location.href);
@@ -60,6 +74,7 @@ function _paginaPubblicaBinderAttivo() {
 
         async function copyShareLink() {
             const link = await _linkPubblicoCondivisione();
+            if (link === '') return;
             if (!link) { mostraAvviso('Devi essere loggato per generare il link.'); return; }
             try {
                 await navigator.clipboard.writeText(link);
@@ -71,6 +86,7 @@ function _paginaPubblicaBinderAttivo() {
 
         async function openQrModal() {
             const link = await _linkPubblicoCondivisione();
+            if (link === '') return;
             if (!link) { mostraAvviso('Devi essere loggato per generare il QR.'); return; }
             const modal = document.getElementById('qrModal');
             const container = document.getElementById('qrcodeContainer');
@@ -92,12 +108,14 @@ function _paginaPubblicaBinderAttivo() {
 
         async function apriAnteprimaLinkCondiviso() {
             const link = await _linkPubblicoCondivisione();
+            if (link === '') return;
             if (!link) { mostraAvviso('Devi essere loggato per generare l\'anteprima.'); return; }
             window.open(link, '_blank');
         }
 
         async function condividiLinkNativo() {
             const link = await _linkPubblicoCondivisione();
+            if (link === '') return;
             if (!link) { mostraAvviso('Devi essere loggato per condividere il link.'); return; }
             try {
                 await navigator.share({ title: 'Bindex', url: link });

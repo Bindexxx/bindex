@@ -36,7 +36,7 @@ CATALOGO_WIDGET.binder = {
         const nomiSpeciali = { scambio: 'Scambio', wishlist: 'Wishlist', extra: 'Il mio binder' };
         const daMostrare = d.binders.map(b => ({ nome: b.nome, tipo: b.tipo, colore: b.colore, stato_pubblicazione: b.stato_pubblicazione }));
         ['scambio', 'wishlist', 'extra'].filter(t => !tipi.has(t)).forEach(t => {
-            daMostrare.push({ nome: nomiSpeciali[t], tipo: t, colore: null, stato_pubblicazione: t === 'extra' ? 'privato' : 'pubblico' });
+            daMostrare.push({ nome: nomiSpeciali[t], tipo: t, colore: null, stato_pubblicazione: t === 'scambio' ? 'pubblico' : 'privato' });
         });
         d.nomiLocation.filter(n => !materializzate.has(n)).forEach(n => {
             daMostrare.push({ nome: n, tipo: 'location', colore: null, stato_pubblicazione: 'privato' });

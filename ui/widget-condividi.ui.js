@@ -93,8 +93,8 @@ async function renderPaginaCondividi() {
     const elBinder = await Promise.all(binders.map(async b => ({
         key: 'b:' + b.id, kind: 'binder', id: b.id, tipo: b.tipo,
         nome: b.nome || b.location_valore || b.tipo,
-        pubblico: b.stato_pubblicazione === 'pubblico' || b.tipo === 'wishlist' || b.tipo === 'scambio',
-        fisso: b.tipo === 'wishlist' || b.tipo === 'scambio',
+        pubblico: b.stato_pubblicazione === 'pubblico' || b.tipo === 'scambio',
+        fisso: b.tipo === 'scambio',
         cover: userId ? await _risolviCopertinaBinder(userId, b) : null,
         pagina: 'binder-pubblico.html', param: 'binder',
     })));
