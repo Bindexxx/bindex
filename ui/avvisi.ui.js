@@ -67,7 +67,7 @@ function _avvisoCreaBolla(testo, opz) {
         });
         bolla.appendChild(btn);
     }
-    if (!opz.fisso) {
+    if (!opz.fisso || opz.chiudibile) {
         const chiudi = document.createElement('button');
         chiudi.type = 'button';
         chiudi.className = 'avviso-chiudi';

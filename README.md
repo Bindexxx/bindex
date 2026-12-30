@@ -103,7 +103,9 @@ globale**.
 - A ogni push su `main` il workflow `.github/workflows/pubblica-sito.yml`
   pubblica il sito su GitHub Pages; prima `tools/versiona_file.py` aggiunge
   `?v=<impronta>` ai file di ogni pagina, l'elenco degli script in testa (così
-  si scaricano insieme) e la versione in `sw.js`.
+  si scaricano insieme) e la versione, in `sw.js` e nelle pagine: una pagina
+  rimasta aperta le confronta e propone di ricaricare
+  (`ui/versione-nuova.ui.js`).
 - Prima di ogni PR del sito: `cd tools/test-sito && npm install && npm test`
   (prova statica: script esistenti, nomi doppi tra script, `supabaseClient`
   solo in `config/` e `data/`; prova delle 6 pagine in Chromium con Supabase
