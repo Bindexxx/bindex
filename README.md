@@ -82,6 +82,9 @@ globale**.
    sostituendo il file in tutte insieme (vedi `vendor/LEGGIMI.txt`).
    Chart.js 4.5.1 viene caricato solo all'apertura del grafico prezzi
    (`ui/prices.ui.js`).
+   I file dell'Inserimento, segnati `type="dopo/inserimento"` in
+   `index.html`, si caricano dopo l'avvio (`ui/carica-dopo.ui.js`): chi usa
+   le loro funzioni da un'altra pagina aspetta prima `caricaInserimento()`.
 7. **Testi visibili:** "Bindex" (mai "CardSync Pro"), nickname e mai email,
    badge rossi solo per azioni da fare.
 

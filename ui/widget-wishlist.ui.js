@@ -405,6 +405,7 @@ function _wishlistSealedRenderElenco() {
 let _wishlistSealedInModifica = null;
 
 async function apriModificaWishlistSealed(id) {
+    if (typeof caricaInserimento === 'function' && !(await caricaInserimento())) return;   // liste e scelta dal catalogo
     const prodotto = wishlistSealedReali.find(p => String(p.id) === String(id));
     if (!prodotto) return;
     _wishlistSealedInModifica = prodotto;
