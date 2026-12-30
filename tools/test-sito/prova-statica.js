@@ -10,6 +10,7 @@
 //    (25/12/2026): si chiama Bindex. Resta solo dove si dice di cercare l'estensione in Chrome, che nel
 //    manifest ha ancora quel nome.
 // 6) un messaggio d'errore dentro l'HTML passa sempre da escapeHtml() (31/12/2026): può contenere testo di altri.
+// 7) il testo tra apici dentro un on…="f('…')" passa da escapeJsAttr(), non da escapeHtml() che lascia gli apici.
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -80,6 +81,9 @@ function messaggiNudi(ast) {
   return [...righe];
 }
 
+// Argomenti tra apici protetti solo con escapeHtml(): on…="f('${escapeHtml(x)}')".
+const APICI_NUDI = /\son[a-z]+="[^"\n]*'\$\{\s*escapeHtml\(/;
+
 for (const pagina of PAGINE) {
   const script = scriptDi(pagina);
   const mancanti = script.filter(s => s.tipo === 'file' && !s.esiste).map(s => s.nome);
@@ -91,13 +95,14 @@ for (const pagina of PAGINE) {
   const usiClient = [];
   const stringhe = [];
   const vecchi = [];
-  const nudi = [];
+  const nudi = [], apici = [];
   for (const s of script) {
     if (!s.esiste && s.tipo === 'file') continue;
     let ast;
     try { ast = acorn.parse(s.testo, { ...opz, locations: true }); } catch (e) { errori.push(`${s.nome}: ${e.message}`); continue; }
     if (s.vendor) continue;
     messaggiNudi(ast).forEach(r => nudi.push(`${s.nome}:${r}`));
+    s.testo.split('\n').forEach((r, i) => { if (APICI_NUDI.test(r)) apici.push(`${s.nome}:${i + 1}`); });
     const d = dichiarazioni(ast);
     for (const [tipo, lista] of [['lessicale', d.lessicali], ['funzione', d.funzioni], ['var', d.variabili]]) {
       for (const nome of lista) {
@@ -133,6 +138,7 @@ for (const pagina of PAGINE) {
   uguale(`${pagina}: nessun nome di primo livello dichiarato in due script`, doppi, []);
   uguale(`${pagina}: supabaseClient solo in config/ e data/`, usiClient, []);
   uguale(`${pagina}: i messaggi d'errore dentro l'HTML passano da escapeHtml()`, nudi, []);
+  uguale(`${pagina}: gli argomenti tra apici negli on…= passano da escapeJsAttr()`, apici, []);
 
   const html = fs.readFileSync(path.join(RADICE, pagina), 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
   if (vecchioNome(html.replace(/<!--[\s\S]*?-->/g, ''))) vecchi.push(pagina);

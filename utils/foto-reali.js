@@ -30,7 +30,7 @@ function fotoRealiStripHtml(foto) {
     const miniature = lista.map(f => {
         const url = fotoRealeUrl(f.storage_path);
         const nome = fotoRealeNome(f);
-        return `<button type="button" class="fr-mini" onclick="event.stopPropagation(); apriFotoRealeGrande('${escapeHtml(url)}', '${escapeHtml(nome)}')" aria-label="Apri la foto: ${escapeHtml(nome)}">
+        return `<button type="button" class="fr-mini" onclick="event.stopPropagation(); apriFotoRealeGrande('${escapeJsAttr(url)}', '${escapeJsAttr(nome)}')" aria-label="Apri la foto: ${escapeHtml(nome)}">
             <img src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('fr-mini-rotta')">
             <span>${escapeHtml(nome)}</span></button>`;
     }).join('');
