@@ -17,6 +17,7 @@ let _doppioniGruppiCarte = [];
 let _doppioniGruppiBox = [];
 let _doppioniGruppoApertoIndice = null;
 let _doppioniRigheSorgenteScelta = null;
+let _doppioniLuoghiSorgente = [];
 let _doppioniPosizioniRaggruppateCorrenti = [];
 let _doppioniDestinazioniCache = null;
 
@@ -340,61 +341,39 @@ function _doppioniChiudiDettaglio() {
     _doppioniDestinazioniCache = null;
 }
 
+// luoghi = dove sta la riga: lo Scambio o la location per una carta, anche più scaffali insieme per un sealed.
+function _doppioniPosizione(riga, luoghi, senza) {
+    return { rigaId: riga.id, qty: Number(riga.qty) || 1, luoghi, etichetta: luoghi.map(_doppioniEtichettaLuogo).join(', ') || `In Collezione (${senza})` };
+}
+function _doppioniEtichettaLuogo(l) {
+    return l.tipo === 'scambio' ? 'In Scambio' : `In "${l.etichetta}"`;
+}
+
 async function _doppioniCaricaPosizioni(gruppo) {
     if (gruppo.tipo === 'carte') {
-        return gruppo.righe.map(r => {
-            const inScambio = _idsInScambio.has(String(r.id));
-            const etichetta = inScambio
-                ? 'In Scambio'
-                : (r.location ? `In "${r.location}"` : 'In Collezione (nessuna location)');
-            const qty = inScambio ? (_quantitaOfferteScambio[String(r.id)] ?? r.qty) : r.qty;
-            return { rigaId: r.id, qty: Number(r.qty) || 1, etichetta, posizioneQty: qty };
-        });
+        return gruppo.righe.map(r => _doppioniPosizione(r,
+            _idsInScambio.has(String(r.id)) ? [{ tipo: 'scambio' }] : (r.location ? [{ tipo: 'location', etichetta: r.location }] : []), 'nessuna location'));
     }
 
     const userId = await authGetUserId();
-    let mappaScaffali = new Map();
-    let associazioniPerProdotto = new Map();
-    if (userId) {
-        const [{ data: scaffali, error: errScaffali }, { data: associazioni, error: errAssoc }] = await Promise.all([
-            scaffaliList(userId),
-            scaffaleProdottiTuttiUtente(userId),
-        ]);
-        if (errScaffali) console.error('_doppioniCaricaPosizioni (scaffaliList):', errScaffali.message);
-        if (errAssoc) console.error('_doppioniCaricaPosizioni (scaffaleProdottiTuttiUtente):', errAssoc.message);
-        (scaffali || []).forEach(s => mappaScaffali.set(String(s.id), s));
-        (associazioni || []).forEach(a => {
-            const k = String(a.prodotto_id);
-            if (!associazioniPerProdotto.has(k)) associazioniPerProdotto.set(k, []);
-            associazioniPerProdotto.get(k).push(a);
-        });
-    }
-
-    return gruppo.righe.map(r => {
-        const associazioni = associazioniPerProdotto.get(String(r.id)) || [];
-        if (associazioni.length === 0) {
-            return { rigaId: r.id, qty: Number(r.qty) || 1, etichetta: 'In Collezione (nessuno scaffale)', posizioneQty: r.qty };
-        }
-        const etichette = associazioni.map(a => {
-            const scaffale = mappaScaffali.get(String(a.scaffale_id));
-            if (!scaffale) return null;
-            return scaffale.tipo === 'scambio' ? 'In Scambio' : `In "${scaffale.nome}"`;
-        }).filter(Boolean);
-        return { rigaId: r.id, qty: Number(r.qty) || 1, etichetta: etichette.join(', ') || 'In Collezione (nessuno scaffale)', posizioneQty: r.qty };
-    });
+    const [{ data: scaffali, error: errScaffali }, { data: associazioni, error: errAssoc }] = userId
+        ? await Promise.all([scaffaliList(userId), scaffaleProdottiTuttiUtente(userId)]) : [{}, {}];
+    if (errScaffali || errAssoc) console.error('_doppioniCaricaPosizioni:', (errScaffali || errAssoc).message);
+    return gruppo.righe.map(r => _doppioniPosizione(r, (associazioni || [])
+        .filter(a => String(a.prodotto_id) === String(r.id))
+        .map(a => (scaffali || []).find(s => String(s.id) === String(a.scaffale_id))).filter(Boolean)
+        .map(s => ({ tipo: s.tipo === 'scambio' ? 'scambio' : 'scaffale', etichetta: s.nome })), 'nessuno scaffale'));
 }
 
 function _doppioniPosizioniRaggruppate(posizioni) {
     const mappa = new Map();
     posizioni.forEach(p => {
-        if (!mappa.has(p.etichetta)) mappa.set(p.etichetta, []);
-        mappa.get(p.etichetta).push({ rigaId: p.rigaId, qty: p.qty });
+        if (!mappa.has(p.etichetta)) mappa.set(p.etichetta, { etichetta: p.etichetta, luoghi: p.luoghi, qtyTotale: 0, righe: [] });
+        const gruppo = mappa.get(p.etichetta);
+        gruppo.qtyTotale += p.qty;
+        gruppo.righe.push({ rigaId: p.rigaId, qty: p.qty });
     });
-    const gruppi = [];
-    mappa.forEach((righe, etichetta) => {
-        gruppi.push({ etichetta, qtyTotale: righe.reduce((t, r) => t + r.qty, 0), righe });
-    });
-    return gruppi;
+    return [...mappa.values()];
 }
 
 function _doppioniRenderControlli(gruppo, posizioni) {
@@ -471,6 +450,7 @@ function _doppioniSelezionaSorgente(indicePosizione) {
     const posizione = _doppioniPosizioniRaggruppateCorrenti[indicePosizione];
     if (!posizione) return;
     _doppioniRigheSorgenteScelta = posizione.righe;
+    _doppioniLuoghiSorgente = posizione.luoghi;
 
     const qtyDisponibile = posizione.qtyTotale;
     const flusso = document.getElementById('doppioniSpostaFlusso');
@@ -499,9 +479,9 @@ async function _doppioniMostraDestinazioni() {
 
     if (!_doppioniDestinazioniCache) {
         if (gruppo.tipo === 'carte') {
-            const { data, error } = await locationsList(userId);
-            if (error) console.error('_doppioniMostraDestinazioni (locationsList):', error.message);
-            _doppioniDestinazioniCache = (data || []).map(r => ({ tipo: 'location', valore: r.nome, etichetta: r.nome }));
+            const { data, error } = await locationsScambioAutomatico(userId);
+            if (error) console.error('_doppioniMostraDestinazioni (locationsScambioAutomatico):', error.message);
+            _doppioniDestinazioniCache = (data || []).map(r => ({ tipo: 'location', valore: r.nome, etichetta: r.nome, scambioAutomatico: r.scambio_automatico }));
         } else {
             const { data, error } = await scaffaliList(userId);
             if (error) console.error('_doppioniMostraDestinazioni (scaffaliList):', error.message);
@@ -511,7 +491,9 @@ async function _doppioniMostraDestinazioni() {
         }
     }
 
-    const opzioni = [{ tipo: 'scambio', etichetta: 'Scambio' }, ..._doppioniDestinazioniCache];
+    // dove sono già non si propone
+    const opzioni = [{ tipo: 'scambio', etichetta: 'Scambio' }, ..._doppioniDestinazioniCache]
+        .filter(o => !_doppioniLuoghiSorgente.some(l => l.tipo === o.tipo && (l.tipo === 'scambio' || l.etichetta === o.etichetta)));
 
     const bottoni = opzioni.map((o, i) => `<button class="pg-filtro" onclick="_doppioniConfermaSposta(${i}, ${quantita})">${escapeHtml(o.etichetta)}</button>`).join('');
     _doppioniOpzioniDestinazioneCorrenti = opzioni;
@@ -545,8 +527,8 @@ async function _doppioniConfermaSposta(indiceOpzione, quantitaRichiesta) {
 
         const daQuestaRiga = Math.min(restante, rigaSorgente.qty);
         const risultato = gruppo.tipo === 'carte'
-            ? await _doppioniSplitCarta(riga, daQuestaRiga, opzione)
-            : await _doppioniSplitBox(riga, daQuestaRiga, opzione);
+            ? await _doppioniSpostaCarta(riga, daQuestaRiga, opzione)
+            : await _doppioniSpostaBox(riga, daQuestaRiga, opzione);
 
         if (risultato.error) {
             const notaParziale = spostateFinQui > 0 ? `\n\n${spostateFinQui} copie erano già state spostate correttamente prima di questo errore.` : '';
@@ -583,98 +565,35 @@ async function _doppioniConfermaSposta(indiceOpzione, quantitaRichiesta) {
     _doppioniRenderControlli(stessoGruppo, posizioni);
 }
 
-async function _doppioniSplitCarta(rigaOriginale, quantitaRichiesta, destinazione) {
+// Le copie da spostare: se non sono tutte, il DB le mette prima in una riga nuova (sql/224).
+async function _doppioniRigaDaSpostare(tipo, riga, quantita, copie) {
+    if (quantita >= copie) return { data: riga.id, error: null };
+    return dividiCopie(tipo, riga.id, quantita, copie);
+}
+
+async function _doppioniSpostaCarta(riga, quantita, destinazione) {
+    const copie = Number(riga.qty) || 1;
+    if (destinazione.tipo === 'scambio') return scambioOffriCarta(riga.id, quantita, copie);
+
+    const { data: cartaId, error } = await _doppioniRigaDaSpostare('carta', riga, quantita, copie);
+    if (error) return { error };
+    const { error: errLocation } = await cardsUpdateCampo('carte', cartaId, 'location', destinazione.valore);
+    // una location che va in Scambio da sola (sql/129) ce l'ha appena messa: lì resta
+    if (errLocation || destinazione.scambioAutomatico || !_idsInScambio.has(String(cartaId))) return { error: errLocation };
+    return binderCarteDeleteOne(await authGetUserId(), _binderScambioId, cartaId);
+}
+
+async function _doppioniSpostaBox(riga, quantita, destinazione) {
     const userId = await authGetUserId();
     if (!userId) return { error: { message: 'Utente non autenticato.' } };
+    const { data: prodottoId, error } = await _doppioniRigaDaSpostare('sealed', riga, quantita, Number(riga.qty) || 1);
+    if (error) return { error };
 
-    const qtyOriginale = Number(rigaOriginale.qty) || 1;
-    const N = Math.max(1, Math.min(quantitaRichiesta, qtyOriginale));
-    const spostaTutto = N >= qtyOriginale;
-
-    if (spostaTutto) {
-        return _doppioniApplicaDestinazioneCarta(userId, rigaOriginale.id, qtyOriginale, destinazione);
-    }
-
-    const { data: grezza, error: errLettura } = await cardsSelectById(rigaOriginale.id);
-    if (errLettura) return { error: errLettura };
-
-    const nuovaRiga = { ...grezza };
-    delete nuovaRiga.id;
-    delete nuovaRiga.updated_at;
-    nuovaRiga.owner_id = userId;
-    nuovaRiga.qty = N;
-
-    const { data: inserite, error: errInsert } = await cardsInsertNellaCollezione(nuovaRiga);
-    if (errInsert) return { error: errInsert };
-    const nuovoId = inserite && inserite[0] && inserite[0].id;
-    if (!nuovoId) return { error: { message: 'Riga inserita ma id non restituito dal database.' } };
-
-    const { error: errDecremento } = await cardsUpdateCampo('carte', rigaOriginale.id, 'qty', qtyOriginale - N);
-    if (errDecremento) return { error: errDecremento };
-
-    return _doppioniApplicaDestinazioneCarta(userId, nuovoId, N, destinazione);
-}
-
-async function _doppioniApplicaDestinazioneCarta(userId, cartaId, quantitaSullaRiga, destinazione) {
-    if (destinazione.tipo === 'location') {
-        const { error } = await cardsUpdateCampo('carte', cartaId, 'location', destinazione.valore);
-        if (error) return { error };
-        if (_binderScambioId) {
-            const { error: errPulizia } = await binderCarteDeleteOne(userId, _binderScambioId, cartaId);
-            if (errPulizia) console.error('_doppioniApplicaDestinazioneCarta (pulizia Scambio residuo):', errPulizia.message);
-        }
-        return { error: null };
-    }
-    if (destinazione.tipo === 'scambio') {
-        if (!_binderScambioId) return { error: { message: 'Binder Scambio non ancora pronto — riprova tra un istante.' } };
-        const { error } = await binderCarteImpostaQuantitaScambio(userId, _binderScambioId, cartaId, quantitaSullaRiga);
-        return { error };
-    }
-    return { error: { message: 'Destinazione non riconosciuta.' } };
-}
-
-async function _doppioniSplitBox(rigaOriginale, quantitaRichiesta, destinazione) {
-    const userId = await authGetUserId();
-    if (!userId) return { error: { message: 'Utente non autenticato.' } };
-
-    const qtyOriginale = Number(rigaOriginale.qty) || 1;
-    const N = Math.max(1, Math.min(quantitaRichiesta, qtyOriginale));
-    const spostaTutto = N >= qtyOriginale;
-
-    if (spostaTutto) {
-        return _doppioniApplicaDestinazioneBox(userId, rigaOriginale.id, qtyOriginale, destinazione);
-    }
-
-    const { data: grezza, error: errLettura } = await sealedSelectById(rigaOriginale.id);
-    if (errLettura) return { error: errLettura };
-
-    const nuovaRiga = { ...grezza };
-    delete nuovaRiga.id;
-    delete nuovaRiga.updated_at;
-    nuovaRiga.owner_id = userId;
-    nuovaRiga.qty = N;
-
-    const { data: inserite, error: errInsert } = await sealedInsertRighe(nuovaRiga);
-    if (errInsert) return { error: errInsert };
-    const nuovoId = inserite && inserite[0] && inserite[0].id;
-    if (!nuovoId) return { error: { message: 'Riga inserita ma id non restituito dal database.' } };
-
-    const { error: errDecremento } = await sealedUpdate(rigaOriginale.id, { qty: qtyOriginale - N });
-    if (errDecremento) return { error: errDecremento };
-
-    return _doppioniApplicaDestinazioneBox(userId, nuovoId, N, destinazione);
-}
-
-async function _doppioniApplicaDestinazioneBox(userId, prodottoId, quantitaSullaRiga, destinazione) {
-    if (destinazione.tipo === 'scaffale') {
-        const { error } = await scaffaleProdottoAggiungi(userId, destinazione.scaffaleId, prodottoId);
-        return { error };
-    }
     if (destinazione.tipo === 'scambio') {
         const { data: scaffaleScambio, error: errGarantisci } = await scaffaleScambioGarantisci(userId);
         if (errGarantisci) return { error: errGarantisci };
-        const { error } = await scaffaleProdottoImpostaQuantitaScambio(userId, scaffaleScambio.id, prodottoId, quantitaSullaRiga);
-        return { error };
+        return scaffaleProdottoImpostaQuantitaScambio(userId, scaffaleScambio.id, prodottoId, quantita);
     }
-    return { error: { message: 'Destinazione non riconosciuta.' } };
+    const { error: errAggiungi } = await scaffaleProdottoAggiungi(userId, destinazione.scaffaleId, prodottoId);
+    return errAggiungi ? { error: errAggiungi } : scaffaleProdottoSoloQui(userId, destinazione.scaffaleId, prodottoId);
 }

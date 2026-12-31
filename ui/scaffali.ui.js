@@ -350,7 +350,7 @@ async function rimuoviProdottoDaScaffaleAttivo(prodottoId) {
 
     _scaffaleAttivoProdottiIds = _scaffaleAttivoProdottiIds.filter(id => String(id) !== String(prodottoId));
     _scaRighe = _scaRighe.filter(r => String(r.prodotto_id) !== String(prodottoId));
-    delete _quantitaOfferteScambioSealed[String(prodottoId)];
+    if (String(_scaffaleAttivo) === String(_scaffaleScambioId)) delete _quantitaOfferteScambioSealed[String(prodottoId)];
     _scaAggiornaTesta();
     renderScaffaleContenuto();
 }
@@ -458,21 +458,14 @@ function apriScambioSealedDaModifica() {
     apriModaleQuantitaScambioSealed(_sealedInModifica.id);
 }
 
-const _scambioSealedToggleInCorso = new Set();
-
 function apriModaleQuantitaScambioSealed(prodottoId) {
     const prodotto = _prodottiSealedCache.find(p => String(p.id) === String(prodottoId));
-    if (!prodotto) return;
+    if (!prodotto || eInCorso('scambio ' + prodottoId)) return;
     const attuale = _quantitaOfferteScambioSealed[String(prodottoId)] ?? 0;
 
     // Un pezzo solo (30/11/2026): un click lo offre o lo toglie, senza finestra.
     if ((Number(prodotto.qty) || 1) <= 1) {
-        const chiave = String(prodottoId);
-        if (_scambioSealedToggleInCorso.has(chiave)) return;
-        _scambioSealedToggleInCorso.add(chiave);
-        _applicaQuantitaScambioSealed(prodottoId, attuale > 0 ? 0 : 1)
-            .catch(e => console.error('[scambio sealed] un click:', e))
-            .finally(() => _scambioSealedToggleInCorso.delete(chiave));
+        _applicaQuantitaScambioSealed(prodottoId, attuale > 0 ? 0 : 1);
         return;
     }
 
@@ -493,23 +486,29 @@ function chiudiModaleQuantitaScambioSealed() {
     _scambioSealedModaleProdottoId = null;
 }
 
-async function confermaQuantitaScambioSealed() {
-    if (!_scambioSealedModaleProdottoId) return;
+async function confermaQuantitaScambioSealed(quantita) {
     const prodottoId = _scambioSealedModaleProdottoId;
-    const input = document.getElementById('scambioSealedQuantitaInput');
-    const quantita = Math.max(0, parseInt(input.value) || 0);
-
-    await _applicaQuantitaScambioSealed(prodottoId, quantita);
+    if (!prodottoId) return;
     chiudiModaleQuantitaScambioSealed();
+    await _applicaQuantitaScambioSealed(prodottoId, quantita ?? (parseInt(document.getElementById('scambioSealedQuantitaInput').value) || 0));
 }
 
 async function rimuoviDaScambioSealed() {
-    if (!_scambioSealedModaleProdottoId) return;
-    await _applicaQuantitaScambioSealed(_scambioSealedModaleProdottoId, 0);
-    chiudiModaleQuantitaScambioSealed();
+    await confermaQuantitaScambioSealed(0);
 }
 
 async function _applicaQuantitaScambioSealed(prodottoId, quantita) {
+    await unoPerVolta('scambio ' + prodottoId, async () => {
+        try {
+            await _salvaQuantitaScambioSealed(prodottoId, quantita);
+        } catch (e) {
+            console.error('[scambio sealed]', e);
+            mostraAvviso('❌ Offerta non salvata: controlla la connessione e riprova.');
+        }
+    });
+}
+
+async function _salvaQuantitaScambioSealed(prodottoId, quantita) {
     const userId = await authGetUserId();
     if (!userId || !_scaffaleScambioId) return;
 
@@ -518,9 +517,11 @@ async function _applicaQuantitaScambioSealed(prodottoId, quantita) {
         if (error) { mostraAvviso('❌ Errore nel rimuovere il prodotto dallo Scambio: ' + error.message); return; }
         delete _quantitaOfferteScambioSealed[String(prodottoId)];
     } else {
-        const { error } = await scaffaleProdottoImpostaQuantitaScambio(userId, _scaffaleScambioId, prodottoId, quantita);
+        const prodotto = _prodottiSealedCache.find(p => String(p.id) === String(prodottoId));
+        const offerti = Math.min(quantita, Number(prodotto && prodotto.qty) || 1);
+        const { error } = await scaffaleProdottoImpostaQuantitaScambio(userId, _scaffaleScambioId, prodottoId, offerti);
         if (error) { mostraAvviso('❌ Errore nell\'aggiornare la quantità offerta: ' + error.message); return; }
-        _quantitaOfferteScambioSealed[String(prodottoId)] = quantita;
+        _quantitaOfferteScambioSealed[String(prodottoId)] = offerti;
     }
 
     _aggiornaBottoneScambioSealed(prodottoId);

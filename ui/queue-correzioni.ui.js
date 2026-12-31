@@ -108,7 +108,7 @@ async function caricaCarteConProblemi() {
                     </div>
                 ` : '';
                 return `
-                    <div style="display:flex; align-items:center; gap:0.6rem; padding:0.6rem 0; border-bottom:1px solid var(--border-color); flex-wrap:wrap;">
+                    <div data-correzione="${escapeHtml(r.id)}" style="display:flex; align-items:center; gap:0.6rem; padding:0.6rem 0; border-bottom:1px solid var(--border-color); flex-wrap:wrap;">
                         <div style="flex:1; min-width:160px;">
                             <strong style="font-size:0.85rem;">${escapeHtml(r.nome)}</strong>
                             <div style="font-size:0.72rem; color:var(--danger);">${escapeHtml(r.errore_msg || 'Errore sconosciuto')}</div>
@@ -144,10 +144,7 @@ async function caricaCarteConProblemi() {
         function correzioneApriSceltaSealed(id) {
             const r = _correzioniRighe.get(id);
             if (!r || typeof apriSceltaSealed !== 'function') return;
-            const rimetti = async (cambi) => {
-                const ok = await _rimettiInCodaDaCorrezioneManuale(id, cambi);
-                if (ok) await caricaCarteConProblemi();
-            };
+            const rimetti = (cambi) => _correzioneRiparte(id, cambi);
             apriSceltaSealed({
                 titolo: 'Scegli il prodotto',
                 sottotitolo: `L'estensione non l'ha trovato${r.errore_msg ? ` (${r.errore_msg})` : ''}. Sceglilo dal catalogo: riparte col suo link.`,
@@ -177,10 +174,7 @@ async function caricaCarteConProblemi() {
         function correzioneApriIndovino(id) {
             const r = _correzioniRighe.get(id);
             if (!r || typeof selApriIndovino !== 'function') return;
-            const rimetti = async (cambi) => {
-                const ok = await _rimettiInCodaDaCorrezioneManuale(id, cambi);
-                if (ok) await caricaCarteConProblemi();
-            };
+            const rimetti = (cambi) => _correzioneRiparte(id, cambi);
             selApriIndovino({
                 testo: r.nome, lingua: r.lingua,
                 alScelta: (c, lingua) => rimetti({ nome: _selTestoCoda(c), url_diretto: c.link || null, lingua }),
@@ -205,7 +199,8 @@ async function caricaCarteConProblemi() {
                 nota: riga.nota, location: riga.location, tipo: riga.tipo, destinazione: riga.destinazione,
                 location_secondaria: riga.location_secondaria || null,   // sql/158-159
                 prezzo_obiettivo: riga.prezzo_obiettivo,
-                url_diretto: overrides.url_diretto !== undefined ? overrides.url_diretto : riga.url_diretto,
+                // un link che l'estensione ha trovato non più valido non si rimanda: si cerca per nome
+                url_diretto: overrides.url_diretto !== undefined ? overrides.url_diretto : /non più valido/i.test(riga.errore_msg || '') ? null : riga.url_diretto,
                 // sql/155: integrità della confezione (sealed) e spunta "Sigillata" (carte) restano come erano
                 ...(riga.integrita_packaging ? { integrita_packaging: riga.integrita_packaging } : {}),
                 sigillata_originale: !!riga.sigillata_originale,
@@ -216,25 +211,36 @@ async function caricaCarteConProblemi() {
             if (errInsert) { mostraAvviso('❌ Errore: ' + errInsert.message); return false; }
 
             const { error: errDelete } = await correzioniManualiElimina(id);
-            if (errDelete) console.error('[correzioni manuali] riga reinserita ma non rimossa dalla lista errori:', errDelete.message);
+            if (errDelete) mostraAvviso(`⚠️ "${nuovaRiga.nome}" è di nuovo in coda, ma non è uscita da questo elenco (${errDelete.message}). Eliminala da qui, o partirà due volte.`);
             return true;
         }
 
-        async function sceglieOpzioneDisambiguazione(id, etichetta, urlDiretto) {
-            const ok = await _rimettiInCodaDaCorrezioneManuale(id, { nome: etichetta, url_diretto: urlDiretto || null });
-            if (ok) await caricaCarteConProblemi();
+        // Intanto i pulsanti della riga sono spenti: due tocchi veloci non mandano la carta in coda due volte.
+        async function _correzioneRiparte(id, cambi) {
+            await unoPerVolta('correzione ' + id, async () => {
+                const pulsanti = document.querySelectorAll(`#listaCarteProblemi [data-correzione="${CSS.escape(id)}"] button`);
+                pulsanti.forEach(b => { b.disabled = true; });
+                let ripartita = false;
+                try { ripartita = await _rimettiInCodaDaCorrezioneManuale(id, cambi); } finally {
+                    if (!ripartita) pulsanti.forEach(b => { b.disabled = false; });
+                }
+                if (ripartita) await caricaCarteConProblemi();
+            });
         }
 
-        async function riprovaCartaFallita(id) {
-            const ok = await _rimettiInCodaDaCorrezioneManuale(id);
-            if (ok) await caricaCarteConProblemi();
+        function sceglieOpzioneDisambiguazione(id, etichetta, urlDiretto) {
+            return _correzioneRiparte(id, { nome: etichetta, url_diretto: urlDiretto || null });
+        }
+
+        function riprovaCartaFallita(id) {
+            return _correzioneRiparte(id);
         }
 
         async function modificaERiprovaCartaFallita(id, nomeAttuale) {
             const nuovo = await chiediTesto({ titolo: 'Correggi la carta', testo: 'Nome della carta:', valore: nomeAttuale, conferma: 'Riprova con questo nome' });
             if (nuovo === null || !nuovo.trim()) return;
-            const ok = await _rimettiInCodaDaCorrezioneManuale(id, { nome: nuovo.trim() });
-            if (ok) await caricaCarteConProblemi();
+            // con un nome nuovo il link di prima aprirebbe la carta sbagliata
+            await _correzioneRiparte(id, nuovo.trim() === nomeAttuale ? {} : { nome: nuovo.trim(), url_diretto: null });
         }
 
         async function eliminaCartaFallita(id) {

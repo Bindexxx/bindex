@@ -35,9 +35,9 @@ function binderScambioGarantisci(userId) {
     return _garantisciUnoPerTipo('binders', userId, { tipo: 'scambio', nome: 'Scambio' });
 }
 
-async function binderCarteImpostaQuantitaScambio(userId, binderId, cartaId, quantita) {
-    return supabaseClient.from('binder_carte')
-        .upsert({ owner_id: userId, binder_id: binderId, carta_id: cartaId, quantita_offerta: quantita }, { onConflict: 'owner_id,binder_id,carta_id' });
+// Quante copie di una carta stanno in Scambio: se non sono tutte il DB la divide in due righe (sql/224, vedi dividiCopie).
+async function scambioOffriCarta(cartaId, quantita, copieViste) {
+    return supabaseClient.rpc('scambio_offri_carta', { p_carta_id: cartaId, p_quantita: quantita, p_copie_viste: copieViste });
 }
 
 // Rilegge lo stato salvato: se il DB non lo cambia è un errore, mai "privato" sullo schermo e pubblico davvero.

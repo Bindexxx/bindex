@@ -43,6 +43,11 @@ async function scaffaleProdottoRimuovi(userId, scaffaleId, prodottoId) {
     return supabaseClient.from('scaffale_prodotti').delete().eq('owner_id', userId).eq('scaffale_id', scaffaleId).eq('prodotto_id', prodottoId);
 }
 
+// Il prodotto resta solo su quello scaffale.
+async function scaffaleProdottoSoloQui(userId, scaffaleId, prodottoId) {
+    return supabaseClient.from('scaffale_prodotti').delete().eq('owner_id', userId).eq('prodotto_id', prodottoId).neq('scaffale_id', scaffaleId);
+}
+
 async function scaffaleProdottiTuttiUtente(userId) {
     return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('scaffale_id, prodotto_id, quantita_offerta').eq('owner_id', userId).order('scaffale_id').order('prodotto_id'));
 }

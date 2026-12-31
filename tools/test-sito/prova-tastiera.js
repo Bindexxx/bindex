@@ -115,6 +115,28 @@ const centro = (pg, selettore) => pg.evaluate(s => { const r = document.querySel
   await pg.waitForTimeout(300);
   uguale('…e si chiude cliccando fuori', await p.finestra(), []);
 
+  // ── la riga su cui si era sparisce: il cursore non va su un'altra, se no il secondo Invio agirebbe su quella
+  const righe = (prima, dopo) => pg.evaluate(([h, poi]) => {
+    window.premute = [];
+    window.provaFai = (...cosa) => { premute.push(cosa.filter(x => typeof x === 'string').join(' ')); document.getElementById('provaRighe').innerHTML = poi; };
+    document.getElementById('provaRighe')?.remove();
+    document.getElementById('visualizzazione').insertAdjacentHTML('afterbegin', `<div id="provaRighe">${h}</div>`);
+    document.getElementById('visualizzazione').focus();
+  }, [prima, dopo]);
+  const riga = (...a) => `<button onclick="provaFai(${a.join(', ')})">Fai</button>`;
+  const due = async (prima, dopo) => {
+    await righe(prima, dopo);
+    await p.finoA('#provaRighe button');
+    await pg.keyboard.press('Enter');
+    await pg.waitForTimeout(200);
+    const dove = await pg.evaluate(() => document.activeElement.getAttribute('onclick'));
+    await pg.keyboard.press('Enter');
+    return [dove, await pg.evaluate(() => premute)];
+  };
+  uguale('Riga sparita dopo Invio: un altro Invio non agisce su quella accanto', await due(riga("'a'") + riga("'b'"), riga("'b'")), [null, ['a']]);
+  uguale('…se è cambiato solo il valore il cursore resta sul campo', await due(riga('event', "'a'", "'IT'"), riga('event', "'a'", "'EN'")), ["provaFai(event, 'a', 'EN')", ['a IT', 'a EN']]);
+  await pg.evaluate(() => document.getElementById('provaRighe').remove());
+
   // ── ritorno alla Home
   await pg.evaluate(() => document.getElementById('btnFisicoTelefono').focus());
   await pg.keyboard.press('Enter');

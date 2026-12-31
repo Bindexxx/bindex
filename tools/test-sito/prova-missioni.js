@@ -41,7 +41,7 @@ const SESSIONE = { access_token: 'at', token_type: 'bearer', expires_in: 3600, e
 const MIE = s.motore.missioniDelGiorno(IO.id, s.motore.giornoDiRoma()).map(m => m.id);
 const DELLA_SETTIMANA = s.motore.missioniDellaSettimana(IO.id, s.motore.settimanaDi(s.motore.giornoDiRoma())).map(m => m.id);
 const attesa = (ms) => new Promise(ok => setTimeout(ok, ms));
-const finto = { chiamate: [], eventi: [], valutazioni: [], oggi: MIE, completate: [MIE[0]], ieri: [], nuove: [], traguardi: ['t_carte_1'], nuoviTraguardi: [], errore: false };
+const finto = { chiamate: [], eventi: [], valutazioni: [], oggi: MIE, completate: [MIE[0]], ieri: [], nuove: [], traguardi: ['t_carte_1'], nuoviTraguardi: [], accessi: [], errore: false };
 
 async function supabase(r) {
   const req = r.request(), url = new URL(req.url()), nome = url.pathname.split('/').pop();
@@ -50,6 +50,7 @@ async function supabase(r) {
   if (url.pathname === '/auth/v1/user') return json(IO);
   finto.chiamate.push(`${req.method()} ${nome}`);
   if (nome === 'activity_log' && req.method() === 'POST') { finto.eventi.push(req.postDataJSON()); return json(null, 201); }
+  if (nome === 'activity_log' && url.searchParams.get('action') === 'eq.accesso') return json(finto.accessi.map(created_at => ({ created_at })));
   if (nome === 'missioni_valuta') {
     finto.valutazioni.push(req.postDataJSON());
     if (finto.errore) return json({ message: 'non riuscita' }, 500);
@@ -146,6 +147,16 @@ async function supabase(r) {
   await giro(() => aggiornaBadgeMatch());
   await giro(async () => { const io = await authGetUserId(); await missioniAperturaWidgetRegistra(io, 'match'); await missioniQrGeneratoRegistra(io); });
   uguale('gli eventi non hanno data e i match non li scrive il sito', [...new Set(finto.eventi.flatMap(e => Object.keys(e)))].sort().join() + ' ' + finto.eventi.some(e => e.action === 'match_trovato'), 'action,details,source,user_id false');
+
+  // l'accesso del giorno: uno solo, e il giorno è quello di Roma anche qui che è ancora ieri
+  let mezzanotte = Date.now();
+  while (s.motore.giornoDiRoma() === new Date(mezzanotte - 60000).toLocaleDateString('sv', { timeZone: 'Europe/Rome' })) mezzanotte -= 60000;
+  const accesso = async (...ultimo) => {
+    finto.accessi = ultimo.map(ms => new Date(ms).toISOString()); finto.eventi.length = 0;
+    await giro(async () => { await missioniAccessoRegistraOggi(await authGetUserId()); });
+    return finto.eventi.map(e => e.action);
+  };
+  uguale('accesso: mai entrato, entrato ieri sera, già entrato oggi', [await accesso(), await accesso(mezzanotte - 60000), await accesso(mezzanotte)], [['accesso'], ['accesso'], []]);
 
   uguale('nessun errore JavaScript', errori, []);
   await browser.close();
