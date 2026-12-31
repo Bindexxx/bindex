@@ -37,8 +37,8 @@ jobs:
         working-directory: tools/test-sito
         run: npm test
 
-  # Sullo zip di releases/, quello che i PC scaricano dal sito. Va accanto alle prove del sito, che
-  # durano di più: l'attesa non cambia.
+  # Sullo zip di releases/, quello che i PC scaricano dal sito. Va accanto alle prove del sito, per non
+  # allungare l'attesa.
   estensione:
     runs-on: ubuntu-latest
     timeout-minutes: 20
