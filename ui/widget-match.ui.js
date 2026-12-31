@@ -77,7 +77,11 @@ async function renderPaginaMatch() {
         disponibili: m.altra_disponibili,
     }));
 
-    const nascosti = await _matchNascostiSet(userId);
+    let nascosti = await _matchNascostiLeggi(userId);
+    if (!nascosti) {
+        nascosti = new Set();
+        avvisoBreve('Non riesco a leggere quali match hai nascosto: per ora li vedi tutti.', { tipo: 'errore' });
+    }
 
     const nicknameMap = {};
     [dataScambio, dataWishlist, dataScambioSealed, dataWishlistSealed].forEach(arr => {
@@ -425,16 +429,12 @@ function _matchChiudiMenuAperto() {
     document.querySelectorAll('#match .match-menu.aperto').forEach(m => m.classList.remove('aperto'));
 }
 
-async function _matchNascostiSet(userId) {
-    if (!userId) return new Set();
-    try {
-        const { data, error } = await userSettingsGet(userId);
-        if (error || !data || !data.match_nascosti) return new Set();
-        return new Set(JSON.parse(data.match_nascosti));
-    } catch (e) {
-        console.error('_matchNascostiSet: errore lettura/parsing:', e);
-        return new Set();
-    }
+// null = non si sono potuti leggere: chi salva si ferma, o scriverebbe un elenco con dentro solo l'ultimo.
+async function _matchNascostiLeggi(userId) {
+    const { data, error } = await userSettingsGet(userId);
+    if (error) { console.error('[match] nascosti:', error.message); return null; }
+    try { return new Set(JSON.parse((data && data.match_nascosti) || '[]')); }
+    catch (e) { console.error('[match] nascosti:', e); return new Set(); }
 }
 
 async function _nascondiMatch(chiave, evt) {
@@ -447,18 +447,26 @@ async function _riattivaMatch(chiave) {
     await _matchAggiornaNascosti(chiave, false);
 }
 
-async function _matchAggiornaNascosti(chiave, nascondi) {
+// Uno dopo l'altro: ognuno rilegge l'elenco e lo riscrive.
+let _matchNascostiFila = Promise.resolve();
+function _matchAggiornaNascosti(chiave, nascondi) {
+    _matchNascostiFila = _matchNascostiFila.then(() => _matchSalvaNascosto(chiave, nascondi)).catch(e => console.error('[match] nascosti:', e));
+    return _matchNascostiFila;
+}
+
+async function _matchSalvaNascosto(chiave, nascondi) {
     const userId = await authGetUserId();
     if (!userId) return;
-    const attuali = await _matchNascostiSet(userId);
-    if (nascondi) attuali.add(chiave); else attuali.delete(chiave);
-    const { error } = await userSettingsUpsertMatchNascosti(userId, [...attuali]);
-    if (error) { console.error('_matchAggiornaNascosti: errore salvataggio:', error.message); return; }
-    if (_matchDati) {
+    const attuali = await _matchNascostiLeggi(userId);
+    if (attuali) { if (nascondi) attuali.add(chiave); else attuali.delete(chiave); }
+    const { error } = attuali ? await userSettingsUpsertMatchNascosti(userId, [...attuali]) : { error: true };
+    if (error) mostraAvviso(`❌ Match non ${nascondi ? 'nascosto' : 'rimesso'}: controlla la connessione e riprova.`);
+    if (!_matchDati) return;
+    if (!error) {
         _matchDati.nascosti = attuali;
         if (nascondi) _matchSelezionate.delete(chiave);
-        _matchRenderDaDati();
     }
+    _matchRenderDaDati();   // se non si è salvato la riga torna al suo posto
 }
 
 function _contattaPersonaMatch(ownerAltro, personaLabel) {

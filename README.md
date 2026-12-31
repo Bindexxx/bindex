@@ -131,7 +131,9 @@ globale**.
   anche dopo il login: cosa copre ogni file è scritto nel suo README). Le
   stesse prove partono da sole su ogni PR e prima di pubblicare
   (`.github/workflows/prove.yml`): se una fallisce il sito resta alla versione
-  di prima.
+  di prima. Ogni 3 ore un giro pubblica i dati nuovi del catalogo, ma solo se
+  l'ultima versione di `main` è già online; se non lo è rilancia le prove, una
+  volta sola, e la pubblica se passano.
 - Prima di ogni PR dell'estensione: `cd tools/test-estensione && npm install
   && npm test` (di default sullo zip pubblicato; vedi il suo README). Anche
   queste partono da sole sulle PR e prima di pubblicare.

@@ -22,11 +22,16 @@ CATALOGO_WIDGET.bustina = {
         },
 };
 
+// Cambia quando la finestra si apre e quando si chiude: chi aspettava una risposta da prima si ferma.
+let _bustinaGiro = 0;
+
 async function renderPaginaBustina() {
+    const giro = ++_bustinaGiro;
     const container = document.getElementById('bustinaContenuto');
     if (container) container.innerHTML = '';
 
     const userId = await authGetUserId();
+    if (giro !== _bustinaGiro) return;
     if (!userId) {
         if (container) container.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:1rem 0;">Accedi per aprire le bustine.</p>';
         return;
@@ -34,10 +39,12 @@ async function renderPaginaBustina() {
 
     try {
         const { data, error } = await bustinaStatoLeggi();
+        if (giro !== _bustinaGiro) return;
         if (error) throw error;
         _bustinaCostruisciOverlay();
         _bustinaCountdownFerma();
         _bustinaRisultatoCorrente = null;
+        _bustinaCarteSwipate = 0;
         const overlay = document.getElementById('bustinaCutsceneOverlay');
         overlay.classList.add('aperto');
         _bustinaRicalcolaScale();
@@ -46,6 +53,14 @@ async function renderPaginaBustina() {
         console.error('renderPaginaBustina:', e);
         if (container) container.innerHTML = '<p style="text-align:center; color:var(--danger); font-size:0.85rem; padding:1rem 0;">Errore nel caricamento dello stato.</p>';
     }
+}
+
+async function _bustinaRileggiStato(giro) {
+    if (giro !== _bustinaGiro) return;
+    const { data, error } = await bustinaStatoLeggi();
+    if (giro !== _bustinaGiro) return;
+    if (error) setTimeout(() => _bustinaRileggiStato(giro), 30000);
+    else _bustinaMostraStatoOverlay(data);
 }
 
 function _bustinaMostraStatoOverlay(stato) {
@@ -188,19 +203,19 @@ async function _bustinaFrase() {
         const res = await fetch(`${data.publicUrl}?t=${Date.now()}`);
         if (res.ok) {
             const frasi = await res.json();
-            if (Array.isArray(frasi) && frasi.length > 0) {
-                const oggi = new Date().toISOString().slice(0, 10);
-                let seed = 0;
-                for (let i = 0; i < oggi.length; i++) seed = (seed * 31 + oggi.charCodeAt(i)) % 10000000;
-                return frasi[seed % frasi.length];
-            }
+            if (Array.isArray(frasi) && frasi.length > 0) return frasi[_bustinaSeedOggi() % frasi.length];
         }
     } catch (e) {   }
     return fallback[Math.floor(Math.random() * fallback.length)];
 }
 
+// Il giorno come lo conta il database (bustine_stato): quello di Roma.
+function _bustinaGiornoRoma() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date());
+}
+
 function _bustinaSeedOggi() {
-    const oggi = new Date().toISOString().slice(0, 10);
+    const oggi = _bustinaGiornoRoma();
     let seed = 0;
     for (let i = 0; i < oggi.length; i++) seed = (seed * 31 + oggi.charCodeAt(i)) % 10000000;
     return seed;
@@ -244,19 +259,21 @@ function _bustinaFormattaCountdown(ms) {
     return `${h}:${m}:${s}`;
 }
 
+// Si guarda il giorno, non i millisecondi che mancano: vale anche se la scheda è rimasta ferma per ore.
+let _bustinaCountdownGiorno = '';
 function _bustinaCountdownTick() {
     const el = document.getElementById('bustinaCountdownTimer');
     if (!el) return;
-    const ms = _bustinaMsAlRinnovo();
-    el.innerText = _bustinaFormattaCountdown(ms);
-    if (ms <= 500) {
-        _bustinaCountdownFerma();
-        bustinaStatoLeggi().then(({ data, error }) => { if (!error) _bustinaMostraStatoOverlay(data); });
-    }
+    if (_bustinaGiornoRoma() === _bustinaCountdownGiorno) { el.innerText = _bustinaFormattaCountdown(_bustinaMsAlRinnovo()); return; }
+    el.innerText = '00:00:00';
+    _bustinaCountdownFerma();
+    const giro = _bustinaGiro;
+    setTimeout(() => _bustinaRileggiStato(giro), 3000);   // 3 secondi per gli orologi un po' avanti
 }
 
 function _bustinaCountdownAvvia() {
     _bustinaCountdownFerma();
+    _bustinaCountdownGiorno = _bustinaGiornoRoma();
     _bustinaCountdownTick();
     _bustinaCountdownTimer = setInterval(_bustinaCountdownTick, 1000);
 }

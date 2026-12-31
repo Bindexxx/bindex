@@ -232,6 +232,15 @@ function chiediConferma(opz) {
     });
 }
 
+function _avvisoSuggerimenti(box, campo, valori) {
+    if (!Array.isArray(valori) || !valori.length) return;
+    const lista = document.createElement('datalist');
+    lista.id = 'avvisoSuggerimenti' + Date.now();
+    valori.forEach(v => lista.appendChild(new Option('', String(v))));
+    campo.setAttribute('list', lista.id);
+    box.appendChild(lista);
+}
+
 function chiediTesto(opz) {
     opz = typeof opz === 'string' ? { testo: opz } : (opz || {});
     return _avvisoFinestra((box, chiudi) => {
@@ -245,13 +254,7 @@ function chiediTesto(opz) {
         if (opz.maxLength) campo.maxLength = opz.maxLength;
         if (opz.tipo === 'number' || opz.numerico) campo.inputMode = 'decimal';
         campo.autocomplete = 'off';
-        if (Array.isArray(opz.opzioni) && opz.opzioni.length) {
-            const lista = document.createElement('datalist');
-            lista.id = 'avvisoSuggerimenti' + Date.now();
-            opz.opzioni.forEach(v => { const o = document.createElement('option'); o.value = String(v); lista.appendChild(o); });
-            campo.setAttribute('list', lista.id);
-            box.appendChild(lista);
-        }
+        _avvisoSuggerimenti(box, campo, opz.opzioni);
         box.appendChild(campo);
         _avvisoBottoni(box, [
             { etichetta: opz.annulla || 'Annulla', classe: 'btn-secondary avviso-annulla', fn: () => chiudi(null) },
@@ -259,5 +262,36 @@ function chiediTesto(opz) {
         ]);
         setTimeout(() => { try { campo.select(); } catch (_) {   } }, 0);
         return { conferma: () => campo.value, annulla: () => null, fuoco: campo };
+    });
+}
+
+// Una domanda con più campi: { nome, etichetta, valore, segnaposto, opzioni }, con tendina: true per scegliere solo fra le
+// opzioni. Il primo prende tutta la riga, gli altri vanno a due a due. Restituisce { nome: valore } o null.
+function chiediCampi(opz) {
+    return _avvisoFinestra((box, chiudi) => {
+        _avvisoTitolo(box, opz.titolo, null);
+        _avvisoParagrafo(box, opz.testo);
+        const griglia = document.createElement('div');
+        griglia.className = 'avviso-campi';
+        box.appendChild(griglia);
+        const campi = opz.campi.map(c => {
+            const etichetta = document.createElement('label');
+            etichetta.textContent = c.etichetta;
+            const campo = document.createElement(c.tendina ? 'select' : 'input');
+            campo.className = 'avviso-campo';
+            campo.autocomplete = 'off';
+            if (c.tendina) c.opzioni.forEach(v => campo.add(new Option(v, v)));
+            else { _avvisoSuggerimenti(box, campo, c.opzioni); campo.placeholder = c.segnaposto || ''; }
+            campo.value = c.valore || '';
+            etichetta.appendChild(campo);
+            griglia.appendChild(etichetta);
+            return campo;
+        });
+        const valori = () => Object.fromEntries(opz.campi.map((c, i) => [c.nome, campi[i].value.trim()]));
+        _avvisoBottoni(box, [
+            { etichetta: 'Annulla', classe: 'btn-secondary avviso-annulla', fn: () => chiudi(null) },
+            { etichetta: opz.conferma || 'OK', classe: 'btn-main', fn: () => chiudi(valori()) },
+        ]);
+        return { conferma: valori, annulla: () => null, fuoco: campi[0] };
     });
 }

@@ -62,10 +62,8 @@ async function apriPropostaScambio(opzioni) {
 }
 
 function _propostaEuroValido(x) {
-    let s = String(x == null ? '' : x).replace(/\s/g, '');
-    if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '');
-    const n = Number(s.replace(',', '.'));
-    return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+    const n = typeof x === 'number' ? x : euroDaTesto(x);
+    return n > 0 ? Math.round(n * 100) / 100 : 0;
 }
 function _propostaEuroTesto(n) { return n > 0 ? n.toFixed(2).replace('.', ',') : ''; }
 function _propostaNormalizza(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }

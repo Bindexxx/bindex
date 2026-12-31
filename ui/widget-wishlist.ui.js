@@ -418,9 +418,8 @@ async function apriModificaWishlistSealed(id) {
     document.getElementById('editWsNote').value = prodotto.note || '';
 
     const selLingua = document.getElementById('editWsLingua');
-    const LINGUE = ['IT', 'EN', 'DE', 'FR', 'ES', 'PT', 'JP', 'KOR', 'CHN', 'CHN-T', 'IND', 'THAI', 'RU'];
     selLingua.innerHTML = '<option value="">Qualsiasi lingua</option>' +
-        LINGUE.map(l => `<option value="${l}">${l}</option>`).join('');
+        LINGUE_CARTE.map(l => `<option value="${l}">${l}</option>`).join('');
     selLingua.value = prodotto.lingua || '';
 
     const selIntegrita = document.getElementById('editWsIntegrita');

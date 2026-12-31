@@ -48,10 +48,10 @@ async function renderPaginaAchievement() {
     const userId = await authGetUserId();
     if (!userId) return;
 
-    const [catalogoUnito, { data: sbloccati, error: errSb }, { data: prefsRow }] = await Promise.all([
+    const [catalogoUnito, { data: sbloccati, error: errSb }, vetrina] = await Promise.all([
         _achievementCaricaCatalogoUnito(),
         missioniTraguardiRiscossiIdTotale(userId),
-        userSettingsGet(userId),
+        _achievementLeggiVetrina(userId),
     ]);
 
     if (errSb) {
@@ -63,9 +63,7 @@ async function renderPaginaAchievement() {
     _achievementSbloccatiSet = new Set((sbloccati || []).map(s => s.traguardo_id));
     _achievementSbloccatiData = {};
     (sbloccati || []).forEach(s => { _achievementSbloccatiData[s.traguardo_id] = s.riscosso_il; });
-    try {
-        _achievementVetrinaIds = (prefsRow && prefsRow.achievement_vetrina) ? JSON.parse(prefsRow.achievement_vetrina) : [];
-    } catch (_) { _achievementVetrinaIds = []; }
+    _achievementVetrinaIds = vetrina || [];
 
     _achievementTabAttiva = 'tutti';
     _achievementRenderPagina();
@@ -177,26 +175,32 @@ function _achievementRenderLista() {
     wrap.innerHTML = _achievementListaPerRarita(() => true);
 }
 
+// null = non si è potuta leggere
+async function _achievementLeggiVetrina(userId) {
+    const { data, error } = await userSettingsGet(userId);
+    if (error) { console.error('[achievement] vetrina:', error.message); return null; }
+    try { return JSON.parse((data && data.achievement_vetrina) || '[]'); } catch (_) { return []; }
+}
+
 async function _achievementToggleVetrina(id) {
     if (!_achievementSbloccatiSet.has(id)) return;
-    const userId = await authGetUserId();
-    if (!userId) return;
+    await unoPerVolta('vetrina', async () => {
+        const userId = await authGetUserId();
+        if (!userId) return;
 
-    const giaDentro = _achievementVetrinaIds.includes(id);
-    if (giaDentro) {
-        _achievementVetrinaIds = _achievementVetrinaIds.filter(x => x !== id);
-    } else {
-        if (_achievementVetrinaIds.length >= ACHIEVEMENT_VETRINA_MAX) {
-            mostraAvviso(`La Vetrina può contenere al massimo ${ACHIEVEMENT_VETRINA_MAX} achievement — togline uno prima di aggiungerne un altro.`);
-            return;
+        // Si riparte da quella salvata: se non si legge non si scrive, o si perderebbe il resto.
+        const vetrina = await _achievementLeggiVetrina(userId);
+        if (vetrina) {
+            const nuova = vetrina.includes(id) ? vetrina.filter(x => x !== id) : [...vetrina, id];
+            if (nuova.length > ACHIEVEMENT_VETRINA_MAX) {
+                mostraAvviso(`La Vetrina può contenere al massimo ${ACHIEVEMENT_VETRINA_MAX} achievement — togline uno prima di aggiungerne un altro.`);
+                return;
+            }
+            const { error } = await userSettingsUpsertAchievementVetrina(userId, nuova);
+            if (!error) { _achievementVetrinaIds = nuova; _achievementRenderLista(); return; }
         }
-        _achievementVetrinaIds.push(id);
-    }
-
-    const { error } = await userSettingsUpsertAchievementVetrina(userId, _achievementVetrinaIds);
-    if (error) console.error('[achievement] salvataggio vetrina:', error.message);
-
-    _achievementRenderLista();
+        mostraAvviso('❌ Vetrina non salvata: controlla la connessione e riprova.');
+    });
 }
 
 async function _achievementNotificaSblocco(traguardo) {
