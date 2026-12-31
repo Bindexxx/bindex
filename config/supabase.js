@@ -41,10 +41,14 @@ async function _supabaseFetch(indirizzo, opzioni) {
 }
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { ..._SUPABASE_OPZIONI_PER_TIPO[SUPABASE_TIPO_CLIENT], global: { fetch: _supabaseFetch } });
 
-// Per le pagine pubbliche, che girano senza accesso: il token di chi è entrato nel sito da questo browser, se vale ancora.
-function accessoSalvato() {
+// Per le pagine pubbliche, che girano senza accesso: il token di chi è entrato nel sito da questo browser. Vale un'ora: se
+// è scaduto lo rinnova un client con la memoria del sito, che lo risalva (quello vecchio non varrebbe più nemmeno per il sito).
+async function accessoSalvato() {
     try {
         const sessione = JSON.parse(AUTH_STORAGE_SESSIONE.getItem(supabaseClient.auth.storageKey));
-        return sessione.expires_at * 1000 > Date.now() ? sessione.access_token : null;
+        if (sessione.expires_at * 1000 > Date.now() + 10000) return sessione.access_token;
+        const delSito = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storage: AUTH_STORAGE_SESSIONE, autoRefreshToken: false, detectSessionInUrl: false } });
+        const { data } = await delSito.auth.getSession();
+        return data.session ? data.session.access_token : null;
     } catch (_) { return null; }
 }

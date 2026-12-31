@@ -20,8 +20,8 @@ async function binderPubblicoScambioDi(ownerId) {
 
 // Le missioni contano la visita per chi ha il binder e, se è entrato nel sito, per chi lo guarda (sql/218).
 async function binderPubblicoRegistraApertura(binderId) {
+    const token = await accessoSalvato();
     const richiesta = supabaseClient.rpc('registra_apertura_binder_pubblico', { p_binder_id: binderId });
-    const token = accessoSalvato();
     return token ? richiesta.setHeader('Authorization', 'Bearer ' + token) : richiesta;
 }
 

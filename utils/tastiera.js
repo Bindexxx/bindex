@@ -34,6 +34,12 @@
     const CLICCABILI = '[onclick], [data-clic]';
     const azioneDi = (e) => e.getAttribute('onclick') || `${e.dataset.clic}(${e.dataset.arg || ''}`;
     const conAzione = (prova) => [...document.querySelectorAll(CLICCABILI)].filter(e => prova(azioneDi(e)) && visibile(e));
+    // modifica(event, 'id', 'IT') e modifica(event, 'id', 'EN'): il valore è cambiato, il campo è lo stesso. Con un altro
+    // id invece è un'altra riga: il cursore non ci va, se no un secondo Invio agirebbe su quella.
+    function stessoCampo(a, b) {
+        const [x, y] = [a, b].map(t => t.replace(/\((this|event), */, '(').split(','));
+        return x.length === y.length && x[0] === y[0] && x.filter((v, i) => v !== y[i]).length === 1;
+    }
     function ricorda(el) {
         const riga = el.closest(CLICCABILI);
         const azione = riga && !riga.matches(FINESTRE) ? azioneDi(riga) : null;
@@ -44,8 +50,7 @@
         if (v.id) return document.getElementById(v.id);
         if (!v.azione) return null;
         const uguali = conAzione(a => a === v.azione);
-        const stessa = v.azione.split('(')[0] + '(';
-        const simili = uguali.length ? uguali : conAzione(a => a.startsWith(stessa));      // il valore di un campo cambia, il campo no
+        const simili = uguali.length ? uguali : conAzione(a => stessoCampo(a, v.azione));
         const riga = uguali[v.posto] || uguali[0] || (simili.length === 1 ? simili[0] : null);
         return riga && !riga.matches(RAGGIUNGIBILI) ? riga.querySelector(PREMIBILI) : riga;
     }

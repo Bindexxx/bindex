@@ -115,18 +115,24 @@ async function provaOspite(browser) {
 // Il link "Il suo Scambio" di Match trovati
 async function provaVisita(browser) {
   const ALTRO = '00000000-0000-0000-0000-0000000000a7', ora = Math.floor(Date.now() / 1000);
-  const visita = async (sessione) => {
-    const { pg, contesto, errori, dettagli } = await pagina(browser, 'binder-pubblico.html?scambio=' + ALTRO, {
+  const visita = async (sessione, rinnovo) => {
+    const { pg, contesto, errori, dettagli } = await pagina(browser, 'binder-pubblico.html?scambio=' + ALTRO, { ...rinnovo,
       leggi_binder_id_owner: BUONO, leggi_binder_pubblico_info: [{ ...INFO[0], tipo: 'scambio' }], leggi_binder_pubblico: [CARTA], leggi_foto_carte: [], registra_apertura_binder_pubblico: null }, sessione);
     await pg.waitForFunction(() => typeof carte !== 'undefined' && carte.length === 1, null, { timeout: 10000 });
+    for (let i = 0; i < 50 && !dettagli.registra_apertura_binder_pubblico; i++) await pg.waitForTimeout(100);
+    const salvata = await pg.evaluate(() => JSON.parse(localStorage.getItem('sb-xpfibrzsffurdlypxnrw-auth-token'))?.access_token);
     await contesto.close();
     const { registra_apertura_binder_pubblico: segnata, leggi_binder_pubblico: lettura, leggi_binder_id_owner: cercato } = dettagli;
-    return { cercato: cercato.corpo, segnata: segnata.corpo, chi: segnata.accesso === lettura.accesso ? 'ospite' : segnata.accesso, errori };
+    return { cercato: cercato.corpo, segnata: segnata.corpo, chi: segnata.accesso === lettura.accesso ? 'ospite' : segnata.accesso, salvata, errori };
   };
-  const [entrato, scaduto, ospite] = await Promise.all([visita({ access_token: 'il-mio', expires_at: ora + 900 }), visita({ access_token: 'il-mio', expires_at: ora - 5 }), visita()]);
+  // l'accesso dura un'ora: chi apre il link il giorno dopo ce l'ha scaduto, e si rinnova
+  const vecchia = { access_token: 'il-mio', refresh_token: 'rt', expires_at: ora - 5, user: { id: BUONO } };
+  const [entrato, scaduto, chiuso, ospite] = await Promise.all([visita({ access_token: 'il-mio', expires_at: ora + 900 }),
+    visita(vecchia, { token: { ...vecchia, access_token: 'il-nuovo', token_type: 'bearer', expires_in: 3600, expires_at: ora + 3600 } }), visita(vecchia), visita()]);
   uguale('link allo Scambio di una persona: apre il suo binder', [ospite.cercato, ospite.segnata], [{ p_owner_id: ALTRO, p_tipo: 'scambio', p_location_valore: null }, { p_binder_id: BUONO }]);
-  uguale('visita: a nome di chi è entrato, altrimenti come ospite', [entrato.chi, scaduto.chi, ospite.chi], ['Bearer il-mio', 'ospite', 'ospite']);
-  uguale('visita: nessun errore JavaScript', [...entrato.errori, ...scaduto.errori, ...ospite.errori], []);
+  uguale('visita: a nome di chi è entrato, altrimenti come ospite', [entrato.chi, chiuso.chi, ospite.chi], ['Bearer il-mio', 'ospite', 'ospite']);
+  uguale('visita: un accesso scaduto si rinnova e resta salvato per il sito', [scaduto.chi, scaduto.salvata], ['Bearer il-nuovo', 'il-nuovo']);
+  uguale('visita: nessun errore JavaScript', [...entrato.errori, ...scaduto.errori, ...chiuso.errori, ...ospite.errori], []);
 }
 
 (async () => {
