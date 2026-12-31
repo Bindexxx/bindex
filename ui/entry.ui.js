@@ -393,7 +393,7 @@ async function caricaSelectLocationComune() {
                 </td>
                 <td data-label="Location" class="ins-td-sel ins-td-loc"><select onchange="handleEntryInput(this)">${_insOpzioniLocation(locVal)}</select></td>
                 <td data-label="Contenitore" class="ins-td-sel ins-td-loc ins-td-loc2" title="Contenitore (facoltativo): dove sta fisicamente la carta"><select onchange="handleEntryInput(this)">${_insOpzioniLocation2(loc2Val)}</select></td>
-                <td data-label="Note" class="ins-td-note"><input type="text" placeholder="Nota (facoltativa)" title="La vedi solo tu" value="${escapeHtml(notesVal)}" oninput="handleEntryInput(this)"></td>
+                <td data-label="Note" class="ins-td-note"><input type="text" maxlength="5000" placeholder="Nota (facoltativa)" title="La vedi solo tu" value="${escapeHtml(notesVal)}" oninput="handleEntryInput(this)"></td>
                 <td class="ins-td-togli">
                     <button type="button" class="ins-togli" onclick="removeEntryRow(this)" title="Togli riga"><i class="fa-solid fa-trash"></i><span class="ins-solo-tel"> Togli riga</span></button>
                 </td>
@@ -688,7 +688,7 @@ async function caricaSelectLocationComune() {
                     </div>
                 </td>
                 <td data-label="Prezzo"><input type="number" step="0.01" min="0" placeholder="€ obiettivo" value="${escapeHtml(String(prezzoVal))}" oninput="handleEntryInputSealed(this)"></td>
-                <td data-label="Note"><input type="text" placeholder="Note" value="${escapeHtml(notesVal)}" oninput="handleEntryInputSealed(this)"></td>
+                <td data-label="Note"><input type="text" maxlength="5000" placeholder="Note" value="${escapeHtml(notesVal)}" oninput="handleEntryInputSealed(this)"></td>
                 <td style="text-align: center;">
                     <button type="button" class="btn-danger" onclick="removeEntryRowSealed(this)"><i class="fa-solid fa-trash"></i></button>
                 </td>

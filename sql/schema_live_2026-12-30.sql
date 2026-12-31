@@ -9,7 +9,8 @@
 -- uno scambio, sql/210 riscrive admin_hard_delete_user e lascia eliminare all'admin i file degli utenti, sql/211 fa
 -- controllare missioni e traguardi al database (missioni_valuta), sql/212 lascia scrivere nella coda solo da coda_carte,
 -- sql/213 fa passare dall'approvazione i nomi di binder e scaffali che vedono gli altri e controlla i nickname,
--- sql/214 lascia un solo binder per tipo a persona (e un solo scaffale «Scambio»).
+-- sql/214 lascia un solo binder per tipo a persona (e un solo scaffale «Scambio»), sql/215 mette i limiti
+-- su quantità, prezzi, testi, richieste e file caricati.
 -- NON contiene dati e NON va eseguita sul DB (è documentazione, tutto esiste già). Per ricreare lo schema
 -- in un progetto vuoto va rivista a mano: mancano ruoli, estensioni, sequenze e il trigger su auth.users
 -- (sql/14_schema_trigger.sql), le colonne calcolate sono scritte come default e i vincoli non sono in ordine.

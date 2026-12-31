@@ -163,6 +163,11 @@ const PAGINA = `<!doctype html><html><body>
   uguale('scelta salvata (valore sconosciuto → home)', partenza.salvate, ['inserimento', 'home']);
   uguale('avviso della scelta', partenza.avviso, 'Il sito ora si apre su: Inserimento');
 
+  await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, 'ui/avvisi.ui.js'), 'utf8') });
+  uguale('un limite del database (sql/215) si legge in italiano',
+    await pg.evaluate(() => _avvisoPulisci('❌ Errore nel salvataggio: new row for relation "carte" violates check constraint "carte_limiti"')),
+    'Errore nel salvataggio: un testo è troppo lungo o un numero è fuori misura');
+
   controlla('nessun errore nella pagina', errori.length === 0, errori);
   await browser.close();
   chiudi();
