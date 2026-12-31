@@ -18,6 +18,7 @@ Sito: https://bindexxx.github.io/bindex/
 | `scaffali-pubblico.html` | Scaffale sealed condiviso (sola lettura, richiesta di scambio) |
 | `wishlist.html` | Wishlist condivisa: mostra il binder Wishlist del proprietario, solo se l'ha reso pubblico (sql/203: di base è privato) |
 | `sealed.html` | Vecchio link dei sealed condivisi: avvisa che si sono spostati nello Scaffale |
+| `privacy.html` | Quali dati personali tiene Bindex, chi li vede e come farli cancellare |
 
 (`scambio.html` è stata ritirata ed eliminata il 2026-09-25: lo Scambio ora
 passa dai binder pubblici.)
@@ -116,6 +117,10 @@ globale**.
     foto che può mancare si mette `data-se-manca` (`utils/comuni.js`). L'app
     ha ancora gli `onclick`, ma non i file che usa insieme alle pagine
     pubbliche.
+11. **`privacy.html` dice la verità.** Se il sito comincia a tenere un dato di
+    una persona, a mostrarlo ad altri o a usare un servizio esterno, si
+    aggiorna quella pagina nella stessa PR. Le cancellazioni automatiche che
+    promette le fa il database ogni notte (sql/221).
 
 ## Pubblicazione e prove
 

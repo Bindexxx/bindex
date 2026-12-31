@@ -157,9 +157,10 @@ function _ospiteScegliContatto(tipo) {
     if (ico) ico.className = _OSPITE_CONTATTI[tipo].campo;
     const chi = escapeHtml(_ospiteChiMaiuscolo());
     const cons = document.getElementById('ogConsensoTesto');
-    if (cons) cons.innerHTML = persona
+    if (cons) cons.innerHTML = (persona
         ? `${chi} vedrà il tuo nome solo per rispondere a questa richiesta. Si cancella da solo quando la richiesta si chiude.`
-        : `${chi} vedrà nome e contatto solo per rispondere a questa richiesta. Si cancellano da soli quando la richiesta si chiude.`;
+        : `${chi} vedrà nome e contatto solo per rispondere a questa richiesta. Si cancellano da soli quando la richiesta si chiude.`)
+        + ' <a href="privacy.html" target="_blank" rel="noopener">Come li trattiamo</a>';
 }
 
 async function _ospiteInvia() {

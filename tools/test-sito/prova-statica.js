@@ -19,6 +19,8 @@
 //     un nome per chi usa un lettore di schermo (31/12/2026). Come si comporta lo prova prova-tastiera.js.
 // 11) admin.html e le pagine che si aprono con un link non hanno codice nell'HTML: la CSP esegue solo i file del sito
 //     (31/12/2026). Al suo posto data-clic, data-cambia e data-scrivi (utils/azioni.js), con un nome che esiste.
+// 12) privacy.html dice quali dati tiene il sito: senza script, si raggiunge da dove servono, e nomina ogni servizio
+//     esterno a cui le pagine si collegano (31/12/2026).
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -184,7 +186,7 @@ for (const pagina of PAGINE) {
 }
 uguale('ogni azione registrata serve a qualcosa', [...azioniRegistrate].filter(n => !azioniUsate.has(n)), []);
 // Tastiera, zoom e niente da altri siti (30/12/2026).
-for (const pagina of [...PAGINE, 'akinator/index.html']) {
+for (const pagina of [...PAGINE, 'privacy.html', 'akinator/index.html']) {
   const html = fs.readFileSync(path.join(RADICE, pagina), 'utf8');
   uguale(`${pagina}: nessun link finto (<a onclick> senza href, irraggiungibile da tastiera)`,
     [...html.matchAll(/<a\b[^>]*\sonclick=[^>]*>/g)].map(m => m[0]).filter(x => !/\shref=/.test(x)), []);
@@ -263,8 +265,22 @@ for (const pagina of ['index.html', 'binder-pubblico.html', 'scaffali-pubblico.h
   uguale(`${pagina}: l'immagine dell'anteprima c'è, è leggera e ha le misure scritte`,
     [c_e, c_e && fs.statSync(file).size < 300 * 1024, c_e && misureJpeg(fs.readFileSync(file))], [true, true, [Number(dato('og:image:width')), Number(dato('og:image:height'))]]);
 }
-for (const pagina of ['binder-pubblico.html', 'scaffali-pubblico.html', 'wishlist.html', 'sealed.html', 'admin.html']) {
+for (const pagina of ['binder-pubblico.html', 'scaffali-pubblico.html', 'wishlist.html', 'sealed.html', 'admin.html', 'privacy.html']) {
   controlla(`${pagina}: i motori di ricerca non la elencano`, /<meta name="robots" content="noindex">/.test(fs.readFileSync(path.join(RADICE, pagina), 'utf8')));
+}
+// 12) la pagina sui dati personali
+{
+  const html = fs.readFileSync(path.join(RADICE, 'privacy.html'), 'utf8');
+  controlla('privacy.html: niente script, e la CSP li vieta', !/<script|\son[a-z]+=/i.test(html) && /Content-Security-Policy" content="default-src 'none';(?!.*script-src)/.test(html));
+  const da = { 'index.html': 2, 'ui/richiesta-ospite.ui.js': 1 };     // accesso e Impostazioni; modulo di chi non ha un profilo
+  uguale('…si apre dall\'accesso, dalle Impostazioni e dalla richiesta senza profilo',
+    Object.fromEntries(Object.keys(da).map(f => [f, [...fs.readFileSync(path.join(RADICE, f), 'utf8').matchAll(/href="privacy\.html"/g)].length])), da);
+  const NOMI = { 'supabase.co': 'Supabase', 'images.weserv.nl': 'images.weserv.nl', 'assets.tcgdex.net': 'TCGdex', 'images.pokemontcg.io': 'pokemontcg.io', 'images.scrydex.com': 'Scrydex', 'raw.githubusercontent.com': 'GitHub' };
+  const servizi = new Set([...PAGINE, 'akinator/index.html'].flatMap(p => {
+    const regole = (fs.readFileSync(path.join(RADICE, p), 'utf8').match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+    return [...regole.matchAll(/(?:https|wss):\/\/([\w.*-]+)/g)].map(m => (/supabase\.co$/.test(m[1]) ? 'supabase.co' : m[1]));
+  }));
+  uguale(`…nomina i ${servizi.size} servizi esterni a cui il sito si collega`, [...servizi].filter(s => !NOMI[s] || !html.includes(NOMI[s])), []);
 }
 // 10) tastiera ed etichette
 {
