@@ -336,17 +336,6 @@ async function _eseguiAzioneWidget(instanceId, evt) {
     apriDettaglioWidget(def.tab || w.id, punto);
 }
 
-function _spostaWidget(indiceVisibile, direzione) {
-    const visibili = _layoutWidget.filter(w => w.visibile);
-    const target = visibili[indiceVisibile];
-    const idxReale = _layoutWidget.indexOf(target);
-    const idxScambio = _layoutWidget.indexOf(visibili[indiceVisibile + direzione]);
-    if (idxScambio === undefined || idxScambio < 0) return;
-    [_layoutWidget[idxReale], _layoutWidget[idxScambio]] = [_layoutWidget[idxScambio], _layoutWidget[idxReale]];
-    _salvaLayoutWidget();
-    renderWidgetHome();
-}
-
 function _nascondiWidget(instanceId) {
     const idx = _layoutWidget.findIndex(x => x.instanceId === instanceId);
     if (idx < 0) return;

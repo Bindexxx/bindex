@@ -1,8 +1,8 @@
 -- 204 (30/12/2026): toglie per sempre public.cancellati_193, la copia dei tre account cancellati con la 193
 -- (dati personali, email e dati di accesso compresi). Scelta da Claudio il 30/12/2026.
 --
--- NON SI TORNA INDIETRO e non ha un file ROLLBACK: dopo, 193_cancella_tre_profili_ROLLBACK.sql non può più
--- rimettere i tre account. Non tocca nessun'altra tabella e nessun file salvato.
+-- NON SI TORNA INDIETRO e non ha un file ROLLBACK: dopo, i tre account non si possono più rimettere (il
+-- ROLLBACK della 193 è stato tolto). Non tocca nessun'altra tabella e nessun file salvato.
 -- Si lancia dall'SQL Editor. Alla fine deve comparire: tolta = true.
 
 begin;

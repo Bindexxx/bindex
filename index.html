@@ -1663,21 +1663,6 @@
         </div>
     </div>
 
-    <div id="fotoModal" class="modal-overlay">
-        <div class="modal-content" style="max-width: 420px;" onclick="event.stopPropagation()">
-            <button class="close-modal-btn" onclick="chiudiFotoDettaglio()"><i class="fa-solid fa-xmark"></i></button>
-            <h3 style="font-weight: 800; margin-bottom: 0.2rem;"><i class="fa-solid fa-camera" style="color: var(--primary);"></i> Foto dettaglio</h3>
-            <p id="fotoModalNome" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;"></p>
-
-            <input type="file" id="fotoInput" accept="image/*" capture="environment" multiple style="display:none" onchange="caricaFotoDettaglio(event)">
-            <button class="btn-main" style="width:100%; justify-content:center; margin-bottom: 1rem;" onclick="document.getElementById('fotoInput').click()">
-                <i class="fa-solid fa-camera"></i> Scatta o carica foto
-            </button>
-
-            <div id="fotoGalleria" style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem;"></div>
-        </div>
-    </div>
-
     <div id="immagineModal" class="modal-overlay" onclick="chiudiImmagineIngrandita()">
         <div class="modal-content" id="immagineModalContent" onclick="event.stopPropagation()">
             <button class="close-modal-btn" onclick="chiudiImmagineIngrandita()"><i class="fa-solid fa-xmark"></i></button>
@@ -2175,7 +2160,6 @@
     <script src="ui/richieste-scambio.ui.js"></script>
     <script src="ui/proposta-scambio.ui.js"></script>
     <script src="ui/extension.ui.js"></script>
-    <script src="ui/photos.ui.js"></script>
     <script src="ui/navigation.ui.js"></script>
     <script src="ui/navigation-ricerca.ui.js"></script>
     <script src="ui/navigation-tema.ui.js"></script>

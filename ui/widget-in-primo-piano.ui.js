@@ -2,7 +2,6 @@
 
 const PRIMO_PIANO_MAX_TILE = 16;
 const PRIMO_PIANO_MAX_PAGINA = 80;
-const PRIMO_PIANO_CATEGORIE_SENZA_SCROLL = ['valore', 'su', 'giu', 'box'];
 const PRIMO_PIANO_PAUSA_VISITA_ORE = 4;
 const PRIMO_PIANO_RINFRESCO_VARIAZIONI_MS = 300000;
 
@@ -82,15 +81,6 @@ function _ppVariazione(r) {
     if (base == null) return null;
     const d = (Number(r.price) || 0) - base;
     return Math.abs(d) < 0.005 ? null : d;
-}
-
-function _ppNotaOscillazione() {
-    if (_ppBaseline.pronta && _ppBaseline.da) {
-        const quando = new Date(_ppBaseline.da).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-        return `Variazione in euro rispetto all'ultima visita (${quando}).`;
-    }
-    const base = 'Variazione in euro rispetto all\'ultimo aggiornamento del prezzo di ciascuna carta.';
-    return _ppBaseline.pronta ? base + ' Dalla prossima visita si confronta con l\'ultimo accesso.' : base;
 }
 
 function _ppCategorie(max) {

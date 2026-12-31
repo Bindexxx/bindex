@@ -2,9 +2,9 @@
 
 Gestione collezione carte Pokémon condivisa tra un piccolo gruppo: sito web
 (GitHub Pages), estensione Chrome, backend Supabase (progetto
-`xpfibrzsffurdlypxnrw`, piano free). Un solo ambiente, ancora "di test"
-(account `nome@test.local`): il passaggio in produzione è pianificato a parte
-e la struttura del database resta com'è.
+`xpfibrzsffurdlypxnrw`, piano free). Un solo ambiente, ancora "di test": gli
+account sono `nome@bindex.it`, i più vecchi `nome@test.local`. Il passaggio in
+produzione è pianificato a parte e la struttura del database resta com'è.
 
 Sito: https://bindexxx.github.io/bindex/
 
@@ -56,12 +56,12 @@ globale**.
   riferimento per sapere com'è fatto il DB oggi.
 - `sql/` (file numerati) — migrazioni **storiche**: NON sono una copia fedele del database
   (mancano diversi file e alcuni sono superati). La fonte di verità è sempre
-  il DB live. Due query di SOLA LETTURA da eseguire nell'SQL editor:
-  `sql/verifica_dipendenze_db.sql` (tutto ciò che il codice usa esiste
-  davvero? atteso: zero righe) e `sql/esporta_schema_live.sql` (ricostruisce
-  dallo stato reale l'intera struttura del DB: tabelle, funzioni, viste,
-  vincoli, indici, RLS, policy, trigger, bucket); il risultato, copiato come
-  JSON, diventa la nuova fotografia con `tools/schema_da_export.py`).
+  il DB live. `sql/esporta_schema_live.sql`, di SOLA LETTURA, si lancia
+  nell'SQL editor e ricostruisce dallo stato reale l'intera struttura del DB
+  (tabelle, funzioni, viste, vincoli, indici, RLS, policy, trigger, bucket);
+  il risultato, copiato come JSON, diventa la nuova fotografia con
+  `tools/schema_da_export.py`. Che il codice usi solo funzioni, tabelle e
+  colonne che esistono lo controlla `tools/test-sito/prova-database.js`.
 - `releases/` — distribuzione dell'estensione: `cardsync-extension.zip`
   (struttura piatta), `latest-version.txt`, `aggiorna_cardsync.bat`.
 
@@ -112,10 +112,11 @@ globale**.
   (`ui/versione-nuova.ui.js`).
 - Prima di ogni PR del sito: `cd tools/test-sito && npm install && npm test`
   (prova statica: script esistenti, nomi doppi tra script, `supabaseClient`
-  solo in `config/` e `data/`; prova delle 6 pagine in Chromium con Supabase
-  finto). Non copre le parti dopo il login. Le stesse prove partono da sole su
-  ogni PR e prima di pubblicare (`.github/workflows/prove.yml`): se una
-  fallisce il sito resta alla versione di prima.
+  solo in `config/` e `data/`; poi le 6 pagine in Chromium con Supabase finto,
+  anche dopo il login: cosa copre ogni file è scritto nel suo README). Le
+  stesse prove partono da sole su ogni PR e prima di pubblicare
+  (`.github/workflows/prove.yml`): se una fallisce il sito resta alla versione
+  di prima.
 - Prima di ogni PR dell'estensione: `cd tools/test-estensione && npm install
   && npm test` (di default sullo zip pubblicato; vedi il suo README). Anche
   queste partono da sole sulle PR e prima di pubblicare.
@@ -132,8 +133,8 @@ globale**.
 
 ## Estensione Chrome
 
-Sorgente = `releases/cardsync-extension.zip` (struttura piatta, 36 file; non
-esiste un repo separato). A ogni modifica, anche minima: stesso numero nuovo in
+Sorgente = `releases/cardsync-extension.zip` (struttura piatta; non esiste un
+repo separato). A ogni modifica, anche minima: stesso numero nuovo in
 `version` del `manifest.json`, in `VERSIONE_MOTORE` di `background.js` e in
 `releases/latest-version.txt`, più una voce in `CHANGELOG.md`. Il nome nel
 manifest resta "CardSync Pro" (lo cerca `aggiorna_cardsync.bat`).
@@ -145,7 +146,8 @@ manifest resta "CardSync Pro" (lo cerca `aggiorna_cardsync.bat`).
   visibile anche nella scheda Utenti dell'admin).
 - Il dominio in `externally_connectable` deve combaciare esattamente con
   quello del sito (oggi `https://bindexxx.github.io/bindex/*`).
-- "AMBIENTE DI TEST": il login col solo nome aggiunge `@test.local` in
-  `auth_ui.js` (estensione), `ui/auth.ui.js`, `ui/admin-shell.ui.js`,
-  `utils/shared-public.js` e nella funzione `admin_process_pending_request`
-  (sql/110). Al passaggio in produzione si cambiano tutti insieme.
+- "AMBIENTE DI TEST": il login col solo nome prova prima `@bindex.it` e poi
+  `@test.local` in `auth_ui.js` (estensione), `ui/auth.ui.js`,
+  `ui/admin-shell.ui.js` e `utils/shared-public.js`; gli account nuovi nascono
+  `@bindex.it` nella funzione `admin_process_pending_request` (sql/194). Al
+  passaggio in produzione si cambiano tutti insieme.

@@ -11,6 +11,8 @@
 //    manifest ha ancora quel nome.
 // 6) un messaggio d'errore dentro l'HTML passa sempre da escapeHtml() (31/12/2026): può contenere testo di altri.
 // 7) il testo tra apici dentro un on…="f('…')" passa da escapeJsAttr(), non da escapeHtml() che lascia gli apici.
+// 8) niente codice che non serve più (31/12/2026): ogni script del sito è caricato da una pagina, ogni funzione o
+//    costante di primo livello è usata da qualche parte, ogni immagine di assets/ è citata.
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -190,6 +192,36 @@ for (const foglio of ['vendor/font/sito.css', 'vendor/font/ricerca.css']) {
   const css = fs.readFileSync(path.join(RADICE, foglio), 'utf8');
   const file = [...css.matchAll(/url\('([^']+)'\)/g)].map(m => m[1]);
   uguale(`${foglio}: i ${file.length} font ci sono tutti`, file.filter(f => !fs.existsSync(path.join(RADICE, 'vendor/font', f))), []);
+}
+{
+  const caricati = new Map(); // file → testo senza commenti
+  let testi = fs.readFileSync(path.join(RADICE, 'akinator/index.html'), 'utf8'); // chiama le funzioni selRicerca… di chi la apre
+  for (const pagina of PAGINE) {
+    testi += fs.readFileSync(path.join(RADICE, pagina), 'utf8').replace(/<!--[\s\S]*?-->/g, '') + '\n';
+    for (const s of scriptDi(pagina)) if (s.tipo === 'file' && s.esiste && !s.vendor) caricati.set(s.file, s.testo);
+  }
+  const altri = ['data', 'state', 'ui', 'utils', 'config'].flatMap(c => fs.readdirSync(path.join(RADICE, c)).filter(f => f.endsWith('.js')).map(f => `${c}/${f}`)).filter(f => !caricati.has(f));
+  uguale('ogni script del sito è caricato da una pagina', altri, []);
+
+  const dichiarati = [];
+  for (const [file, testo] of caricati) {
+    const commenti = [];
+    const ast = acorn.parse(testo, { ...opz, onComment: commenti });
+    const pulito = commenti.reduceRight((t, c) => t.slice(0, c.start) + ' '.repeat(c.end - c.start) + t.slice(c.end), testo);
+    testi += pulito + '\n';
+    for (const n of ast.body) {
+      const nomi = n.type === 'FunctionDeclaration' ? [n.id.name] : n.type === 'VariableDeclaration' ? n.declarations.map(d => d.id.name).filter(Boolean) : [];
+      for (const nome of nomi) dichiarati.push({ file, nome, suo: pulito.slice(n.start, n.end) });
+    }
+  }
+  const quante = (testo) => { const c = new Map(); for (const [p] of testo.matchAll(/[A-Za-z_$][\w$]*/g)) c.set(p, (c.get(p) || 0) + 1); return c; };
+  const tutte = quante(testi);
+  // usata solo dentro se stessa (o da nessuno) = non serve
+  uguale(`delle ${dichiarati.length} funzioni e costanti di primo livello nessuna è inutilizzata`, dichiarati.filter(d => tutte.get(d.nome) === quante(d.suo).get(d.nome)).map(d => `${d.nome} (${d.file})`), []);
+
+  const stili = fs.readdirSync(RADICE).filter(f => /\.(css|webmanifest)$/.test(f)).map(f => fs.readFileSync(path.join(RADICE, f), 'utf8')).join('\n');
+  const immagini = fs.readdirSync(path.join(RADICE, 'assets'), { recursive: true }).map(f => f.replace(/\\/g, '/')).filter(f => /\.\w+$/.test(f));
+  uguale(`le ${immagini.length} immagini di assets/ sono usate`, immagini.filter(f => !(testi + stili).includes('assets/' + f)), []);
 }
 const installata = JSON.parse(fs.readFileSync(path.join(RADICE, 'manifest.webmanifest'), 'utf8'));
 uguale('app installata: si chiama Bindex', [installata.name, installata.short_name, vecchioNome(installata.description)], ['Bindex', 'Bindex', false]);

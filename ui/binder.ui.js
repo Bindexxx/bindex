@@ -173,20 +173,6 @@ async function renderGrigliaBinders() {
     </div>${anteprima}`;
 }
 
-async function _calcolaConteggioBinder(userId, binder) {
-    if (binder.tipo === 'location') {
-        return carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione' && c.location === binder.location_valore).length;
-    }
-    if (binder.tipo === 'wishlist') {
-        const { data, error } = await _selectTuttePagine(wishlistQueryTutte(userId));
-        if (error) { console.error('_calcolaConteggioBinder (wishlist):', error.message); return 0; }
-        return (data || []).length;
-    }
-    const { data, error } = await _selectTuttePagine(binderCarteQuery(userId, binder.id));
-    if (error) { console.error('_calcolaConteggioBinder (extra):', error.message); return 0; }
-    return (data || []).length;
-}
-
 async function _risolviCopertinaBinder(userId, binder) {
     if (_coperturaBinderCache.has(binder.id)) return _coperturaBinderCache.get(binder.id);
 

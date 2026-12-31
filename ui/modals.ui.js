@@ -113,14 +113,3 @@ function apriImmagineIngrandita(id) {
             _cbdAdattaScala();
             requestAnimationFrame(_cbdAdattaScala);
         }
-
-        function apriUrlIngrandito(url) {
-            document.getElementById('immagineErroreMsg').style.display = 'none';
-            document.getElementById('flipCardScene').style.display = 'none';
-            document.getElementById('immagineModalContent').classList.remove('modal-content-flip-fullscreen');
-            document.body.style.overflow = '';
-            const img = document.getElementById('immagineIngranditaImg');
-            img.style.display = '';
-            img.src = url;
-            document.getElementById('immagineModal').style.display = 'flex';
-        }

@@ -107,23 +107,6 @@ function _ballRigaBarra(nome, dato, percento, azione) {
     </div>`;
 }
 
-function _ballRiga(nome, ...dati) {
-    return `<div class="ball-riga">
-        <span class="ball-nome">${nome}</span>
-        ${dati.map(d => `<span class="ball-dato">${d}</span>`).join('')}
-    </div>`;
-}
-
-function _ballCorpoSegnaposto(titolo, d) {
-    return {
-        inline:
-            `<p class="ball-k-tit">${titolo}</p>` +
-            '<div class="ball-k-mid ball-attesa">In arrivo</div>' +
-            `<span class="ball-k-lab">${(d && d.testo) || ''}</span>`,
-        blocco: ''
-    };
-}
-
 const _BALL_TAVOLOZZA = ['#7c4dff', '#e0457b', '#1f88c9', '#e6a100', '#2f8f6b', '#9a5a2a', '#5aa8d8', '#8a8f98'];
 function _ballColoreDaChiave(k) {
     let h = 0;

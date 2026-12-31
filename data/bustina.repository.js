@@ -8,10 +8,6 @@ async function bustinaApri() {
     return supabaseClient.rpc('apri_bustina');
 }
 
-async function bustinaApriForzata(raritaForzata) {
-    return supabaseClient.rpc('apri_bustina', { p_rarita_forzata: raritaForzata });
-}
-
 async function polvereSaldoLeggi() {
     return supabaseClient.rpc('polvere_saldo');
 }
@@ -24,14 +20,6 @@ async function polvereGuadagnataDa(isoDa) {
         .not('riferimento_id', 'like', 'rimborso:%')
         .gte('ottenuto_il', isoDa)
         .order('id'));
-}
-
-function bustinaAlbumQuery(userId) {
-    return supabaseClient.from('bustina_carte_possedute').select('*').eq('owner_id', userId);
-}
-
-function bustinaCatalogoQuery() {
-    return supabaseClient.from('bustina_catalogo').select('*').eq('attiva', true);
 }
 
 function bustinaImmagineUrl(rarita, nomeFile) {

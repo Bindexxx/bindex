@@ -219,19 +219,3 @@ function toggleDarkMode(isDark) {
             if (typeof _ballApplicaClasseAnimazioni === 'function') _ballApplicaClasseAnimazioni();
             if (typeof renderWidgetHome === 'function' && typeof _layoutWidget !== 'undefined' && _layoutWidget) renderWidgetHome();
         }
-
-        function setSiteTheme(themeName) {
-            prefSiteThemeSet(themeName);
-            document.body.classList.remove('theme-verde', 'theme-pokemon');
-            ['themeBtn-viola', 'themeBtn-verde', 'themeBtn-pokemon'].forEach(id => document.getElementById(id)?.classList.remove('active'));
-
-            if (themeName === 'verde') {
-                document.body.classList.add('theme-verde');
-                document.getElementById('themeBtn-verde')?.classList.add('active');
-            } else if (themeName === 'pokemon') {
-                document.body.classList.add('theme-pokemon');
-                document.getElementById('themeBtn-pokemon')?.classList.add('active');
-            } else {
-                document.getElementById('themeBtn-viola')?.classList.add('active');
-            }
-        }

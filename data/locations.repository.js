@@ -12,10 +12,6 @@ async function locationInsert(userId, nome, tipo = 'carta') {
     return supabaseClient.from('location').insert({ owner_id: userId, nome, tipo });
 }
 
-async function locationDelete(userId, nome, tipo = 'carta') {
-    return supabaseClient.from('location').delete().eq('owner_id', userId).eq('nome', nome).eq('tipo', tipo);
-}
-
 async function locationRinomina(nomeDa, nomeA) {
     return supabaseClient.rpc('rinomina_location', { p_da: nomeDa, p_a: nomeA });
 }

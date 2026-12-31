@@ -1,8 +1,4 @@
-// Prodotti sealed: chiamate a Supabase (anche la pagina pubblica sealed.html).
-
-async function sealedLeggiCondiviso(ownerUserId) {
-    return supabaseClient.rpc('leggi_sealed_condiviso', { p_owner_id: ownerUserId });
-}
+// Prodotti sealed: chiamate a Supabase.
 
 async function sealedInsertRighe(righe) {
     return supabaseClient.from('prodotti_sealed').insert(righe).select();

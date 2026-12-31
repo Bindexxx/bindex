@@ -4,17 +4,6 @@ function bindersQueryTutti(userId) {
     return supabaseClient.from('binders').select('*').eq('owner_id', userId).order('tipo').order('nome');
 }
 
-async function binderLocationMaterializza(userId, locationValore) {
-    return supabaseClient
-        .from('binders')
-        .upsert(
-            { owner_id: userId, tipo: 'location', location_valore: locationValore, nome: locationValore },
-            { onConflict: 'owner_id,tipo,location_valore' }
-        )
-        .select()
-        .single();
-}
-
 async function binderLocationMaterializzaBatch(userId, nomiLocation) {
     if (!nomiLocation || nomiLocation.length === 0) return { data: [], error: null };
     const righe = nomiLocation.map(nome => ({ owner_id: userId, tipo: 'location', location_valore: nome, nome }));
@@ -76,10 +65,6 @@ async function binderProponiNome(userId, binderId, nomeProposto) {
 async function binderCarteImpostaQuantitaScambioBatch(userId, binderId, righe) {
     return supabaseClient.from('binder_carte')
         .upsert(righe.map(r => ({ owner_id: userId, binder_id: binderId, carta_id: r.cartaId, quantita_offerta: r.quantita })), { onConflict: 'owner_id,binder_id,carta_id' });
-}
-
-function binderLocationQueryCarte(userId, locationValore) {
-    return supabaseClient.from('carte').select('*').eq('owner_id', userId).eq('location', locationValore).eq('stato', 'collezione').order('nome');
 }
 
 async function binderAggiornaLayout(userId, binderId, layout) {
@@ -170,9 +155,6 @@ async function fotoProfiloAggiorna(id, payload) {
 }
 async function fotoProfiloUpload(path, blob) {
     return supabaseClient.storage.from('user-media').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
-}
-async function fotoProfiloRimuoviFile(path) {
-    return supabaseClient.storage.from('user-media').remove([path]);
 }
 async function fotoProfiloLeggiAltri(userIds) {
     return supabaseClient.rpc('leggi_foto_profilo', { p_user_ids: userIds });

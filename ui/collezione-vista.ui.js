@@ -302,11 +302,6 @@ function _collRigaTelefonoHtml(card) {
         </div>`;
 }
 
-function _collListaTelefono(data) {
-    if (!data.length) return '<p class="coll-vuoto">Nessun oggetto trovato.</p>';
-    return data.map(_collRigaTelefonoHtml).join('');
-}
-
 function _collRigaDom(corpo, id) {
     if (id == null) return null;
     const sel = '[data-coll-id="' + (window.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/"/g, '\\"')) + '"]';
@@ -444,11 +439,6 @@ function _collTesseraHtml(card) {
             <span class="coll-tessera-nome">${escapeHtml(card.name || '(senza nome)')}${_collPillVarianti(card.link)}</span>
             <span class="coll-tessera-sotto"><span>${card.tabella === 'wishlist' ? 'Wishlist' : (_collEdSealed(card) ? 'Sealed' : escapeHtml(card.location || '—'))}</span><b>${formattaEuro(card.price)}</b></span>
         </button>`;
-}
-
-function _collGriglia(data) {
-    if (!data.length) return '<p class="coll-vuoto">Nessun oggetto trovato.</p>';
-    return `<div class="coll-griglia">${data.map(_collTesseraHtml).join('')}</div>`;
 }
 
 const _COLL_PRIMO_BLOCCO = 80;

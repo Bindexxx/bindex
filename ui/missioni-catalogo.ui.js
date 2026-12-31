@@ -469,8 +469,6 @@ const CATALOGO_TRAGUARDI = [
     ...TRAGUARDI_SINGOLI,
 ];
 
-const _totaleTraguardiPerPercentuale = CATALOGO_TRAGUARDI.filter(t => t.metrica !== 'percentuale_traguardi_sbloccati').length;
-
 const _FRASI_MISSIONE = {
     accesso_oggi: { testo: () => 'Accedi al sito.' },
     apertura_binder_periodo: { frase: v => `Apri il widget Binders ${v === 1 ? 'una volta' : v + ' volte'}` },

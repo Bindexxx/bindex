@@ -93,10 +93,6 @@ async function scadiProposte() {
     return supabaseClient.rpc('scadi_proposte');
 }
 
-async function inviaRichiestaScambio(proprietarioId, righe) {
-    return supabaseClient.rpc('invia_richiesta_scambio', { p_proprietario_id: proprietarioId, p_righe: righe });
-}
-
 async function accettaRigaRichiesta(rigaId) {
     return supabaseClient.rpc('accetta_riga_richiesta', { p_riga_id: rigaId });
 }
@@ -115,14 +111,6 @@ async function sbloccaRigaRichiesta(rigaId, motivo) {
 
 async function concludiRigaRichiesta(rigaId, locationScelta) {
     return supabaseClient.rpc('concludi_riga_richiesta', { p_riga_id: rigaId, p_location_scelta: locationScelta || '?' });
-}
-
-async function richiesteScambioContaDaGestire(userId) {
-    return supabaseClient
-        .from('richieste_scambio_righe')
-        .select('id', { count: 'exact', head: true })
-        .eq('proprietario_id', userId)
-        .eq('stato_riga', 'in_attesa');
 }
 
 async function scadiRichiesteOspite() {

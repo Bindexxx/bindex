@@ -47,10 +47,6 @@ async function scaffaleProdottiTuttiUtente(userId) {
     return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('scaffale_id, prodotto_id, quantita_offerta').eq('owner_id', userId).order('scaffale_id').order('prodotto_id'));
 }
 
-async function scaffaleProdottiConteggiTutti(userId) {
-    return supabaseClient.from('scaffale_prodotti').select('scaffale_id').eq('owner_id', userId);
-}
-
 function scaffaleScambioGarantisci(userId) {
     return _garantisciUnoPerTipo('scaffali', userId, { tipo: 'scambio', nome: 'Scambio', stato_pubblicazione: 'pubblico', condivisibile: true });
 }
@@ -62,8 +58,4 @@ async function scaffaleProdottiQueryConQuantita(userId, scaffaleId) {
 async function scaffaleProdottoImpostaQuantitaScambio(userId, scaffaleId, prodottoId, quantita) {
     return supabaseClient.from('scaffale_prodotti')
         .upsert({ owner_id: userId, scaffale_id: scaffaleId, prodotto_id: prodottoId, quantita_offerta: quantita }, { onConflict: 'owner_id,scaffale_id,prodotto_id' });
-}
-
-async function scaffaliConta(userId) {
-    return supabaseClient.from('scaffali').select('id', { count: 'exact', head: true }).eq('owner_id', userId);
 }
