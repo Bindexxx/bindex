@@ -482,6 +482,9 @@ dialog::backdrop{background:rgba(27,36,48,.6)}
 body.bx-scuro .textbox { background: var(--bx-card); border-color: var(--bx-bordo); }
 body.bx-scuro .textbox input, body.bx-scuro .textbox button { color: var(--bx-ink); }
 body.bx-scuro .tile .lang { background: var(--bx-bordo); color: var(--bx-ink); }
+/* Sotto i 16 pixel iPhone ingrandisce la pagina quando tocchi un campo: in una ricerca dà fastidio, nei campi
+   piccoli della carta disegnata invece serve per leggerli. */
+@media (pointer: coarse) { #setq { font-size: 16px; } }
 </style>
 </head>
 <body>

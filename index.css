@@ -2162,7 +2162,7 @@
             display: inline-block;
         }
 
-        input[type="text"], input[type="number"], input[type="email"], input[type="password"], select {
+        input[type="text"], input[type="number"], input[type="email"], input[type="password"], input[type="date"], #ricercaGlobaleInput, select {
             width: 100%;
             padding: 0.6rem;
             border: 1px solid var(--border-color);
@@ -2260,6 +2260,13 @@
             max-height: calc(100vh - 2rem);
             max-height: calc(100dvh - 2rem);
             overflow-y: auto;
+        }
+        /* Con una pagina aperta la barra di stato sta sopra le finestre: quelle alte partono sotto, se no copre il titolo
+           e la X (31/12/2026). Non le poche che stanno sopra la barra. --sotto-barra: _posizionaContainerNelloSchermo(). */
+        :where(body.phone-detail-open) .modal-overlay:where(:not(#chatModal, .prop-overlay, .prop-sopra, .ss-overlay, .sel-ak-overlay)) { padding-top: var(--sotto-barra, 3.5rem); }
+        :where(body.phone-detail-open .modal-overlay:not(#chatModal, .prop-overlay, .prop-sopra, .ss-overlay, .sel-ak-overlay)) > .modal-content {
+            max-height: calc(100vh - var(--sotto-barra, 3.5rem) - 1rem);
+            max-height: calc(100dvh - var(--sotto-barra, 3.5rem) - 1rem);
         }
 
         #binderImpostazioniModal.modal-overlay {
@@ -5549,7 +5556,7 @@
         .ft-nota.chiaro { color: rgba(255,255,255,0.7); font-size: 0.85rem; }
 
         @media (max-width: 699px) {
-            #immagineModal.flip-in-cornice { position: fixed; inset: auto; border-radius: 0 0 14px 14px; overflow: hidden; }
+            #immagineModal.flip-in-cornice { position: fixed; inset: auto; border-radius: 0 0 14px 14px; overflow: hidden; padding-top: env(safe-area-inset-top); }
             #immagineModal.flip-in-cornice #immagineModalContent.modal-content-flip-fullscreen {
                 height: 100%; max-height: 100%;
             }
@@ -6340,6 +6347,7 @@
         #inserimento .ins-location { flex: 1 1 100%; position: relative; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; min-height: 48px; border-radius: 14px; border: 1px solid var(--border-color); background: var(--card-bg); flex-wrap: wrap; }
         #inserimento .ins-location > i { color: var(--text-dark); }
         #inserimento .ins-location label { color: var(--text-muted); white-space: nowrap; }
+        @container (max-width: 480px) { #inserimento .ins-per-tutte { display: none; } }   /* se no la scelta non ci sta */
         #inserimento .ins-location select { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-weight: 700; color: var(--text-dark); padding: 10px 0; outline: 0; }
         #inserimento .ins-nuova-loc { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--primary-text, var(--primary)); cursor: pointer; }
         #inserimento .ins-nuova-box { flex: 1 1 100%; display: flex; gap: 8px; padding-bottom: 10px; }
@@ -6427,7 +6435,6 @@
             #inserimento .ins-seg { flex: 0 0 auto; }
             #inserimento .ins-segbtn { padding: 8px 16px; }
             #inserimento .ins-location { flex: 0 1 380px; }
-            #inserimento .ins-location2 { flex: 0 1 300px; }
             #inserimento .ins-nuova-box { position: absolute; top: 100%; left: 0; right: 0; z-index: 3; margin-top: 6px; padding: 10px; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--border-color); box-shadow: 0 8px 20px rgba(0,0,0,.1); }
             #inserimento .ins-tabella-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 18px; overflow-x: auto; overflow-y: hidden; }
             #inserimento table { display: table; }
@@ -6660,7 +6667,7 @@
 #achievement { container-type: inline-size;
     --ach-legg: #e8a317; --ach-legg-bg: #fdf0cf; --ach-rara: #2f8ee5; --ach-rara-bg: #d8ebfc; --ach-com: #8a8794; --ach-com-bg: #e9e7ef; }
 body.dark-mode #achievement { --ach-legg-bg: #4a3a12; --ach-rara-bg: #173450; --ach-com-bg: #34313d; }
-#achievement .page-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#achievement .page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 #achievement .ach-btn-evidenza {
     display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto;
     background: var(--card-bg); color: var(--text-dark); border: 1px solid var(--border-color);
@@ -7445,3 +7452,15 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
     .sel-ak { width: 100vw; height: 100dvh; border-radius: 0;
         padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/* Dove si usa il dito (31/12/2026). I campi hanno il testo da 16 pixel: sotto quella misura iPhone ingrandisce la
+   pagina quando li tocchi, e poi la lascia ingrandita. Pallini e scritte piccole si prendono anche toccando intorno. */
+@media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea { font-size: 16px !important; }
+    .widget-puntino, #prezzi .pz-link-sotto, #prezziagg .pa-invariate button, #primopiano .pp-piede a { position: relative; }
+    .widget-puntino::after, #prezzi .pz-link-sotto::after, #prezziagg .pa-invariate button::after, #primopiano .pp-piede a::after {
+        content: ''; position: absolute; inset: -12px -8px;
+    }
+    .widget-puntino::after { inset: -14px -3px; }
+}
+input:placeholder-shown { text-overflow: ellipsis; }

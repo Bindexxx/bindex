@@ -5,60 +5,28 @@
 //   - le voci delle Impostazioni si aprono con Invio quando lo schermo è stretto;
 //   - il binder pubblico si guarda, si gira e si chiude senza mouse.
 // Che ogni cosa cliccabile sia raggiungibile lo controlla prova-statica.js.
-// Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
-const fs = require('fs');
-const path = require('path');
-const { RADICE } = require('./lib/pagine');
+// Serve Playwright (vedi lib/sito-finto.js).
 const { controlla, uguale, chiudi } = require('./lib/verifica');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { IO, carta, lancia, apriSito } = require('./lib/sito-finto');
 
-const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
-const IO = { id: '00000000-0000-4000-8000-0000000000aa', email: 'io@test.local', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} };
-const SESSIONE = { access_token: 'at', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'rt', user: IO };
 const BINDER = '00000000-0000-4000-8000-0000000000b1';
-const carte = Array.from({ length: 8 }, (_, i) => ({ id: `0000000${i}-0000-4000-8000-000000000000`, owner_id: IO.id, nome: `Carta ${i}`, codice: `OBF ${i}`, location: 'Album', location_secondaria: null,
-  qty: 1, lingua: 'IT', condizione: 'NM', url: null, stato: 'collezione', prezzo: 10 - i, ultimo_controllo: new Date().toISOString(), created_at: new Date().toISOString(), immagine: null, riservato: 0 }));
-
-async function supabase(r) {
-  const req = r.request(), url = new URL(req.url()), nome = url.pathname.split('/').pop();
-  const json = (corpo, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: { ...CORS, 'content-range': `*/${corpo && corpo.length || 0}` }, body: req.method() === 'HEAD' ? '' : JSON.stringify(corpo) });
-  if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
-  if (url.pathname === '/auth/v1/user') return json(IO);
-  if (nome === 'carte') return json(Number(url.searchParams.get('offset')) ? [] : carte);
-  if (nome === 'leggi_binder_pubblico_info') return json([{ nome: 'Prova', tipo: 'location', location_valore: 'Album', layout: '3x3', colore: null, owner_id: IO.id, nickname: 'Uno' }]);
-  if (nome === 'leggi_binder_pubblico') return json(carte);
-  if (/vnd\.pgrst\.object/.test(req.headers().accept || '')) return json({ code: 'PGRST116', message: 'no rows' }, 406);
-  return json(url.pathname.includes('/rpc/') ? null : []);
-}
+const carte = Array.from({ length: 8 }, (_, i) => carta(i));
+const risposte = {
+  carte, leggi_binder_pubblico: carte,
+  leggi_binder_pubblico_info: [{ nome: 'Prova', tipo: 'location', location_valore: 'Album', layout: '3x3', colore: null, owner_id: IO.id, nickname: 'Uno' }],
+};
 
 const errori = [];
 async function apri(browser, indirizzo, viewport, pronta) {
-  const contesto = await browser.newContext({ serviceWorkers: 'block', viewport, reducedMotion: 'reduce' });
-  await contesto.route('**/*', (r) => {
-    const url = new URL(r.request().url());
-    if (url.hostname.endsWith('supabase.co')) return supabase(r);
-    if (url.hostname !== 'prova.local') return r.abort();
-    const f = path.join(RADICE, decodeURIComponent(url.pathname));
-    if (!f.startsWith(RADICE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
-    return r.fulfill({ contentType: TIPI[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
-  });
-  await contesto.routeWebSocket(/supabase\.co/, (ws) => ws.close());
-  const pg = await contesto.newPage();
-  pg.on('pageerror', (e) => errori.push(`${indirizzo.split('?')[0]}: ${String(e.message || e).slice(0, 200)}`));
-  await pg.addInitScript((s) => {
-    localStorage.setItem('cardsyncMantieniAccesso', 'si');
-    localStorage.setItem('cardsyncBenvenutoVisto', 'true');
-    if (s) localStorage.setItem('sb-xpfibrzsffurdlypxnrw-auth-token', JSON.stringify(s));
-  }, indirizzo.startsWith('index') ? SESSIONE : null);
-  await pg.goto('http://prova.local/' + indirizzo, { waitUntil: 'load' });
+  const p = await apriSito(browser, indirizzo, { dentro: indirizzo.startsWith('index'), risposte, contesto: { viewport } });
+  const { pg } = p;
   await pg.waitForFunction(pronta, null, { timeout: 20000 });
 
   // Il cursore è qui dentro?
   const su = (selettore) => pg.evaluate(s => !!document.activeElement.closest(s), selettore);
   return {
     pg, su,
-    chiudi: () => contesto.close(),
+    chiudi: () => { errori.push(...p.errori); return p.chiudi(); },
     // Preme Tab finché ci arriva, come farebbe una persona.
     async finoA(selettore, tasto = 'Tab', massimo = 90) {
       for (let i = 0; i < massimo; i++) {
@@ -76,7 +44,7 @@ async function apri(browser, indirizzo, viewport, pronta) {
 const centro = (pg, selettore) => pg.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, selettore);
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  const browser = await lancia();
 
   // ── app, schermo da PC
   let p = await apri(browser, 'index.html', { width: 1280, height: 800 }, () => typeof carteReali !== 'undefined' && carteReali.length === 8 && !!document.querySelector('.widget-tile[role="link"]'));

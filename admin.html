@@ -258,6 +258,8 @@
   .ash-num b { color: var(--primary); }
   .ash-p-piede { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border-color); }
   @media (max-width: 899px) { #shop-admin-pannello { border-radius: 0; } }
+  /* sotto i 16 pixel iPhone ingrandisce la pagina quando tocchi un campo */
+  @media (pointer: coarse) { input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], #mfa-codice), select, textarea { font-size: 16px !important; } }
 </style>
 </head>
 <body>

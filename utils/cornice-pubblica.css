@@ -118,6 +118,8 @@ html, body {
 }
 .bx-slot-azione-attiva .bx-slot-btn { box-shadow: none; background: rgba(255,255,255,0.22); }
 .bx-slot-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+/* col dito si prende anche intorno: sbagliando di poco si apriva la carta */
+@media (pointer: coarse) { .bx-slot-btn { position: relative; } .bx-slot-btn::after { content: ''; position: absolute; inset: -9px; } }
 .bx-slot-n { min-width: 14px; text-align: center; font-size: 0.7rem; font-weight: 800; }
 .bx-slot-lucchetto {
     position: absolute; right: 4px; bottom: 4px; z-index: 4; width: 22px; height: 22px; border-radius: 50%;
@@ -217,3 +219,10 @@ body.dark-mode .og-pill.ko { background: rgba(244, 67, 54, 0.18); color: #ef9a9a
 .fr-visore-testa button { background: rgba(255,255,255,0.15); color: #fff; border: 0; border-radius: 50%; width: 44px; height: 44px; font-size: 1.1rem; cursor: pointer; }
 .bx-foto-reali { width: 100%; color: #fff; }
 .bx-foto-reali:empty { display: none; }
+
+/* Dove si usa il dito i campi hanno il testo da 16 pixel (31/12/2026): sotto quella misura iPhone ingrandisce la
+   pagina quando li tocchi, e poi la lascia ingrandita. */
+@media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea { font-size: 16px !important; }
+}
+input:placeholder-shown { text-overflow: ellipsis; }
