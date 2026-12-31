@@ -23,7 +23,7 @@ async function scaffaleImpostaPubblicazione(userId, scaffaleId, pubblico) {
 }
 
 async function scaffaleProdottiList(userId, scaffaleId) {
-    return supabaseClient.from('scaffale_prodotti').select('prodotto_id, ordine, aggiunta_il').eq('owner_id', userId).eq('scaffale_id', scaffaleId);
+    return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('prodotto_id, ordine, aggiunta_il').eq('owner_id', userId).eq('scaffale_id', scaffaleId).order('aggiunta_il').order('prodotto_id'));
 }
 
 async function scaffaleProdottiImpostaOrdine(userId, scaffaleId, prodottoIdsInOrdine) {

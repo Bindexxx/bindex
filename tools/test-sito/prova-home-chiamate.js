@@ -96,8 +96,10 @@ async function apri(browser, { dati = datiFinti(), tessere = null } = {}) {
   await pg.waitForFunction(() => typeof carteReali !== 'undefined' && carteReali.length > 0 && document.querySelector('.widget-tile'), null, { timeout: 15000 });
   await passa(30);
   const tessera = (id) => pg.evaluate((id) => { const w = _layoutWidget.find(x => x.id === id && x.visibile); const el = w && document.querySelector(`[data-widget-id="${w.instanceId}"]`); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; }, id);
+  // Su un computer carico le risposte arrivano dopo: si aspetta che la tessera cambi, senza far passare il tempo della pagina.
+  const cambiata = async (id, prima) => { for (let i = 0; i < 60 && (await tessera(id)) === prima; i++) await new Promise(ok => setTimeout(ok, 50)); return tessera(id); };
   const da = () => { const n = chiamate.length; return () => { const g = {}; chiamate.slice(n).forEach(c => { g[c] = (g[c] || 0) + 1; }); return g; }; };
-  return { pg, contesto, dati, stato, chiamate, errori, passa, tessera, da };
+  return { pg, contesto, dati, stato, chiamate, errori, passa, tessera, cambiata, da };
 }
 const somma = (g) => Object.values(g).reduce((t, n) => t + n, 0);
 
@@ -140,13 +142,14 @@ async function provaNovita(browser) {
   const inPagina = h.da();
   await h.pg.evaluate(() => { chiudiDettaglioWidget(); });
   await h.passa(5);
-  controlla('tornando da una pagina le tessere si rileggono subito', (await h.tessera('binder')) !== prima && inPagina().missioni_completate >= 1, [prima, await h.tessera('binder'), inPagina()]);
+  controlla('tornando da una pagina le tessere si rileggono subito', (await h.cambiata('binder', prima)) !== prima && inPagina().missioni_completate >= 1, [prima, await h.tessera('binder'), inPagina()]);
 
   // Lettura non riuscita: si riprova al giro dopo (15 secondi), poi torna ogni 5 minuti.
   h.stato.rotte.add('missioni_completate');
+  const sana = await h.tessera('missioni');
   await h.pg.evaluate(() => { renderWidgetHome(); });
   await h.passa(5);
-  const guasto = await h.tessera('missioni');
+  const guasto = await h.cambiata('missioni', sana);
   h.stato.rotte.clear();
   await h.passa(20);
   const passato = h.da();

@@ -18,7 +18,8 @@ const CARD_BACK_H = 1260;
 
 async function caricaCatalogo() {
     const params = new URLSearchParams(window.location.search);
-    const binderId = eUuid(params.get('binder')) ? params.get('binder') : null;
+    const binderId = eUuid(params.get('binder')) ? params.get('binder')
+        : eUuid(params.get('scambio')) ? await binderPubblicoScambioDi(params.get('scambio')) : null;
     _binderId = binderId;
     const container = document.getElementById('listaContainer');
 

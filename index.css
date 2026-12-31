@@ -4330,10 +4330,9 @@
         #match .match-spunta { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--primary); flex: 0 0 auto; cursor: pointer; }
         #match .match-icobtn {
             width: 38px; height: 38px; border-radius: 11px; flex: 0 0 auto;
-            background: var(--card-bg); color: var(--text-dark); border: 1px solid var(--border-color);
+            background: var(--card-bg); color: var(--text-dark); border: 1px solid var(--border-color); text-decoration: none;
             display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.9rem; font-family: inherit;
         }
-        #match .match-persona-head .match-icobtn { margin-left: auto; }
         #match .match-azione {
             display: none; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
             font: inherit; font-size: 0.8rem; font-weight: 700; white-space: nowrap;

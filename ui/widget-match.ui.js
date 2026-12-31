@@ -234,6 +234,14 @@ function _matchRenderDaDati() {
     if (typeof fotoProfiloApplica === 'function') fotoProfiloApplica(container);
 }
 
+// Chi ha carte che cerchi ha per forza un binder Scambio, che è sempre pubblico. rel="opener": la scheda nuova riceve anche
+// l'accesso di chi non ha scelto "Resta collegato", così la visita conta per le missioni.
+function _matchLinkScambioHtml(g) {
+    if (!_matchDati.righe.some(r => r.ownerAltro === g.ownerAltro && r.lato === 'cerchi' && r.tipo === 'carta')) return '';
+    const testo = `Guarda lo Scambio di ${escapeHtml(g.label)}`;
+    return `<a class="match-icobtn match-scrivi" href="binder-pubblico.html?scambio=${encodeURIComponent(g.ownerAltro)}" target="_blank" rel="opener" title="${testo}" aria-label="${testo}"><i class="fa-solid fa-layer-group"></i><span class="match-pc"> Il suo Scambio</span></a>`;
+}
+
 function _matchCardPersonaHtml(g, eCerchi, nascoste, selPC) {
     const n = g.righe.length;
     const sotto = eCerchi
@@ -252,7 +260,7 @@ function _matchCardPersonaHtml(g, eCerchi, nascoste, selPC) {
                     <div class="match-persona-nome"><span class="match-tel">${escapeHtml(g.label)}</span><span class="match-pc">${titoloPC}</span></div>
                     <div class="match-persona-sotto">${nascoste ? 'nascoste' : sotto}</div>
                 </div>
-                <button type="button" class="match-icobtn match-scrivi" onclick="event.stopPropagation(); _contattaPersonaMatch('${g.ownerAltro}', '${g.labelSafe}')" title="Scrivi a ${g.labelSafe}" aria-label="Scrivi a ${g.labelSafe}"><i class="fa-solid fa-comment"></i><span class="match-pc"> Scrivi a ${escapeHtml(g.label)}</span></button>
+                ${_matchLinkScambioHtml(g)}<button type="button" class="match-icobtn match-scrivi" onclick="event.stopPropagation(); _contattaPersonaMatch('${g.ownerAltro}', '${g.labelSafe}')" title="Scrivi a ${g.labelSafe}" aria-label="Scrivi a ${g.labelSafe}"><i class="fa-solid fa-comment"></i><span class="match-pc"> Scrivi a ${escapeHtml(g.label)}</span></button>
             </div>
             ${g.righe.map(r => _matchRigaHtml(r, eCerchi, g, nascoste)).join('')}
             ${azioneFondo ? `<div class="match-persona-fondo">${azioneFondo}</div>` : ''}
@@ -385,7 +393,7 @@ function _matchCardScambioHtml(g, selPC) {
                     <div class="match-persona-nome"><span class="match-tel">${escapeHtml(g.label)}</span><span class="match-pc">Scambio possibile con ${escapeHtml(g.label)}</span></div>
                     <div class="match-persona-sotto">ricevi ${s.ricevi.length} · dai ${s.dai.length}${Math.abs(d) < 0.005 ? ' · pari' : ''}</div>
                 </div>
-                <button type="button" class="match-icobtn match-scrivi" onclick="event.stopPropagation(); _contattaPersonaMatch('${g.ownerAltro}', '${g.labelSafe}')" title="Scrivi a ${g.labelSafe}" aria-label="Scrivi a ${g.labelSafe}"><i class="fa-solid fa-comment"></i><span class="match-pc"> Scrivi</span></button>
+                ${_matchLinkScambioHtml(g)}<button type="button" class="match-icobtn match-scrivi" onclick="event.stopPropagation(); _contattaPersonaMatch('${g.ownerAltro}', '${g.labelSafe}')" title="Scrivi a ${g.labelSafe}" aria-label="Scrivi a ${g.labelSafe}"><i class="fa-solid fa-comment"></i><span class="match-pc"> Scrivi</span></button>
             </div>
             <div class="match-sugg-lati">
                 <div class="match-sugg-lato"><div class="match-sugg-tit">Ricevi <b>${formattaEuro(s.valoreRicevi)}</b></div>${s.ricevi.map(voce).join('')}${altri(g.altriCerchi, 'cerchi')}</div>
@@ -451,22 +459,6 @@ async function _matchAggiornaNascosti(chiave, nascondi) {
         if (nascondi) _matchSelezionate.delete(chiave);
         _matchRenderDaDati();
     }
-}
-
-function _apriBinderAltruiMatch(ownerAltro, binderAltro) {
-    if (!ownerAltro || !binderAltro) {
-        mostraAvviso('Collegamento diretto al binder non ancora disponibile.');
-        return;
-    }
-    (async () => {
-        try {
-            const userId = await authGetUserId();
-            if (userId) await missioniBinderPubblicoVisitatoRegistra(userId, binderAltro);
-        } catch (e) { console.error('[missioni] registrazione visita binder pubblico:', e); }
-    })();
-    const url = new URL('binder-pubblico.html?u=' + encodeURIComponent(ownerAltro), window.location.href);
-    url.searchParams.set('binder', binderAltro);
-    window.open(url.href, '_blank');
 }
 
 function _contattaPersonaMatch(ownerAltro, personaLabel) {

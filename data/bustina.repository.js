@@ -17,12 +17,13 @@ async function polvereSaldoLeggi() {
 }
 
 async function polvereGuadagnataDa(isoDa) {
-    return supabaseClient.from('inventario_ricompense')
+    return _selectTuttePagine(supabaseClient.from('inventario_ricompense')
         .select('quantita')
         .eq('tipo', 'polvere')
         .gt('quantita', 0)
         .not('riferimento_id', 'like', 'rimborso:%')
-        .gte('ottenuto_il', isoDa);
+        .gte('ottenuto_il', isoDa)
+        .order('id'));
 }
 
 function bustinaAlbumQuery(userId) {

@@ -1,8 +1,10 @@
-// Missioni e traguardi (31/12/2026): cosa è completato lo decide il database (missioni_valuta, sql/211).
+// Missioni e traguardi (31/12/2026): cosa è completato lo decide il database (missioni_valuta, sql/211 e 218).
 //   - il catalogo del sito, i numeri delle estrazioni e le metriche sono gli stessi dell'ultimo script SQL che li porta
 //     nel database: se cambi ui/missioni-catalogo.ui.js serve uno script nuovo (tools/catalogo-missioni.js);
+//   - lo stesso giorno non escono due missioni che chiedono la stessa cosa, né una che ne chiede più di quante ne escono,
+//     e le frasi chiamano i widget col nome che hanno;
 //   - index.html vero in Chromium, Supabase finto: la pagina Missioni e il giro ogni 3 minuti fanno una chiamata sola,
-//     le missioni segnate fatte sono quelle che dice il database, i premi nuovi si annunciano una volta;
+//     le missioni uscite e fatte sono quelle che dice il database, i premi nuovi si annunciano una volta;
 //   - il sito scrive solo eventi, senza data e senza match; la home cambiata si segna una volta al giorno.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const fs = require('fs');
@@ -27,6 +29,9 @@ uguale('quante ne escono al giorno e alla settimana', ['giornaliera', 'settimana
 const funzioni = conFunzione.testo.replace(conFunzione.testo.slice(conFunzione.testo.indexOf(SEGNI.catalogo[0]), conFunzione.testo.indexOf(SEGNI.catalogo[1])), '');
 uguale('il database sa contare ogni metrica del catalogo', [...new Set([...s.missioni, ...s.traguardi].map(v => v.metrica))].filter(m => !funzioni.includes(`'${m}', `)), []);
 uguale('settimane come nel database', ['2024-12-30', '2026-12-31', '2027-01-03', '2027-01-04'].map(g => s.motore.settimanaDi(g)), ['2025-W01', '2026-W53', '2026-W53', '2027-W01']);
+const estratte = Array.from({ length: 40 }, (_, u) => Array.from({ length: 60 }, (_, g) => s.motore.missioniDelGiorno(`utente-${u}`, `giorno-${g}`))).flat();
+uguale('ogni giorno missioni che chiedono cose diverse', [...new Set(estratte.map(e => new Set(e.map(m => m.metrica + m.valore)).size))], [s.motore.NUMERO_MISSIONI_GIORNO]);
+uguale('nessuna chiede più missioni di quante ne escono', s.missioni.filter(m => m.finestra === 'giornaliera' && m.metrica === 'missioni_completate_periodo' && m.valore >= s.motore.NUMERO_MISSIONI_GIORNO).map(m => m.id), []);
 
 // 2. il sito
 const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
@@ -36,7 +41,7 @@ const SESSIONE = { access_token: 'at', token_type: 'bearer', expires_in: 3600, e
 const MIE = s.motore.missioniDelGiorno(IO.id, s.motore.giornoDiRoma()).map(m => m.id);
 const DELLA_SETTIMANA = s.motore.missioniDellaSettimana(IO.id, s.motore.settimanaDi(s.motore.giornoDiRoma())).map(m => m.id);
 const attesa = (ms) => new Promise(ok => setTimeout(ok, ms));
-const finto = { chiamate: [], eventi: [], valutazioni: [], completate: [MIE[0]], nuove: [], traguardi: ['t_carte_1'], nuoviTraguardi: [], errore: false };
+const finto = { chiamate: [], eventi: [], valutazioni: [], oggi: MIE, completate: [MIE[0]], ieri: [], nuove: [], traguardi: ['t_carte_1'], nuoviTraguardi: [], errore: false };
 
 async function supabase(r) {
   const req = r.request(), url = new URL(req.url()), nome = url.pathname.split('/').pop();
@@ -50,10 +55,10 @@ async function supabase(r) {
     if (finto.errore) return json({ message: 'non riuscita' }, 500);
     const nuove = finto.nuove.splice(0), nuovi = finto.nuoviTraguardi.splice(0);
     finto.completate.push(...nuove); finto.traguardi.push(...nuovi);
-    return json({ dati: { giorni_consecutivi: 4, carte_totali: 4, carte_aggiunte_periodo: 2 }, missioni: { oggi: MIE, settimana: DELLA_SETTIMANA, mese: [] },
+    return json({ dati: { giorni_consecutivi: 4, carte_totali: 4, carte_aggiunte_periodo: 2 }, missioni: { oggi: finto.oggi, settimana: DELLA_SETTIMANA, mese: [] },
       completate: finto.completate, traguardi: finto.traguardi, nuove_missioni: nuove, nuovi_traguardi: nuovi });
   }
-  if (nome === 'missioni_completate') return json(finto.completate.map(missione_id => ({ missione_id, periodo: s.motore.giornoDiRoma() })));
+  if (nome === 'missioni_completate') return json([[finto.completate, 0], [finto.ieri, 1]].flatMap(([fatte, giorniFa]) => fatte.map(missione_id => ({ missione_id, periodo: s.motore.giornoDiRoma(giorniFa) }))));
   if (/vnd\.pgrst\.object/.test(req.headers().accept || '')) return json({ code: 'PGRST116', message: 'no rows' }, 406);
   return json(url.pathname.includes('/rpc/') ? null : []);
 }
@@ -89,14 +94,31 @@ async function supabase(r) {
   const annunci = () => pg.evaluate(() => _annunci.splice(0));
   const giro = async (cosa) => { finto.chiamate.length = 0; await pg.evaluate(cosa); await quiete(); return finto.chiamate.slice(); };
 
-  uguale('widget Missioni della home: le missioni di oggi a Roma', await pg.evaluate(async () => { const p = await CATALOGO_WIDGET.missioni.preview(); return [p.righe[0], p.dati.voci.map(v => v.titolo)]; }), ['1 di 4 oggi', MIE.map(titolo)]);
+  // le frasi: i widget che conta il database, col titolo che hanno sulla home
+  const contati = [...funzioni.matchAll(/'(\w+)', \(?count\([^)]*\) filter \(where (?:action = '\w+' and )?widget (?:= |in \()('\w+'(?:, '\w+')*)/g)].map(([, metrica, ids]) => [metrica, ids.replace(/'/g, '').split(', ')]);
+  uguale('le frasi chiamano i widget col loro nome', await pg.evaluate((voci) => voci.flatMap(([metrica, ids]) => CATALOGO_MISSIONI.filter(m => m.metrica === metrica)
+    .flatMap(m => ids.map(id => CATALOGO_WIDGET[id].titolo).filter(t => !m.descrizione.includes(t)).map(t => `${m.id}: ${t}`))), contati), []);
+  controlla('…e sono controllate tutte quelle che ne nominano uno', contati.length >= 12, contati.map(c => c[0]));
+
+  const tessera = () => pg.evaluate(async () => { const p = await CATALOGO_WIDGET.missioni.preview(); return [p.righe[0], p.dati.voci.map(v => v.titolo)]; });
+  uguale('widget Missioni della home: le missioni di oggi a Roma', await tessera(), ['1 di 4 oggi', MIE.map(titolo)]);
 
   // il giro in sottofondo
   uguale('il giro ogni 3 minuti è una chiamata sola', await giro(() => _watcherMissioniGiro()), ['POST missioni_valuta']);
-  uguale('…col numero di widget della home, e senza novità non dice niente', [finto.valutazioni.pop(), await annunci()], [{ p_widget: await pg.evaluate(() => Object.keys(CATALOGO_WIDGET).length) }, []]);
+  const sullaHome = await pg.evaluate(() => {
+    const tessere = document.querySelectorAll('#phoneWidgetPagine .widget-tile').length, assente = Object.keys(CATALOGO_WIDGET).find(id => !_layoutWidget.some(w => w.id === id));
+    _layoutWidget.push({ ..._layoutWidget.find(w => w.visibile), instanceId: 'doppia' }, { id: assente, instanceId: 'nascosta', visibile: false });
+    return tessere;
+  });
+  finto.oggi = s.missioni.filter(m => m.finestra === 'giornaliera' && !MIE.includes(m.id)).slice(0, 4).map(m => m.id);
+  await giro(() => _watcherMissioniGiro());
+  uguale('…con quanti widget diversi si vedono sulla home, e senza novità non dice niente', [finto.valutazioni, await annunci()], [[{ p_widget: sullaHome }, { p_widget: sullaHome }], []]);
+  uguale('se il database ne ha estratte altre, il widget mostra quelle', await tessera(), ['0 di 4 oggi', finto.oggi.map(titolo)]);
+  await pg.evaluate(() => { _layoutWidget.splice(-2); });
+  finto.oggi = MIE;
 
   // la pagina
-  finto.nuove = [MIE[2]]; finto.nuoviTraguardi = ['t_carte_2'];
+  finto.nuove = [MIE[2]]; finto.nuoviTraguardi = ['t_carte_2']; finto.ieri = ['m52_giornata_piena', 'm01_primo_accesso', 'm03_fai_scorta'];
   const chiamate = await giro(() => apriDettaglioWidget('missioni'));
   uguale('pagina Missioni: una valutazione, più "Completate di recente"', chiamate.filter(c => /missioni|traguardi|ricompens|activity_log|storico|carte|wishlist|match/.test(c) && c !== 'GET missioni_completate' && c !== 'POST activity_log'), ['POST missioni_valuta']);
   const pagina = await pg.evaluate(() => {
@@ -106,6 +128,9 @@ async function supabase(r) {
   });
   uguale('fatte: solo quelle che dice il database, la nuova è segnata', [pagina.conto, pagina.oggi], ['2/4', MIE.map((id, i) => [titolo(id), i === 0 || i === 2, i === 2])]);
   uguale('missioni della settimana, serie e prossimo traguardo', [pagina.settimana.map(r => r.slice(0, 2)), pagina.serie, pagina.prossimo], [DELLA_SETTIMANA.map(id => [titolo(id), false]), '4 giorni di fila', titolo('t_streak_3')]);
+  const premioDi = (id) => s.missioni.find(m => m.id === id).ricompensa.quantita;
+  uguale('completate di recente: anche una missione che non esce più', await pg.evaluate(() => [...document.querySelectorAll('#msnRecenti .msn-recente')].map(r => [...r.children].map(x => x.textContent))),
+    [['ieri', '3 su 4', `+${premioDi('m01_primo_accesso') + premioDi('m03_fai_scorta')} ✧`]]);
   uguale('il premio nuovo si annuncia', await annunci(), [`missione-completata: ${titolo(MIE[2])}`, `traguardo-sbloccato: ${titolo('t_carte_2')}`]);
 
   finto.errore = true;

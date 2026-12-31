@@ -6,10 +6,9 @@ CATALOGO_WIDGET.missioni = {
             try {
                 const userId = await authGetUserId();
                 if (!userId) return { righe: ['Accedi per vedere le missioni'], dati: { placeholder: true } };
-                const oggi = MOTORE_MISSIONI.giornoDiRoma();
-                const pool = MOTORE_MISSIONI.missioniDelGiorno(userId, oggi);
-                const { data: righeFatte, error } = await missioniCompletateIdPerPeriodi(userId, [oggi]);
+                const { data: righeFatte, error } = await missioniCompletateIdPerPeriodi(userId, [MOTORE_MISSIONI.giornoDiRoma()]);
                 if (error) throw error;
+                const pool = MOTORE_MISSIONI.missioniDiOggi(userId);
                 const idFatte = new Set((righeFatte || []).map(r => r.missione_id));
                 const voci = pool.map(m => ({ titolo: m.titolo, fatta: idFatte.has(m.id), ricompensa: m.ricompensa }));
                 const fatte = voci.filter(v => v.fatta).length;
@@ -174,24 +173,19 @@ async function _missioniCaricaRecenti() {
         const fattePer = {};
         (data || []).forEach(r => { (fattePer[r.periodo] = fattePer[r.periodo] || new Set()).add(r.missione_id); });
 
-        const polvere = (pool, fatte) => pool.filter(m => fatte.has(m.id))
-            .reduce((s, m) => s + (m.ricompensa && m.ricompensa.tipo === 'polvere' ? (m.ricompensa.quantita || 0) : 0), 0);
+        // Contate da quelle segnate fatte: le missioni uscite nei giorni scorsi cambiano se cambia il catalogo.
+        const polvere = (fatte) => CATALOGO_MISSIONI.filter(m => fatte.has(m.id) && m.ricompensa.tipo === 'polvere')
+            .reduce((s, m) => s + m.ricompensa.quantita, 0);
+        const quante = (fatte, uscite) => `${fatte.size} su ${Math.max(fatte.size, uscite)}`;
         const box = [];
         giorni.forEach((g, i) => {
             const fatte = fattePer[g];
             if (!fatte) return;
-            const pool = MOTORE_MISSIONI.missioniDelGiorno(userId, g);
-            const n = pool.filter(m => fatte.has(m.id)).length;
-            if (!n) return;
             const etichetta = i === 0 ? 'ieri' : new Date(g).toLocaleDateString('it-IT', { weekday: 'long', timeZone: 'UTC' });
-            box.push({ etichetta, testo: `${n} su ${pool.length}`, polvere: polvere(pool, fatte) });
+            box.push({ etichetta, testo: quante(fatte, MOTORE_MISSIONI.NUMERO_MISSIONI_GIORNO), polvere: polvere(fatte) });
         });
         const fatteSett = fattePer[periodoSett];
-        if (fatteSett) {
-            const pool = MOTORE_MISSIONI.missioniDellaSettimana(userId, periodoSett);
-            const n = pool.filter(m => fatteSett.has(m.id)).length;
-            if (n) box.push({ etichetta: 'settimana scorsa', testo: `${n} su ${pool.length} settimanali`, polvere: polvere(pool, fatteSett) });
-        }
+        if (fatteSett) box.push({ etichetta: 'settimana scorsa', testo: `${quante(fatteSett, MOTORE_MISSIONI.NUMERO_MISSIONI_SETTIMANA)} settimanali`, polvere: polvere(fatteSett) });
         const recenti = box.slice(0, 4);
         if (!recenti.length) return;
         const totale = recenti.reduce((s, b) => s + b.polvere, 0);

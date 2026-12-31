@@ -43,16 +43,16 @@ async function polvereMovimentiLeggi() {
 }
 
 async function ricompenseAltreLeggi() {
-    return supabaseClient.from('inventario_ricompense')
+    return _selectTuttePagine(supabaseClient.from('inventario_ricompense')
         .select('tipo, riferimento_id, quantita')
         .in('tipo', ['bustina', 'stampino', 'skip_missione'])
-        .limit(2000);
+        .order('id'));
 }
 
 async function shopAdminAcquistiLeggi() {
-    return supabaseClient.from('shop_acquisti')
+    return _selectTuttePagine(supabaseClient.from('shop_acquisti')
         .select('articolo_id, prezzo, rimborsato_il')
-        .limit(10000);
+        .order('id'));
 }
 
 async function shopAdminSalva(articolo) {

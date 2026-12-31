@@ -1,4 +1,5 @@
-// Missioni: gli eventi che il database conta (activity_log). La data la mette il database.
+// Missioni: gli eventi che il database conta (activity_log). La data la mette il database, che segna anche da solo
+// visite ai binder pubblici, binder pubblicati, carte messe in una location e match (sql/211 e 218).
 
 async function missioniAperturaWidgetRegistra(userId, widgetId) {
     return supabaseClient.from('activity_log').insert({
@@ -22,13 +23,6 @@ async function missioniRicercaRegistra(userId, nomeCarta) {
 async function missioniEstensioneFunzioneUsataRegistra(userId) {
     return supabaseClient.from('activity_log').insert({
         user_id: userId, source: 'sito', action: 'estensione_funzione_usata', details: {},
-    });
-}
-
-async function missioniBinderPubblicoVisitatoRegistra(userId, binderId) {
-    return supabaseClient.from('activity_log').insert({
-        user_id: userId, source: 'sito', action: 'binder_pubblico_visitato',
-        details: { binderId: binderId || null },
     });
 }
 

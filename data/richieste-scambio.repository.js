@@ -8,12 +8,16 @@ function _soloRichiesteDiPrima(esito) {
 }
 const _RICHIESTE_ERRORE_COLONNA = /codice_rq|ospite_|tipo|42703|column/i;
 
-async function richiesteScambioRicevuteList(userId) {
-    const leggi = (campi) => supabaseClient
-        .from('richieste_scambio_righe')
-        .select(`*, richieste_scambio(${campi})`)
-        .eq('proprietario_id', userId)
-        .order('creato_il', { ascending: false });
+// soloAperte: in attesa o accettate, per la tessera della home (lo storico intero serve solo alla pagina).
+async function richiesteScambioRicevuteList(userId, soloAperte) {
+    const leggi = (campi) => {
+        let q = supabaseClient
+            .from('richieste_scambio_righe')
+            .select(`*, richieste_scambio(${campi})`)
+            .eq('proprietario_id', userId);
+        if (soloAperte) q = q.in('stato_riga', ['in_attesa', 'accettata']);
+        return _selectTuttePagine(q.order('creato_il', { ascending: false }).order('id'));
+    };
     let esito = await leggi('richiedente_id, creato_il, codice_rq, ospite_nome, ospite_contatto_tipo, ospite_contatto, ospite_messaggio, tipo');
     if (esito.error && _RICHIESTE_ERRORE_COLONNA.test((esito.error.message || '') + ' ' + (esito.error.code || ''))) {
         esito = await leggi('richiedente_id, creato_il, codice_rq, ospite_nome, ospite_contatto_tipo, ospite_contatto, ospite_messaggio');
@@ -23,11 +27,11 @@ async function richiesteScambioRicevuteList(userId) {
 }
 
 async function richiesteScambioInviateList(userId) {
-    const leggi = (campi) => supabaseClient
+    const leggi = (campi) => _selectTuttePagine(supabaseClient
         .from('richieste_scambio_righe')
         .select(`*, richieste_scambio(${campi})`)
         .eq('richiedente_id', userId)
-        .order('creato_il', { ascending: false });
+        .order('creato_il', { ascending: false }).order('id'));
     let esito = await leggi('proprietario_id, creato_il, tipo');
     if (esito.error && _RICHIESTE_ERRORE_COLONNA.test((esito.error.message || '') + ' ' + (esito.error.code || ''))) esito = await leggi('proprietario_id, creato_il');
     return _soloRichiesteDiPrima(esito);
@@ -38,14 +42,14 @@ const _SCAMBI_CAMPI_PROPOSTA = 'id, tipo, stato, stato_proposta, richiedente_id,
     + 'richieste_scambio_righe(id, richiedente_id, proprietario_id, carta_id, prodotto_sealed_id, quantita_richiesta, stato_riga, prezzo_congelato, snapshot, motivo_chiusura)';
 
 // Proposte a due vie in cui ci sono io (mandate o ricevute), con le loro righe.
-async function scambiProposteList(userId) {
-    return supabaseClient
+async function scambiProposteList(userId, soloAperte) {
+    let q = supabaseClient
         .from('richieste_scambio')
         .select(_SCAMBI_CAMPI_PROPOSTA)
         .eq('tipo', 'proposta')
-        .or(`richiedente_id.eq.${userId},proprietario_id.eq.${userId}`)
-        .order('creato_il', { ascending: false })
-        .limit(300);
+        .or(`richiedente_id.eq.${userId},proprietario_id.eq.${userId}`);
+    if (soloAperte) q = q.in('stato_proposta', ['in_attesa', 'accettata']);
+    return _selectTuttePagine(q.order('creato_il', { ascending: false }).order('id'));
 }
 
 // Proposte ancora aperte (in attesa o accettate) tra me e un'altra persona: per la chat.
@@ -61,7 +65,7 @@ async function scambiProposteAperteCon(userId, altroId) {
 
 // Lo Scambio mio e quello dell'altra persona, con le copie ancora libere (sql/154).
 async function leggiScambioPerProposta(altroId) {
-    return supabaseClient.rpc('leggi_scambio_per_proposta', { p_altro: altroId });
+    return _selectTuttePagine(supabaseClient.rpc('leggi_scambio_per_proposta', { p_altro: altroId }).order('owner_id').order('tipo').order('oggetto_id'));
 }
 
 // ricevo / dai: [{ tipo: 'carta'|'sealed', oggetto_id, quantita }]; gli euro li mette una parte sola.

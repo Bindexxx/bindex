@@ -1,4 +1,4 @@
-// Liste lunghe ed esportazione dei dati (30/12/2026), senza browser, coi file veri di data/ e
+// Liste lunghe ed esportazione dei dati (30 e 31/12/2026), senza browser, coi file veri di data/ e
 // ui/account.ui.js. Il Supabase finto si comporta come quello vero: mai più di 1.000 righe per
 // chiamata, senza dirlo, e a parità di ordinamento le righe cambiano posto da una chiamata all'altra.
 const fs = require('fs');
@@ -13,22 +13,29 @@ let chiamate = 0;
 
 function richiesta(righeDi, nome) {
   const filtri = [], ordini = [];
-  let da = 0, a = Infinity;
+  let da = 0, a = Infinity, contate = false;
   const q = {
-    select: () => q,
-    eq: (c, v) => { filtri.push([c, v]); return q; },
+    select: (_, o) => { contate = !!(o && o.count); return q; },
+    eq: (c, v) => { filtri.push(x => x[c] === v); return q; },
+    in: (c, v) => { filtri.push(x => v.includes(x[c])); return q; },
+    gt: (c, v) => { filtri.push(x => x[c] > v); return q; },
+    gte: (c, v) => { filtri.push(x => x[c] >= v); return q; },
+    is: (c, v) => { filtri.push(x => (x[c] ?? null) === v); return q; },
+    not: () => q,
+    or: () => q,
     order: (c, o) => { ordini.push([c, !(o && o.ascending === false)]); return q; },
     range: (x, y) => { da = x; a = y; return q; },
     then: (ok, ko) => Promise.resolve().then(() => {
       chiamate++;
       if (rotte.has(nome)) return { data: null, error: { message: 'DB finto: ' + nome } };
-      let r = righeDi().filter(x => filtri.every(([c, v]) => x[c] === v));
+      let r = righeDi().filter(x => filtri.every(f => f(x)));
+      const count = contate ? r.length : null;
       if (chiamate % 2) r = r.slice().reverse();
       r = r.slice().sort((x, y) => {
         for (const [c, su] of ordini) if (x[c] !== y[c]) return (x[c] < y[c] ? -1 : 1) * (su ? 1 : -1);
         return 0;
       });
-      return { data: r.slice(da, Math.min(a + 1, da + MASSIMO)), error: null };
+      return { data: r.slice(da, Math.min(a + 1, da + MASSIMO)), error: null, count };
     }).then(ok, ko),
   };
   return q;
@@ -50,7 +57,9 @@ const contesto = vm.createContext({
 });
 for (const f of ['utils/pagination.utils.js', 'data/cards.repository.js', 'data/sealed.repository.js', 'data/wishlist-sealed.repository.js',
   'data/binder.repository.js', 'data/scaffali.repository.js', 'data/binder-pubblico.repository.js', 'data/scaffali-pubblico.repository.js',
-  'data/wishlist.repository.js', 'ui/account.ui.js']) {
+  'data/wishlist.repository.js', 'data/richieste-scambio.repository.js', 'data/prices.repository.js', 'data/photos.repository.js',
+  'data/queue.repository.js', 'data/shop.repository.js', 'data/bustina.repository.js', 'data/admin.repository.js', 'data/cestino.repository.js',
+  'ui/account.ui.js']) {
   vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), contesto, { filename: f });
 }
 
@@ -82,6 +91,64 @@ const tutte = (r, n, chiave = 'id') => !r.error && r.data.length === n && new Se
   controlla('sealed: tutti quelli in collezione', tutte(await contesto.sealedListMie('u1'), 1200));
   controlla('scaffali: tutti i prodotti', tutte(await contesto.scaffaleProdottiTuttiUtente('u1'), 1300, 'prodotto_id')
     && tutte(await contesto.scaffaleProdottiQueryConQuantita('u1', 's1'), 1300, 'prodotto_id'));
+
+  // Una riga ogni quattro è chiusa: la tessera della home chiede solo le aperte.
+  const stati = ['in_attesa', 'accettata', 'conclusa', 'in_attesa'];
+  tabelle.richieste_scambio_righe = righe('r', 2400, { proprietario_id: 'u1', richiedente_id: 'u1', richieste_scambio: {} })
+    .map((r, i) => ({ ...r, stato_riga: stati[i % 4] }));
+  tabelle.richieste_scambio = righe('q', 1200, { tipo: 'proposta' }).map((r, i) => ({ ...r, stato_proposta: stati[i % 4] }));
+  tabelle.leggi_scambio_per_proposta = righe('o', 1500, { tipo: 'carta' }).map(r => ({ ...r, oggetto_id: r.id }));
+  tabelle.foto_carte = righe('f', 1500, { tabella: 'carte' });
+  tabelle.correzioni_manuali_carte = righe('k', 1500);
+  tabelle.storico_prezzi = righe('z', 1500, { carta_id: 'c1', tabella: 'carte' });
+  tabelle.inventario_ricompense = righe('i', 3500, { tipo: 'bustina', quantita: 1, ottenuto_il: '2026-12-31' })
+    .map((r, i) => (i < 1500 ? { ...r, tipo: 'polvere' } : r));
+  tabelle.shop_acquisti = righe('a', 1500);
+  tabelle.profiles = righe('p', 1500);
+  tabelle.pending_requests = righe('n', 1500);
+  tabelle.admin_audit_log = righe('l', 1500);
+  tabelle.user_media = righe('m', 1500, { status: 'approved', source: 'upload', slot: 'card_back' });
+  tabelle.dispositivi_estensione = righe('d', 1500).map(r => ({ ...r, owner_id: r.id, dispositivo: 'pc' }));
+  const coppie = {
+    trova_match_scambio_wishlist: ['mia_carta_id', 'altra_wishlist_id'],
+    trova_match_wishlist_scambio: ['mia_wishlist_id', 'altra_carta_id'],
+    trova_match_scambio_wishlist_sealed: ['mio_prodotto_id', 'altra_wishlist_sealed_id'],
+    trova_match_wishlist_scambio_sealed: ['mia_wishlist_sealed_id', 'altro_prodotto_id'],
+  };
+  for (const [f, [mia, altra]] of Object.entries(coppie)) {
+    tabelle[f] = righe('h', 2400).map((r, i) => ({ id: r.id, mio_nome: r.nome, [mia]: 'm' + (i % 30), [altra]: r.id }));
+  }
+  const c = contesto;
+  for (const [cosa, legge, n, chiave] of [
+    ['richieste ricevute', () => c.richiesteScambioRicevuteList('u1'), 2400],
+    ['richieste ricevute, solo le aperte', () => c.richiesteScambioRicevuteList('u1', true), 1800],
+    ['richieste inviate', () => c.richiesteScambioInviateList('u1'), 2400],
+    ['proposte di scambio', () => c.scambiProposteList('u1'), 1200],
+    ['proposte di scambio, solo le aperte', () => c.scambiProposteList('u1', true), 900],
+    ['oggetti per una proposta', () => c.leggiScambioPerProposta('u2'), 1500],
+    ...Object.keys(coppie).map(f => [f, () => c.trovaMatch(f, 'u1'), 2400]),
+    ['foto delle carte', () => c.fotoCarteMie('u1'), 1500],
+    ['carte da correggere', () => c.correzioniManualiLista('u1'), 1500],
+    ['nomi delle carte da correggere', () => c.correzioniManualiNomi('u1'), 1500],
+    ['prezzi del grafico', () => c.storicoPrezziGrafico('c1', 'carte'), 1500],
+    ['prodotti di uno scaffale', () => c.scaffaleProdottiList('u1', 's1'), 1300, 'prodotto_id'],
+    ['bustine e altre ricompense', () => c.ricompenseAltreLeggi(), 2000],
+    ['polvere guadagnata', () => c.polvereGuadagnataDa('2026-12-31'), 1500],
+    ['admin, acquisti dello shop', () => c.shopAdminAcquistiLeggi(), 1500],
+    ['admin, utenti', () => c.adminListaUtenti(), 1500],
+    ['admin, utenti per il filtro', () => c.adminListaUtentiPerFiltro(), 1500],
+    ['admin, nomi degli utenti', () => c.adminProfiliPerIds(tabelle.profiles.map(r => r.id)), 1500],
+    ['admin, richieste', () => c._selectTuttePagine(c.adminQueryRichieste()), 1500],
+    ['admin, registro da esportare', () => c._selectTuttePagine(c.adminQueryLogAdminEsportazione()), 1500],
+    ['admin, immagini approvate', () => c.adminMediaApprovatiDaSincronizzare(), 1500],
+    ['admin, dispositivi', () => c.adminDispositiviEstensione(), 1500],
+  ]) controlla(`${cosa}: tutte le ${n} righe, una volta sola`, tutte(await legge(), n, chiave));
+
+  tabelle.cestino = righe('y', 250).map((r, i) => ({ ...r, eliminato_il: i < 230 ? '2026-12-30' : '2026-11-01' }));
+  const pagine = [];
+  for (const da of [0, 100, 200]) pagine.push(await c.cestinoLista('2026-12-01', da, 100));
+  controlla('cestino: 100 voci per volta, col totale e senza quelle scadute', pagine.every(x => !x.error && x.count === 230)
+    && tutte({ data: pagine.flatMap(x => x.data) }, 230), pagine.map(x => [x.count, x.data.length]));
 
   await contesto.esportaDati('json');
   const dati = JSON.parse(file.pop() || '[]');

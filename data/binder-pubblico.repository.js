@@ -12,8 +12,17 @@ async function binderPubblicoLeggiMedia(binderId) {
     return supabaseClient.rpc('leggi_media_binder_pubblico', { p_binder_id: binderId });
 }
 
+// Il binder Scambio di una persona: è sempre pubblico, e da Match trovati si conosce solo la persona.
+async function binderPubblicoScambioDi(ownerId) {
+    const { data } = await supabaseClient.rpc('leggi_binder_id_owner', { p_owner_id: ownerId, p_tipo: 'scambio', p_location_valore: null });
+    return data || null;
+}
+
+// Le missioni contano la visita per chi ha il binder e, se è entrato nel sito, per chi lo guarda (sql/218).
 async function binderPubblicoRegistraApertura(binderId) {
-    return supabaseClient.rpc('registra_apertura_binder_pubblico', { p_binder_id: binderId });
+    const richiesta = supabaseClient.rpc('registra_apertura_binder_pubblico', { p_binder_id: binderId });
+    const token = accessoSalvato();
+    return token ? richiesta.setHeader('Authorization', 'Bearer ' + token) : richiesta;
 }
 
 function binderPubblicoUrlFile(bucket, percorso) {

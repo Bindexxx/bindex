@@ -1,5 +1,5 @@
 // Missioni e traguardi: quali missioni escono, e la valutazione.
-// Cosa è completato lo decide il database, che dà anche i premi: missioni_valuta (sql/211).
+// Cosa è uscito e cosa è completato lo decide il database, che dà anche i premi: missioni_valuta (sql/211 e 218).
 
 const MOTORE_MISSIONI = {
 
@@ -14,7 +14,8 @@ const MOTORE_MISSIONI = {
         return Math.abs(h);
     },
 
-    // La stessa estrazione la fa il database (_missioni_pool, sql/211): se cambia qui, cambia anche là (prova-missioni.js).
+    // Serve alla tessera della home finché il database non ha risposto. La stessa estrazione la fa lui (_missioni_pool,
+    // sql/218): se cambia qui, cambia anche là (prova-missioni.js).
     _estraiDaPool(ownerId, periodo, finestra, numero) {
         const copia = CATALOGO_MISSIONI.filter(m => m.finestra === finestra);
         let s = this._hashSemplice(ownerId + '|' + periodo);
@@ -23,7 +24,9 @@ const MOTORE_MISSIONI = {
             const j = s % (i + 1);
             [copia[i], copia[j]] = [copia[j], copia[i]];
         }
-        return copia.slice(0, numero);
+        // Alcune chiedono la stessa cosa con un altro nome: ne esce una sola.
+        const chiedeUguale = (a, b) => a.metrica === b.metrica && a.valore === b.valore;
+        return copia.filter((m, i) => copia.findIndex(x => chiedeUguale(x, m)) === i).slice(0, numero);
     },
 
     missioniDelGiorno(ownerId, giorno) {
@@ -32,6 +35,13 @@ const MOTORE_MISSIONI = {
 
     missioniDellaSettimana(ownerId, settimana) {
         return this._estraiDaPool(ownerId, settimana, 'settimanale', this.NUMERO_MISSIONI_SETTIMANA);
+    },
+
+    _oggiDalDatabase: null,   // { giorno, voci }
+
+    missioniDiOggi(ownerId) {
+        const oggi = this.giornoDiRoma(), dette = this._oggiDalDatabase;
+        return dette && dette.giorno === oggi ? dette.voci : this.missioniDelGiorno(ownerId, oggi);
     },
 
     // I periodi come li scrive il database: il giorno di Roma ("2026-12-31") e la sua settimana ("2026-W53").
@@ -50,16 +60,19 @@ const MOTORE_MISSIONI = {
     },
 
     async valutaEAssegna() {
-        const quantiWidget = Object.values(CATALOGO_WIDGET).filter(w => !w.bloccato).length;
+        // Quanti widget diversi ha la home, per "Panoramica completa" (null = non ancora letta).
+        const quantiWidget = _layoutWidget && new Set(_layoutWidget.filter(w => w.visibile && CATALOGO_WIDGET[w.id] && !CATALOGO_WIDGET[w.id].bloccato).map(w => w.id)).size;
+        const giorno = this.giornoDiRoma();
         const { data, error } = await missioniValuta(quantiWidget);
         if (error) throw error;
         const voci = (catalogo, ids) => (ids || []).map(id => catalogo.find(v => v.id === id)).filter(Boolean);
+        this._oggiDalDatabase = { giorno, voci: voci(CATALOGO_MISSIONI, data.missioni.oggi) };
         return {
             dati: data.dati,
             completate: new Set(data.completate),
             traguardiRiscossi: new Set(data.traguardi),
             missioni: {
-                oggi: voci(CATALOGO_MISSIONI, data.missioni.oggi),
+                oggi: this._oggiDalDatabase.voci,
                 settimana: voci(CATALOGO_MISSIONI, data.missioni.settimana),
                 mese: voci(CATALOGO_MISSIONI, data.missioni.mese),
             },

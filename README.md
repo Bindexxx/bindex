@@ -98,9 +98,9 @@ globale**.
    Pagine pubbliche, scambi e coda del gruppo non le mostrano: una funzione
    del database che dà carte ad altri non restituisce mai la nota.
 9. **Missioni e traguardi li controlla il database** (`missioni_valuta`,
-   sql/211), che dà anche i premi: il sito mostra quello che risponde. Se cambi
-   `ui/missioni-catalogo.ui.js` serve uno script SQL nuovo, da lanciare prima
-   di pubblicare: lo scrive `tools/catalogo-missioni.js`.
+   sql/211 e 218), che dà anche i premi: il sito mostra quello che risponde.
+   Se cambi `ui/missioni-catalogo.ui.js` serve uno script SQL nuovo, da
+   lanciare appena pubblicato il sito: lo scrive `tools/catalogo-missioni.js`.
 
 ## Pubblicazione e prove
 

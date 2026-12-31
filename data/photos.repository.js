@@ -25,10 +25,10 @@ async function storageFotoCarteRemove(storagePath) {
 }
 
 async function fotoCarteMie(userId) {
-    return supabaseClient.from('foto_carte')
+    return _selectTuttePagine(supabaseClient.from('foto_carte')
         .select('id, carta_id, tipo, etichetta, storage_path, creato_il')
         .eq('owner_id', userId).eq('tabella', 'carte')
-        .order('creato_il');
+        .order('creato_il').order('id'));
 }
 
 async function fotoCarteLeggi(cartaIds) {

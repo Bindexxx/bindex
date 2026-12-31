@@ -3,7 +3,8 @@
 // Il database estrae le missioni del giorno e controlla i premi con quella tabella (sql/211), quindi i due elenchi devono
 // essere uguali. Quando cambi ui/missioni-catalogo.ui.js:
 //   1. "node tools/catalogo-missioni.js > sql/NNN_catalogo_missioni.sql", col primo numero libero;
-//   2. lancia quel file su Supabase (l'ultima riga dice cosa deve rispondere), poi pubblica il sito.
+//   2. pubblica il sito e poi lancia quel file su Supabase (l'ultima riga dice cosa deve rispondere). Intanto il sito
+//      mostra le missioni che dice il database.
 // tools/test-sito/prova-missioni.js si ferma se l'ultimo elenco in sql/ non è uguale a quello del sito.
 const fs = require('fs');
 const path = require('path');
@@ -60,7 +61,7 @@ module.exports = { sito, scriviCatalogo, scriviEstrazioni, SEGNI };
 
 if (require.main === module) {
   const s = sito();
-  console.log(['-- Catalogo delle missioni e dei traguardi, uguale a quello del sito. Da lanciare PRIMA di pubblicare il sito.', 'begin;', scriviCatalogo(s), 'commit;', '',
+  console.log(['-- Catalogo delle missioni e dei traguardi, uguale a quello del sito. Da lanciare DOPO aver pubblicato il sito.', 'begin;', scriviCatalogo(s), 'commit;', '',
     `-- Controllo (non cambia niente). Atteso: ${s.missioni.length + s.traguardi.length} · 0`, scriviEstrazioni(s),
     'select (select count(*) from public.catalogo_ricompense where posizione is not null) as voci,',
     '       (select count(*) from estrazioni where public._missioni_pool(utente, finestra, periodo, quante) is distinct from attese) as estrazioni_diverse;'].join('\n'));
