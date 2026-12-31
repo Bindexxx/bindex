@@ -6,9 +6,9 @@ CATALOGO_WIDGET.missioni = {
             try {
                 const userId = await authGetUserId();
                 if (!userId) return { righe: ['Accedi per vedere le missioni'], dati: { placeholder: true } };
-                const oggi = MOTORE_MISSIONI.periodoCorrente('giornaliera');
-                const pool = MOTORE_MISSIONI.missioniDelGiorno(userId, oggi.periodo);
-                const { data: righeFatte, error } = await missioniCompletateIdPerPeriodi(userId, [oggi.periodo]);
+                const oggi = MOTORE_MISSIONI.giornoDiRoma();
+                const pool = MOTORE_MISSIONI.missioniDelGiorno(userId, oggi);
+                const { data: righeFatte, error } = await missioniCompletateIdPerPeriodi(userId, [oggi]);
                 if (error) throw error;
                 const idFatte = new Set((righeFatte || []).map(r => r.missione_id));
                 const voci = pool.map(m => ({ titolo: m.titolo, fatta: idFatte.has(m.id), ricompensa: m.ricompensa }));
@@ -41,29 +41,15 @@ async function renderPaginaMissioni() {
 
     let risultato;
     try {
-        risultato = await MOTORE_MISSIONI.valutaEAssegna(userId);
+        risultato = await MOTORE_MISSIONI.valutaEAssegna();
     } catch (e) {
         console.error('renderPaginaMissioni:', e);
         containerMissioni.innerHTML = '<p style="text-align:center; color:var(--danger); font-size:0.85rem; padding:1rem 0;">Errore nel caricamento delle missioni.</p>';
         return;
     }
-    const { dati, missioniOggiPool, missioniSettimanaPool, missioniMesePool, nuoveMissioni, nuoviTraguardi } = risultato;
+    _missioniNotificaCompletamenti(risultato.nuoveMissioni, risultato.nuoviTraguardi);
 
-    if (typeof _aggiornaPallinoMenu === 'function') {   }
-
-    const idNuove = new Set(nuoveMissioni.map(m => m.id));
-
-    _missioniNotificaCompletamenti(nuoveMissioni, nuoviTraguardi);
-
-    _missioniCache = {
-        dati,
-        idNuove,
-        gruppi: {
-            oggi: missioniOggiPool,
-            settimana: missioniSettimanaPool,
-            mese: missioniMesePool,
-        },
-    };
+    _missioniCache = { ...risultato, idNuove: new Set(risultato.nuoveMissioni.map(m => m.id)) };
     _missioniTabAttiva = 'oggi';
     _missioniRenderPagina();
 }
@@ -71,10 +57,11 @@ async function renderPaginaMissioni() {
 function _missioniRenderPagina() {
     const container = document.getElementById('missioniListaOggi');
     if (!container || !_missioniCache) return;
-    const { dati, idNuove, gruppi } = _missioniCache;
+    const { dati, completate, traguardiRiscossi, idNuove, missioni } = _missioniCache;
+    const fatta = (m) => completate.has(m.id);
 
-    const poolOggi = gruppi.oggi;
-    const completateOggi = poolOggi.filter(m => MOTORE_MISSIONI.valuta(m, dati)).length;
+    const poolOggi = missioni.oggi;
+    const completateOggi = poolOggi.filter(fatta).length;
     const totaleOggi = poolOggi.length;
     const percentOggi = totaleOggi > 0 ? Math.round((completateOggi / totaleOggi) * 100) : 100;
 
@@ -90,8 +77,8 @@ function _missioniRenderPagina() {
     const mancanti = totaleOggi - completateOggi;
     const sottoRiepilogo = mancanti <= 0 ? 'torna domani per le nuove' : (mancanti === 1 ? 'ancora 1 missione oggi' : `ancora ${mancanti} missioni oggi`);
 
-    const tutte = [...gruppi.oggi, ...gruppi.settimana, ...gruppi.mese];
-    const polverePresa = tutte.filter(m => MOTORE_MISSIONI.valuta(m, dati))
+    const tutte = [...missioni.oggi, ...missioni.settimana, ...missioni.mese];
+    const polverePresa = tutte.filter(fatta)
         .reduce((s, m) => s + (m.ricompensa && m.ricompensa.tipo === 'polvere' ? (m.ricompensa.quantita || 0) : 0), 0);
 
     const streak = dati.giorni_consecutivi || 0;
@@ -120,23 +107,23 @@ function _missioniRenderPagina() {
 
     const scadenze = _missioniScadenze();
     const tabsDef = [
-        { chiave: 'oggi', pool: gruppi.oggi, scade: scadenze.oggi, vuoto: 'Nessuna missione di oggi' },
-        { chiave: 'settimana', pool: gruppi.settimana, scade: scadenze.settimana, vuoto: 'Nessuna missione della settimana' },
-        { chiave: 'mese', pool: gruppi.mese, scade: scadenze.mese, vuoto: 'Nessuna missione del mese' },
+        { chiave: 'oggi', pool: missioni.oggi, scade: scadenze.oggi, vuoto: 'Nessuna missione di oggi' },
+        { chiave: 'settimana', pool: missioni.settimana, scade: scadenze.settimana, vuoto: 'Nessuna missione della settimana' },
+        { chiave: 'mese', pool: missioni.mese, scade: scadenze.mese, vuoto: 'Nessuna missione del mese' },
     ];
     const tabsHtml = tabsDef.map(t => {
-        const daFare = t.pool.some(m => !MOTORE_MISSIONI.valuta(m, dati));
+        const daFare = t.pool.some(m => !fatta(m));
         const attiva = t.chiave === _missioniTabAttiva;
         return `<button class="msn-tab${attiva ? ' active' : ''}" onclick="_missioniCambiaTab('${t.chiave}')">${_MISSIONI_TAB_LABEL[t.chiave]}${daFare ? '<span class="msn-tab-pallino"></span>' : ''}</button>`;
     }).join('');
 
     const elencoHtml = (t) => t.pool.length
-        ? t.pool.map(m => _righeMissioneHtml(m, dati, idNuove.has(m.id))).join('')
+        ? t.pool.map(m => _righeMissioneHtml(m, dati, fatta(m), idNuove.has(m.id))).join('')
         : `<div class="msn-vuoto"><i class="fa-regular fa-calendar"></i><b>${escapeHtml(t.vuoto)}</b><span>Per ora non ce ne sono: appena arrivano le trovi qui</span></div>`;
 
     const tabAttivo = tabsDef.find(t => t.chiave === _missioniTabAttiva) || tabsDef[0];
     const colonneHtml = tabsDef.map(t => {
-        const daFare = t.pool.some(m => !MOTORE_MISSIONI.valuta(m, dati));
+        const daFare = t.pool.some(m => !fatta(m));
         return `
         <div class="msn-colonna">
             <div class="msn-colonna-testa"><b>${_MISSIONI_TAB_LABEL[t.chiave]}</b>${daFare ? '<span class="msn-pallino-in-riga"></span>' : ''}<span class="msn-colonna-scade">${escapeHtml(t.scade)}</span></div>
@@ -144,7 +131,7 @@ function _missioniRenderPagina() {
         </div>`;
     }).join('');
 
-    const prossimoHtml = _missioniProssimoTraguardoHtml(dati);
+    const prossimoHtml = _missioniProssimoTraguardoHtml(dati, traguardiRiscossi);
     const streakCardHtml = _missioniStreakCardHtml(streak);
 
     container.innerHTML = `
@@ -180,15 +167,9 @@ async function _missioniCaricaRecenti() {
     try {
         const userId = await authGetUserId();
         if (!userId) return;
-        const oggi = new Date();
-        const giorni = [];
-        for (let i = 1; i <= 6; i++) {
-            const d = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - i);
-            giorni.push({ data: d, periodo: MOTORE_MISSIONI.periodoCorrente('giornaliera', d).periodo });
-        }
-        const setPassata = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - 7);
-        const periodoSett = MOTORE_MISSIONI.periodoCorrente('settimanale', setPassata).periodo;
-        const { data, error } = await missioniCompletateIdPerPeriodi(userId, [...giorni.map(g => g.periodo), periodoSett]);
+        const giorni = [1, 2, 3, 4, 5, 6].map(i => MOTORE_MISSIONI.giornoDiRoma(i));
+        const periodoSett = MOTORE_MISSIONI.settimanaDi(MOTORE_MISSIONI.giornoDiRoma(7));
+        const { data, error } = await missioniCompletateIdPerPeriodi(userId, [...giorni, periodoSett]);
         if (error) throw error;
         const fattePer = {};
         (data || []).forEach(r => { (fattePer[r.periodo] = fattePer[r.periodo] || new Set()).add(r.missione_id); });
@@ -197,12 +178,12 @@ async function _missioniCaricaRecenti() {
             .reduce((s, m) => s + (m.ricompensa && m.ricompensa.tipo === 'polvere' ? (m.ricompensa.quantita || 0) : 0), 0);
         const box = [];
         giorni.forEach((g, i) => {
-            const fatte = fattePer[g.periodo];
+            const fatte = fattePer[g];
             if (!fatte) return;
-            const pool = MOTORE_MISSIONI.missioniDelGiorno(userId, g.periodo);
+            const pool = MOTORE_MISSIONI.missioniDelGiorno(userId, g);
             const n = pool.filter(m => fatte.has(m.id)).length;
             if (!n) return;
-            const etichetta = i === 0 ? 'ieri' : g.data.toLocaleDateString('it-IT', { weekday: 'long' });
+            const etichetta = i === 0 ? 'ieri' : new Date(g).toLocaleDateString('it-IT', { weekday: 'long', timeZone: 'UTC' });
             box.push({ etichetta, testo: `${n} su ${pool.length}`, polvere: polvere(pool, fatte) });
         });
         const fatteSett = fattePer[periodoSett];
@@ -233,8 +214,7 @@ async function _missioniCaricaRecenti() {
     if (el) el.innerHTML = cache.recentiHtml;
 }
 
-function _missioniProssimoTraguardo(dati) {
-    const riscossi = new Set(dati._traguardiRiscossiIds || []);
+function _missioniProssimoTraguardo(dati, riscossi) {
     let migliore = null;
     for (const t of CATALOGO_TRAGUARDI) {
         if (t.operatore !== '>=' || !t.valore) continue;
@@ -250,8 +230,8 @@ function _missioniProssimoTraguardo(dati) {
     return migliore;
 }
 
-function _missioniProssimoTraguardoHtml(dati) {
-    const migliore = _missioniProssimoTraguardo(dati);
+function _missioniProssimoTraguardoHtml(dati, riscossi) {
+    const migliore = _missioniProssimoTraguardo(dati, riscossi);
     if (!migliore) return '';
     const { t, valoreAttuale, percent } = migliore;
     const valoreVisualizzato = Math.round(valoreAttuale);
@@ -306,8 +286,7 @@ function _missioniCambiaTab(chiave) {
     _missioniRenderPagina();
 }
 
-function _righeMissioneHtml(m, dati, appenaCompletata) {
-    const soddisfatta = MOTORE_MISSIONI.valuta(m, dati);
+function _righeMissioneHtml(m, dati, soddisfatta, appenaCompletata) {
     const badgeNuova = appenaCompletata ? `<span class="msn-nuova">Nuovo!</span>` : '';
     const idBase = 'missioneDettaglio-' + m.id;
     const avanzamento = soddisfatta ? null : _missioniAvanzamento(m, dati);

@@ -78,6 +78,7 @@ function supabaseFinto(u, opz, reg) {
         return route.fulfill({ status: 201, headers: { 'access-control-allow-origin': '*' }, body: '' });
       }
     }
+    if (url.pathname === '/rest/v1/rpc/missioni_valuta') return json(200, { dati: {}, missioni: {}, completate: [], traguardi: [] });
     if (url.pathname.startsWith('/rest/v1/rpc/')) return json(200, null);
     if (url.pathname.startsWith('/rest/v1/')) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'content-range': '*/0' }, body: '[]' });
     return json(404, { error: 'not_found' });

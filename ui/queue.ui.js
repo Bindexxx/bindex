@@ -64,16 +64,6 @@ let _numNuoviMatchScambio = 0;
                 return;
             }
 
-            (async () => {
-                try {
-                    const chiavi = [
-                        ...(dataScambio || []).map(m => _chiaveMatch(m, 'scambio')),
-                        ...(dataWishlist || []).map(m => _chiaveMatch(m, 'wishlist')),
-                    ];
-                    await missioniMatchTrovatiRegistraNuovi(userId, chiavi);
-                } catch (e) { console.error('[missioni] registrazione match trovati:', e); }
-            })();
-
             const visti = _matchVisti();
             const nuoviScambio = (dataScambio || []).filter(m => !visti.has(_chiaveMatch(m, 'scambio')));
             const nuoviWishlist = (dataWishlist || []).filter(m => !visti.has(_chiaveMatch(m, 'wishlist')));

@@ -26,7 +26,7 @@ async function _watcherMissioniGiro() {
 
         _watcherMissioniUltimoGiro = Date.now();
 
-        const risultato = await MOTORE_MISSIONI.valutaEAssegna(userId);
+        const risultato = await MOTORE_MISSIONI.valutaEAssegna();
         const nuoveMissioni = (risultato && risultato.nuoveMissioni) || [];
         const nuoviTraguardi = (risultato && risultato.nuoviTraguardi) || [];
 

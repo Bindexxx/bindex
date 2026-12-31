@@ -97,6 +97,10 @@ globale**.
 8. **Le note sono private** (sql/205): le vede solo chi le ha scritte.
    Pagine pubbliche, scambi e coda del gruppo non le mostrano: una funzione
    del database che dà carte ad altri non restituisce mai la nota.
+9. **Missioni e traguardi li controlla il database** (`missioni_valuta`,
+   sql/211), che dà anche i premi: il sito mostra quello che risponde. Se cambi
+   `ui/missioni-catalogo.ui.js` serve uno script SQL nuovo, da lanciare prima
+   di pubblicare: lo scrive `tools/catalogo-missioni.js`.
 
 ## Pubblicazione e prove
 
