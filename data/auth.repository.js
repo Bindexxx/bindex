@@ -51,7 +51,7 @@ async function authGetRuolo(userId) {
 }
 
 async function coloreCorniceProprioGet(userId) {
-    return supabaseClient.from('profiles').select('colore_principale, colore_secondario').eq('id', userId).single();
+    return supabaseClient.from('profiles').select('colore_principale, colore_secondario, role').eq('id', userId).single();
 }
 
 async function coloreCorniceProprioSet(principale, secondario) {

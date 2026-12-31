@@ -4,6 +4,8 @@
 // dentro   = si entra con l'account IO; senza, le pagine si aprono da ospite.
 // risposte = tabella o funzione del database → dati, o (url, richiesta) → dati. Quello che manca risponde vuoto.
 // contesto = opzioni di browser.newContext (viewport, hasTouch…).
+// versione = la versione che tools/versiona_file.py scrive nelle pagine pubblicate; senza, la pagina è come nel repo.
+// prepara  = (cx) => …, prima di aprire la pagina: altre regole di rete (vincono su quelle di qui).
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const fs = require('fs');
 const path = require('path');
@@ -21,7 +23,7 @@ const carta = (i, altro = {}) => ({ id: `${String(i).padStart(8, '0')}-0000-4000
 
 const lancia = () => chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 
-async function apriSito(browser, indirizzo, { dentro = false, risposte = {}, contesto = {} } = {}) {
+async function apriSito(browser, indirizzo, { dentro = false, risposte = {}, contesto = {}, versione, prepara } = {}) {
   const cx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', ...contesto });
   const errori = [];
   await cx.route('**/*', async (r) => {
@@ -40,8 +42,11 @@ async function apriSito(browser, indirizzo, { dentro = false, risposte = {}, con
     if (url.hostname !== 'prova.local') return r.abort();
     const f = path.join(RADICE, decodeURIComponent(url.pathname));
     if (!f.startsWith(RADICE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
-    return r.fulfill({ contentType: TIPI[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
+    const pubblicata = versione && f.endsWith('.html');
+    return r.fulfill({ contentType: TIPI[path.extname(f)] || 'application/octet-stream',
+      body: pubblicata ? fs.readFileSync(f, 'utf8').replace('</head>', `<meta name="versione-sito" content="${versione}">\n</head>`) : fs.readFileSync(f) });
   });
+  if (prepara) await prepara(cx);
   await cx.routeWebSocket(/supabase\.co/, (ws) => ws.close());
   const pg = await cx.newPage();
   pg.on('pageerror', (e) => errori.push(`${indirizzo.split('?')[0]}: ${String(e.message || e).slice(0, 200)}`));

@@ -121,6 +121,22 @@ async function _impostazioniControllaAdmin() {
     return _impostazioniEhAdmin;
 }
 
+// L'admin sa di un guasto anche senza aprire il pannello: una notifica quando ne compare uno nuovo (sql/220).
+const INTERVALLO_ERRORI_SITO_MS = 5 * 60 * 1000;
+let _erroriSitoLettiIl = 0;
+async function avvisaAdminErrori() {
+    if (!_impostazioniEhAdmin || typeof CSBar === 'undefined' || Date.now() - _erroriSitoLettiIl < INTERVALLO_ERRORI_SITO_MS) return;
+    _erroriSitoLettiIl = Date.now();
+    const { data } = await erroriSitoDaGuardare();
+    if (!data || !data.quanti || data.ultimo <= prefErroriAvvisatiGet()) return;
+    CSBar.getNotifications().filter(n => n.target === '#errori' && !n.read).forEach(n => CSBar.remove(n.id));
+    const id = CSBar.avvisa('errori-sito', {
+        title: data.quanti === 1 ? 'Un errore nel sito' : `${data.quanti} errori nel sito`,
+        text: `tocca per ${data.quanti === 1 ? 'vederlo' : 'vederli'} nel pannello admin`,
+    });
+    if (id) prefErroriAvvisatiSet(data.ultimo);
+}
+
 async function _impostazioniAggiornaDiagnostica() {
     const card = document.getElementById('impostazioniDiagnosticaCard');
     if (!card) return;

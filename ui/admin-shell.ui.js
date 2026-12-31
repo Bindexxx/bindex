@@ -70,6 +70,7 @@ async function controllaRuoloEAvvia() {
   document.getElementById('who-label').textContent =
     (profilo.username || sessione.user.email) + ' — admin';
   mostraSolo(dash);
+  document.querySelector(`.tab-btn[data-tab="${CSS.escape(location.hash.slice(1))}"]`)?.click();   // admin.html#segnalazioni
   caricaRichieste();
   caricaUtenti();
   caricaLogAdmin();

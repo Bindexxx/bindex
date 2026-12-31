@@ -63,6 +63,7 @@ function toggleDarkMode(isDark) {
             try {
                 const { data, error } = await coloreCorniceProprioGet(userId);
                 if (error) throw error;
+                _impostazioniEhAdmin = !!data && data.role === 'admin';
                 if (data && data.colore_principale && data.colore_secondario) {
                     prefColorePrincipaleSet(data.colore_principale);
                     prefColoreSecondarioSet(data.colore_secondario);

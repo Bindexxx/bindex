@@ -172,6 +172,14 @@ function prefProblemiAvvisatiSet(userId, ids) {
     try { localStorage.setItem('cardsyncProblemiAvvisati_' + userId, JSON.stringify([...ids].slice(0, 500))); } catch (_) {}
 }
 
+// Quando è comparso l'ultimo errore del sito già detto all'admin nella tendina, su questo browser.
+function prefErroriAvvisatiGet() {
+    try { return localStorage.getItem('cardsyncErroriAvvisati') || ''; } catch (_) { return ''; }
+}
+function prefErroriAvvisatiSet(quando) {
+    try { localStorage.setItem('cardsyncErroriAvvisati', quando); } catch (_) {}
+}
+
 // Pagine aperte (ui/pagine-aperte.ui.js): [{ tab, w, s, v }], dalla più vecchia alla più recente.
 // Per utente, su questo browser.
 function prefPagineRecentiGet(userId) {

@@ -42,6 +42,7 @@ async function _giroPollingLento() {
             await _aggiornaBadgeChat();
             await _controllaNotifichePush();
             await _aggiornaPokeballStatoEstensione();
+            await avvisaAdminErrori();
         } catch (e) { console.error('Errore polling avvisi (widget prezzi/inserimento/match):', e); }
         _impostaSyncAttivo(false);
         renderWidgetHome({ daSola: true });
@@ -189,12 +190,17 @@ async function initPhoneShell() {
                     icon: '\u26a0', title: 'Carte da sistemare', text: '',
                     target: '#problemi', priority: 'high',
                 },
+                'errori-sito': {
+                    icon: '\u26a0', title: 'Errori nel sito', text: '',
+                    target: '#errori', priority: 'high',
+                },
             },
 
             onNotificationClick: (n) => {
                 if (!n || !n.target) return;
                 const sezione = n.target.charAt(0) === '#' ? n.target.slice(1) : n.target;
                 if (sezione === 'problemi') { if (typeof apriCarteDaSistemare === 'function') apriCarteDaSistemare(); return; }
+                if (sezione === 'errori') { window.open('admin.html#segnalazioni', '_blank'); return; }
                 apriDettaglioWidget(sezione, null);
             },
 

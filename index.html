@@ -1187,6 +1187,7 @@
                         <div class="imp-corpo">
                             <textarea id="bugDescrizione" rows="5" maxlength="1500" placeholder="Cosa non funzionava come dovrebbe?" style="width:100%; box-sizing:border-box; border-radius:12px; padding:0.7rem; font:inherit;"></textarea>
                             <button class="btn-main" onclick="(async()=>{const t=document.getElementById('bugDescrizione'); if(!t||!t.value.trim()||!(await caricaInserimento())) return; await segnalaCaterpie(t.value); t.value='';})()"><img class="ico-caterpie" src="assets/icone/caterpie.png" alt="" aria-hidden="true"> Segnala un Caterpie</button>
+                            <p class="imp-nota">Gli errori tecnici arrivano già da soli a chi gestisce il sito, senza dire a chi sono capitati.</p>
                         </div>
                     </div>
                     </div>
@@ -2103,8 +2104,8 @@
         </div>
     </div>
 
-    <script src="vendor/supabase-js-2.117.1.js"></script>    <script src="config/supabase.js" data-client="app"></script>
     <script src="ui/log-diagnostico.ui.js"></script>
+    <script src="vendor/supabase-js-2.117.1.js"></script>    <script src="config/supabase.js" data-client="app"></script>
     <script src="ui/carica-dopo.ui.js"></script>
     <script src="data/moderation.repository.js"></script>
     <script src="data/auth.repository.js"></script>
