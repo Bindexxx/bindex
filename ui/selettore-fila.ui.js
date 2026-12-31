@@ -116,6 +116,7 @@ function _selFilaCombacia(c, q) {
     if (q.icona) return _selChiaveCodice(c.codice) === _selChiaveCodice(q.icona);
     if (q.codiceCarta) return c.codice === q.codiceCarta;
     if (q.serie) return _selAltreSigle(q.serie).some(s => _selChiaveCodice(c.codice) === _selChiaveCodice(s + ' ' + q.numero));
+    if (q.famiglia === 'CC') return c.numero === q.numero;       // "cel-cc 1-25": i numeri stampati non sono di fila
     return _selNumeroDellaCarta(c) === q.numero;
 }
 
