@@ -2,7 +2,7 @@
 // service worker (background.js, Chrome e Supabase finti):
 //   4.9 messaggio sconosciuto dal sito → risposta { ok:false }; versione del motore;
 //   4.4 ordini abbandonati chiusi dal database (chiudi_ordini_abbandonati);
-//   4.7 versione di questo PC sul database (segnala_dispositivo), al massimo una volta all'ora;
+//   4.7 versione di questo PC sul database (segnala_dispositivo), ogni 5 minuti (dalla 5.87);
 //   4.8 lettura di una scheda: 15 s, 10 s in più una volta sola se la pagina sta caricando;
 //   4.1 app già aperta: nessuna ricarica se risponde, ricarica se non risponde;
 //   4.10 carte della coda contate per il lotto di prezzi;
@@ -98,8 +98,8 @@ function caricaPagina(file, env, { prima } = {}) {
   const segnalazioni = () => env.log.chiamate.filter(c => c.rpc === 'segnala_dispositivo');
   uguale('versione del PC: nome e versione del motore', segnalazioni().map(c => c.args), [{ p_dispositivo: 'PC-PROVA', p_versione: versione }]);
   await ctx._segnalaDispositivo();
-  uguale('versione del PC: non di nuovo entro l\'ora', segnalazioni().length, 1);
-  controlla('versione del PC: sveglia oraria', env.log.alarms.some(a => a.name === 'segnala-dispositivo' && a.info.periodInMinutes === 60));
+  uguale('versione del PC: non di nuovo entro 4 minuti', segnalazioni().length, 1);
+  controlla('versione del PC: sveglia ogni 5 minuti (dalla 5.87, prima ogni ora)', env.log.alarms.some(a => a.name === 'segnala-dispositivo' && a.info.periodInMinutes === 5));
   const senzaLogin = caricaBackground({ version: versione, loggato: false });
   await senzaLogin.ctx._segnalaDispositivo();
   uguale('versione del PC: senza login niente', senzaLogin.env.log.rpc.filter(n => n === 'segnala_dispositivo').length, 0);
