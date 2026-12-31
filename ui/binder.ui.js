@@ -536,21 +536,14 @@ async function rimuoviDalBinderExtra(cartaId) {
 
 let _scambioModaleCartaId = null;
 
-const _scambioToggleInCorso = new Set();
-
 function apriModaleQuantitaScambio(cartaId) {
     const card = carteReali.find(c => String(c.id) === String(cartaId));
-    if (!card) return;
+    if (!card || eInCorso('scambio ' + cartaId)) return;
     const attuale = _quantitaOfferteScambio[String(cartaId)] ?? 0;
 
     // Una copia sola (30/11/2026): un click la offre o la toglie, senza finestra.
     if ((Number(card.qty) || 1) <= 1) {
-        const chiave = String(cartaId);
-        if (_scambioToggleInCorso.has(chiave)) return;
-        _scambioToggleInCorso.add(chiave);
-        _applicaQuantitaScambio(cartaId, attuale > 0 ? 0 : 1)
-            .catch(e => console.error('[scambio] un click:', e))
-            .finally(() => _scambioToggleInCorso.delete(chiave));
+        _applicaQuantitaScambio(cartaId, attuale > 0 ? 0 : 1);
         return;
     }
 
@@ -572,43 +565,54 @@ function chiudiModaleQuantitaScambio() {
     _scambioModaleCartaId = null;
 }
 
-async function confermaQuantitaScambio() {
-    if (!_scambioModaleCartaId) return;
+async function confermaQuantitaScambio(quantita) {
     const cartaId = _scambioModaleCartaId;
-    const input = document.getElementById('scambioQuantitaInput');
-    const quantita = Math.max(0, parseInt(input.value) || 0);
-
-    await _applicaQuantitaScambio(cartaId, quantita);
+    if (!cartaId) return;
     chiudiModaleQuantitaScambio();
+    await _applicaQuantitaScambio(cartaId, quantita ?? (parseInt(document.getElementById('scambioQuantitaInput').value) || 0));
 }
 
 async function rimuoviDaScambio() {
-    if (!_scambioModaleCartaId) return;
-    await _applicaQuantitaScambio(_scambioModaleCartaId, 0);
-    chiudiModaleQuantitaScambio();
+    await confermaQuantitaScambio(0);
 }
 
 async function _applicaQuantitaScambio(cartaId, quantita) {
+    await unoPerVolta('scambio ' + cartaId, async () => {
+        document.querySelectorAll(`.btn-scambio-toggle[data-id="${cartaId}"]`).forEach(btn => {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvo…';
+        });
+        try {
+            await _salvaQuantitaScambio(cartaId, quantita);
+        } catch (e) {
+            console.error('[scambio]', e);
+            mostraAvviso('❌ Offerta non salvata: controlla la connessione e riprova.');
+        }
+        _aggiornaBottoniScambioToggle(cartaId);
+    });
+}
+
+async function _salvaQuantitaScambio(cartaId, quantita) {
     const userId = await authGetUserId();
-    if (!userId || !_binderScambioId) return;
+    if (!userId) return;
+    if (!_binderScambioId) { mostraAvviso('❌ Il tuo binder Scambio non è ancora pronto: riprova tra un istante.'); return; }
 
     if (quantita <= 0) {
         const { error } = await binderCarteDeleteOne(userId, _binderScambioId, cartaId);
         if (error) { mostraAvviso('❌ Errore nel rimuovere la carta dallo Scambio: ' + error.message); return; }
         _idsInScambio.delete(String(cartaId));
         delete _quantitaOfferteScambio[String(cartaId)];
-        _aggiornaBottoniScambioToggle(cartaId);
     } else {
-        const cartaEsistente = carteReali.find(c => String(c.id) === String(cartaId) && c.tabella === 'carte');
-        if (!cartaEsistente) { mostraAvviso('Carta non trovata.'); return; }
-        const qtyOriginale = Number(cartaEsistente.qty) || 1;
-        const N = Math.max(1, Math.min(quantita, qtyOriginale));
-
-        const { error } = await _scambioSplitCartaVerso(cartaId, qtyOriginale, N, userId);
-        if (error) { mostraAvviso('❌ Errore nell\'aggiornare la quantità offerta: ' + error.message); return; }
-
+        const carta = carteReali.find(c => String(c.id) === String(cartaId) && c.tabella === 'carte');
+        if (!carta) { mostraAvviso('Carta non trovata.'); return; }
+        const copie = Number(carta.qty) || 1;
+        const offerte = Math.min(quantita, copie);
+        const { error } = await scambioOffriCarta(cartaId, offerte, copie);
+        // si rilegge anche dopo un errore: le copie possono essere cambiate da un altro dispositivo
         await caricaCarteReali();
         filterTable();
+        if (error) mostraAvviso('❌ Offerta non salvata: ' + error.message);
+        else if (offerte < copie) avvisoBreve(`In Scambio: ${offerte}. ${copie - offerte === 1 ? 'L\'altra copia resta' : `Le altre ${copie - offerte} copie restano`} in Collezione, su una riga a parte.`, { tipo: 'ok' });
     }
 
     const binderAperto = _bindersElenco.find(b => String(b.id) === String(_binderAttivo));
@@ -616,33 +620,6 @@ async function _applicaQuantitaScambio(cartaId, quantita) {
         await _caricaCarteBinderAttivo(binderAperto);
         renderBinderContenuto();
     }
-}
-
-async function _scambioSplitCartaVerso(cartaId, qtyOriginale, N, userId) {
-    if (N >= qtyOriginale) {
-        const { error } = await binderCarteImpostaQuantitaScambio(userId, _binderScambioId, cartaId, qtyOriginale);
-        return { error };
-    }
-
-    const { data: grezza, error: errLettura } = await cardsSelectById(cartaId);
-    if (errLettura) return { error: errLettura };
-
-    const nuovaRiga = { ...grezza };
-    delete nuovaRiga.id;
-    delete nuovaRiga.updated_at;
-    nuovaRiga.owner_id = userId;
-    nuovaRiga.qty = N;
-
-    const { data: inserite, error: errInsert } = await cardsInsertNellaCollezione(nuovaRiga);
-    if (errInsert) return { error: errInsert };
-    const nuovoId = inserite && inserite[0] && inserite[0].id;
-    if (!nuovoId) return { error: { message: 'Riga inserita ma id non restituito dal database.' } };
-
-    const { error: errDecremento } = await cardsUpdateCampo('carte', cartaId, 'qty', qtyOriginale - N);
-    if (errDecremento) return { error: errDecremento };
-
-    const { error: errTag } = await binderCarteImpostaQuantitaScambio(userId, _binderScambioId, nuovoId, N);
-    return { error: errTag };
 }
 
 function _aggiornaBottoniScambioToggle(id) {
@@ -654,6 +631,7 @@ function _aggiornaBottoniScambioToggle(id) {
         btn.innerHTML = inScambio
             ? `<i class="fa-solid fa-right-left"></i> In Scambio: ${quantita}`
             : `<i class="fa-solid fa-right-left"></i> Offri in Scambio`;
+        btn.disabled = false;
         btn.classList.remove('binder-toggle-flash');
         void btn.offsetWidth;
         btn.classList.add('binder-toggle-flash');

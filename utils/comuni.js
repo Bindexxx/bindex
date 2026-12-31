@@ -43,6 +43,21 @@ function escapeJsAttr(str) {
         .replace(/>/g, '&gt;');
 }
 
+// Finché un lavoro non è finito, un altro con la stessa chiave non parte: due tocchi veloci non salvano due volte.
+const _lavoriInCorso = new Set();
+function eInCorso(chiave) {
+    return _lavoriInCorso.has(chiave);
+}
+async function unoPerVolta(chiave, lavoro) {
+    if (_lavoriInCorso.has(chiave)) return;
+    _lavoriInCorso.add(chiave);
+    try {
+        await lavoro();
+    } finally {
+        _lavoriInCorso.delete(chiave);
+    }
+}
+
 // Gli identificativi che arrivano dall'indirizzo della pagina si controllano prima di usarli.
 function eUuid(valore) {
     return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(valore == null ? '' : valore));

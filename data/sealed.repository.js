@@ -1,13 +1,5 @@
 // Prodotti sealed: chiamate a Supabase.
 
-async function sealedInsertRighe(righe) {
-    return supabaseClient.from('prodotti_sealed').insert(righe).select();
-}
-
-async function sealedSelectById(id) {
-    return supabaseClient.from('prodotti_sealed').select('*').eq('id', id).single();
-}
-
 async function sealedListMie(userId) {
     return _selectTuttePagine(supabaseClient.from('prodotti_sealed').select('*').eq('owner_id', userId).eq('stato', 'collezione').order('created_at', { ascending: false }).order('id'));
 }

@@ -52,7 +52,7 @@ async function contenitoreElimina(userId, nome) {
 }
 
 async function locationsScambioAutomatico(userId) {
-    return supabaseClient.from('location').select('nome, scambio_automatico').eq('owner_id', userId).eq('tipo', 'carta');
+    return supabaseClient.from('location').select('nome, scambio_automatico').eq('owner_id', userId).eq('tipo', 'carta').order('nome');
 }
 
 async function locationImpostaScambioAutomatico(nome, attivo) {

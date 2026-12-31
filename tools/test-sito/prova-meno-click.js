@@ -60,14 +60,12 @@ const STUB = `
   }
 `;
 
-// prende dal file vero il pezzo da "inizio" fino alla fine della funzione "nome"
-function pezzo(file, inizio, nome) {
+// prende dal file vero la funzione "nome", o da "inizio" fino alla fine di quella funzione
+function pezzo(file, nome, inizio = 'function ' + nome + '(') {
   const s = fs.readFileSync(path.join(RADICE, file), 'utf8');
-  const f = s.indexOf('function ' + nome + '(');
-  if (f < 0) throw new Error(`${file}: non trovo ${nome}`);
-  const a = s.indexOf(inizio) >= 0 ? s.indexOf(inizio) : f;   // sulla versione di prima non c'è
-  const fine = s.indexOf('\n}\n', f);
-  return s.slice(a, fine + 3);
+  const f = s.indexOf('function ' + nome + '('), a = s.indexOf(inizio);
+  if (f < 0 || a < 0) throw new Error(`${file}: non trovo ${nome}`);
+  return s.slice(a, s.indexOf('\n}\n', f) + 3);
 }
 
 (async () => {
@@ -98,8 +96,9 @@ function pezzo(file, inizio, nome) {
   for (const f of ['utils/sealed-cerca.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js', 'ui/selettore-sealed.ui.js']) {
     await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
   }
-  await pg.addScriptTag({ content: pezzo('ui/binder.ui.js', 'const _scambioToggleInCorso', 'apriModaleQuantitaScambio') });
-  await pg.addScriptTag({ content: pezzo('ui/scaffali.ui.js', 'const _scambioSealedToggleInCorso', 'apriModaleQuantitaScambioSealed') });
+  await pg.addScriptTag({ content: pezzo('utils/comuni.js', 'eInCorso', 'const _lavoriInCorso') });
+  await pg.addScriptTag({ content: pezzo('ui/binder.ui.js', 'apriModaleQuantitaScambio') });
+  await pg.addScriptTag({ content: pezzo('ui/scaffali.ui.js', 'apriModaleQuantitaScambioSealed') });
   // le funzioni del salvataggio si contano, senza mandare niente
   await pg.evaluate(() => { window.salvaCarteReali = async () => { window.__salvataggi++; }; });
 

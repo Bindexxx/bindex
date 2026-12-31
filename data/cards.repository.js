@@ -7,9 +7,6 @@ function cardsQueryTutte(userId) {
     return supabaseClient.from('carte').select('*').eq('owner_id', userId).order('id');
 }
 
-async function cardsSelectById(id) {
-    return supabaseClient.from('carte').select('*').eq('id', id).single();
-}
 function wishlistQueryOrdinata(userId) {
     return supabaseClient.from('wishlist').select('*').eq('owner_id', userId).order('nome').order('id');
 }
@@ -31,6 +28,12 @@ async function wishlistDelete(id) {
 
 async function cardsDeleteById(isWishlist, id) {
     return supabaseClient.from(isWishlist ? 'wishlist' : 'carte').delete().eq('id', id);
+}
+
+// Divide le copie di una riga di carte o prodotti sealed: quella quantità passa in una riga nuova, tutto insieme (sql/223).
+// copieViste = quante ne mostrava la pagina: se nel frattempo sono cambiate il DB si rifiuta. Restituisce l'id della riga nuova.
+async function dividiCopie(tipo, id, quantita, copieViste) {
+    return supabaseClient.rpc('dividi_copie', { p_tipo: tipo, p_id: id, p_quantita: quantita, p_copie_viste: copieViste });
 }
 
 async function cardsUpdateCampo(tabella, id, campo, valore) {
