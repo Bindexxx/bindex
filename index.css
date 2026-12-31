@@ -4245,6 +4245,7 @@
         #dafare .co-barra { height: 7px; border-radius: 999px; background: var(--primary-light); margin: 9px 0 12px; overflow: hidden; }
         #dafare .co-barra > div { height: 100%; background: var(--primary); border-radius: 999px; }
         #dafare .co-gruppo { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--text-muted); }
+        #dafare .co-gruppo + .co-gruppo { margin-top: 8px; }
         #dafare .co-gruppo b { color: var(--text-dark); }
         #dafare .co-pallino { width: 10px; height: 10px; border-radius: 50%; background: var(--success); flex: 0 0 auto; }
         #dafare .co-spento .co-pallino { background: var(--border-color); }
@@ -6339,6 +6340,7 @@
         #inserimento .ins-svuota { font: inherit; font-weight: 700; font-size: 0.88rem; min-width: 44px; height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); cursor: pointer; }
         #inserimento .ins-avviso { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 12px; border-radius: 14px; background: #fde7e7; border: 1px solid #f4b4b4; color: #c62828; font-weight: 700; cursor: pointer; }
         #inserimento .ins-avviso span { flex: 1; }
+        #inserimento .ins-bill { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 12px; border-radius: 14px; background: var(--primary-light); border: 1px solid var(--border-color); color: var(--text-dark); font-size: 0.88rem; }
         body.dark-mode #inserimento .ins-avviso { background: rgba(239,154,154,.12); border-color: rgba(239,154,154,.3); color: #ef9a9a; }
         #inserimento .ins-comandi { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
         #inserimento .ins-seg { flex: 1 1 140px; display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--primary-light); }

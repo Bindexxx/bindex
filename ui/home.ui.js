@@ -75,6 +75,21 @@ function aggiornaStatCardHome() {
             return promessa;
         }
 
+        // Il PC di Bill è spento? Solo se il database lo dice: senza risposta non si scrive niente.
+        let _billSpentoRecente = null;
+        function _billSpento() {
+            if (_billSpentoRecente && Date.now() - _billSpentoRecente.quando < 290000) return _billSpentoRecente.promessa;
+            const promessa = (async () => {
+                if (!(await authGetUserId())) return false;
+                const { data, error } = await pcBillAccesoLeggi();
+                if (error) { console.error('Errore lettura PC di Bill:', error.message); return false; }
+                return data === false;
+            })().catch(e => { console.error('Errore lettura PC di Bill:', e); return false; });
+            _billSpentoRecente = { quando: Date.now(), promessa };
+            return promessa;
+        }
+        const TESTO_BILL_SPENTO = 'Bill sta riorganizzando i box, tornerà a breve';
+
         let _formatoDataAvvisiHomeCache = null;
         function _formatoDataAvvisiHome() {
             if (!_formatoDataAvvisiHomeCache) _formatoDataAvvisiHomeCache = new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });

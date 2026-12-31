@@ -77,7 +77,7 @@ CATALOGO_WIDGET.suggerimento = {
                 if (mancanti > 0) segnali.push({ id: 'missioni_da_fare', testo: mancanti === 1 ? 'Ti manca 1 missione oggi' : `Ti mancano ${mancanti} missioni oggi`, stato: undefined, tab: 'missioni' });
             } catch (e) { console.error('[Centro operativo] missioni:', e); }
 
-            const dispositivi = await _dispositiviAlLavoro();
+            const [dispositivi, billSpento] = await Promise.all([_dispositiviAlLavoro(), _billSpento()]);
             if (dispositivi > 0) segnali.push({ id: 'gruppo_al_lavoro', testo: 'Il gruppo sta lavorando', stato: undefined, tab: 'home' });
 
             _rilevaTransizioniDaFare(segnali);
@@ -97,7 +97,7 @@ CATALOGO_WIDGET.suggerimento = {
             const daFare = segnali.filter(s => s.gruppo === 'fare');
             const opportunita = segnali.filter(s => s.gruppo === 'opportunita');
             const segnaleMissioni = segnali.find(s => s.id === 'missioni_da_fare') || null;
-            const dati = { segnali, daFare, opportunita, missioni, segnaleMissioni, gruppoAlLavoro: dispositivi > 0, dispositivi };
+            const dati = { segnali, daFare, opportunita, missioni, segnaleMissioni, gruppoAlLavoro: dispositivi > 0, dispositivi, billSpento };
 
             if (daFare.length === 0 && opportunita.length === 0) return { righe: ['Tutto in ordine'], stato: 'ok', dati };
             const primo = segnali[0];
@@ -274,6 +274,7 @@ async function renderPaginaDaFare() {
             ${nDisp
                 ? `<div class="co-gruppo"><span class="co-pallino"></span><b>${nDisp} dispositiv${nDisp === 1 ? 'o' : 'i'}</b> al lavoro sui prezzi</div>`
                 : '<div class="co-gruppo co-spento"><span class="co-pallino"></span>Nessuno sta controllando i prezzi adesso</div>'}
+            ${d.billSpento ? `<div class="co-gruppo co-spento"><span class="co-pallino"></span>${TESTO_BILL_SPENTO}</div>` : ''}
         </div>`;
 
     const fatto = risolti.length ? `

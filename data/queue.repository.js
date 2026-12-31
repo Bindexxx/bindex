@@ -60,3 +60,8 @@ async function correzioniManualiLeggiRiga(id) {
 async function correzioniManualiElimina(id) {
     return supabaseClient.from('correzioni_manuali_carte').delete().eq('id', id);
 }
+
+// true, false, oppure null se non si sa (sql/222).
+async function pcBillAccesoLeggi() {
+    return supabaseClient.rpc('pc_bill_acceso');
+}
