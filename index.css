@@ -7157,6 +7157,10 @@ body.badge-pallino .widget-badge { font-size: 0 !important; min-width: 12px !imp
 .avviso-campo { width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--border-color, #e2d9f3); background: var(--card-bg, #fff); color: var(--text-dark, #2a2438); font: inherit; font-size: 0.95rem; }
 textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; font-family: 'JetBrains Mono', monospace; }
 .avviso-campo:focus { outline: none; border-color: var(--primary, #7c4dff); }
+.avviso-campi { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.avviso-campi label { min-width: 0; text-align: left; font-size: 0.78rem; font-weight: 700; color: var(--text-muted, #6b6480); }
+.avviso-campi label:first-child { grid-column: 1 / -1; }
+.avviso-campi .avviso-campo { margin-top: 4px; font-weight: 400; }
 .avviso-bottoni { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .avviso-bottoni .btn-main.avviso-pericolo { background: var(--danger, #d32f2f); color: #fff; }
 .metti-in-lista { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; max-height: min(55vh, 420px); overflow: auto; }

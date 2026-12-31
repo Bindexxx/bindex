@@ -73,6 +73,7 @@ async function apriDettaglioWidget(tabId, evt) {
         if (!procedi) return;
     }
 
+    bustinaFerma();   // la sua finestra sta sopra a tutte le pagine
     const container = document.querySelector('.container');
     if (tabId === 'dafare' || tabId === 'match' || tabId === 'chat' || tabId === 'condividi' || tabId === 'missioni' || tabId === 'valore' || tabId === 'variazione' || tabId === 'wishlist' || tabId === 'location' || tabId === 'doppioni' || tabId === 'sealed' || tabId === 'set' || tabId === 'bustina' || tabId === 'scaffali' || tabId === 'richieste' || tabId === 'achievement' || tabId === 'primopiano' || tabId === 'contributi' || tabId === 'prezziagg' || tabId === 'foto' || tabId === 'shop') {
         document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
@@ -154,6 +155,7 @@ function toggleImpostazioniBarra(evt) {
 }
 
 function chiudiDettaglioWidget() {
+    bustinaFerma();
     const container = document.querySelector('.container');
     if (container) container.classList.remove('container-aperto');
     _beep(440, 70);

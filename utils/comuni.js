@@ -17,6 +17,16 @@ function formattaEuroVariazione(v) {
     return (n > 0 ? '+' : '−') + formattaEuro(Math.abs(n));
 }
 
+// Un importo scritto a mano, in numero: «12,50», «12.5», «1.250», «1.250,50 €», «1,250.50». null se non è un numero.
+// Con un punto solo, seguito da tre cifre, il punto separa le migliaia.
+function euroDaTesto(testo) {
+    let s = String(testo == null ? '' : testo).replace(/[\s€]/g, '');
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
+    else if (s.includes(',')) s = s.replace(/,/g, '');
+    else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    return /^\d*\.?\d*$/.test(s) && /\d/.test(s) ? Number(s) : null;
+}
+
 // Perché un accesso è stato rifiutato (app e pagine pubbliche; admin.html ha la sua copia in ui/admin-shell.ui.js).
 function messaggioErroreAccesso(error) {
     if (error.message === 'Invalid login credentials') return 'Nome utente o password errati.';

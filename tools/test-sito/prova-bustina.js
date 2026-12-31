@@ -151,7 +151,7 @@ async function prova(browser, base, nome, { dritto, minimo, ...schermo }, esiti)
     ok('scritte della misura di prima', String(misure) === '8,6.4,10.4,7.2,6.4', misure);
   }
 
-  await pg.evaluate(() => _bustinaChiudiOverlay());
+  await pg.evaluate(() => chiudiDettaglioWidget());
   await pg.waitForTimeout(500);
   stato.pronta = true;
   await apri();

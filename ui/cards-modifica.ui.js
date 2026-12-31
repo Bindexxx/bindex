@@ -1,5 +1,10 @@
 // Collezione: menu della riga, modifica ed eliminazione della carta, tendine nella riga.
 
+const LINGUE_CARTE = ['IT', 'EN', 'DE', 'FR', 'ES', 'PT', 'JP', 'KOR', 'CHN', 'CHN-T', 'IND', 'THAI', 'RU'];
+const CONDIZIONI_CARTE = ['MT', 'NM+', 'NM', 'NM-', 'EX+', 'EX', 'EX-', 'GD+', 'GD', 'GD-', 'LP+', 'LP', 'LP-', 'PL+', 'PL', 'PL-', 'PO+', 'PO'];
+// Una carta vecchia può avere un valore fuori elenco: si tiene, in cima.
+const _conValore = (elenco, valore) => (valore && !elenco.includes(valore) ? [valore, ...elenco] : elenco);
+
 function toggleMenuCompatto(id) {
             const menu = document.getElementById('menuCompatto-' + id);
             if (menu) menu.style.display = menu.style.display === 'none' ? 'flex' : 'none';
@@ -35,17 +40,13 @@ function toggleMenuCompatto(id) {
             document.getElementById('editCodice').value = card.code;
 
             const isWishlist = card.tabella === 'wishlist';
-            const LINGUE = ['IT', 'EN', 'DE', 'FR', 'ES', 'PT', 'JP', 'KOR', 'CHN', 'CHN-T', 'IND', 'THAI', 'RU'];
+            const voci = (elenco) => elenco.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
             const selLingua = document.getElementById('editLingua');
-            selLingua.innerHTML = (isWishlist ? '<option value="">Qualsiasi lingua</option>' : '') +
-                LINGUE.map(l => `<option value="${l}">${l}</option>`).join('');
-            if (card.lang && !LINGUE.includes(card.lang)) selLingua.insertAdjacentHTML('afterbegin', `<option value="${escapeHtml(card.lang)}">${escapeHtml(card.lang)}</option>`);
+            selLingua.innerHTML = (isWishlist ? '<option value="">Qualsiasi lingua</option>' : '') + voci(_conValore(LINGUE_CARTE, card.lang));
             selLingua.value = card.lang || '';
 
-            const CONDIZIONI = ['MT', 'NM+', 'NM', 'NM-', 'EX+', 'EX', 'EX-', 'GD+', 'GD', 'GD-', 'LP+', 'LP', 'LP-', 'PL+', 'PL', 'PL-', 'PO+', 'PO'];
-            if (card.cond && !CONDIZIONI.includes(card.cond)) CONDIZIONI.unshift(card.cond);
             const selCondizione = document.getElementById('editCondizione');
-            selCondizione.innerHTML = CONDIZIONI.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+            selCondizione.innerHTML = voci(_conValore(CONDIZIONI_CARTE, card.cond));
             selCondizione.value = card.cond;
             document.getElementById('labelEditCondizione').textContent = isWishlist ? 'Condizione minima accettata' : 'Condizione';
             document.getElementById('editQty').value = card.qty;
@@ -191,59 +192,66 @@ function toggleMenuCompatto(id) {
             if (direzionePrezzo) _animaPrezzoCarta(idCartaModificata, direzionePrezzo);
         }
 
+        // Dalla wishlist alla collezione. La lingua e la condizione della wishlist sono quelle che si cercavano: si chiedono quelle vere.
         async function segnaOttenuta(id) {
-            const card = carteReali.find(c => String(c.id) === String(id));
-            if (!card || card.tabella !== 'wishlist') return;
+            await unoPerVolta('ottenuta ' + id, async () => {
+                const card = carteReali.find(c => String(c.id) === String(id));
+                if (!card || card.tabella !== 'wishlist') return;
 
-            const userId = await authGetUserId();
-            if (!userId) return;
+                const userId = await authGetUserId();
+                if (!userId) return;
 
-            const location = await chiediTesto({
-                titolo: 'Carta ottenuta',
-                testo: `In che Location metti "${card.name}"? Lascia vuoto per "?".`,
-                segnaposto: '?',
-                opzioni: await _locationDisponibili(),
-                conferma: 'Sposta in collezione',
-            });
-            if (location === null) return;
-
-            const { error: errInsert, data: righeInserite } = await cardsInsertNellaCollezione({
-                owner_id: userId,
-                nome: card.name,
-                codice: card.code || null,
-                location: location.trim() || '?',
-                qty: card.qty,
-                lingua: card.lang,
-                condizione: card.cond,
-                url: card.link !== '#' ? card.link : null,
-                prezzo: card.price || null,
-                note: card.notes || null,
-                stato: 'collezione',
-            });
-            if (errInsert) {
-                mostraAvviso('❌ Errore nello spostare la carta in collezione: ' + errInsert.message);
-                return;
-            }
-
-            const nuovaCarta = righeInserite && righeInserite[0];
-            if (nuovaCarta) {
-                movimentiCollezioneInsertRighe([{
-                    owner_id: userId, tipo_evento: 'aggiunta', oggetto_tipo: 'carta',
-                    oggetto_id: nuovaCarta.id, nome_snapshot: card.name || '',
-                    quantita_delta: card.qty, prezzo_unitario: card.price || null,
-                    valore_delta: card.price != null ? card.price * (Number(card.qty) || 1) : null,
-                    fonte: 'sito',
-                }]).then(({ error: errMov }) => {
-                    if (errMov) console.error('Log movimenti (segna ottenuta):', errMov.message);
+                const vera = await chiediCampi({
+                    titolo: 'Carta ottenuta',
+                    testo: `Com'è "${card.name}", e dove la metti? Cercavi: ${card.lang || 'qualsiasi lingua'}, almeno ${card.cond}.`,
+                    campi: [
+                        { nome: 'location', etichetta: 'Location (vuota: "?")', segnaposto: '?', opzioni: await _locationDisponibili() },
+                        { nome: 'condizione', etichetta: 'Condizione', tendina: true, opzioni: _conValore(CONDIZIONI_CARTE, card.cond), valore: card.cond },
+                        { nome: 'lingua', etichetta: 'Lingua', tendina: true, opzioni: _conValore(LINGUE_CARTE, card.lang), valore: card.lang || 'IT' },
+                    ],
+                    conferma: 'Sposta in collezione',
                 });
-            }
+                if (!vera) return;
 
-            const { error: errDelete } = await wishlistDelete(card.id);
-            if (errDelete) {
-                mostraAvviso('⚠️ Carta aggiunta alla collezione, ma non rimossa dalla wishlist: ' + errDelete.message + '\n\nRimuovila a mano dalla wishlist per evitare doppioni.');
-            }
+                const { error: errInsert, data: righeInserite } = await cardsInsertNellaCollezione({
+                    owner_id: userId,
+                    nome: card.name,
+                    codice: card.code || null,
+                    location: vera.location || '?',
+                    qty: card.qty,
+                    lingua: vera.lingua,
+                    condizione: vera.condizione,
+                    url: card.link !== '#' ? card.link : null,
+                    immagine: card.immagine,
+                    prezzo: card.price || null,
+                    note: card.notes || null,
+                    stato: 'collezione',
+                });
+                if (errInsert) {
+                    mostraAvviso('❌ Errore nello spostare la carta in collezione: ' + errInsert.message);
+                    return;
+                }
 
-            await caricaCarteReali();
+                const nuovaCarta = righeInserite && righeInserite[0];
+                if (nuovaCarta) {
+                    movimentiCollezioneInsertRighe([{
+                        owner_id: userId, tipo_evento: 'aggiunta', oggetto_tipo: 'carta',
+                        oggetto_id: nuovaCarta.id, nome_snapshot: card.name || '',
+                        quantita_delta: card.qty, prezzo_unitario: card.price || null,
+                        valore_delta: card.price != null ? card.price * (Number(card.qty) || 1) : null,
+                        fonte: 'sito',
+                    }]).then(({ error: errMov }) => {
+                        if (errMov) console.error('Log movimenti (segna ottenuta):', errMov.message);
+                    });
+                }
+
+                const { error: errDelete } = await wishlistDelete(card.id);
+                if (errDelete) {
+                    mostraAvviso('⚠️ Carta aggiunta alla collezione, ma non rimossa dalla wishlist: ' + errDelete.message + '\n\nRimuovila a mano dalla wishlist per evitare doppioni.');
+                } else avvisoBreve(`"${card.name}" è in collezione: ${vera.location || '?'}, ${vera.lingua}, ${vera.condizione}`, { tipo: 'ok' });
+
+                await caricaCarteReali();
+            });
         }
 
         async function eliminaCarta(id) {
@@ -344,22 +352,17 @@ function toggleMenuCompatto(id) {
 
         async function modificaLocationInline(event, id, tabella, valoreAttuale) {
             const dove = _valoreDelCampo(event);
-            let opzioni = await _locationDisponibili();
-            if (valoreAttuale && !opzioni.includes(valoreAttuale)) opzioni = [valoreAttuale, ...opzioni];
-            _apriSelectInline(dove, id, tabella, 'location', valoreAttuale, opzioni);
+            _apriSelectInline(dove, id, tabella, 'location', valoreAttuale, await _locationDisponibili());
         }
 
         function modificaLinguaInline(event, id, tabella, valoreAttuale) {
             const dove = _valoreDelCampo(event);
-            const opzioni = ['IT', 'EN', 'DE', 'FR', 'ES', 'PT', 'JP', 'KOR', 'CHN', 'CHN-T', 'IND', 'THAI', 'RU'];
-            if (tabella === 'wishlist') opzioni.unshift('');
-            _apriSelectInline(dove, id, tabella, 'lingua', valoreAttuale, opzioni);
+            _apriSelectInline(dove, id, tabella, 'lingua', valoreAttuale, tabella === 'wishlist' ? ['', ...LINGUE_CARTE] : LINGUE_CARTE);
         }
 
         function modificaCondizioneInline(event, id, tabella, valoreAttuale) {
             const dove = _valoreDelCampo(event);
-            _apriSelectInline(dove, id, tabella, 'condizione', valoreAttuale,
-                ['MT', 'NM+', 'NM', 'NM-', 'EX+', 'EX', 'EX-', 'GD+', 'GD', 'GD-', 'LP+', 'LP', 'LP-', 'PL+', 'PL', 'PL-', 'PO+', 'PO']);
+            _apriSelectInline(dove, id, tabella, 'condizione', valoreAttuale, CONDIZIONI_CARTE);
         }
 
         const _ETICHETTE_CAMPI_INLINE = { location: 'Location', location_secondaria: 'Contenitore', lingua: 'Lingua', condizione: 'Condizione' };
@@ -379,11 +382,10 @@ function toggleMenuCompatto(id) {
         }
 
         function _apriSelectInline(elemento, id, tabella, campo, valoreAttuale, opzioni, etichettaVuota = 'Qualsiasi') {
-            if (valoreAttuale && !opzioni.includes(valoreAttuale)) opzioni = [valoreAttuale, ...opzioni];
             const select = document.createElement('select');
             select.setAttribute('aria-label', _ETICHETTE_CAMPI_INLINE[campo] || campo);
             select.style.cssText = 'font-size:0.75rem; padding:0.25rem; border-radius:6px; border:1px solid var(--primary); font-weight:700;';
-            opzioni.forEach(opt => {
+            _conValore(opzioni, valoreAttuale).forEach(opt => {
                 const o = document.createElement('option');
                 o.value = opt;
                 o.textContent = opt === '' ? etichettaVuota : opt;
@@ -414,7 +416,7 @@ function toggleMenuCompatto(id) {
             const nuovo = await chiediTesto({
                 titolo: etichetta,
                 testo: 'Nuovo valore:',
-                valore: valoreAttuale ?? '',
+                valore: tipo === 'numero' ? String(valoreAttuale ?? '').replace('.', ',') : valoreAttuale ?? '',
                 numerico: tipo === 'intero' || tipo === 'numero',
                 conferma: 'Salva',
             });
@@ -425,8 +427,8 @@ function toggleMenuCompatto(id) {
                 valore = parseInt(valore, 10);
                 if (isNaN(valore) || valore < 1) { mostraAvviso('⚠️ Inserisci un numero intero maggiore di zero.'); return; }
             } else if (tipo === 'numero') {
-                valore = parseFloat(valore.replace(',', '.'));
-                if (isNaN(valore) || valore < 0) { mostraAvviso('⚠️ Inserisci un prezzo valido (es. 12.50).'); return; }
+                valore = euroDaTesto(valore);
+                if (valore === null) { mostraAvviso('⚠️ Inserisci un prezzo valido (es. 12,50).'); return; }
             } else if (tipo === 'facoltativo') {
                 if (valore === '') valore = null;
             } else if (valore === '') {

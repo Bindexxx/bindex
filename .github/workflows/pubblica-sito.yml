@@ -13,7 +13,7 @@ on:
     branches: [main]
   # Ripubblica se il catalogo ha preparato file di ricerca nuovi (16/12/2026). Dal 18/12 ogni 3 ore:
   # GitHub faceva partire il giro delle 03:41 con 6-7 ore di ritardo (10:01, 10:30), quindi dopo la
-  # copia notturna delle 04:30. Se non c'è niente di nuovo il giro si ferma subito.
+  # copia notturna delle 04:30. Se non c'è niente di nuovo il giro si ferma subito (lavoro "serve").
   schedule:
     - cron: '41 */3 * * *'
   workflow_dispatch:
@@ -23,24 +23,55 @@ permissions:
   pages: write
   id-token: write
   actions: read
+  checks: read
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
+  # Il giro a orario guarda se serve pubblicare. L'ultima versione di main è già online: basta che ci siano
+  # dati nuovi. Non lo è (prove fallite, o giro annullato da un altro): si rilanciano le prove, una volta sola.
+  serve:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    outputs:
+      cosa: ${{ steps.guarda.outputs.cosa }}
+    steps:
+      - name: C'è qualcosa da pubblicare?
+        id: guarda
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ONLINE=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?check_name=pubblica&filter=all&per_page=100" --jq '[.check_runs[]|select(.conclusion=="success")]|length') || ONLINE=0
+          RIPROVATE=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/pubblica-sito.yml/runs?head_sha=${GITHUB_SHA}&event=schedule&per_page=100" --jq '[.workflow_runs[]|select(.conclusion=="failure")]|length') || RIPROVATE=0
+          DATI=$(gh release download ricerca-dati -R claudio-git-poke/pokemon-catalog -p versione.json -O - 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["generated"])' 2>/dev/null || true)
+          DATI_ONLINE=$(curl -fsSL "https://bindexxx.github.io/bindex/ricerca/versione.json" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["generated"])' 2>/dev/null || true)
+          echo "Catalogo: ${DATI:-?} · online: ${DATI_ONLINE:-?}"
+          if [ "$ONLINE" = 0 ] && [ "$RIPROVATE" = 0 ]; then
+            COSA=prove; echo "L'ultima versione di main non è online: rilancio le prove e, se passano, la pubblico."
+          elif [ "$ONLINE" = 0 ]; then
+            COSA=niente; echo "::warning::Le prove dell'ultima versione di main non passano: resta online quella di prima."
+          elif [ -n "$DATI" ] && [ "$DATI" = "$DATI_ONLINE" ]; then
+            COSA=niente; echo "Niente di nuovo: non ripubblico."
+          else
+            COSA=dati
+          fi
+          echo "cosa=$COSA" >> "$GITHUB_OUTPUT"
+
   # Prima di pubblicare si lanciano le prove del sito e quelle dell'estensione (lo zip che i PC
   # scaricano è dentro il sito): se una fallisce non si pubblica niente e resta online la versione di
-  # prima. Non serve per il giro a orario, che non cambia il codice.
+  # prima.
   prove:
-    if: github.event_name != 'schedule'
+    needs: serve
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.serve.outputs.cosa == 'prove') }}
     uses: ./.github/workflows/prove.yml
     permissions:
       contents: read
 
   pubblica:
-    needs: prove
-    if: ${{ !cancelled() && (needs.prove.result == 'success' || (github.event_name == 'schedule' && needs.prove.result == 'skipped')) }}
+    needs: [serve, prove]
+    if: ${{ !cancelled() && (needs.prove.result == 'success' || needs.serve.outputs.cosa == 'dati') }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -49,25 +80,12 @@ jobs:
       - name: Scarica il repository
         uses: actions/checkout@v6
 
-      - name: Ci sono file di ricerca nuovi?
-        id: ricerca
-        if: github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          NUOVA=$(gh release download ricerca-dati -R claudio-git-poke/pokemon-catalog -p versione.json -O - 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["generated"])' 2>/dev/null || true)
-          ONLINE=$(curl -fsSL "https://bindexxx.github.io/bindex/ricerca/versione.json" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["generated"])' 2>/dev/null || true)
-          echo "Catalogo: ${NUOVA:-?} · online: ${ONLINE:-?}"
-          if [ -n "$NUOVA" ] && [ "$NUOVA" = "$ONLINE" ]; then echo "salta=1" >> "$GITHUB_OUTPUT"; echo "Niente di nuovo: non ripubblico."; fi
-
       - name: Prepara il sito con le versioni dei file
-        if: steps.ricerca.outputs.salta != '1'
         run: python3 tools/versiona_file.py _site
 
       # File per la ricerca delle carte nell'Inserimento (fase 2B): dal catalogo, nessuna lettura su
       # Turso. Se non riesce il sito si pubblica lo stesso e l'Inserimento usa la ricerca di sempre.
       - name: File per la ricerca carte (dal catalogo)
-        if: steps.ricerca.outputs.salta != '1'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,11 +100,9 @@ jobs:
           python3 tools/prepara_ricerca_bindex.py /tmp/catalogo /tmp/catalogo/specie.json /tmp/catalogo/espansioni.json _site/ricerca
 
       - name: Configura Pages
-        if: steps.ricerca.outputs.salta != '1'
         uses: actions/configure-pages@v6
 
       - name: Carica il sito
-        if: steps.ricerca.outputs.salta != '1'
         uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -94,7 +110,6 @@ jobs:
       # Dal 16/12/2026 il sito porta anche ricerca/dettagli (circa 200 MB, 20 MB compressi): il pacchetto
       # appena caricato può metterci un po' a comparire e "Pubblica" non lo trovava. Si aspetta che ci sia.
       - name: Aspetta che il pacchetto del sito sia pronto
-        if: steps.ricerca.outputs.salta != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -106,6 +121,5 @@ jobs:
           echo "Il pacchetto non compare: provo lo stesso a pubblicare"
 
       - name: Pubblica
-        if: steps.ricerca.outputs.salta != '1'
         id: pubblicazione
         uses: actions/deploy-pages@v5

@@ -1,4 +1,4 @@
-// Meno conferme (30/11/2026): pagina di prova in Chromium coi file veri ui/cards-modifica.ui.js,
+// Meno conferme (30/11/2026): pagina di prova in Chromium coi file veri utils/comuni.js, ui/cards-modifica.ui.js,
 // state/binder.state.js + ui/binder.ui.js e ui/account.ui.js; finti solo DB e avvisi.
 //   - campi della scheda a tendina (location, contenitore, lingua, condizione): si aprono cliccando il
 //     valore (31/12/2026) e si salvano appena scegli, senza "Salvare la modifica?"; l'avviso ha "Annulla"
@@ -19,9 +19,6 @@ const STUB = `
   window.__scritture = []; window.__movimenti = []; window.__avvisi = []; window.__brevi = []; window.__conferme = 0;
   window.__aperte = []; window.__preferenze = [];
   let carteReali = [{ id: 'c1', name: 'Pikachu', tabella: 'carte', stato: 'collezione', qty: 2, price: 3, lang: 'IT', cond: 'NM', location: 'Binder 1' }];
-  function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
-  function escapeJsAttr(s) { return String(s == null ? '' : s).split("'").join('&#39;'); }
-  function formattaEuro(v) { return Number(v).toFixed(2).replace('.', ',') + ' €'; }
   async function authGetUserId() { return 'u-prova'; }
   async function cardsUpdateCampo(tabella, id, campo, valore) {
     window.__scritture.push([campo, valore]);
@@ -67,7 +64,7 @@ const PAGINA = `<!doctype html><html><body>
   await pg.goto('http://prova.local/index.html');
 
   await pg.addScriptTag({ content: STUB });
-  for (const f of ['ui/cards-modifica.ui.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/account.ui.js']) {
+  for (const f of ['utils/comuni.js', 'ui/cards-modifica.ui.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/account.ui.js']) {
     await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
   }
 

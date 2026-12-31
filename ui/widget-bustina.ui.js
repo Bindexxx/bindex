@@ -7,7 +7,7 @@ function _bustinaCostruisciOverlay() {
 
     root.innerHTML = `
         <div id="bustinaGbFrame">
-            <div id="bustinaCloseBtn" role="button" tabindex="0" aria-label="Chiudi" onclick="_bustinaChiudiOverlay()"><i class="fa-solid fa-xmark"></i></div>
+            <div id="bustinaCloseBtn" role="button" tabindex="0" aria-label="Chiudi" onclick="chiudiDettaglioWidget()"><i class="fa-solid fa-xmark"></i></div>
             <div id="bustinaScreenWrapper">
 
                 <!-- Bustina/e disponibili: pokéball pronta al tap. Niente
@@ -87,7 +87,7 @@ function _bustinaCostruisciOverlay() {
                             <thead><tr><th>Nome</th><th>Rarità</th><th>Esito</th></tr></thead>
                             <tbody id="bustinaSummaryBody"></tbody>
                         </table>
-                        <button onclick="_bustinaChiudiOverlay()" style="width:100%;">CONTINUA</button>
+                        <button onclick="chiudiDettaglioWidget()" style="width:100%;">CONTINUA</button>
                     </div>
                 </div>
 
@@ -145,27 +145,18 @@ function _bustinaRicalcolaScale() {
 async function _bustinaClickPokeball() {
     if (!_bustinaOverlayPronto) return;
     _bustinaOverlayPronto = false;
+    const giro = _bustinaGiro;
     _bustinaSuono('laser');
 
     const wrapEl = document.getElementById('bustinaPokeballWrap');
     const textEl = document.getElementById('bustinaPreloadText');
     wrapEl.classList.remove('pronto');
     wrapEl.classList.add('scuote');
-    textEl.innerText = await _bustinaFrase();
+    const frase = await _bustinaFrase();
+    if (giro !== _bustinaGiro) return;   // chiusa prima di aprirla: la bustina resta
+    textEl.innerText = frase;
 
     const timerMinimo = new Promise(resolve => setTimeout(resolve, 1500));
-
-    let risultato = null;
-    let erroreApertura = null;
-    const apertura = (async () => {
-        try {
-            const { data, error } = await bustinaApri();
-            if (error) throw error;
-            risultato = data;
-        } catch (e) {
-            erroreApertura = e;
-        }
-    })();
 
     const nomeUtente = (async () => {
         try {
@@ -174,19 +165,26 @@ async function _bustinaClickPokeball() {
         } catch (e) {   }
     })();
 
-    await apertura;
+    let risultato = null;
+    let erroreApertura = null;
+    try {
+        const { data, error } = await bustinaApri();
+        if (error) throw error;
+        risultato = data;
+    } catch (e) {
+        erroreApertura = e;
+    }
 
     if (erroreApertura) {
         await timerMinimo;
+        if (giro !== _bustinaGiro) return;
         wrapEl.classList.remove('scuote');
         textEl.innerText = erroreApertura.message || 'Errore durante l\'apertura.';
-        setTimeout(async () => {
-            const { data, error } = await bustinaStatoLeggi();
-            if (!error) _bustinaMostraStatoOverlay(data);
-        }, 1800);
+        setTimeout(() => _bustinaRileggiStato(giro), 1800);
         return;
     }
 
+    if (giro !== _bustinaGiro) { _bustinaAvvisaCarte(risultato); return; }
     _bustinaRisultatoCorrente = risultato;
 
     const caricamento = (async () => {
@@ -221,6 +219,7 @@ async function _bustinaClickPokeball() {
     })();
 
     await Promise.all([caricamento, timerMinimo, nomeUtente]);
+    if (giro !== _bustinaGiro) return;
 
     const pokeballEl = document.getElementById('bustinaPokeball');
     wrapEl.classList.remove('scuote');
@@ -229,6 +228,7 @@ async function _bustinaClickPokeball() {
 
     setTimeout(() => {
         pokeballEl.classList.remove('apertura');
+        if (giro !== _bustinaGiro) return;
         _bustinaMostraSchermata('bustinaCutsceneScreen');
         const r = _bustinaRisultatoCorrente;
         document.getElementById('bustinaValGiorno').innerText = r.cutscene_giorno;
@@ -432,14 +432,14 @@ function _bustinaVaiAPack() {
         `;
         container.appendChild(wrapper);
 
+        const descEl = wrapper.querySelector('.bs-card-description-text');
         (async () => {
             try {
                 const { data: txt } = bustinaTestoUrl(carta.rarita, carta.nome_file);
                 const res = await fetch(txt.publicUrl);
                 if (res.ok) {
                     const testo = (await res.text()).trim();
-                    const descEl = document.getElementById(`bustinaCardDesc${index}`);
-                    if (descEl && testo) descEl.innerText = `"${testo}"`;
+                    if (testo) descEl.innerText = `"${testo}"`;
                 }
             } catch (e) {   }
         })();
@@ -567,7 +567,9 @@ function _bustinaSwipeCarta(wrapper) {
     wrapper.classList.add('bs-card-swipata');
     _bustinaCarteSwipate++;
     if (_bustinaCarteSwipate === 4) {
+        const giro = _bustinaGiro;
         setTimeout(() => {
+            if (giro !== _bustinaGiro) return;
             document.getElementById('bustinaCardsArea').style.display = 'none';
             _bustinaMostraRiepilogo();
         }, 600);
@@ -590,9 +592,18 @@ function _bustinaMostraRiepilogo() {
     document.getElementById('bustinaSummaryScreen').style.display = 'block';
 }
 
-function _bustinaChiudiOverlay() {
+// Finestra chiusa prima di vedere le carte: sono già sue e nessun'altra pagina le mostra.
+function _bustinaAvvisaCarte(risultato) {
+    avvisoBreve(`Bustina aperta: hai trovato ${risultato.carte.map(c => c.nome).join(', ')}.`, { durata: 8000 });
+}
+
+// La pagina si chiude, con la ✕ o col tasto indietro, o se ne apre un'altra: si ferma tutto.
+function bustinaFerma() {
     const overlay = document.getElementById('bustinaCutsceneOverlay');
-    if (overlay) overlay.classList.remove('aperto');
+    const eraAperta = overlay && overlay.classList.contains('aperto');
+    _bustinaGiro++;
+    if (!eraAperta) return;
+    overlay.classList.remove('aperto');
     if (_bustinaCutsceneTimer) { clearInterval(_bustinaCutsceneTimer); _bustinaCutsceneTimer = null; }
     _bustinaCountdownFerma();
     const musica = document.getElementById('bustinaGbMusic');
@@ -601,5 +612,5 @@ function _bustinaChiudiOverlay() {
     _bustinaLaserDisegno = false;
     _bustinaDragCarta = null;
     _bustinaOverlayPronto = false;
-    chiudiDettaglioWidget();
+    if (_bustinaRisultatoCorrente && _bustinaCarteSwipate < 4) _bustinaAvvisaCarte(_bustinaRisultatoCorrente);
 }
