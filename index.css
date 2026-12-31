@@ -4970,7 +4970,11 @@
             position: relative;
             transform-origin: center center;
             box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            /* 12 pixel veri dopo la riduzione dello schermo: lo riscrive _bustinaRicalcolaScale */
+            --bs-minimo: 6px;
         }
+        /* telefono dritto: schermo alto invece che largo, così scritte, busta e carte hanno posto */
+        #bustinaScreenWrapper.bs-dritto { height: 640px; }
         #bustinaCloseBtn {
             position: absolute;
             top: 10px;
@@ -5010,20 +5014,27 @@
         }
         #bustinaCountdownScreen { background: var(--bs-screen-bg); color: var(--bs-text); gap: 10px; }
         .bs-countdown-icona { font-size: 1.6rem; color: var(--bs-accent); opacity: 0.8; }
-        .bs-countdown-frase { font-size: 0.5rem; line-height: 1.5; max-width: 90%; }
+        .bs-countdown-frase { font-size: max(0.5rem, var(--bs-minimo)); line-height: 1.5; max-width: 90%; }
         .bs-countdown-timer {
             font-family: 'Share Tech Mono', 'Courier New', monospace;
             font-size: 1.1rem; letter-spacing: 2px; color: var(--bs-accent);
             text-shadow: 1px 1px #000; margin: 4px 0;
         }
-        .bs-countdown-sotto { font-size: 0.4rem; opacity: 0.75; margin-bottom: 6px; }
+        .bs-countdown-sotto { font-size: max(0.4rem, var(--bs-minimo)); opacity: 0.75; margin-bottom: 6px; }
         .bs-countdown-stats {
             display: flex; gap: 14px; background: var(--bs-box-bg);
             border: 2px solid var(--bs-frame-border); border-radius: 6px;
-            padding: 8px 12px; font-size: 0.4rem; text-align: center;
+            padding: 8px 12px; font-size: max(0.4rem, var(--bs-minimo)); text-align: center;
         }
         .bs-countdown-stats div { display: flex; flex-direction: column; gap: 3px; }
-        .bs-countdown-stats b { font-size: 0.65rem; color: var(--bs-accent); }
+        .bs-countdown-stats b { font-size: max(0.65rem, calc(var(--bs-minimo) * 1.2)); color: var(--bs-accent); }
+        .bs-dritto #bustinaCountdownScreen { gap: 22px; }
+        .bs-dritto .bs-countdown-icona { font-size: calc(var(--bs-minimo) * 4); }
+        .bs-dritto .bs-countdown-frase { font-size: calc(var(--bs-minimo) * 1.25); }
+        .bs-dritto .bs-countdown-timer { font-size: calc(var(--bs-minimo) * 3.2); margin: 0; }
+        .bs-dritto .bs-countdown-sotto { font-size: calc(var(--bs-minimo) * 1.1); margin: -14px 0 8px; }
+        .bs-dritto .bs-countdown-stats { gap: 24px; padding: 14px 20px; }
+        .bs-dritto .bs-countdown-stats b { font-size: calc(var(--bs-minimo) * 1.6); }
         .bs-pokeball-wrap {
             display: flex;
             flex-direction: column;
@@ -5067,10 +5078,15 @@
             70% { transform: scale(1.5) rotate(10deg); filter: brightness(5); background: #fff; }
             100% { transform: scale(3); opacity: 0; filter: brightness(10); }
         }
+        .bs-dritto .bs-pokeball-wrap { gap: 34px; }
+        .bs-dritto .bs-pokeball { width: 130px; height: 130px; border-width: 8px; }
+        .bs-dritto .bs-pokeball-centro { width: 36px; height: 36px; border-width: 8px; }
+        .bs-dritto .bs-pokeball-centro-inner { width: 12px; height: 12px; }
         #bustinaPreloadText {
-            font-size: 0.55rem; line-height: 1.3; letter-spacing: 0.5px; text-align: center;
-            color: var(--bs-accent); text-shadow: 1px 1px #000; min-height: 20px; max-width: 100%; word-break: break-word;
+            font-size: max(0.55rem, calc(var(--bs-minimo) * 1.1)); line-height: 1.3; letter-spacing: 0.5px; text-align: center;
+            color: var(--bs-accent); min-height: 20px; max-width: 100%; word-break: break-word;
         }
+        body.dark-mode #bustinaPreloadText { text-shadow: 1px 1px #000; }
 
         #bustinaCutsceneViewport {
             width: 100%; height: 100%; position: relative; overflow: hidden;
@@ -5079,16 +5095,23 @@
         .bs-actor-sprite { position: absolute; pointer-events: none; z-index: 5; image-rendering: pixelated; object-fit: contain; }
         .bs-stat-box {
             position: absolute; top: 5px; left: 5px; z-index: 10; background: rgba(0,0,0,0.55);
-            padding: 4px; border-radius: 4px; border: 1px solid var(--bs-accent); font-size: 0.45rem; line-height: 1.4; text-align: left;
-            color: var(--bs-text);
+            padding: 4px; border-radius: 4px; border: 1px solid var(--bs-accent); font-size: max(0.45rem, var(--bs-minimo)); line-height: 1.4; text-align: left;
+            color: #f4e8c1;
         }
         .bs-dialogue-box {
             position: absolute; bottom: 8px; left: 15px; width: 450px; min-height: 45px; background: var(--bs-box-bg);
-            border: 3px solid var(--bs-accent); padding: 6px; z-index: 10; text-align: left; display: none;
+            border: 3px solid var(--bs-accent); padding: 6px 6px max(6px, calc(var(--bs-minimo) * 0.85 + 2px)); z-index: 10; text-align: left; display: none;
         }
-        .bs-speaker-name { font-size: 0.5rem; color: var(--bs-accent); font-weight: bold; margin-bottom: 3px; text-transform: uppercase; }
-        .bs-dialogue-text { font-size: 0.45rem; line-height: 0.65rem; color: var(--bs-text); }
-        .bs-dialogue-hint { font-size: 0.38rem; color: var(--bs-accent); position: absolute; bottom: 2px; right: 4px; }
+        .bs-speaker-name { font-size: max(0.5rem, var(--bs-minimo)); color: var(--bs-accent); font-weight: bold; margin-bottom: 3px; text-transform: uppercase; }
+        .bs-dialogue-text { font-size: max(0.45rem, var(--bs-minimo)); line-height: 1.444; color: var(--bs-text); }
+        .bs-dialogue-hint { font-size: max(0.38rem, calc(var(--bs-minimo) * 0.85)); color: var(--bs-accent); position: absolute; bottom: 2px; right: 4px; }
+        /* dritto: riga dei numeri, scena, e sotto il riquadro del dialogo che non la copre */
+        .bs-dritto #bustinaCutsceneBg, .bs-dritto #bustinaSpritesLayer { top: 80px; }
+        .bs-dritto .bs-stat-box { left: 10px; right: 10px; top: 10px; padding: 6px 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+        .bs-dritto .bs-dialogue-box { top: 362px; bottom: 12px; left: 12px; right: 12px; width: auto; padding: 14px 16px calc(var(--bs-minimo) * 1.4 + 10px); overflow-y: auto; }
+        .bs-dritto .bs-speaker-name { font-size: calc(var(--bs-minimo) * 1.15); margin-bottom: 8px; }
+        .bs-dritto .bs-dialogue-text { font-size: calc(var(--bs-minimo) * 1.2); }
+        .bs-dritto .bs-dialogue-hint { font-size: var(--bs-minimo); bottom: 8px; right: 12px; }
 
         #bustinaPackScreen { background: var(--bs-shell-dark); color: var(--bs-text); overflow: hidden; position: relative; }
         .bs-sparkles { position: absolute; width: 100%; height: 100%; top: 0; left: 0; pointer-events: none; overflow: hidden; z-index: 20; }
@@ -5102,6 +5125,9 @@
             100% { transform: translate(var(--tx), var(--ty)) scale(1.2); opacity: 0; }
         }
         #bustinaBoosterContainer { display: flex; flex-direction: column; align-items: center; width: 100%; z-index: 4; }
+        .bs-istruzione { font-size: max(0.4rem, var(--bs-minimo)); margin-bottom: 8px; color: #ffd700; }
+        #bustinaCardsArea .bs-istruzione { margin-bottom: 4px; }
+        .bs-dritto .bs-istruzione, .bs-dritto #bustinaCardsArea .bs-istruzione { font-size: calc(var(--bs-minimo) * 1.1); margin-bottom: 18px; text-shadow: 1px 1px #000; }
         .bs-booster-pack {
             width: 130px; height: 185px;
             background: linear-gradient(135deg, #222 0%, #444 30%, #b8860b 50%, #111 80%, #000 100%);
@@ -5120,11 +5146,14 @@
         }
         .bs-booster-top {
             height: 30px; background: linear-gradient(90deg,#555,#888,#555); border-bottom: 2px dashed #ffd700; display: flex;
-            align-items: center; justify-content: center; font-size: 0.35rem; color: #ffd700; font-weight: bold;
+            align-items: center; justify-content: center; font-size: max(0.35rem, var(--bs-minimo)); color: #ffd700; font-weight: bold;
             border-radius: 7px 7px 0 0; text-shadow: 1px 1px #000;
         }
         .bs-booster-bottom { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 0.5rem; font-weight: bold; color: #ffd700; flex-direction: column; gap: 8px; }
         .bs-booster-logo { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 0 5px #ffd700); }
+        .bs-dritto .bs-booster-pack { width: 234px; height: 333px; }
+        .bs-dritto .bs-booster-top { height: 54px; font-size: calc(var(--bs-minimo) * 1.4); }
+        .bs-dritto .bs-booster-logo { width: 72px; height: 72px; }
         #bustinaLaserCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
         .bs-booster-pack.sliced-open { animation: bsPackOpenAnim 0.8s ease-out forwards; }
         @keyframes bsPackOpenAnim {
@@ -5167,13 +5196,23 @@
             background: rgba(0,0,0,0.15); border: 1px solid rgba(0,0,0,0.2); border-radius: 4px; padding: 4px 6px;
             display: flex; align-items: center; justify-content: center; z-index: 2; overflow-y: auto;
         }
-        .bs-card-description-text { font-family: Georgia, serif; font-size: 0.47rem; color: #3d2817; text-align: center; line-height: 1.35; font-style: italic; width: 100%; word-break: break-word; }
-        .bs-duplicate-tag { font-size: 0.3rem; color: #ff4444; font-weight: bold; position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.85); padding: 2px 4px; border-radius: 2px; z-index: 15; border: 1px solid #ff4444; }
+        .bs-card-description-text { font-family: Georgia, serif; font-size: max(0.47rem, var(--bs-minimo)); color: #3d2817; text-align: center; line-height: 1.35; font-style: italic; width: 100%; word-break: break-word; }
+        .bs-card-nome { font-size: max(0.4rem, var(--bs-minimo)); line-height: 1.05; color: #ffd700; }
+        .bs-duplicate-tag { font-size: max(0.3rem, calc(var(--bs-minimo) * 0.85)); color: #ff4444; font-weight: bold; position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.85); padding: 2px 4px; border-radius: 2px; z-index: 15; border: 1px solid #ff4444; }
+        /* scritte ingrandite (telefono): l'etichetta va sull'immagine, sul nome lo coprirebbe */
+        @media (max-height: 500px) { .bs-duplicate-tag { top: 46px; right: 16px; } }
+        .bs-dritto .bs-card-container, .bs-dritto .bs-pokemon-card { width: 341px; height: 473px; }
+        .bs-dritto .bs-title-container { top: 12px; left: 12px; width: calc(100% - 24px); height: 52px; }
+        .bs-dritto .bs-card-image-box { top: 74px; left: 12px; right: 12px; height: 150px; }
+        .bs-dritto .bs-card-description-box { top: 236px; bottom: 12px; left: 12px; right: 12px; padding: 8px 12px; }
+        .bs-dritto .bs-card-nome { font-size: calc(var(--bs-minimo) * 1.2); }
+        .bs-dritto .bs-card-description-text { font-size: calc(var(--bs-minimo) * 1.2); }
+        .bs-dritto .bs-duplicate-tag { font-size: var(--bs-minimo); top: 100px; right: 30px; padding: 4px 8px; }
         .bs-card-glow-reveal { animation: bsCardGlowFade 1.5s ease-out forwards; }
         @keyframes bsCardGlowFade { 0% { filter: brightness(2.2); } 100% { filter: brightness(1); } }
 
         #bustinaCutsceneOverlay button {
-            font-family: 'Press Start 2P', monospace; padding: 8px 10px; font-size: 0.45rem; cursor: pointer;
+            font-family: 'Press Start 2P', monospace; padding: 8px 10px; font-size: max(0.45rem, var(--bs-minimo)); cursor: pointer;
             background: var(--bs-btn-bg); color: var(--bs-accent); border: 3px solid var(--bs-accent); box-shadow: 2px 2px 0px #111; margin-top: 6px;
         }
         #bustinaCutsceneOverlay button:active { transform: translate(1px,1px); box-shadow: 0 0 0 #111; }
@@ -5182,14 +5221,22 @@
             background: var(--bs-screen-bg); color: var(--bs-text); width: 96%; max-height: 96%; padding: 8px; border-radius: 4px;
             overflow-y: auto; border: 2px solid var(--bs-accent);
         }
-        .bs-summary-titolo { text-align: center; background: var(--bs-box-bg); color: var(--bs-accent); font-size: 0.5rem; padding: 4px; margin-bottom: 6px; }
+        .bs-summary-titolo { text-align: center; background: var(--bs-box-bg); color: var(--bs-accent); font-size: max(0.5rem, var(--bs-minimo)); padding: 4px; margin-bottom: 6px; }
+        /* min-width: le tabelle del sito partono da 560px e qui l'ultima colonna (Esito) restava fuori */
         .bs-summary-table {
-            width: 100%; border-collapse: collapse; font-size: 0.45rem; color: #000;
+            width: 100%; min-width: 0; border-collapse: collapse; font-size: max(0.45rem, var(--bs-minimo)); color: #000;
             background: #f4e8c1;
         }
         .bs-summary-table th { background: #e6e6e6; }
         .bs-summary-table th, .bs-summary-table td { padding: 3px; }
         .bs-summary-table td, .bs-summary-table th { color: #000 !important; }
+        .bs-dritto #bustinaSummaryScreen { padding: 14px; }
+        .bs-dritto .bs-summary-titolo { font-size: calc(var(--bs-minimo) * 1.2); padding: 8px; margin-bottom: 12px; }
+        .bs-dritto .bs-summary-table { font-size: calc(var(--bs-minimo) * 1.1); }
+        .bs-dritto .bs-summary-table th { font-size: var(--bs-minimo); }
+        .bs-dritto .bs-summary-table th, .bs-dritto .bs-summary-table td { padding: 10px 6px; }
+        .bs-dritto .bs-summary-table td:first-child { white-space: normal; }
+        .bs-dritto #bustinaSummaryScreen button { padding: 16px 10px; margin-top: 14px; font-size: calc(var(--bs-minimo) * 1.1); }
 
         /* sopra la barra di stato che resta a galla sulle pagine dei widget: sul telefono copriva la testata */
         #chatModal.modal-overlay { z-index: 9150; }

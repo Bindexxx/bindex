@@ -65,7 +65,7 @@ function _bustinaCostruisciOverlay() {
                 <div id="bustinaPackScreen" class="bs-screen">
                     <div class="bs-sparkles" id="bustinaSparkles"></div>
                     <div id="bustinaBoosterContainer">
-                        <div style="font-size:0.4rem; margin-bottom:8px; color:#ffd700;">TRACCIA IL FULMINE SULLA BUSTA (90%)!</div>
+                        <div class="bs-istruzione">TRACCIA IL FULMINE SULLA BUSTA (90%)!</div>
                         <div style="position:relative;">
                             <canvas id="bustinaLaserCanvas"></canvas>
                             <div class="bs-booster-pack" id="bustinaBoosterPack">
@@ -78,7 +78,7 @@ function _bustinaCostruisciOverlay() {
                         </div>
                     </div>
                     <div id="bustinaCardsArea" style="display:none; flex-direction:column; align-items:center; width:100%; z-index:4;">
-                        <div style="font-size:0.4rem; margin-bottom:4px; color:#ffd700;">SOLLEVA VERSO L'ALTO (SWIPE UP)</div>
+                        <div class="bs-istruzione">SOLLEVA VERSO L'ALTO (SWIPE UP)</div>
                         <div class="bs-card-container" id="bustinaCardsStack"></div>
                     </div>
                     <div id="bustinaSummaryScreen" style="display:none;">
@@ -132,8 +132,14 @@ function _bustinaRicalcolaScale() {
     const frame = document.getElementById('bustinaGbFrame');
     const wrapper = document.getElementById('bustinaScreenWrapper');
     if (!frame || !wrapper) return;
-    _bustinaScale = Math.max(0.01, Math.min(frame.clientWidth / 480, frame.clientHeight / 270));
+    // Lo schermo è disegnato largo 480 e poi rimpicciolito: sul telefono dritto è alto 640 invece di 270 e
+    // --bs-minimo dice al foglio di stile quanto devono essere grandi le scritte per restare di 12 pixel veri.
+    const dritto = frame.clientHeight > frame.clientWidth;
+    wrapper.classList.toggle('bs-dritto', dritto);
+    _bustinaScale = Math.max(0.01, Math.min(frame.clientWidth / 480, frame.clientHeight / (dritto ? 640 : 270)));
+    wrapper.style.setProperty('--bs-minimo', (12 / _bustinaScale).toFixed(2) + 'px');
     wrapper.style.transform = `scale(${_bustinaScale})`;
+    _bustinaSetupLaserCanvas();
 }
 
 async function _bustinaClickPokeball() {
@@ -412,7 +418,7 @@ function _bustinaVaiAPack() {
             <div class="bs-pokemon-card ${rarityCss} bs-card-glow-reveal">
                 <div class="bs-card-inner-frame">
                     <div class="bs-title-container">
-                        <span style="font-size:0.4rem; color:#ffd700;">${escapeHtml(carta.nome)}</span>
+                        <span class="bs-card-nome">${escapeHtml(carta.nome)}</span>
                     </div>
                     <div class="bs-card-image-box">
                         <img src="${urlImg}" alt="${escapeHtml(carta.nome)}" onerror="this.onerror=null; this.src='${urlFallback}';">
