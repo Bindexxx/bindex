@@ -130,7 +130,7 @@ async function provaVisita(browser) {
 }
 
 (async () => {
-  const c = vm.createContext({});
+  const c = vm.createContext({ document: { addEventListener() {} } });
   vm.runInContext(fs.readFileSync(path.join(RADICE, 'utils/comuni.js'), 'utf8'), c);
   uguale('eUuid: solo identificativi interi', [BUONO, BUONO.toLowerCase(), BUONO.slice(1), BUONO + 'a', ' ' + BUONO, TESTO, '', null].map(x => c.eUuid(x)), [true, true, false, false, false, false, false, false]);
 

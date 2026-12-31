@@ -63,7 +63,7 @@ async function provaPagina(browser, [nome, indirizzo, risposte, apri, varianti])
 }
 
 (async () => {
-  const c = vm.createContext({ URL, document: { createElement: () => ({}) } });
+  const c = vm.createContext({ URL, document: { createElement: () => ({}), addEventListener() {} } });
   vm.runInContext(fs.readFileSync(path.join(RADICE, 'utils/comuni.js'), 'utf8'), c);
   uguale('varianti dal link', [LINK, LINK + '&isReverseHolo=Y', LINK + '&isFirstEd=Y', LINK + '&isReverseHolo=N', '#', null].map(x => c.variantiDaLink(x)), ['', 'Reverse holo', 'Prima edizione', '', '', '']);
 
