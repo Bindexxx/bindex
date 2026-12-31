@@ -121,6 +121,7 @@ const STUB = `
   function _aggiornaPallinoMenu() {}
   function _contaCodaErroriLetti() {}
   async function correzioniManualiConta() { return { count: 0 }; }
+  async function _billSpento() { return false; }
   const CORR = [
     { id: 'c1', owner_id: 'u-prova', nome: 'etb prismatica', lingua: 'IT', tipo: 'sealed', destinazione: 'collezione', qty: 1, integrita_packaging: 'sigillo_danneggiato', errore_msg: 'Non trovato', opzioni_disambiguazione: null, creato_il: '2026-11-26T10:00:00Z' },
     { id: 'c2', owner_id: 'u-prova', nome: 'box scintille', lingua: 'EN', tipo: 'sealed', destinazione: 'wishlist', qty: 2, errore_msg: 'Più risultati', creato_il: '2026-11-26T10:01:00Z',

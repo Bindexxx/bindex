@@ -506,6 +506,10 @@ async function caricaSelectLocationComune() {
         async function insAggiornaPagina() {
             const userId = await authGetUserId();
             if (!userId) return;
+            _billSpento().then(spento => {
+                const el = document.getElementById('insBillSpento');
+                if (el) el.style.display = spento ? '' : 'none';
+            });
             const [{ count }, coda, corr] = await Promise.all([
                 correzioniManualiConta(userId),
                 codaCarteUltimoInvio(userId),
