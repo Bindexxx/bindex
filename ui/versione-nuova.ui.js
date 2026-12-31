@@ -33,7 +33,7 @@ async function versioneControlla() {
             etichetta: 'Ricarica',
             fn: () => {
                 try { sessionStorage.setItem(_VERSIONE_RICARICATA, online + '|' + Date.now()); } catch (_) {   }
-                location.reload();
+                ricaricaPagina();
             },
         },
     });

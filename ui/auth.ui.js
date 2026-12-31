@@ -18,8 +18,16 @@ function _nomeDaEmail(email) {
                 if (!(await chiediConferma({ titolo: 'Uscire da Bindex?', testo: email, conferma: 'Esci' }))) return;
                 await _accessoUnicoEsciAncheEstensione();
                 await esciDalSito();
-                location.reload();
+                ricaricaPagina();
             };
+        }
+
+        // Da qui in poi il tasto indietro (ui/indietro.ui.js) non tocca più la cronologia: un history.back() mentre la
+        // pagina nuova sta arrivando annulla la ricarica, e dopo "Esci" si restava dentro quella di prima (31/12/2026).
+        let paginaInPartenza = false;
+        function ricaricaPagina() {
+            paginaInPartenza = true;
+            location.reload();
         }
 
         async function esciDalSito() {
@@ -38,7 +46,7 @@ function _nomeDaEmail(email) {
             await esciDalSito();
             if (await authGetSession()) return null;
             prefMessaggioIngressoSet(sospeso ? messaggioErroreAccesso({ code: 'user_banned' }) : 'Il tuo accesso è stato chiuso: entra di nuovo.');
-            location.reload();
+            ricaricaPagina();
             return null;
         }
 

@@ -115,8 +115,8 @@ const ROTTO = `window.prove = {
     (async () => {
       const p = await apri('index.html');
       await p.pg.evaluate(() => { const f = document.createElement('iframe'); f.name = 'ricerca'; f.src = 'akinator/index.html'; document.body.appendChild(f); });
-      await p.pg.waitForTimeout(800);
-      const f = p.pg.frame({ name: 'ricerca' });
+      const f = await (await p.pg.waitForSelector('iframe[name="ricerca"]', { state: 'attached' })).contentFrame();
+      await f.waitForURL(/akinator/);
       await f.addScriptTag({ url: '/prova-rotta.js' });
       await f.evaluate(() => window.prove.codice());
       await attendi(p.pg);
