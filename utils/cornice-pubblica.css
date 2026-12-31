@@ -56,6 +56,9 @@ html, body {
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
 }
+/* La barra col totale sta davanti alla fine della pagina: qui sotto si lascia il suo spazio, altrimenti copre le ultime
+   righe e le frecce del binder. */
+body:is(.binder-pubblico-selezionabile, .scaffale-pubblico-selezionabile) #phoneContenutoScorribile { padding-bottom: 90px; }
 
 :root { --pokeball-size: clamp(32px, 5vw, 56px); }
 .pokedex-ball {
@@ -99,6 +102,14 @@ html, body {
 }
 .pokedex-ball-tendina:active { cursor: grabbing; }
 
+/* Elenco sul telefono: quantità e prezzo vanno sotto. Tutto su una riga, del nome della carta restava una lettera. */
+@media (max-width: 520px) {
+    .card-row:has(.qty-control) { flex-wrap: wrap; row-gap: 0.4rem; }
+    .card-row:has(.qty-control) .card-info { flex-basis: calc(100% - 100px); }
+    .card-row:has(.qty-control) .card-name { white-space: normal; }
+    .card-row .qty-control { margin-left: auto; }
+}
+
 .bx-slot-prezzo {
     position: absolute; left: 4px; top: 4px; z-index: 3;
     background: rgba(20,16,30,0.85); color: #fff; font-size: 0.6rem; font-weight: 800;
@@ -133,6 +144,8 @@ html, body {
     display: flex; flex-direction: column; align-items: center; gap: 0.8rem;
 }
 .bx-carta-schermo #flipCardScene { width: min(100%, calc((100dvh - 190px) * 5 / 7)); }
+/* Con le foto vere sotto la carta: senza, su un portatile la X e "Aggiungi" finivano fuori dallo schermo. */
+.bx-carta-schermo:has(.fr-mini) #flipCardScene { width: min(100%, calc((100dvh - 310px) * 5 / 7)); }
 .bx-carta-chiudi { position: absolute; top: -0.2rem; right: -0.2rem; color: #fff; background: rgba(0,0,0,0.5); width: 34px; height: 34px; border-radius: 50%; z-index: 30; }
 .bx-carta-aggiungi { width: 100%; justify-content: center; padding: 0.85rem 1rem; font-size: 0.9rem; }
 @media (max-width: 520px) {

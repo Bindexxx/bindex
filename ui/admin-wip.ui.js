@@ -117,7 +117,7 @@ async function riattivaWip(id) {
     caricaWip();
 }
 
-adminAzioni({
+registraAzioni({
     attivaWip: () => attivaWip(),
     wipAggiornaCampoId: () => _wipAggiornaCampoId(),
     wipInterruttore: (id, campo) => (campo.checked ? riattivaWip(id) : disattivaWip(id)),

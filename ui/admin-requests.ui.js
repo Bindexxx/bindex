@@ -236,4 +236,4 @@ function renderRichieste() {
   });
 }
 
-adminAzioni({ richiestaApriFoto: (_, img) => window.open(img.src, '_blank', 'noopener') });
+registraAzioni({ richiestaApriFoto: (_, img) => window.open(img.src, '_blank', 'noopener') });

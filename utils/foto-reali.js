@@ -30,8 +30,8 @@ function fotoRealiStripHtml(foto) {
     const miniature = lista.map(f => {
         const url = fotoRealeUrl(f.storage_path);
         const nome = fotoRealeNome(f);
-        return `<button type="button" class="fr-mini" onclick="event.stopPropagation(); apriFotoRealeGrande('${escapeJsAttr(url)}', '${escapeJsAttr(nome)}')" aria-label="Apri la foto: ${escapeHtml(nome)}">
-            <img src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('fr-mini-rotta')">
+        return `<button type="button" class="fr-mini" data-clic="fotoGrande" data-arg="${escapeHtml(url)}" data-nome="${escapeHtml(nome)}" aria-label="Apri la foto: ${escapeHtml(nome)}">
+            <img src="${escapeHtml(url)}" alt="" loading="lazy" data-se-manca="fr-mini-rotta">
             <span>${escapeHtml(nome)}</span></button>`;
     }).join('');
     return `<div class="fr-sezione">
@@ -45,7 +45,7 @@ function apriFotoRealeGrande(url, titolo) {
     velo.id = 'frVisore';
     velo.className = 'fr-visore';
     velo.innerHTML = `<div class="fr-visore-testa"><span>${escapeHtml(titolo || '')}</span>
-        <button type="button" onclick="chiudiFotoRealeGrande()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button></div>
+        <button type="button" data-clic="chiudiFotoGrande" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button></div>
         <img src="${escapeHtml(url)}" alt="${escapeHtml(titolo || 'Foto')}">`;
     velo.addEventListener('click', (e) => { if (e.target === velo) chiudiFotoRealeGrande(); });
     document.addEventListener('keydown', _frSuTasto);
@@ -57,6 +57,11 @@ function chiudiFotoRealeGrande() {
     if (v) v.remove();
     document.removeEventListener('keydown', _frSuTasto);
 }
+registraAzioni({
+    // il clic si ferma qui: nell'app la miniatura sta dentro riquadri che si cliccano
+    fotoGrande: (url, miniatura, evento) => { evento.stopPropagation(); apriFotoRealeGrande(url, miniatura.dataset.nome); },
+    chiudiFotoGrande: () => chiudiFotoRealeGrande(),
+});
 
 async function fotoComprimi(sorgente, latoMax = 1600, qualita = 0.85) {
     let disegnabile, w, h, daChiudere = null;

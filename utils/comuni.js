@@ -80,11 +80,20 @@ let _fotoRecuperate = 0;        // di fila: dalla terza si va subito all'archivi
 
 document.addEventListener('error', (evento) => {
     const foto = evento.target;
-    if (!(foto instanceof HTMLImageElement) || !foto.src.startsWith('https://images.weserv.nl/')) return;
-    const partenza = new URL(new URL(foto.src).searchParams.get('url'));
-    if (!_ARCHIVI_FOTO.includes(partenza.hostname)) return;
-    evento.stopPropagation();       // l'onerror della foto la toglierebbe
-    foto.src = partenza.href;
+    if (!(foto instanceof HTMLImageElement)) return;
+    if (foto.src.startsWith('https://images.weserv.nl/')) {
+        const partenza = new URL(new URL(foto.src).searchParams.get('url'));
+        if (_ARCHIVI_FOTO.includes(partenza.hostname)) {
+            evento.stopPropagation();       // l'onerror della foto la toglierebbe
+            foto.src = partenza.href;
+            return;
+        }
+    }
+    // La foto non c'è: data-se-manca="togli", "nascondi" o la classe da dare al riquadro che la contiene.
+    const cosa = foto.dataset.seManca;
+    if (cosa === 'togli') foto.remove();
+    else if (cosa === 'nascondi') foto.style.display = 'none';
+    else if (cosa) foto.parentNode.classList.add(cosa);
 }, true);
 
 document.addEventListener('load', (evento) => {

@@ -31,10 +31,12 @@
     }
 
     // Dopo un ridisegno la stessa voce è un altro elemento: si riconosce dall'id o da quello che fa il clic.
-    const conAzione = (prova) => [...document.querySelectorAll('[onclick]')].filter(e => prova(e.getAttribute('onclick')) && visibile(e));
+    const CLICCABILI = '[onclick], [data-clic]';
+    const azioneDi = (e) => e.getAttribute('onclick') || `${e.dataset.clic}(${e.dataset.arg || ''}`;
+    const conAzione = (prova) => [...document.querySelectorAll(CLICCABILI)].filter(e => prova(azioneDi(e)) && visibile(e));
     function ricorda(el) {
-        const riga = el.closest('[onclick]');
-        const azione = riga && !riga.matches(FINESTRE) ? riga.getAttribute('onclick') : null;
+        const riga = el.closest(CLICCABILI);
+        const azione = riga && !riga.matches(FINESTRE) ? azioneDi(riga) : null;
         return { el, id: el.id, azione, posto: azione ? conAzione(a => a === azione).indexOf(riga) : 0 };
     }
     function ritrova(v) {
@@ -77,7 +79,7 @@
     function chiudi(finestra) {
         const x = [...finestra.querySelectorAll('.close-modal-btn, [data-azione="annulla"]')].find(visibile);
         if (x) x.click();
-        else if (finestra.hasAttribute('onclick')) finestra.click();
+        else if (finestra.matches(CLICCABILI)) finestra.click();
     }
 
     window.addEventListener('pointerdown', () => { daTastiera = false; voce = null; partenza = null; aperte = []; }, true);

@@ -199,4 +199,4 @@ document.getElementById('segnalazioni-list').addEventListener('click', async (ev
     }
 });
 
-adminAzioni({ segnalazioniVista: (id) => segnalazioniVista(id) });
+registraAzioni({ segnalazioniVista: (id) => segnalazioniVista(id) });

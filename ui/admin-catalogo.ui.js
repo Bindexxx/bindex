@@ -109,7 +109,7 @@ async function catalogoIgnoraSet(tcgdexId) {
     caricaCatalogoAdmin();
 }
 
-adminAzioni({
+registraAzioni({
     catalogoConfermaSet: (id) => catalogoConfermaSet(id),
     catalogoIgnoraSet: (id) => catalogoIgnoraSet(id),
 });

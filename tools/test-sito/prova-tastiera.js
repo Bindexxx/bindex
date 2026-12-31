@@ -142,11 +142,11 @@ const centro = (pg, selettore) => pg.evaluate(s => { const r = document.querySel
   p = await apri(browser, 'binder-pubblico.html?binder=' + BINDER, { width: 1280, height: 800 }, () => typeof carte !== 'undefined' && carte.length === 8 && !!document.querySelector('.binder-slot-filled'));
   pg = p.pg;
   controlla('Binder pubblico: Tab arriva su una carta', await p.finoA('.binder-slot-filled'));
-  const carta = await pg.evaluate(() => document.activeElement.getAttribute('onclick'));
+  const carta = await pg.evaluate(() => document.activeElement.dataset.arg);
   await pg.keyboard.press('Enter');
   uguale('…Invio la apre e la finestra prende il cursore', [await p.arriva('#immagineModal'), await p.finestra()], [true, ['immagineModal']]);
   await pg.keyboard.press('Escape');
-  controlla('…Esc la chiude e il cursore torna sulla carta', await p.arriva(`[onclick="${carta.replace(/"/g, '\\"')}"]`) && (await p.finestra()).length === 0);
+  controlla('…Esc la chiude e il cursore torna sulla carta', await p.arriva(`[data-clic="libroCarta"][data-arg="${carta}"]`) && (await p.finestra()).length === 0);
   await p.chiudi();
 
   uguale('nessun errore JavaScript', errori, []);

@@ -125,8 +125,8 @@ function renderLista() {
             return `
                 <div class="card-row ${selezionata ? 'selected' : ''} ${bloccata ? 'riservato' : ''}" id="row-${c.id}">
                     <input type="checkbox" class="card-checkbox" ${selezionata ? 'checked' : ''} ${bloccata ? 'disabled' : ''}
-                           onchange="toggleSelezione('${c.id}', this.checked)">
-                    ${immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" role="button" tabindex="0" aria-label="Vedi ${escapeHtml(c.name)}" onclick="event.stopPropagation(); apriFlipCard('${c.id}')" onerror="this.style.display='none';">` : ''}
+                           data-cambia="selezionaRiga" data-arg="${c.id}">
+                    ${immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" role="button" tabindex="0" aria-label="Vedi ${escapeHtml(c.name)}" data-clic="apriCarta" data-arg="${c.id}" data-se-manca="nascondi">` : ''}
                     <div class="card-info">
                         <div class="card-name">${escapeHtml(c.name)}${c.code ? ` <span style="color:var(--text-muted); font-weight:600;">(${escapeHtml(c.code)})</span>` : ''}</div>
                         <div class="card-meta">
@@ -141,9 +141,9 @@ function renderLista() {
                         </div>
                     </div>
                     <div class="qty-control">
-                        <button class="qty-btn" onclick="modificaQty('${c.id}', -1)" ${qtyAttuale <= 0 || bloccata ? 'disabled' : ''}>-</button>
+                        <button class="qty-btn" data-clic="quantitaMeno" data-arg="${c.id}" ${qtyAttuale <= 0 || bloccata ? 'disabled' : ''}>-</button>
                         <span class="qty-value">${qtyAttuale}</span>
-                        <button class="qty-btn" onclick="modificaQty('${c.id}', 1)" ${qtyAttuale >= c.qtyDisponibile || bloccata ? 'disabled' : ''}>+</button>
+                        <button class="qty-btn" data-clic="quantitaPiu" data-arg="${c.id}" ${qtyAttuale >= c.qtyDisponibile || bloccata ? 'disabled' : ''}>+</button>
                     </div>
                     <div class="card-price">${formattaEuro(c.price)}<small>cad.</small></div>
                 </div>
@@ -151,7 +151,7 @@ function renderLista() {
         }
         return `
             <div class="card-row">
-                ${immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" role="button" tabindex="0" aria-label="Vedi ${escapeHtml(c.name)}" onclick="apriFlipCard('${c.id}')" onerror="this.style.display='none';">` : ''}
+                ${immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" role="button" tabindex="0" aria-label="Vedi ${escapeHtml(c.name)}" data-clic="apriCarta" data-arg="${c.id}" data-se-manca="nascondi">` : ''}
                 <div class="card-info">
                     <div class="card-name">${escapeHtml(c.name)}${c.code ? ` <span style="color:var(--text-muted); font-weight:600;">(${escapeHtml(c.code)})</span>` : ''}</div>
                     <div class="card-meta">

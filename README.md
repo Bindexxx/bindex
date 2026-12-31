@@ -43,10 +43,7 @@ globale**.
 - `utils/*.js` — funzioni pure: `comuni.js` (escapeHtml, escapeJsAttr,
   formattaEuro, URL immagini — una sola copia per TUTTE le pagine),
   `formatters.js` (solo sito), `shared-public.js` (solo pagine pubbliche),
-  `admin-azioni.js` (solo admin). In `admin.html` e nei testi generati da
-  `ui/admin-*.js` niente `onclick=` o `<script>` scritti dentro: la CSP non li
-  esegue. Si scrive `data-clic="nome"` / `data-cambia="nome"` (con `data-arg`)
-  e si registra il nome con `adminAzioni({ … })`.
+  `azioni.js` (i comandi, vedi la regola 10).
 - `index.css` — stili di `index.html` (le pagine pubbliche hanno ancora il
   proprio `<style>` interno).
 - `ui/*.ui.js` — DOM, logica, eventi. Home a widget: motore in
@@ -110,6 +107,15 @@ globale**.
    sql/211 e 218), che dà anche i premi: il sito mostra quello che risponde.
    Se cambi `ui/missioni-catalogo.ui.js` serve uno script SQL nuovo, da
    lanciare appena pubblicato il sito: lo scrive `tools/catalogo-missioni.js`.
+10. **Niente codice dentro l'HTML** in `admin.html` e nelle pagine che si
+    aprono con un link (`binder-pubblico`, `wishlist`, `scaffali-pubblico`,
+    `sealed`): la CSP esegue solo i file del sito, quindi `onclick=`,
+    `onerror=` e `<script>` scritti dentro non partono. Si scrive
+    `data-clic="nome"` (o `data-cambia`, `data-scrivi`, con `data-arg`) e si
+    registra il nome con `registraAzioni({ … })` (`utils/azioni.js`); a una
+    foto che può mancare si mette `data-se-manca` (`utils/comuni.js`). L'app
+    ha ancora gli `onclick`, ma non i file che usa insieme alle pagine
+    pubbliche.
 
 ## Pubblicazione e prove
 

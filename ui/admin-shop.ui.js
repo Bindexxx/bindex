@@ -180,7 +180,7 @@ async function admShopRitira() {
     admShopApri(a.id);
 }
 
-adminAzioni({
+registraAzioni({
     admShopNuovo: () => admShopNuovo(),
     admShopFiltro: (f) => admShopFiltro(f),
     admShopApri: (id) => admShopApri(id),

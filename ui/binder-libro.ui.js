@@ -207,10 +207,10 @@ function _libroHtmlPagina(indicePagina) {
         const immagineSrc = _urlImmagineVisualizzabile(card.immagine, 300);
         const extra = _libroTasca(card, idAttr);
         tasche += `
-            <div class="binder-slot binder-slot-filled${extra.classi}" role="link" tabindex="0" aria-label="${nomeAttr}" onclick="_libroClickCarta('${idAttr}')" title="${nomeAttr}">
+            <div class="binder-slot binder-slot-filled${extra.classi}" role="link" tabindex="0" aria-label="${nomeAttr}" data-clic="libroCarta" data-arg="${escapeHtml(String(card.id))}" title="${nomeAttr}">
                 ${extra.sotto}
                 <div class="binder-slot-fallback"><i class="fa-solid fa-image"></i><span>${nomeAttr}</span></div>
-                ${immagineSrc ? `<img src="${immagineSrc}" alt="${nomeAttr}" loading="lazy" draggable="false" onerror="this.remove();">` : ''}
+                ${immagineSrc ? `<img src="${immagineSrc}" alt="${nomeAttr}" loading="lazy" draggable="false" data-se-manca="togli">` : ''}
                 ${extra.sopra}
             </div>`;
     }
@@ -264,10 +264,16 @@ function _libroGira(direzione) {
         foglio.style.transform = `rotateY(${direzione > 0 ? -180 : 0}deg)`;
     });
 
+    _libroFineGiro(foglio, direzione);
+}
+
+function _libroFineGiro(foglio, passi) {
+    const libro = _libro;
     setTimeout(() => {
         foglio.classList.remove('girando');
-        _libro.k += direzione;
-        _libro.animando = false;
+        if (_libro !== libro) return;       // nel frattempo è stato chiuso, o se ne è aperto un altro
+        libro.k += passi;
+        libro.animando = false;
         _libroDisegnaStatico();
     }, LIBRO_DURATA_GIRO_MS + 40);
 }
@@ -335,10 +341,7 @@ function _libroPointerUp() {
     foglio.style.transform = `rotateY(${(d.direzione > 0) === completa ? -180 : 0}deg)`;
     foglio.style.removeProperty('--libro-ombra');
 
-    setTimeout(() => {
-        foglio.classList.remove('girando');
-        if (completa) _libro.k += d.direzione;
-        _libro.animando = false;
-        _libroDisegnaStatico();
-    }, LIBRO_DURATA_GIRO_MS + 40);
+    _libroFineGiro(foglio, completa ? d.direzione : 0);
 }
+
+registraAzioni({ libroCarta: (id) => _libroClickCarta(id) });

@@ -17,6 +17,8 @@
 //    che si aprono solo con un link non finiscono nei motori di ricerca.
 // 10) tutto quello che si clicca si raggiunge anche dalla tastiera, i pulsanti con la sola icona e i campi hanno
 //     un nome per chi usa un lettore di schermo (31/12/2026). Come si comporta lo prova prova-tastiera.js.
+// 11) admin.html e le pagine che si aprono con un link non hanno codice nell'HTML: la CSP esegue solo i file del sito
+//     (31/12/2026). Al suo posto data-clic, data-cambia e data-scrivi (utils/azioni.js), con un nome che esiste.
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -87,6 +89,9 @@ function messaggiNudi(ast) {
   return [...righe];
 }
 
+const SENZA_CODICE = ['admin.html', 'binder-pubblico.html', 'scaffali-pubblico.html', 'wishlist.html', 'sealed.html'];
+const azioniUsate = new Set(), azioniRegistrate = new Set();     // in tutto il sito
+
 // Argomenti tra apici protetti solo con escapeHtml(): on…="f('${escapeHtml(x)}')".
 const APICI_NUDI = /\son[a-z]+="[^"\n]*'\$\{\s*escapeHtml\(/;
 
@@ -99,7 +104,8 @@ for (const pagina of PAGINE) {
   const perNome = new Map(); // nome → [{ script, tipo }]
   const globali = new Set();
   const usiClient = [];
-  const stringhe = [];
+  const stringhe = [], tutte = [];
+  const registrate = new Set(['niente']);     // l'unica già pronta in utils/azioni.js
   const vecchi = [];
   const nudi = [], apici = [];
   for (const s of script) {
@@ -123,12 +129,16 @@ for (const pagina of PAGINE) {
       walk.full(ast, (n) => { if (n.type === 'Identifier' && n.name === 'supabaseClient') usiClient.push(`${s.nome}:${n.loc.start.line}`); });
     }
     const testo = (n, t) => {
+      tutte.push(t);
       if (/\son[a-z]+\s*=/.test(t)) stringhe.push({ script: s.nome, testo: t });
       if (vecchioNome(t)) vecchi.push(`${s.nome}:${n.loc.start.line}`);
     };
     walk.simple(ast, {
       Literal(n) { if (typeof n.value === 'string') testo(n, n.value); },
       TemplateLiteral(n) { testo(n, n.quasis.map(q => q.value.raw).join('${0}')); },
+      CallExpression(n) { if (n.callee.name === 'registraAzioni') for (const p of n.arguments[0].properties) registrate.add(p.key.name); },
+      // elemento.dataset.clic = 'nome'
+      AssignmentExpression(n) { if (n.left.object?.property?.name === 'dataset' && /^(clic|cambia|scrivi)$/.test(n.left.property.name)) tutte.push(`data-clic="${n.right.value}"`); },
     });
   }
   uguale(`${pagina}: tutti gli script si leggono (sintassi)`, errori, []);
@@ -161,7 +171,18 @@ for (const pagina of PAGINE) {
     }
   }
   controlla(`${pagina}: le funzioni dei ${contati} attributi on…= esistono`, sconosciute.size === 0, [...sconosciute]);
+
+  const usate = new Set([html, ...tutte].flatMap(t => [...t.matchAll(/data-(?:clic|cambia|scrivi)="([^"]*)"/g)].map(m => m[1])));
+  uguale(`${pagina}: le ${usate.size} azioni usate sono registrate`, [...usate].filter(n => !registrate.has(n)), []);
+  usate.forEach(n => azioniUsate.add(n)); registrate.forEach(n => azioniRegistrate.add(n));
+  if (SENZA_CODICE.includes(pagina)) {
+    const regola = (html.match(/script-src ([^;"]+)/) || [])[1];
+    uguale(`${pagina}: la CSP esegue solo i file del sito`, regola, "'self'");
+    uguale(`${pagina}: nessuno script scritto nella pagina`, script.filter(s => s.tipo !== 'file').length, 0);
+    uguale(`${pagina}: nessun attributo on…= nella pagina e nei suoi script`, fonti.flatMap(f => f.testi.map(t => `${f.script}: ${t}`)), []);
+  }
 }
+uguale('ogni azione registrata serve a qualcosa', [...azioniRegistrate].filter(n => !azioniUsate.has(n)), []);
 // Tastiera, zoom e niente da altri siti (30/12/2026).
 for (const pagina of [...PAGINE, 'akinator/index.html']) {
   const html = fs.readFileSync(path.join(RADICE, pagina), 'utf8');
@@ -171,26 +192,6 @@ for (const pagina of [...PAGINE, 'akinator/index.html']) {
   uguale(`${pagina}: script, stili e font solo dal sito`, [...html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="(https?:[^"]+)"/g)].map(m => m[1]), []);
   const regole = (html.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
   controlla(`${pagina}: la CSP non consente stili o font da altri siti`, !/(?:style|font|script)-src[^;]*https:/.test(regole));
-}
-// admin.html: niente script dentro l'HTML (la CSP non li eseguirebbe) e ogni data-clic / data-cambia registrato.
-{
-  const html = fs.readFileSync(path.join(RADICE, 'admin.html'), 'utf8');
-  const script = scriptDi('admin.html');
-  const suoi = script.filter(s => s.tipo === 'file' && !s.vendor);
-  const testi = [html, ...suoi.map(s => s.testo)].join('\n');
-  const regola = (html.match(/script-src ([^;"]+)/) || [])[1];
-  uguale('admin.html: la CSP esegue solo i file del sito', regola, "'self'");
-  uguale('admin.html: nessuno script scritto nella pagina', script.filter(s => s.tipo !== 'file').length, 0);
-  uguale('admin.html: nessun attributo on…= nella pagina e nei suoi script', [...gestori(html), ...suoi.filter(s => /admin/.test(s.file)).flatMap(s => gestori(s.testo))], []);
-  const usate = new Set([...testi.matchAll(/data-(?:clic|cambia)="(\w+)"/g)].map(m => m[1]));
-  usate.delete('nome'); // l'esempio nel commento di utils/admin-azioni.js
-  const registrate = new Set();
-  for (const s of suoi) {
-    walk.simple(acorn.parse(s.testo, opz), { CallExpression(n) {
-      if (n.callee.name === 'adminAzioni') for (const p of n.arguments[0].properties) registrate.add(p.key.name);
-    } });
-  }
-  uguale(`admin.html: le ${usate.size} azioni usate sono quelle registrate`, [...usate].sort(), [...registrate].sort());
 }
 {
   // Le funzioni server (supabase/functions) scaricano le librerie quando si pubblicano: versione esatta, supabase-js come quella del sito
@@ -297,6 +298,8 @@ for (const pagina of ['binder-pubblico.html', 'scaffali-pubblico.html', 'wishlis
   // La tabella, la home e il menu di prima: ci sono ancora ma non si vedono mai.
   const NON_SI_VEDONO = /^(ui\/cards\.ui\.js|ui\/home\.ui\.js)$/;
   const NON_SI_VEDE = ['toggleAttivitaRecentiHome', 'closeDrawer', '_apriPickerAggiungiWidget'];
+  // Lo sfondo del pannello nell'admin, che non carica utils/tastiera.js: si chiude con la sua X.
+  const CON_LA_X = ['admShopSfondo'];
   const NATIVI = ['a', 'button', 'input', 'label', 'option', 'select', 'summary', 'textarea'];
   const muti = [], senzaNome = [];
   let cliccabili = 0;
@@ -308,13 +311,13 @@ for (const pagina of ['binder-pubblico.html', 'scaffali-pubblico.html', 'wishlis
         const da = m.index + tag.length, dentro = testo.slice(da, testo.indexOf('</button>', da));
         if (/<(?:i|img|svg)\b/.test(dentro) && !dentro.replace(/<[^>]*>/g, '').trim()) senzaNome.push(dove(m.index));   // vuoto = lo scrive il codice
       }
-      const azione = (tag.match(/(?<![\w-])onclick=(["'])([\s\S]*?)\1/) || [])[2];
-      if (azione === undefined || /^\s*event\.stopPropagation\(\);?\s*$/.test(azione)) continue;
+      const azione = (tag.match(/(?<![\w-])(?:onclick|data-clic)=(["'])([\s\S]*?)\1/) || [])[2];
+      if (azione === undefined || azione === 'niente' || /^\s*event\.stopPropagation\(\);?\s*$/.test(azione)) continue;
       cliccabili++;
       if (NATIVI.includes(nome) && !(nome === 'a' && !/\shref=/.test(tag))) continue;
       if (/\b(?:role|data-invio)\b/.test(tag) && /\btabindex=/.test(tag)) continue;
       const fa = (chiamate(azione) || []).concat((azione.match(/^\s*(\w+)/) || []).slice(1));
-      if (sfondo(tag) || NON_SI_VEDONO.test(file) || [...PULSANTE_DENTRO, ...MESSI_DOPO, ...NON_SI_VEDE].some(f => fa.includes(f))) continue;
+      if (sfondo(tag) || NON_SI_VEDONO.test(file) || [...PULSANTE_DENTRO, ...MESSI_DOPO, ...NON_SI_VEDE, ...CON_LA_X].some(f => fa.includes(f))) continue;
       muti.push(`${dove(m.index)} ${tag.replace(/\s+/g, ' ').slice(0, 90)}`);
     }
   }
