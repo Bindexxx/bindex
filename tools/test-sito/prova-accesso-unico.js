@@ -207,8 +207,18 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
         benvenutoMostrato: window.__benvenutoMostrato,
       };
     }, CHIAVE_SESSIONE);
+    // Lo stato quando è quello atteso, o l'ultimo letto dopo 20 secondi: su una macchina lenta un tempo
+    // fisso non basta. Mentre la pagina si ricarica non risponde: si riprova.
+    const finche = async (va, ms = 20000) => {
+      let s = null;
+      for (const fine = Date.now() + ms; ;) {
+        s = await stato().catch(() => null) || s;
+        if ((s && va(s)) || Date.now() > fine) return s;
+        await new Promise(r => setTimeout(r, 100));
+      }
+    };
     const tipi = () => est.e.messaggi.map(m => m.type);
-    return { pg, contesto, reg, est, errori, consoleErrori, stato, tipi };
+    return { pg, contesto, reg, est, errori, consoleErrori, stato, finche, tipi };
   }
   const nessunErrore = [];
 
@@ -216,14 +226,13 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   {
     const c = await apri({ estensione: { userId: IO.id, accessoDal: 1000 } });
     await c.pg.waitForTimeout(1200);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.utenteSito && s.continua);
     controlla('estensione dentro, sito fuori: biglietto chiesto all\'estensione', c.tipi().includes('CARDSYNC_DAMMI_BIGLIETTO'), c.tipi());
     uguale('il sito usa il biglietto con verify (token_hash, magiclink)', c.reg.verify.map(v => ({ token_hash: v.token_hash, type: v.type })), [{ token_hash: 'EST1-u-io', type: 'magiclink' }]);
     controlla('il sito è dentro con lo stesso account, "Continua come Io"', s1.utenteSito === IO.id && /Continua come Io/.test(s1.continua || ''), s1);
     controlla('ora dell\'accesso del sito salvata', s1.accessoDal && s1.accessoDal.userId === IO.id && s1.accessoDal.quando > 0, s1.accessoDal);
     uguale('nessuna password, nessun biglietto chiesto alla funzione', [c.reg.password.length, c.reg.funzione.length], [0, 0]);
-    await c.pg.waitForTimeout(3000);
-    const s2 = await c.stato();
+    const s2 = await c.finche(s => !s.pannello);
     controlla('poi entra da solo nel sito', !s2.pannello && s2.utenteSito === IO.id, s2);
     uguale('la schermata d\'ingresso ora è "vista" su questo browser', s2.benvenutoVisto, 'true');
     nessunErrore.push(['estensione dentro, sito fuori', c.errori]);
@@ -234,8 +243,9 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   {
     const c = await apri({ estensione: { userId: IO.id, accessoDal: 1000 }, sito: { benvenutoVisto: true } });
     await c.pg.waitForTimeout(1200);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.utenteSito && !s.pannello);
     controlla('già vista: dentro subito, nessun "Continua come"', s1.utenteSito === IO.id && !s1.pannello && !s1.benvenutoMostrato, s1);
+    await c.pg.waitForSelector('.widget-tile', { state: 'attached', timeout: 20000 }).catch(() => {});
     const home = await c.pg.evaluate(() => document.querySelectorAll('.widget-tile').length);
     controlla('già vista: la home coi widget è lì', home > 0, home);
     await c.pg.evaluate(() => mostraIstruzioniDisinstallazioneDaImpostazioni());
@@ -243,7 +253,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
     uguale('Impostazioni › "Come si fa": istruzioni per disinstallarla', dis, ['block', 'block']);
     await c.pg.evaluate(() => _ricontrollaVersioneECambiaStato());
     await c.pg.waitForTimeout(300);
-    const dopo = await c.stato();
+    const dopo = await c.finche(s => !s.pannello);
     controlla('"Fatto, torna indietro": chiude e resta nel sito, senza rifare l\'ingresso', !dopo.pannello && dopo.utenteSito === IO.id && c.reg.verify.length === 1, [dopo, c.reg.verify.length]);
     nessunErrore.push(['ingresso già visto', c.errori]);
     await c.contesto.close();
@@ -253,7 +263,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   {
     const c = await apri({ sito: { benvenutoVisto: true } });
     await c.pg.waitForTimeout(1200);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.modulo);
     controlla('già vista ma fuori: modulo d\'accesso', s1.utenteSito === null && s1.modulo, s1);
     nessunErrore.push(['fuori, già vista', c.errori]);
     await c.contesto.close();
@@ -263,6 +273,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   {
     const c = await apri({ sito: { sessione: sessioneDi(IO, 'at-sito-u-io') }, estensione: {} });
     await c.pg.waitForTimeout(1500);
+    await c.finche(() => c.est.e.userId);
     uguale('sito dentro, estensione fuori: biglietto dalla funzione con la sessione del sito', c.reg.funzione, ['at-sito-u-io']);
     const accedi = c.est.e.messaggi.filter(m => m.type === 'CARDSYNC_ACCEDI_CON_BIGLIETTO');
     uguale('il biglietto va all\'estensione con l\'account del sito', accedi.map(m => [m.biglietto, m.tipo, m.userId]), [['FN1-u-io', 'magiclink', IO.id]]);
@@ -281,7 +292,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
       estensione: { uscita: { userId: IO.id, quando: t - 1000 } },
     });
     await c.pg.waitForTimeout(1500);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.utenteSito === null && s.modulo);
     controlla('"Esci" nell\'estensione dopo l\'accesso al sito: il sito esce', s1.utenteSito === null && c.reg.logout.includes('at-sito-u-io'), [s1.utenteSito, c.reg.logout]);
     controlla('il sito mostra l\'accesso, non rientra', s1.modulo && s1.continua === null, s1);
     uguale('nessun biglietto in nessun verso', [c.reg.funzione.length, c.tipi().filter(x => x === 'CARDSYNC_DAMMI_BIGLIETTO' || x === 'CARDSYNC_ACCEDI_CON_BIGLIETTO').length], [0, 0]);
@@ -296,7 +307,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
       estensione: { uscita: { userId: IO.id, quando: t - 60000 } },
     });
     await c.pg.waitForTimeout(1500);
-    const s1 = await c.stato();
+    const s1 = await c.finche(() => c.est.e.userId);
     controlla('"Esci" nell\'estensione prima dell\'accesso al sito: il sito resta e porta l\'accesso',
       s1.utenteSito === IO.id && c.reg.logout.length === 0 && c.est.e.userId === IO.id, [s1.utenteSito, c.reg.logout, c.est.e.userId]);
     await c.contesto.close();
@@ -319,7 +330,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
     const t = Date.now();
     const c = await apri({ sito: { uscita: { userId: IO.id, quando: t - 1000 } }, estensione: { userId: IO.id, accessoDal: t - 60000 } });
     await c.pg.waitForTimeout(1500);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.modulo && !c.est.e.userId);
     uguale('"Esci" sul sito dopo l\'accesso dell\'estensione: esce anche l\'estensione', [c.est.e.messaggi.filter(m => m.type === 'CARDSYNC_ESCI').map(m => m.userId), c.est.e.userId], [[IO.id], null]);
     controlla('e il sito non rientra', s1.utenteSito === null && s1.modulo && !c.tipi().includes('CARDSYNC_DAMMI_BIGLIETTO'), s1);
     await c.contesto.close();
@@ -328,7 +339,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
     const t = Date.now();
     const c = await apri({ sito: { uscita: { userId: IO.id, quando: t - 60000 } }, estensione: { userId: IO.id, accessoDal: t - 1000 } });
     await c.pg.waitForTimeout(1200);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.utenteSito);
     controlla('accesso nell\'estensione dopo l\'"Esci" sul sito: il sito entra', s1.utenteSito === IO.id && !c.tipi().includes('CARDSYNC_ESCI'), [s1, c.tipi()]);
     await c.contesto.close();
   }
@@ -336,7 +347,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
     const t = Date.now();
     const c = await apri({ sito: { uscita: { userId: ALTRO.id, quando: t - 1000 } }, estensione: { userId: IO.id, accessoDal: t - 60000 } });
     await c.pg.waitForTimeout(1500);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.modulo);
     controlla('"Esci" sul sito di un altro account: il sito non entra con l\'account dell\'estensione, l\'estensione resta',
       s1.utenteSito === null && s1.modulo && c.est.e.userId === IO.id && !c.tipi().includes('CARDSYNC_DAMMI_BIGLIETTO') && !c.tipi().includes('CARDSYNC_ESCI'), [s1, c.tipi()]);
     await c.contesto.close();
@@ -346,7 +357,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   {
     const c = await apri({ sito: { sessione: sessioneDi(IO, 'at-sito-u-io') }, estensione: { userId: ALTRO.id } });
     await c.pg.waitForTimeout(4500);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.avvisoAccount);
     controlla('due account diversi: nessuno sostituito', s1.utenteSito === IO.id && c.est.e.userId === ALTRO.id && c.reg.funzione.length === 0 && c.reg.logout.length === 0
       && !c.tipi().some(x => x === 'CARDSYNC_ESCI' || x === 'CARDSYNC_DAMMI_BIGLIETTO' || x === 'CARDSYNC_ACCEDI_CON_BIGLIETTO'), [s1, c.tipi()]);
     controlla('due account diversi: resta l\'avviso di sempre', s1.avvisoAccount, s1);
@@ -356,7 +367,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   for (const [nome, estensione] of [['interruttore spento', { attivo: false, userId: IO.id }], ['estensione vecchia', { vecchia: true, userId: IO.id }]]) {
     const c = await apri({ estensione });
     await c.pg.waitForTimeout(1500);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.modulo);
     controlla(`${nome}: il sito chiede la password come prima`, s1.utenteSito === null && s1.modulo && c.reg.verify.length === 0
       && !c.tipi().some(x => x === 'CARDSYNC_DAMMI_BIGLIETTO' || x === 'CARDSYNC_ESCI'), [s1, c.tipi()]);
     nessunErrore.push([nome, c.errori]);
@@ -367,7 +378,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   {
     const c = await apri({ sito: { ultimoUtente: ALTRO.id }, estensione: { userId: IO.id } });
     await c.pg.waitForTimeout(1500);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.modulo);
     controlla('sito usato l\'ultima volta da un altro account: non entra con quello dell\'estensione',
       s1.utenteSito === null && s1.modulo && !c.tipi().includes('CARDSYNC_DAMMI_BIGLIETTO') && c.reg.verify.length === 0, [s1, c.tipi()]);
     await c.contesto.close();
@@ -375,28 +386,26 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   {
     const c = await apri({ sito: { ultimoUtente: IO.id }, estensione: { userId: IO.id } });
     await c.pg.waitForTimeout(1200);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.utenteSito && s.continua);
     controlla('sito usato l\'ultima volta dallo stesso account: entra', s1.utenteSito === IO.id && /Continua come Io/.test(s1.continua || ''), s1);
     await c.contesto.close();
   }
   {
     const c = await apri({ sito: { sessione: sessioneDi(IO, 'at-sito-u-io') }, estensione: { ultimoUtente: ALTRO.id } });
     await c.pg.waitForTimeout(1500);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.ultimoUtente);
     controlla('estensione usata l\'ultima volta da un altro account: non le si porta il proprio',
       c.reg.funzione.length === 0 && c.est.e.userId === null && !c.tipi().includes('CARDSYNC_ACCEDI_CON_BIGLIETTO'), [c.reg.funzione, c.tipi()]);
     uguale('il sito ricorda chi è entrato da qui', s1.ultimoUtente, IO.id);
     // 23/12/2026: il sito lo dice e con un clic la fa entrare (non sopra la schermata d'ingresso)
     controlla('avviso "non è collegata": non sopra la schermata d\'ingresso', s1.pannello && s1.avvisoFuori === null, s1);
-    await c.pg.waitForTimeout(3500);
-    const s2 = await c.stato();
+    const s2 = await c.finche(s => !s.pannello && s.avvisoFuori);
     controlla('avviso "non è collegata" appena dentro, con "Entra come Io"', !s2.pannello && s2.avvisoFuori && /non è collegata/.test(s2.avvisoFuori[0]) && s2.avvisoFuori[1] === 'Entra come Io', s2);
     controlla('avviso: nessuna email nel testo', s2.avvisoFuori && !/@/.test(s2.avvisoFuori.join(' ')), s2.avvisoFuori);
     if (process.env.SCATTI) await c.pg.screenshot({ path: path.join(process.env.SCATTI, 'estensione-fuori.png') });
     uguale('avviso: finché non si preme niente biglietti', c.reg.funzione.length, 0);
     await c.pg.click('.avviso-bolla:has-text("non è collegata") .avviso-azione');
-    await c.pg.waitForTimeout(1500);
-    const s3 = await c.stato();
+    const s3 = await c.finche(s => c.est.e.userId && !s.avvisoFuori);
     uguale('"Entra come Io": l\'estensione entra con un biglietto, senza password', [c.reg.funzione.length, c.est.e.userId, c.reg.password.length], [1, IO.id, 0]);
     uguale('"Entra come Io": l\'avviso sparisce', s3.avvisoFuori, null);
     await c.pg.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -408,28 +417,25 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   // il clic non riesce (biglietto rifiutato): lo dice e l'avviso resta; se poi entra dall'app, sparisce
   {
     const c = await apri({ sito: { sessione: sessioneDi(IO, 'at-sito-u-io'), benvenutoVisto: true }, estensione: { ultimoUtente: ALTRO.id } });
-    await c.pg.waitForTimeout(1800);
+    await c.finche(s => s.avvisoFuori);
     c.reg.bigliettiFunzione.add = () => {}; // l'estensione non riconoscerà il biglietto
     await c.pg.click('.avviso-bolla:has-text("non è collegata") .avviso-azione');
-    await c.pg.waitForTimeout(1000);
+    await c.pg.waitForFunction(() => [...document.querySelectorAll('.avviso-bolla .avviso-testo')].some(x => /Non sono riuscito/.test(x.textContent)), null, { timeout: 20000 }).catch(() => {});
     const s1 = await c.stato();
     const testi = await c.pg.evaluate(() => [...document.querySelectorAll('.avviso-bolla .avviso-testo')].map(x => x.textContent));
     controlla('clic non riuscito: lo dice, l\'estensione resta fuori', c.est.e.userId === null && testi.some(t => /Non sono riuscito a collegare/.test(t)), [s1.avvisoFuori, testi]);
     await c.pg.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await c.pg.waitForTimeout(1000);
-    controlla('clic non riuscito: al ritorno sulla scheda si può riprovare', !!(await c.stato()).avvisoFuori);
+    controlla('clic non riuscito: al ritorno sulla scheda si può riprovare', !!(await c.finche(s => s.avvisoFuori)).avvisoFuori);
     await c.pg.click('.avviso-bolla:has-text("non è collegata") .avviso-chiudi');
-    await c.pg.waitForTimeout(400);
+    await c.finche(s => !s.avvisoFuori);
     await c.pg.evaluate(() => window.dispatchEvent(new Event('focus')));
     await c.pg.waitForTimeout(1000);
     uguale('chiuso con la ✕: non torna fino alla prossima apertura del sito', (await c.stato()).avvisoFuori, null);
     await c.pg.reload({ waitUntil: 'load' });
-    await c.pg.waitForTimeout(1800);
-    controlla('alla prossima apertura del sito torna', !!(await c.stato()).avvisoFuori);
+    controlla('alla prossima apertura del sito torna', !!(await c.finche(s => s.avvisoFuori)).avvisoFuori);
     Object.assign(c.est.e, { userId: IO.id, ultimoUtente: IO.id, accessoDal: Date.now() });
     await c.pg.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await c.pg.waitForTimeout(1000);
-    uguale('entrati dall\'app: l\'avviso sparisce', (await c.stato()).avvisoFuori, null);
+    uguale('entrati dall\'app: l\'avviso sparisce', (await c.finche(s => !s.avvisoFuori)).avvisoFuori, null);
     await c.contesto.close();
   }
   for (const [nome, estensione] of [['interruttore spento', { attivo: false }], ['estensione vecchia', { vecchia: true }], ['già dentro con lo stesso account', { userId: IO.id }]]) {
@@ -442,12 +448,11 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   // 6. accesso a mano sul sito con l'estensione fuori → l'estensione entra
   {
     const c = await apri({ estensione: {} });
-    await c.pg.waitForTimeout(1200);
+    await c.finche(s => s.modulo);
     await c.pg.fill('#authEmail', 'io');
     await c.pg.fill('#authPassword', 'segreta');
     await c.pg.click('#authSubmit');
-    await c.pg.waitForTimeout(2000);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.accessoDal && c.est.e.userId);
     uguale('accesso a mano col solo nome: prima @bindex.it, poi @test.local (18/12/2026)', c.reg.password, ['io@bindex.it', IO.email]);
     controlla('accesso a mano: ora dell\'accesso del sito salvata', s1.accessoDal && s1.accessoDal.userId === IO.id, s1.accessoDal);
     uguale('accesso a mano: l\'estensione entra con il biglietto', [c.reg.funzione.length, c.est.e.userId], [1, IO.id]);
@@ -458,11 +463,12 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   // 7. "Esci" sul sito con l'estensione dentro: esce anche l'estensione, prima del sito
   {
     const c = await apri({ sito: { sessione: sessioneDi(IO, 'at-sito-u-io') }, estensione: { userId: IO.id } });
-    await c.pg.waitForTimeout(4000);
+    await c.finche(s => s.benvenutoVisto && !s.pannello);
     await c.pg.evaluate(() => document.getElementById('profiloMenuLogout').click());
-    await c.pg.waitForSelector('.avviso-finestra .avviso-bottoni button.btn-main', { timeout: 5000 });
+    await c.pg.waitForSelector('.avviso-finestra .avviso-bottoni button.btn-main', { timeout: 20000 });
     await c.pg.click('.avviso-finestra .avviso-bottoni button.btn-main');
-    await c.pg.waitForTimeout(3000);
+    await c.finche(s => s.utenteSito === null && s.modulo);
+    await c.pg.waitForTimeout(1000);
     const s1 = await c.stato();
     uguale('"Esci" sul sito: esce anche l\'estensione, poi il sito', [c.reg.ordine, c.est.e.userId], [['esci-estensione', 'logout-sito'], null]);
     controlla('"Esci" sul sito: uscita ricordata e accesso chiesto di nuovo', s1.uscita && s1.uscita.userId === IO.id && s1.utenteSito === null && s1.modulo, s1);
@@ -474,18 +480,15 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   // 8. la scheda torna in vista
   {
     const c = await apri({ estensione: {} });
-    await c.pg.waitForTimeout(1200);
-    controlla('ritorno: prima fuori tutti e due, accesso chiesto', (await c.stato()).modulo);
+    controlla('ritorno: prima fuori tutti e due, accesso chiesto', (await c.finche(s => s.modulo)).modulo);
     Object.assign(c.est.e, { userId: IO.id, accessoDal: Date.now() });
     await c.pg.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await c.pg.waitForTimeout(1200);
-    const s1 = await c.stato();
+    const s1 = await c.finche(s => s.utenteSito && s.continua);
     controlla('ritorno: estensione entrata nel frattempo → il sito entra', s1.utenteSito === IO.id && /Continua come Io/.test(s1.continua || ''), s1);
-    await c.pg.waitForTimeout(3000);
+    await c.finche(s => !s.pannello);
     Object.assign(c.est.e, { userId: null, uscita: { userId: IO.id, quando: Date.now() } });
     await c.pg.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await c.pg.waitForTimeout(3500);
-    const s2 = await c.stato();
+    const s2 = await c.finche(s => s.utenteSito === null && s.modulo);
     controlla('ritorno: estensione uscita nel frattempo → il sito esce e chiede l\'accesso', s2.utenteSito === null && s2.modulo && c.reg.logout.length === 1, [s2, c.reg.logout]);
     nessunErrore.push(['ritorno', c.errori]);
     await c.contesto.close();
@@ -495,21 +498,21 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   await Promise.all([['account sospeso', 'user_banned', /sospeso o disattivato/], ['sessione chiusa', 'session_not_found', /entra di nuovo/], ['server guasto', 'guasto', null]].map(async ([nome, rifiuta, testo]) => {
     const c = await apri({ sito: { sessione: sessioneDi(IO, 'at-sito-u-io'), benvenutoVisto: true }, estensione: { attivo: false }, rifiuta });
     const messaggio = () => c.pg.evaluate(() => { const e = document.getElementById('authError'); return getComputedStyle(e).display === 'none' ? '' : e.textContent; });
-    if (testo) await c.pg.waitForFunction(() => document.getElementById('authError')?.textContent, null, { timeout: 8000 }).catch(() => {});
-    await c.pg.waitForTimeout(2000);
-    const s1 = await c.stato();
+    const detto = () => c.pg.waitForFunction(() => { const e = document.getElementById('authError'); return e && e.textContent && getComputedStyle(e).display !== 'none'; }, null, { timeout: 20000 }).catch(() => {});
+    if (testo) await detto(); else await c.pg.waitForTimeout(2000);
+    const s1 = await c.finche(s => (testo ? s.modulo : !s.pannello));
     if (!testo) controlla(`${nome}: si resta dentro`, s1.utenteSito === IO.id && !s1.pannello, s1);
     else {
       controlla(`${nome}: all'apertura il sito esce e chiede l'accesso`, s1.utenteSito === null && s1.modulo, s1);
       controlla(`${nome}: dice perché`, testo.test(await messaggio()), await messaggio());
-      await c.pg.reload(); await c.pg.waitForTimeout(1500);
+      await c.pg.reload(); await c.finche(s => s.modulo); await c.pg.waitForTimeout(500);
       uguale(`${nome}: lo dice una volta sola`, await messaggio(), '');
     }
     if (rifiuta === 'user_banned') {
       await c.pg.fill('#authEmail', 'io@test.local');
       await c.pg.fill('#authPassword', 'segreta');
       await c.pg.click('#authSubmit');
-      await c.pg.waitForTimeout(800);
+      await detto();
       controlla(`${nome}: con la password non si entra, e lo dice in italiano`, testo.test(await messaggio()) && (await c.stato()).utenteSito === null, await messaggio());
     }
     nessunErrore.push([nome, c.errori]);
