@@ -78,6 +78,12 @@ async function caricaListaLocationCheckbox() {
             _pollOrdine(ordine.id, btn, sub);
         }
 
+        // Riepilogo di un controllo finito: quanti prezzi sono saliti, scesi e rimasti uguali. Quello che non è un numero vale 0.
+        function _esitoPrezziHtml(risultato, invariate) {
+            const n = (campo) => Number(risultato?.[campo]) || 0;
+            return `<span style="color:var(--success)">▲ ${n('salite')}</span> · <span style="color:var(--danger)">▼ ${n('scese')}</span> · ➖ ${n('invariate')} ${invariate}`;
+        }
+
         function _pollOrdine(ordineId, btn, sub) {
             if (_pollOrdineInterval) clearInterval(_pollOrdineInterval);
             const INTERVALLO_MS = 3000;
@@ -111,9 +117,8 @@ async function caricaListaLocationCheckbox() {
                         sub.textContent = 'Un dispositivo sta controllando le quotazioni su Cardmarket adesso.';
                     } else if (data.stato === 'completato') {
                         clearInterval(_pollOrdineInterval);
-                        const r = data.risultato || {};
                         _resetBottonePrezzi(btn, sub);
-                        sub.innerHTML = `✅ Fatto! <span style="color:var(--success)">▲ ${r.salite ?? 0}</span> · <span style="color:var(--danger)">▼ ${r.scese ?? 0}</span> · ➖ ${r.invariate ?? 0} invariate`;
+                        sub.innerHTML = `✅ Fatto! ${_esitoPrezziHtml(data.risultato, 'invariate')}`;
                     } else if (data.stato === 'annullato') {
                         clearInterval(_pollOrdineInterval);
                         _resetBottonePrezzi(btn, sub);
@@ -268,8 +273,7 @@ async function caricaListaLocationCheckbox() {
 
             const r = data[0];
             const dataFmt = new Date(r.completato_il).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-            const esito = r.risultato || {};
-            el.innerHTML = `Ultimo controllo prezzi completato il <strong>${dataFmt}</strong> — <span style="color:var(--success);">▲ ${esito.salite ?? 0}</span> · <span style="color:var(--danger);">▼ ${esito.scese ?? 0}</span> · ➖ ${esito.invariate ?? 0} invariate`;
+            el.innerHTML = `Ultimo controllo prezzi completato il <strong>${dataFmt}</strong> — ${_esitoPrezziHtml(r.risultato, 'invariate')}`;
         }
 
         const CHART_JS_URL = 'vendor/chart-js-4.5.1.umd.min.js';
@@ -448,9 +452,8 @@ async function caricaListaLocationCheckbox() {
                         sub.textContent = 'Un dispositivo sta controllando le quotazioni dei prodotti sealed su Cardmarket adesso.';
                     } else if (data.stato === 'completato') {
                         clearInterval(_pollOrdineSealedInterval);
-                        const r = data.risultato || {};
                         _resetBottonePrezzi(btn, sub, testoDefault);
-                        sub.innerHTML = `✅ Fatto! <span style="color:var(--success)">▲ ${r.salite ?? 0}</span> · <span style="color:var(--danger)">▼ ${r.scese ?? 0}</span> · ➖ ${r.invariate ?? 0} invariati`;
+                        sub.innerHTML = `✅ Fatto! ${_esitoPrezziHtml(data.risultato, 'invariati')}`;
                     } else if (data.stato === 'annullato') {
                         clearInterval(_pollOrdineSealedInterval);
                         _resetBottonePrezzi(btn, sub, testoDefault);
