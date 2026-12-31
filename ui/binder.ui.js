@@ -222,11 +222,6 @@ async function apriBinderDettaglio(binderId) {
     const titoloEl = document.getElementById('binderDettaglioTitolo');
     if (titoloEl) titoloEl.textContent = binder.nome || '';
 
-    if (binder.tipo === 'extra') {
-        const inputRinomina = document.getElementById('binderRinominaInput');
-        if (inputRinomina) inputRinomina.value = binder.nome || '';
-    }
-
     _aggiornaControlliRinominaPubblicazioneCondivisione(binder);
 
     await _caricaCarteBinderAttivo(binder);
@@ -236,9 +231,6 @@ async function apriBinderDettaglio(binderId) {
 }
 
 function _aggiornaControlliRinominaPubblicazioneCondivisione(binder) {
-    const rinominaWrap = document.getElementById('binderRinominaWrap');
-    if (rinominaWrap) rinominaWrap.style.display = 'none';
-
     const eGiaPubblicoFisso = binder.tipo === 'scambio' || (binder.tipo === 'location' && binder.location_valore === 'SCAMBIO');
     const pubblicazioneWrap = document.getElementById('binderPubblicazioneWrap');
     if (pubblicazioneWrap) {
@@ -303,6 +295,8 @@ async function impostaPubblicazioneBinderAttivo(pubblico) {
     binder.stato_pubblicazione = pubblico ? 'pubblico' : 'privato';
     binder.condivisibile = pubblico;
     _aggiornaControlliRinominaPubblicazioneCondivisione(binder);
+    if (pubblico) _avvisaNomeNonVisto(binder, 'binder');
+    await caricaNomeBinderAttivoStato();
 }
 
 function tornaAllaGrigliaBinders() {

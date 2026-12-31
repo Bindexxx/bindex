@@ -433,6 +433,7 @@ async function impostaPubblicazioneScaffaleAttivo(pubblico) {
     scaffale.condivisibile = pubblico;
     _aggiornaCondivisioneScaffaleWrap(scaffale);
     _scaAggiornaTesta();
+    if (pubblico) _avvisaNomeNonVisto(scaffale, 'scaffale');
 }
 
 async function eliminaScaffaleAttivo() {

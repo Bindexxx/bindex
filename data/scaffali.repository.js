@@ -1,7 +1,7 @@
 // Scaffali dei prodotti sealed: chiamate a Supabase.
 
 async function scaffaliList(userId) {
-    return supabaseClient.from('scaffali').select('id, nome, tipo, stato_pubblicazione, condivisibile').eq('owner_id', userId).order('created_at');
+    return supabaseClient.from('scaffali').select('*').eq('owner_id', userId).order('created_at');
 }
 
 async function scaffaleGarantisciVetrina(userId) {

@@ -1,14 +1,17 @@
 // Binder: nome, copertina, editor del retro carta.
 
-async function rinominaBinderExtraCorrente(nuovoNome) {
-    const binder = _bindersElenco.find(b => String(b.id) === String(_binderAttivo));
-    if (!binder || binder.tipo !== 'extra' || !nuovoNome || !nuovoNome.trim()) return;
-    const userId = await authGetUserId();
-    const { error } = await binderExtraRinomina(userId, binder.id, nuovoNome.trim());
-    if (error) { console.error('rinominaBinderExtraCorrente:', error.message); return; }
-    binder.nome = nuovoNome.trim();
-    const titoloEl = document.getElementById('binderDettaglioTitolo');
-    if (titoloEl) titoloEl.textContent = binder.nome;
+// Il nome scelto alla creazione gli altri lo leggono solo dopo l'approvazione (la richiesta la manda il DB, sql/213).
+function _nomeNonVisto(oggetto, tipo) {
+    if (!oggetto || !oggetto.nome_da_approvare) return null;
+    const legge = `chi apre il link legge "${tipo === 'scaffale' ? 'Scaffale' : 'Binder'}"`;
+    return oggetto.nome_stato === 'rejected'
+        ? { titolo: 'Nome non approvato', testo: legge }
+        : { titolo: 'Nome in attesa di un admin', testo: 'per ora ' + legge };
+}
+
+function _avvisaNomeNonVisto(oggetto, tipo) {
+    const nota = _nomeNonVisto(oggetto, tipo);
+    if (nota) avvisoBreve(`${nota.titolo}: ${nota.testo}.`, { durata: 7000 });
 }
 
 async function caricaDesignBinderAttivo() {
@@ -28,12 +31,17 @@ async function caricaNomeBinderAttivoStato() {
 
     inputEl.value = binder.nome_proposto && binder.nome_stato === 'pending' ? binder.nome_proposto : (binder.nome || '');
 
-    if (!binder.nome_stato || binder.nome_stato === 'approved') {
-        statoEl.innerHTML = '<span style="color:var(--success); font-weight:600;">✅ Nome attuale approvato</span>';
-    } else if (binder.nome_stato === 'pending') {
-        statoEl.innerHTML = `<span style="color:#b8860b; font-weight:600;">⏳ "${escapeHtml(binder.nome_proposto || '')}" in revisione da un admin — nel frattempo resta visibile "${escapeHtml(binder.nome || '')}"</span>`;
+    if (binder.nome_stato === 'pending') {
+        const intanto = binder.nome_da_approvare ? 'per ora chi apre il link legge "Binder"' : `nel frattempo resta visibile "${escapeHtml(binder.nome || '')}"`;
+        statoEl.innerHTML = `<span style="color:#b8860b; font-weight:600;">⏳ "${escapeHtml(binder.nome_proposto || '')}" in revisione da un admin — ${intanto}</span>`;
     } else if (binder.nome_stato === 'rejected') {
-        statoEl.innerHTML = '<span style="color:var(--danger); font-weight:600;">❌ Proposta rifiutata' + (binder.nome_admin_note ? ' — ' + escapeHtml(binder.nome_admin_note) : '') + '</span>';
+        statoEl.innerHTML = '<span style="color:var(--danger); font-weight:600;">❌ Proposta rifiutata' + (binder.nome_admin_note ? ' — ' + escapeHtml(binder.nome_admin_note) : '') + (binder.nome_da_approvare ? '. Chi apre il link legge "Binder"' : '') + '</span>';
+    } else if (binder.nome_da_approvare) {
+        statoEl.innerHTML = binder.stato_pubblicazione === 'pubblico'
+            ? '<span style="color:#b8860b; font-weight:600;">⏳ In attesa di un admin — per ora chi apre il link legge "Binder"</span>'
+            : 'Questo nome lo vedi solo tu. Se rendi pubblico il binder, prima di mostrarlo lo approva un admin.';
+    } else {
+        statoEl.innerHTML = '<span style="color:var(--success); font-weight:600;">✅ Nome attuale approvato</span>';
     }
 }
 
@@ -47,7 +55,7 @@ async function proponiNomeBinderAttivo() {
     if (!binder) return;
 
     if (!nuovoNome) { errEl.textContent = 'Il nome non può essere vuoto.'; errEl.style.display = 'block'; return; }
-    if (nuovoNome === binder.nome) { errEl.textContent = 'È già il nome attuale.'; errEl.style.display = 'block'; return; }
+    if (nuovoNome === binder.nome && !binder.nome_da_approvare) { errEl.textContent = 'È già il nome attuale.'; errEl.style.display = 'block'; return; }
 
     const userId = await authGetUserId();
     if (!userId) return;

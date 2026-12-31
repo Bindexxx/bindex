@@ -94,7 +94,7 @@ async function renderPaginaCondividi() {
         key: 'b:' + b.id, kind: 'binder', id: b.id, tipo: b.tipo,
         nome: b.nome || b.location_valore || b.tipo,
         pubblico: b.stato_pubblicazione === 'pubblico' || b.tipo === 'scambio',
-        fisso: b.tipo === 'scambio',
+        fisso: b.tipo === 'scambio', nomeNonVisto: _nomeNonVisto(b, 'binder'),
         cover: userId ? await _risolviCopertinaBinder(userId, b) : null,
         pagina: 'binder-pubblico.html', param: 'binder',
     })));
@@ -102,7 +102,7 @@ async function renderPaginaCondividi() {
         key: 's:' + sc.id, kind: 'scaffale', id: sc.id, tipo: sc.tipo,
         nome: sc.nome || (sc.tipo === 'vetrina' ? 'Vetrina' : (sc.tipo === 'scambio' ? 'Scambio' : '(senza nome)')),
         pubblico: sc.stato_pubblicazione === 'pubblico' || sc.tipo === 'scambio',
-        fisso: sc.tipo === 'scambio', cover: null,
+        fisso: sc.tipo === 'scambio', nomeNonVisto: _nomeNonVisto(sc, 'scaffale'), cover: null,
         pagina: 'scaffali-pubblico.html', param: 'scaffale',
     }));
     _condividiElementi = elBinder.concat(elScaffali);
@@ -290,6 +290,7 @@ async function _condividiRenderDettaglio(el, dest, foglio, conta) {
                         <button type="button" class="cd-btn cd-solo-sheet" onclick="_condividiScaricaQr()"><i class="fa-solid fa-download"></i> Scarica QR</button>
                     </div>
                     <div class="cd-info"><i class="fa-solid fa-user"></i><div>${chi}</div></div>
+                    ${el.nomeNonVisto ? `<div class="cd-info"><i class="fa-solid fa-hourglass-half"></i><div><b>${el.nomeNonVisto.titolo}</b><span>${el.nomeNonVisto.testo}</span></div></div>` : ''}
                     <div class="cd-info"><i class="fa-solid fa-palette"></i><div><b>Con i tuoi colori${scuro ? ', tema scuro' : ''}</b><span>chi apre il link vede ${el.kind === 'binder' ? 'il binder' : 'lo scaffale'} come lo vedi tu</span></div></div>
                 </div>
             </div>

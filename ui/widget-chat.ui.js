@@ -618,7 +618,7 @@ async function salvaNickname() {
     const input = document.getElementById('nicknameInput');
     if (!input) return;
     const { error } = await chatImpostaNickname(input.value.trim() || null);
-    if (error) { mostraAvviso('Errore salvataggio: ' + error.message); return; }
+    if (error) { mostraAvviso('❌ Nome non salvato. ' + error.message); return; }
     mostraAvviso('Nome salvato.');
 }
 

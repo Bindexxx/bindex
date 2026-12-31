@@ -68,15 +68,6 @@ async function binderCarteImpostaQuantitaScambio(userId, binderId, cartaId, quan
         .upsert({ owner_id: userId, binder_id: binderId, carta_id: cartaId, quantita_offerta: quantita }, { onConflict: 'owner_id,binder_id,carta_id' });
 }
 
-async function binderExtraRinomina(userId, binderId, nuovoNome) {
-    return supabaseClient
-        .from('binders')
-        .update({ nome: nuovoNome })
-        .eq('id', binderId)
-        .eq('owner_id', userId)
-        .eq('tipo', 'extra');
-}
-
 // Rilegge lo stato salvato: se il DB non lo cambia è un errore, mai "privato" sullo schermo e pubblico davvero.
 async function binderImpostaPubblicazione(userId, binderId, pubblico) {
     const stato = pubblico ? 'pubblico' : 'privato';

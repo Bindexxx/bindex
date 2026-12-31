@@ -30,7 +30,7 @@ async function provaLink() {
     prefSiteThemeGet: () => null, prefDarkModeGet: () => false,
     mostraAvviso: (t) => stato.avvisi.push(t), chiediConferma: async () => { stato.conferme++; return stato.risposta; },
   });
-  for (const f of ['data/binder.repository.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/navigation-condivisione.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), c, { filename: f });
+  for (const f of ['data/binder.repository.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/binder-design.ui.js', 'ui/navigation-condivisione.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), c, { filename: f });
 
   uguale('privata e dici no: nessun link, resta privata', [await c._linkPubblicoCondivisione(), stato.conferme, stato.stato_pubblicazione], ['', 1, 'privato']);
   stato.risposta = true; stato.bloccato = true;

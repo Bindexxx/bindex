@@ -851,7 +851,7 @@
                             <div id="fotoProfiloBox" class="fp-box"></div>
                             <label class="imp-etichetta">NOME MOSTRATO NEL MATCH E IN CHAT (facoltativo)</label>
                             <div style="display:flex; gap:0.5rem;">
-                                <input type="text" id="nicknameInput" maxlength="30" placeholder="Se vuoto, si vede solo la parte iniziale della tua email" onfocus="_nicknameCaricaSeVuoto()" style="flex:1;">
+                                <input type="text" id="nicknameInput" maxlength="30" placeholder="Se vuoto, gli altri leggono «Utente»" onfocus="_nicknameCaricaSeVuoto()" style="flex:1;">
                                 <button class="btn-secondary" onclick="salvaNickname()" title="Salva"><i class="fa-solid fa-floppy-disk"></i></button>
                             </div>
                         </div>
@@ -1244,13 +1244,6 @@
                             <i class="fa-solid fa-globe" style="color: var(--primary);"></i> Nome pubblico e condivisione
                         </h4>
 
-                        <div id="binderRinominaWrap" style="display:none; margin-bottom:1rem; gap:0.5rem; flex-wrap:wrap;">
-                            <input type="text" id="binderRinominaInput" placeholder="Nome del binder" style="flex:1; min-width:160px; padding:0.5rem 0.7rem; border-radius:8px; border:1px solid var(--border-color); font-size:0.85rem;">
-                            <button type="button" class="btn-secondary" style="padding:0.5rem 0.9rem; font-size:0.8rem;" onclick="rinominaBinderExtraCorrente(document.getElementById('binderRinominaInput').value)">
-                                <i class="fa-solid fa-pen"></i> Rinomina
-                            </button>
-                        </div>
-
                         <div id="binderPubblicazioneWrap" style="display:none; margin-bottom:1rem; align-items:center; gap:0.6rem;">
                             <label class="bn-interruttore">
                                 <span class="bn-int-testo"><b>Pubblico</b><small>Chi ha il link può sfogliarlo</small></span>
@@ -1300,7 +1293,7 @@
                             <i class="fa-solid fa-signature" style="color: var(--primary);"></i> Nome
                         </h4>
                         <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                            <input type="text" id="binderNomeInput" placeholder="Nome del binder" style="flex:1; min-width:160px; padding:0.5rem 0.7rem; border-radius:8px; border:1px solid var(--border-color); font-size:0.85rem;">
+                            <input type="text" id="binderNomeInput" maxlength="60" placeholder="Nome del binder" style="flex:1; min-width:160px; padding:0.5rem 0.7rem; border-radius:8px; border:1px solid var(--border-color); font-size:0.85rem;">
                             <button type="button" class="btn-secondary" style="padding:0.5rem 0.9rem; font-size:0.8rem;" onclick="proponiNomeBinderAttivo()">
                                 <i class="fa-solid fa-paper-plane"></i> Proponi
                             </button>
