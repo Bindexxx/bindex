@@ -2,6 +2,7 @@
 
 let _scaffaleId = null;
 let _scaffaleInfo = null;
+let _ownerUserId = null;
 let carte = [];
 let selezioni = {};
 let _vistaScaffale = 'scaffale';
@@ -19,14 +20,15 @@ function impostaVistaScaffale(vista) {
 }
 
 function _prodottoOverlayHtml(p) {
-    const idAttr = String(p.id).replace(/'/g, "\\'");
+    const id = escapeHtml(String(p.id));
     const prezzo = p.price > 0 ? `<span class="bx-slot-prezzo">${formattaEuro(p.price)}</span>` : '';
     if (p.qtyDisponibile <= 0) return `${prezzo}<span class="bx-slot-lucchetto"><i class="fa-solid fa-lock"></i></span>`;
     const q = selezioni[p.id] || 0;
-    const piu = `<button type="button" class="bx-slot-btn" aria-label="Aggiungi" onclick="event.stopPropagation(); modificaQty('${idAttr}', 1)" ${q >= p.qtyDisponibile ? 'disabled' : ''}>+</button>`;
-    if (q <= 0) return `${prezzo}<div class="bx-slot-azione" onclick="event.stopPropagation();">${piu}</div>`;
-    return `${prezzo}<div class="bx-slot-azione bx-slot-azione-attiva" onclick="event.stopPropagation();">
-        <button type="button" class="bx-slot-btn" aria-label="Togli" onclick="event.stopPropagation(); modificaQty('${idAttr}', -1)">−</button>
+    const nome = escapeHtml(p.name || '');
+    const piu = `<button type="button" class="bx-slot-btn" aria-label="Aggiungi ${nome}" data-clic="quantitaPiu" data-arg="${id}" ${q >= p.qtyDisponibile ? 'disabled' : ''}>+</button>`;
+    if (q <= 0) return `${prezzo}<div class="bx-slot-azione" data-clic="niente">${piu}</div>`;
+    return `${prezzo}<div class="bx-slot-azione bx-slot-azione-attiva" data-clic="niente">
+        <button type="button" class="bx-slot-btn" aria-label="Togli ${nome}" data-clic="quantitaMeno" data-arg="${id}">−</button>
         <span class="bx-slot-n">${q}</span>${piu}
     </div>`;
 }
@@ -69,6 +71,7 @@ async function caricaCatalogo() {
     }
 
     _scaffaleInfo = info[0];
+    _ownerUserId = _scaffaleInfo.owner_id;
     _tipoOggettoRichiesta = 'sealed';
     const nomeScaffale = _scaffaleInfo.nome || (_scaffaleInfo.tipo === 'scambio' ? 'Scambio' : 'Scaffale');
     document.title = 'Bindex — ' + nomeScaffale;
@@ -143,7 +146,7 @@ function renderLista() {
             const bloccata = p.qtyDisponibile <= 0;
             const selezionata = !bloccata && (selezioni[p.id] || 0) > 0;
             return `
-                <div class="prodotto-tile bx-prodotto${selezionata ? ' bx-selezionato' : ''}${bloccata ? ' bx-riservato' : ''}" onclick="apriImmagineIngrandita('${String(p.id).replace(/'/g, "\\'")}')">
+                <div class="prodotto-tile bx-prodotto${selezionata ? ' bx-selezionato' : ''}${bloccata ? ' bx-riservato' : ''}" role="link" tabindex="0" data-clic="apriProdotto" data-arg="${p.id}">
                     <div class="prodotto-cover">
                         ${immagineSrc ? `<img src="${immagineSrc}" alt="${escapeHtml(p.name)}" loading="lazy">` : '<i class="fa-solid fa-box"></i>'}
                         ${_prodottoOverlayHtml(p)}
@@ -164,8 +167,8 @@ function renderLista() {
             return `
                 <div class="card-row ${selezionata ? 'selected' : ''} ${bloccata ? 'riservato' : ''}" id="row-${p.id}">
                     <input type="checkbox" class="card-checkbox" ${selezionata ? 'checked' : ''} ${bloccata ? 'disabled' : ''}
-                           onchange="toggleSelezione('${p.id}', this.checked)">
-                    ${immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" onclick="event.stopPropagation(); apriImmagineIngrandita('${p.id}')" onerror="this.style.display='none';">` : ''}
+                           data-cambia="selezionaRiga" data-arg="${p.id}">
+                    ${immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" role="button" tabindex="0" aria-label="Vedi ${escapeHtml(p.name)}" data-clic="apriProdotto" data-arg="${p.id}" data-se-manca="nascondi">` : ''}
                     <div class="card-info">
                         <div class="card-name">${escapeHtml(p.name)}${p.code ? ` <span style="color:var(--text-muted); font-weight:600;">(${escapeHtml(p.code)})</span>` : ''}</div>
                         <div class="card-meta">
@@ -177,9 +180,9 @@ function renderLista() {
                         </div>
                     </div>
                     <div class="qty-control">
-                        <button class="qty-btn" onclick="modificaQty('${p.id}', -1)" ${qtyAttuale <= 0 || bloccata ? 'disabled' : ''}>-</button>
+                        <button class="qty-btn" data-clic="quantitaMeno" data-arg="${p.id}" ${qtyAttuale <= 0 || bloccata ? 'disabled' : ''}>-</button>
                         <span class="qty-value">${qtyAttuale}</span>
-                        <button class="qty-btn" onclick="modificaQty('${p.id}', 1)" ${qtyAttuale >= p.qtyDisponibile || bloccata ? 'disabled' : ''}>+</button>
+                        <button class="qty-btn" data-clic="quantitaPiu" data-arg="${p.id}" ${qtyAttuale >= p.qtyDisponibile || bloccata ? 'disabled' : ''}>+</button>
                     </div>
                     <div class="card-price">${formattaEuro(p.price)}<small>cad.</small></div>
                 </div>
@@ -191,7 +194,7 @@ function renderLista() {
     container.innerHTML = `<div class="prodotti-grid">${filtrati.map(p => {
         const immagineSrc = _urlImmagineVisualizzabile(p.immagine);
         return `
-            <div class="prodotto-tile" onclick="apriImmagineIngrandita('${String(p.id).replace(/'/g, "\\'")}')">
+            <div class="prodotto-tile" role="button" tabindex="0" data-clic="apriProdotto" data-arg="${p.id}">
                 <div class="prodotto-cover">
                     ${immagineSrc ? `<img src="${immagineSrc}" alt="${escapeHtml(p.name)}" loading="lazy">` : '<i class="fa-solid fa-box"></i>'}
                 </div>
@@ -253,3 +256,9 @@ function chiudiImmagineIngrandita() {
     _prodottoIdAperto = null;
     document.getElementById('immagineModal').style.display = 'none';
 }
+
+registraAzioni({
+    vistaScaffale: (vista) => impostaVistaScaffale(vista),
+    apriProdotto: (id) => apriImmagineIngrandita(id),
+    prodottoAllaScelta: () => prodottoAggiungiAllaScelta(),
+});

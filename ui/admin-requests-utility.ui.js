@@ -98,7 +98,7 @@ document.getElementById('btn-esporta-log-admin').addEventListener('click', async
   let query = adminQueryLogAdminEsportazione();
   if (dataDa) query = query.gte('created_at', dataDa + 'T00:00:00');
   if (dataA) query = query.lte('created_at', dataA + 'T23:59:59');
-  const { data, error } = await query;
+  const { data, error } = await _selectTuttePagine(query);
   if (error) { mostraStatus('Errore: ' + error.message, false); return; }
   if (!data || data.length === 0) { mostraStatus('Nessuna azione admin da esportare nell\'intervallo scelto.', false); return; }
 

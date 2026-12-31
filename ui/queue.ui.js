@@ -3,6 +3,7 @@
 let _numNuoviMatchScambio = 0;
         let _numNuoviMatchWishlist = 0;
         let _matchLetturaFallita = false;
+        let _matchLettiIl = 0;
 
         function _chiaveMatch(m, tipo) {
             if (m.categoria === 'sealed') {
@@ -63,16 +64,7 @@ let _numNuoviMatchScambio = 0;
                 console.error('aggiornaBadgeMatch:', errMatchScambio.message, '|', errMatchWishlist.message);
                 return;
             }
-
-            (async () => {
-                try {
-                    const chiavi = [
-                        ...(dataScambio || []).map(m => _chiaveMatch(m, 'scambio')),
-                        ...(dataWishlist || []).map(m => _chiaveMatch(m, 'wishlist')),
-                    ];
-                    await missioniMatchTrovatiRegistraNuovi(userId, chiavi);
-                } catch (e) { console.error('[missioni] registrazione match trovati:', e); }
-            })();
+            _matchLettiIl = Date.now();
 
             const visti = _matchVisti();
             const nuoviScambio = (dataScambio || []).filter(m => !visti.has(_chiaveMatch(m, 'scambio')));

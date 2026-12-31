@@ -121,7 +121,7 @@ let _ricercaContenitori = { quando: 0, binder: [], scaffali: [] };
                     const i = _ricercaRisultati.length;
                     _ricercaRisultati.push(v);
                     html += `
-                    <div class="risultato-ricerca-globale${i === 0 ? ' evidenziato' : ''}" data-i="${i}" onclick="vaiARisultatoRicerca(${i})" onmousemove="_ricercaEvidenzia(${i}, false)">
+                    <div class="risultato-ricerca-globale${i === 0 ? ' evidenziato' : ''}" data-i="${i}" role="button" tabindex="0" onclick="vaiARisultatoRicerca(${i})" onmousemove="_ricercaEvidenzia(${i}, false)">
                         <span class="risultato-ricerca-globale-nome">${escapeHtml(v.nome || '(senza nome)')}${v.dettaglio ? ` <span style="color:var(--text-muted); font-weight:600;">(${escapeHtml(v.dettaglio)})</span>` : ''}</span>
                         <span class="risultato-ricerca-globale-pill" style="background-color:${v.pill.bg}; color:${v.pill.colore};">${escapeHtml(v.pill.testo)}</span>
                     </div>`;

@@ -73,6 +73,36 @@ function _urlImmagineSicura(url) {
     return String(url).replace(/"/g, '&quot;');
 }
 
+// Le foto che non sono nostre passano da images.weserv.nl, che le rimpicciolisce. Se non risponde si prendono
+// dall'archivio di partenza, quando la Content-Security-Policy lo ammette (Cardmarket rifiuta gli altri siti).
+const _ARCHIVI_FOTO = ['assets.tcgdex.net', 'images.pokemontcg.io', 'images.scrydex.com'];
+let _fotoRecuperate = 0;        // di fila: dalla terza si va subito all'archivio, finché images.weserv.nl non torna
+
+document.addEventListener('error', (evento) => {
+    const foto = evento.target;
+    if (!(foto instanceof HTMLImageElement)) return;
+    if (foto.src.startsWith('https://images.weserv.nl/')) {
+        const partenza = new URL(new URL(foto.src).searchParams.get('url'));
+        if (_ARCHIVI_FOTO.includes(partenza.hostname)) {
+            evento.stopPropagation();       // l'onerror della foto la toglierebbe
+            foto.src = partenza.href;
+            return;
+        }
+    }
+    // La foto non c'è: data-se-manca="togli", "nascondi" o la classe da dare al riquadro che la contiene.
+    const cosa = foto.dataset.seManca;
+    if (cosa === 'togli') foto.remove();
+    else if (cosa === 'nascondi') foto.style.display = 'none';
+    else if (cosa) foto.parentNode.classList.add(cosa);
+}, true);
+
+document.addEventListener('load', (evento) => {
+    if (!(evento.target instanceof HTMLImageElement)) return;
+    const host = evento.target.src.split('/')[2];
+    if (host === 'images.weserv.nl') _fotoRecuperate = 0;
+    else if (_ARCHIVI_FOTO.includes(host)) _fotoRecuperate++;
+}, true);
+
 function _urlImmagineVisualizzabile(immagine, larghezza) {
     if (!immagine) return null;
     const valore = String(immagine).trim();
@@ -93,6 +123,7 @@ function _urlImmagineVisualizzabile(immagine, larghezza) {
     if (indirizzo.protocol === 'https:' && (host === 'supabase.co' || host.endsWith('.supabase.co'))) {
         return _urlImmagineSicura(indirizzo.href);
     }
+    if (_fotoRecuperate >= 3 && _ARCHIVI_FOTO.includes(host)) return _urlImmagineSicura(indirizzo.href);
 
     return _urlImmagineSicura(`https://images.weserv.nl/?url=${encodeURIComponent(indirizzo.href)}&w=${larghezza || 64}`);
 }

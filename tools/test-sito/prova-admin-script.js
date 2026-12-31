@@ -1,6 +1,6 @@
 // Admin senza script dentro l'HTML (30/12/2026): admin.html vero in Chromium, Supabase finto.
 //   - la CSP non fa partire un onclick, un onerror o uno <script> infilati nella pagina;
-//   - tutti i comandi passati a data-clic / data-cambia (utils/admin-azioni.js) fanno quello che facevano:
+//   - tutti i comandi passati a data-clic / data-cambia (utils/azioni.js) fanno quello che facevano:
 //     Shop (nuovo, filtri, apri, categoria, stato, immagine, salva, ritira, chiudi col ✕ e toccando fuori),
 //     Catalogo (conferma, ignora), Lavori in corso (scelta, attiva, interruttore), foto da approvare;
 //   - Utenti: nel Registro finiscono i nomi dei dati anagrafici cambiati, non i valori; Hard delete (sql/210)

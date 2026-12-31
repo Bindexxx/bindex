@@ -134,7 +134,7 @@ function _setUiRigaHtml(v) {
     const occhio = _setUi.modifica
         ? `<i class="fa-solid ${v.nascosto ? 'fa-eye' : 'fa-eye-slash'} set-riga-occhio" title="${v.nascosto ? 'Mostra' : 'Nascondi'}"></i>`
         : '';
-    return `<div class="pg-riga-set set-riga${v.nascosto ? ' nascosto' : ''}" data-sigla="${_setUiAttr(v.sigla)}" onclick="_setUiClickRiga(this.dataset.sigla)">
+    return `<div class="pg-riga-set set-riga${v.nascosto ? ' nascosto' : ''}" data-sigla="${_setUiAttr(v.sigla)}" role="button" tabindex="0" onclick="_setUiClickRiga(this.dataset.sigla)">
         <div class="pg-riga-set-testa"><b>${_setUiAttr(v.nome)}${_setUiSiglaTesto(v.sigla, v.nome)}</b><span>${v.hai}/${v.totale} · ${perc}%${occhio}</span></div>
         <div class="pg-barra-track"><div class="pg-barra-fill" style="width:${perc}%"></div></div>
         <div class="set-riga-sub">${sub}</div>
@@ -160,7 +160,7 @@ function _setUiLingueHtml(voci) {
     voci.forEach(v => conta.set(v.lingua || 'INT', (conta.get(v.lingua || 'INT') || 0) + 1));
     if (conta.size < 2) return '';
     const ordine = ['INT', 'JP', 'KOR', 'CHN', 'CHN-T'].filter(l => conta.has(l));
-    const chip = (id, et) => `<span class="pg-filtro${_setUi.lingua === id ? ' attivo' : ''}" onclick="_setUiImpostaLingua('${id}')">${et}</span>`;
+    const chip = (id, et) => `<span class="pg-filtro${_setUi.lingua === id ? ' attivo' : ''}" role="button" tabindex="0" aria-pressed="${_setUi.lingua === id}" onclick="_setUiImpostaLingua('${id}')">${et}</span>`;
     return `<div class="pg-filtri set-lingue">${chip('tutte', 'Tutte le lingue')}${ordine.map(l => chip(l, `${_BALL_ETICHETTE_LINGUA[l] || l} (${conta.get(l)})`)).join('')}</div>`;
 }
 
@@ -184,7 +184,7 @@ function _setUiRenderLista(container) {
     const elenco = g[scheda.chiave];
 
     const schede = _SET_SCHEDE.map(s =>
-        `<span class="pg-filtro${s.id === scheda.id ? ' attivo' : ''}" onclick="_setUiImpostaScheda('${s.id}')">${s.etichetta} (${g[s.chiave].length})</span>`
+        `<span class="pg-filtro${s.id === scheda.id ? ' attivo' : ''}" role="button" tabindex="0" aria-pressed="${s.id === scheda.id}" onclick="_setUiImpostaScheda('${s.id}')">${s.etichetta} (${g[s.chiave].length})</span>`
     ).join('');
 
     const visibili = r.voci.length - g.nascosti.length;
@@ -197,7 +197,7 @@ function _setUiRenderLista(container) {
         : '';
     const daClass = setMDaClassificare();
     const avvisoClass = daClass.length
-        ? `<div class="set-nota"><i class="fa-solid fa-tags"></i> ${daClass.length} ${daClass.length === 1 ? 'carta X non ha' : 'carte X non hanno'} ancora la variante (Poké Ball, Energy...) e ${daClass.length === 1 ? 'non conta' : 'non contano'} nel masterset. <span class="page-azione attiva" onclick="_setUiApriClassifica()">Classifica</span></div>`
+        ? `<div class="set-nota"><i class="fa-solid fa-tags"></i> ${daClass.length} ${daClass.length === 1 ? 'carta X non ha' : 'carte X non hanno'} ancora la variante (Poké Ball, Energy...) e ${daClass.length === 1 ? 'non conta' : 'non contano'} nel masterset. <span class="page-azione attiva" role="button" tabindex="0" onclick="_setUiApriClassifica()">Classifica</span></div>`
         : '';
     const avvisoStato = (_setM.tentato && !_setM.baseOk)
         ? '<div class="set-nota">Preferenze Set non disponibili al momento: nascondi/ignora e notifiche sono disattivati.</div>'
@@ -390,7 +390,7 @@ async function _setUiRenderDettaglio(container, inline) {
         ['tutte', 'Tutte'],
         ['mancano', `Mancano (${mancanti})`],
         ['ce_l_ho', `Ce l'ho (${hai})`]
-    ].map(([id, et]) => `<span class="pg-filtro${_setUi.filtro === id ? ' attivo' : ''}" onclick="_setUiImpostaFiltro('${id}')">${et}</span>`).join('');
+    ].map(([id, et]) => `<span class="pg-filtro${_setUi.filtro === id ? ' attivo' : ''}" role="button" tabindex="0" aria-pressed="${_setUi.filtro === id}" onclick="_setUiImpostaFiltro('${id}')">${et}</span>`).join('');
 
     const visibili = voci.filter(v => {
         if (_setUi.filtro === 'mancano') return !v.posseduta && !v.ignorata;
@@ -402,7 +402,7 @@ async function _setUiRenderDettaglio(container, inline) {
         const src = (typeof _urlImmagineVisualizzabile === 'function') ? _urlImmagineVisualizzabile(v.immagine, 200) : null;
         const stato = v.ignorata ? 'Ignorata' : (v.posseduta ? "C'è" : 'Manca');
         const classe = v.ignorata ? 'ignorata' : (v.posseduta ? 'ce-l-ho' : 'manca');
-        return `<div class="set-carta ${classe}" data-n="${v.numero}" data-v="${_setUiAttr(v.variante)}" onclick="_setUiClickCarta(this)">
+        return `<div class="set-carta ${classe}" data-n="${v.numero}" data-v="${_setUiAttr(v.variante)}" role="button" tabindex="0" onclick="_setUiClickCarta(this)">
             <span class="set-carta-badge">${stato}</span>
             <div class="set-carta-img">${src ? `<img loading="lazy" src="${src}" alt="" onerror="this.remove()">` : ''}<span class="set-carta-num">${v.codice ? _setUiAttr(v.codice) : v.numero}</span></div>
             <div class="set-carta-nome">${_setUiAttr(v.nome)}</div>
@@ -415,7 +415,7 @@ async function _setUiRenderDettaglio(container, inline) {
         : '';
 
     container.innerHTML = intestazione(
-        `<span class="page-azione${_setUi.modificaDett ? ' attiva' : ''}" onclick="_setUiToggleModificaDett()">${_setUi.modificaDett ? 'Fine' : 'Ignora carte'}</span>`) + `
+        `<span class="page-azione${_setUi.modificaDett ? ' attiva' : ''}" role="button" tabindex="0" aria-pressed="${!!_setUi.modificaDett}" onclick="_setUiToggleModificaDett()">${_setUi.modificaDett ? 'Fine' : 'Ignora carte'}</span>`) + `
         <div class="${inline ? 'set-dett-corpo' : 'pg-pagina'}${_setUi.modificaDett ? ' set-modifica' : ''}">
             <div class="pg-intro">
                 <div class="pg-grande">${percTesto}%</div>

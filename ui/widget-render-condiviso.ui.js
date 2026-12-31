@@ -299,18 +299,6 @@ const _ballASPETTO = {
     foto:             { emblema: 'fotocamera',  colore: '#7F77DD' }
 };
 
-function _ballAccorcia(testo) {
-    if (!testo) return '';
-    if (testo.length <= 12) return testo;
-    const parole = String(testo).split(' ');
-    let out = '';
-    for (const parola of parole) {
-        if ((out + ' ' + parola).trim().length > 12) break;
-        out = (out + ' ' + parola).trim();
-    }
-    return out || String(testo).slice(0, 12);
-}
-
 function _ballFotogrammiScosse() {
     const a = _ballAMPIEZZA;
     const r = (g) => `rotate(${g}deg)`;

@@ -322,7 +322,7 @@ const MODI_CON_VISTA_COMPATTA = ['visualizzazione', 'scambio', 'wishlist', 'seal
             renderBinderInPrimoPianoHome();
             if (typeof renderWidgetHome === 'function' && typeof _editModeWidget !== 'undefined' && !_editModeWidget
                 && !document.body.classList.contains('phone-detail-open')) {
-                renderWidgetHome();
+                renderWidgetHome({ daSola: daCache || leggero });
             }
         }
 

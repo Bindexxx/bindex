@@ -158,8 +158,8 @@ function renderLista() {
         return `
             <div class="card-row ${selezionata ? 'selected' : ''}" id="row-${c.id}">
                 <input type="checkbox" class="card-checkbox" ${selezionata ? 'checked' : ''}
-                       onchange="toggleSelezione('${c.id}', this.checked)">
-                ${(() => { const immagineSrc = _urlImmagineVisualizzabile(c.immagine); return immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" onclick="event.stopPropagation(); apriFlipCard('${c.id}')" onerror="this.style.display='none';">` : ''; })()}
+                       data-cambia="selezionaRiga" data-arg="${c.id}">
+                ${(() => { const immagineSrc = _urlImmagineVisualizzabile(c.immagine); return immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" role="button" tabindex="0" aria-label="Vedi ${escapeHtml(c.name)}" data-clic="apriCarta" data-arg="${c.id}" data-se-manca="nascondi">` : ''; })()}
                 <div class="card-info">
                     <div class="card-name">${escapeHtml(c.name)}${c.code ? ` <span style="color:var(--text-muted); font-weight:600;">(${escapeHtml(c.code)})</span>` : ''}</div>
                     <div class="card-meta">
@@ -171,9 +171,9 @@ function renderLista() {
                     </div>
                 </div>
                 <div class="qty-control">
-                    <button class="qty-btn" onclick="modificaQty('${c.id}', -1)" ${qtyAttuale <= 0 ? 'disabled' : ''}>-</button>
+                    <button class="qty-btn" data-clic="quantitaMeno" data-arg="${c.id}" ${qtyAttuale <= 0 ? 'disabled' : ''}>-</button>
                     <span class="qty-value">${qtyAttuale}</span>
-                    <button class="qty-btn" onclick="modificaQty('${c.id}', 1)" ${qtyAttuale >= c.qtyDisponibile ? 'disabled' : ''}>+</button>
+                    <button class="qty-btn" data-clic="quantitaPiu" data-arg="${c.id}" ${qtyAttuale >= c.qtyDisponibile ? 'disabled' : ''}>+</button>
                 </div>
                 <div class="card-price">${formattaEuro(c.price)}<small>cad.</small></div>
             </div>
@@ -285,8 +285,8 @@ function renderListaSealed() {
         return `
             <div class="card-row ${selezionata ? 'selected' : ''}" id="row-sealed-${p.id}">
                 <input type="checkbox" class="card-checkbox" ${selezionata ? 'checked' : ''}
-                       onchange="toggleSelezioneSealed('${p.id}', this.checked)">
-                ${immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" onerror="this.style.display='none';">` : ''}
+                       data-cambia="selezionaSealed" data-arg="${p.id}">
+                ${immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" data-se-manca="nascondi">` : ''}
                 <div class="card-info">
                     <div class="card-name">${escapeHtml(p.name)}${p.code ? ` <span style="color:var(--text-muted); font-weight:600;">(${escapeHtml(p.code)})</span>` : ''}</div>
                     <div class="card-meta">
@@ -295,9 +295,9 @@ function renderListaSealed() {
                     </div>
                 </div>
                 <div class="qty-control">
-                    <button class="qty-btn" onclick="modificaQtySealed('${p.id}', -1)" ${qtyAttuale <= 0 ? 'disabled' : ''}>-</button>
+                    <button class="qty-btn" data-clic="sealedMeno" data-arg="${p.id}" ${qtyAttuale <= 0 ? 'disabled' : ''}>-</button>
                     <span class="qty-value">${qtyAttuale}</span>
-                    <button class="qty-btn" onclick="modificaQtySealed('${p.id}', 1)" ${qtyAttuale >= p.qtyDisponibile ? 'disabled' : ''}>+</button>
+                    <button class="qty-btn" data-clic="sealedPiu" data-arg="${p.id}" ${qtyAttuale >= p.qtyDisponibile ? 'disabled' : ''}>+</button>
                 </div>
             </div>
         `;
@@ -351,3 +351,12 @@ function copiaRiepilogoSealed() {
         alert(testo);
     });
 }
+
+registraAzioni({
+    schedaWishlist: (scheda) => _wishlistPubTab(scheda),
+    copiaRiepilogoAttivo: () => copiaRiepilogoAttivo(),
+    cercaSealed: () => renderListaSealed(),
+    selezionaSealed: (id, casella) => toggleSelezioneSealed(id, casella.checked),
+    sealedPiu: (id) => modificaQtySealed(id, 1),
+    sealedMeno: (id) => modificaQtySealed(id, -1),
+});

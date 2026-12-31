@@ -22,9 +22,6 @@ function _indLivelloInCima() {
 
     if (document.getElementById('ftSessione') && typeof fotoChiudiSessione === 'function') return fotoChiudiSessione;
 
-    const velo = document.getElementById('ogVelo');
-    if (_indVisibile(velo) && typeof chiudiFoglioOspite === 'function') return chiudiFoglioOspite;
-
     const finestra = [...document.querySelectorAll('.modal-overlay')].filter(_indVisibile).pop();
     if (finestra) {
         return () => {

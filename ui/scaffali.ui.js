@@ -109,7 +109,7 @@ async function renderGrigliaScaffali() {
         if (valore > 0) parti.push(formattaEuro(valore));
         parti.push(_scaStatoEtichetta(s));
         return `
-            <div class="sc-riga${String(s.id) === String(_scaffaleAttivo) ? ' sel' : ''}" data-id="${escapeHtml(String(s.id))}" onclick="apriScaffaleDettaglio('${idAttr}')">
+            <div class="sc-riga${String(s.id) === String(_scaffaleAttivo) ? ' sel' : ''}" data-id="${escapeHtml(String(s.id))}" role="button" tabindex="0" onclick="apriScaffaleDettaglio('${idAttr}')">
                 <div class="sc-riga-icona"><i class="fa-solid ${icona}"></i></div>
                 <div class="sc-riga-testo">
                     <b>${escapeHtml(_scaNomeScaffale(s))}${fisso ? ' <i class="fa-solid fa-lock sc-lucchetto" title="Scaffale fisso"></i>' : ''}</b>
@@ -302,7 +302,7 @@ function renderScaffaleContenuto() {
         const src = _urlImmagineVisualizzabile(p.immagine, 200);
         const valore = _scaValoreProdotto(p, eScambio ? offerte : null);
         return `
-            <div class="sc-prod" onclick="${onclick}" title="${nomeAttr}">
+            <div class="sc-prod" role="link" tabindex="0" onclick="${onclick}" title="${nomeAttr}">
                 <div class="sc-prod-img">
                     ${src ? `<img src="${src}" alt="${nomeAttr}" loading="lazy" onerror="this.remove();">` : '<i class="fa-solid fa-box"></i>'}
                     ${eScambio ? `<span class="sc-badge-off"><i class="fa-solid fa-right-left"></i> ${offerte} offert${offerte === 1 ? 'o' : 'i'}</span>` : ''}
@@ -433,6 +433,7 @@ async function impostaPubblicazioneScaffaleAttivo(pubblico) {
     scaffale.condivisibile = pubblico;
     _aggiornaCondivisioneScaffaleWrap(scaffale);
     _scaAggiornaTesta();
+    if (pubblico) _avvisaNomeNonVisto(scaffale, 'scaffale');
 }
 
 async function eliminaScaffaleAttivo() {

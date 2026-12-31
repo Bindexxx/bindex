@@ -184,12 +184,6 @@ function sealedAbbinaNomi(nomi, prodotti) {
     return esito;
 }
 
-// Dal link di un prodotto alla sua categoria ("…/Products/Booster-Boxes/…" → "Booster-Boxes").
-function sealedCategoriaDaUrl(url) {
-    const m = String(url || '').match(/\/Products\/([^/?#]+)\//);
-    return m ? m[1] : null;
-}
-
 function sealedCategoriaCorta(id) {
     const c = SEALED_CATEGORIE.find(x => x.id === id);
     return c ? c.lungo : (id || '');

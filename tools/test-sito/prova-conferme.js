@@ -1,7 +1,8 @@
 // Meno conferme (30/11/2026): pagina di prova in Chromium coi file veri ui/cards-modifica.ui.js,
 // state/binder.state.js + ui/binder.ui.js e ui/account.ui.js; finti solo DB e avvisi.
-//   - campi della scheda a tendina (location, contenitore, lingua, condizione): si salva appena
-//     scegli, senza "Salvare la modifica?"; l'avviso ha "Annulla" che rimette il valore di prima;
+//   - campi della scheda a tendina (location, contenitore, lingua, condizione): si aprono cliccando il
+//     valore (31/12/2026) e si salvano appena scegli, senza "Salvare la modifica?"; l'avviso ha "Annulla"
+//     che rimette il valore di prima;
 //   - campi a testo/numero (q.tà, prezzo, codice, note): niente seconda conferma dopo la finestra
 //     col valore; "Annulla" rimette il valore e scrive il movimento al contrario (q.tà, prezzo);
 //   - "Togli dal binder": niente conferma, "Annulla" la rimette;
@@ -47,8 +48,12 @@ const STUB = `
   async function userSettingsUpsertPaginaPartenza(u, p) { window.__preferenze.push(p); return { error: null }; }
 `;
 
+// Un campo della scheda com'è in ui/collezione-vista.ui.js: il clic è sul riquadro, il valore è nel <b>.
+const campo = (id, etichetta, valore, azione) => `<div class="coll-campo" id="${id}" onclick="${azione}"><span>${etichetta}</span><b>${valore}</b></div>`;
 const PAGINA = `<!doctype html><html><body>
-    <div id="scheda"><span id="campoLingua">IT</span><span id="campoLoc">Binder 1</span><span id="campoCont">—</span></div>
+    <div id="scheda">${campo('campoLingua', 'Lingua', 'IT', "modificaLinguaInline(event, 'c1', 'carte', 'IT')")}
+    ${campo('campoLoc', 'Location', 'Binder 1', "modificaLocationInline(event, 'c1', 'carte', 'Binder 1')")}
+    ${campo('campoCont', 'Contenitore', '—', "modificaContenitoreInline(event, 'c1', '')")}</div>
     <button class="btn-binder-toggle" data-id="c1"></button>
     <select id="impPaginaPartenza"><option value="home">Home</option><option value="prezzi">Controllo prezzi</option></select>
     </body></html>`;
@@ -69,26 +74,30 @@ const PAGINA = `<!doctype html><html><body>
   // ── campi a tendina
   const tendina = await pg.evaluate(async () => {
     const r = {};
-    const scegli = async (idSpan, apri, valore) => {
-      await apri({ target: document.getElementById(idSpan) });
-      const sel = document.querySelector('#scheda select');
+    const scegli = async (idCampo, valore) => {
+      const suo = document.getElementById(idCampo);
+      suo.querySelector('b').click();
+      await new Promise(x => setTimeout(x, 50));
+      const sel = suo.querySelector('select');
+      r.posto = (r.posto || []).concat(suo.firstElementChild.textContent, !!sel, sel && sel.getAttribute('aria-label'));
+      if (!sel) return;
       sel.value = valore;
       sel.dispatchEvent(new Event('change'));
       await new Promise(x => setTimeout(x, 50));
       sel.remove();                       // nel sito la scheda si ridisegna
     };
-    await scegli('campoLingua', (e) => modificaLinguaInline(e, 'c1', 'carte', 'IT'), 'EN');
+    await scegli('campoLingua', 'EN');
     r.lingua = { scritture: window.__scritture.slice(), conferme: window.__conferme, avviso: window.__brevi.slice(-1)[0] && window.__brevi.slice(-1)[0].t, annulla: !!(window.__brevi.slice(-1)[0] && window.__brevi.slice(-1)[0].o.azione) };
     await window.__brevi.slice(-1)[0].o.azione.fn();
     await new Promise(x => setTimeout(x, 50));
     r.linguaAnnullata = window.__scritture.slice();
     window.__scritture = [];
-    document.getElementById('scheda').innerHTML = '<span id="campoLoc">Binder 1</span><span id="campoCont">—</span>';
-    await scegli('campoLoc', (e) => modificaLocationInline(e, 'c1', 'carte', 'Binder 1'), 'Binder 2');
-    await scegli('campoCont', (e) => modificaContenitoreInline(e, 'c1', ''), 'Toploader');
+    await scegli('campoLoc', 'Binder 2');
+    await scegli('campoCont', 'Toploader');
     r.altri = { scritture: window.__scritture.slice(), conferme: window.__conferme, avvisi: window.__brevi.slice(-2).map(b => b.t) };
     return r;
   });
+  uguale('cliccando il valore la tendina si apre al suo posto, col nome del campo', tendina.posto, ['Lingua', true, 'Lingua', 'Location', true, 'Location', 'Contenitore', true, 'Contenitore']);
   uguale('lingua: salvata subito, nessuna conferma', [tendina.lingua.scritture, tendina.lingua.conferme], [[['lingua', 'EN']], 0]);
   controlla('…avviso "Lingua: EN" con Annulla', tendina.lingua.avviso === 'Lingua: EN' && tendina.lingua.annulla, tendina.lingua);
   uguale('Annulla rimette IT', tendina.linguaAnnullata, [['lingua', 'EN'], ['lingua', 'IT']]);
@@ -162,6 +171,11 @@ const PAGINA = `<!doctype html><html><body>
   uguale('home, pagina sconosciuta, pagina già aperta, link ?apri=: niente', partenza.nessuna, []);
   uguale('scelta salvata (valore sconosciuto → home)', partenza.salvate, ['inserimento', 'home']);
   uguale('avviso della scelta', partenza.avviso, 'Il sito ora si apre su: Inserimento');
+
+  await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, 'ui/avvisi.ui.js'), 'utf8') });
+  uguale('un limite del database (sql/215) si legge in italiano',
+    await pg.evaluate(() => _avvisoPulisci('❌ Errore nel salvataggio: new row for relation "carte" violates check constraint "carte_limiti"')),
+    'Errore nel salvataggio: un testo è troppo lungo o un numero è fuori misura');
 
   controlla('nessun errore nella pagina', errori.length === 0, errori);
   await browser.close();

@@ -1,8 +1,10 @@
-// Admin, scheda Segnalazioni: i Caterpie (segnalazioni_bug) e le conversazioni segnalate dalla chat
-// (segnalazioni_chat). Qui si leggono, si copiano e si segnano gestite (sql/202). Una conversazione si
-// legge solo se è stata segnalata: lo decide la RLS di "conversazioni" e "messaggi".
+// Admin, scheda Segnalazioni: i Caterpie (segnalazioni_bug), le conversazioni segnalate dalla chat
+// (segnalazioni_chat) e gli errori che il sito manda da solo (errori_sito, sql/220). Qui si leggono, si copiano
+// e si segnano gestite (sql/202). Una conversazione si legge solo se è stata segnalata: lo decide la RLS di
+// "conversazioni" e "messaggi".
 
-const SEGN_TABELLE = { bug: 'segnalazioni_bug', chat: 'segnalazioni_chat' };
+const SEGN_TABELLE = { bug: 'segnalazioni_bug', chat: 'segnalazioni_chat', errore: 'errori_sito' };
+const SEGN_TITOLI = { bug: '🐛 Caterpie', chat: '💬 Conversazione segnalata', errore: '⚠️ Errore del sito' };
 const SEGN_MAX_MESSAGGI = 100;
 let _segnRighe = [];
 let _segnNomi = {};
@@ -46,8 +48,8 @@ function _segnContatore() {
 async function caricaSegnalazioni() {
     const cont = document.getElementById('segnalazioni-list');
     if (!cont) return;
-    const [bug, chat, utenti] = await Promise.all([
-        adminSegnalazioni(SEGN_TABELLE.bug), adminSegnalazioni(SEGN_TABELLE.chat), adminListaUtentiPerFiltro(),
+    const [bug, chat, errori, utenti] = await Promise.all([
+        adminSegnalazioni(SEGN_TABELLE.bug), adminSegnalazioni(SEGN_TABELLE.chat), adminSegnalazioni(SEGN_TABELLE.errore), adminListaUtentiPerFiltro(),
     ]);
     const errore = bug.error || chat.error;
     if (errore) {
@@ -65,6 +67,7 @@ async function caricaSegnalazioni() {
     _segnRighe = [
         ...(bug.data || []).map(r => ({ ...r, tipo: 'bug', chi: r.owner_id })),
         ...(chat.data || []).map(r => ({ ...r, tipo: 'chat', chi: r.segnalato_da, con: altro(r) })),
+        ...(errori.data || []).map(r => ({ ...r, tipo: 'errore' })),
     ].sort((a, b) => new Date(b.creato_il) - new Date(a.creato_il));
     renderSegnalazioni();
 }
@@ -84,6 +87,18 @@ function _segnCorpoChat(r) {
         <div class="sg-messaggi" hidden></div>`;
 }
 
+function _segnCorpoErrore(r) {
+    const dove = [_segnPagina(r.pagina) && 'pagina ' + _segnPagina(r.pagina), _segnDispositivo(r.browser)];
+    return `
+        <div class="sg-testo">${escAttr(r.messaggio)}</div>
+        <div class="meta">${escAttr(dove.filter(Boolean).join(' · '))}</div>
+        ${r.dove ? `<details class="sg-log"><summary>Punto del codice</summary><pre>${escAttr(r.dove)}</pre></details>` : ''}`;
+}
+
+const _segnChiEQuando = (r) => r.tipo === 'errore'
+    ? `${r.volte === 1 ? 'una volta' : `${r.volte} volte`}, l'ultima ${fmtData(r.ultima_volta)}`
+    : `${r.tipo === 'chat' ? 'da ' : ''}${_segnNomeHtml(r.chi)}${r.con ? ', con ' + _segnNomeHtml(r.con) : ''} · ${fmtData(r.creato_il)}`;
+
 function renderSegnalazioni() {
     _segnContatore();
     const aperte = _segnRighe.filter(r => !r.gestita_il);
@@ -100,12 +115,12 @@ function renderSegnalazioni() {
     cont.innerHTML = elenco.map(r => `
         <div class="rq-card row" data-tipo="${r.tipo}" data-id="${escAttr(r.id)}">
             <div class="main">
-                <div class="name">${r.tipo === 'bug' ? '🐛 Caterpie' : '💬 Conversazione segnalata'}</div>
-                <div class="meta mono">${r.tipo === 'chat' ? 'da ' : ''}${_segnNomeHtml(r.chi)}${r.con ? ', con ' + _segnNomeHtml(r.con) : ''} · ${fmtData(r.creato_il)}${r.gestita_il ? ' · gestita il ' + fmtData(r.gestita_il) : ''}</div>
-                ${r.tipo === 'bug' ? _segnCorpoBug(r) : _segnCorpoChat(r)}
+                <div class="name">${SEGN_TITOLI[r.tipo]}</div>
+                <div class="meta mono">${_segnChiEQuando(r)}${r.gestita_il ? ' · gestita il ' + fmtData(r.gestita_il) : ''}</div>
+                ${{ bug: _segnCorpoBug, chat: _segnCorpoChat, errore: _segnCorpoErrore }[r.tipo](r)}
             </div>
             <div class="rq-azioni">
-                ${r.tipo === 'bug' ? '<button class="btn-small btn-ghost" data-azione="copia">📋 Copia</button>' : ''}
+                ${r.tipo !== 'chat' ? '<button class="btn-small btn-ghost" data-azione="copia">📋 Copia</button>' : ''}
                 ${r.gestita_il
                     ? '<button class="btn-small btn-ghost" data-azione="riapri">Riapri</button>'
                     : '<button class="btn-small btn-approve" data-azione="gestita">✔ Gestita</button>'}
@@ -119,6 +134,10 @@ function segnalazioniVista(vista) {
 }
 
 function _segnTestoDaCopiare(r) {
+    if (r.tipo === 'errore') {
+        return `Errore del sito, visto ${r.volte} volt${r.volte === 1 ? 'a' : 'e'}, l'ultima ${fmtData(r.ultima_volta)}\n${r.messaggio}\n`
+            + `Pagina: ${r.pagina}\nBrowser: ${r.browser}\nVersione del sito: ${r.versione}\n\n${r.dove || ''}`;
+    }
     return `Caterpie di ${_segnNome(r.chi)}, ${fmtData(r.creato_il)}\n`
         + `Pagina: ${r.pagina ? _segnPagina(r.pagina) + ' (' + r.pagina + ')' : 'non nota'}\n`
         + `Browser: ${r.browser || 'non noto'}\nSchermo: ${r.schermo || 'non noto'}\n\n`
@@ -157,7 +176,7 @@ async function _segnSegna(r, gestita, bottone) {
     r.gestita_il = quando;
     renderSegnalazioni();
     mostraStatus(gestita ? 'Segnalazione gestita.' : 'Segnalazione riaperta.', true);
-    await adminRegistraAzione(gestita ? 'segnalazione_gestita' : 'segnalazione_riaperta', r.chi, { tipo: r.tipo, segnalazione_id: r.id });
+    await adminRegistraAzione(gestita ? 'segnalazione_gestita' : 'segnalazione_riaperta', r.chi || null, { tipo: r.tipo, segnalazione_id: r.id });
     caricaLogAdmin();
 }
 
@@ -175,9 +194,9 @@ document.getElementById('segnalazioni-list').addEventListener('click', async (ev
     if (azione === 'copia') {
         try {
             await navigator.clipboard.writeText(_segnTestoDaCopiare(r));
-            mostraStatus('Copiata: descrizione, pagina, browser e log.', true);
+            mostraStatus(r.tipo === 'errore' ? 'Copiato: errore, pagina, browser e punto del codice.' : 'Copiata: descrizione, pagina, browser e log.', true);
         } catch (_) { mostraStatus('Non riesco a copiare: apri il log e copialo a mano.', false); }
     }
 });
 
-adminAzioni({ segnalazioniVista: (id) => segnalazioniVista(id) });
+registraAzioni({ segnalazioniVista: (id) => segnalazioniVista(id) });

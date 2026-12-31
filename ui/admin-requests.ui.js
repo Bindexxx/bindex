@@ -51,7 +51,7 @@ async function caricaRichieste() {
   if (dataDa) query = query.gte('created_at', dataDa + 'T00:00:00');
   if (dataA) query = query.lte('created_at', dataA + 'T23:59:59');
 
-  const { data, error } = await query;
+  const { data, error } = await _selectTuttePagine(query);
   if (error) { cont.innerHTML = `<div class="empty-state">Errore: ${escAttr(error.message)}</div>`; return; }
   _ultimeRichiesteCaricate = data || [];
 
@@ -236,4 +236,4 @@ function renderRichieste() {
   });
 }
 
-adminAzioni({ richiestaApriFoto: (_, img) => window.open(img.src, '_blank', 'noopener') });
+registraAzioni({ richiestaApriFoto: (_, img) => window.open(img.src, '_blank', 'noopener') });

@@ -218,7 +218,7 @@ function _wishlistRenderElenco() {
         elenco.innerHTML = righe.map(r => {
             const b = _wlBarra(r);
             return `
-            <div class="wl-riga" onclick="apriFlipCardHome('${id(r)}', { origine: 'wishlist_pagina' })">
+            <div class="wl-riga" role="button" tabindex="0" onclick="apriFlipCardHome('${id(r)}', { origine: 'wishlist_pagina' })">
                 ${fig(r)}
                 <div class="wl-riga-corpo">
                     <div class="wl-riga-testa"><b>${escapeHtml(r.nome)}${_wlPillVarianti(r.link)}</b><b>${r.prezzo > 0 ? eur(r.prezzo) : '—'}</b></div>
@@ -230,7 +230,7 @@ function _wishlistRenderElenco() {
         return;
     }
 
-    const th = (k, t) => `<th class="${_wishlistOrdine === k ? 'attivo' : ''}" onclick="_wishlistOrdinaPer('${k}')">${t}${_wishlistOrdine === k ? ' ↑' : ''}</th>`;
+    const th = (k, t) => `<th class="${_wishlistOrdine === k ? 'attivo' : ''}"${_wishlistOrdine === k ? ' aria-sort="ascending"' : ''} onclick="_wishlistOrdinaPer('${k}')"><span role="button" tabindex="0" data-apre-riga>${t}${_wishlistOrdine === k ? ' ↑' : ''}</span></th>`;
     elenco.innerHTML = `<div class="wl-tabella-box"><table class="wl-tabella">
         <thead><tr><th>${''}</th>${th('az', 'Carta')}${th('prezzo', 'Prezzo')}<th>Obiettivo</th>${th('vicine', 'Distanza')}<th>Var.</th><th>Nel gruppo</th><th></th></tr></thead>
         <tbody>${righe.map(r => {
@@ -238,8 +238,8 @@ function _wishlistRenderElenco() {
             const v = r.variazione;
             const chi = _wishlistNelGruppo.get(String(r.id)) || [];
             return `<tr class="${String(r.id) === String(_wishlistSelId) ? 'sel' : ''}" onclick="_wishlistSeleziona('${id(r)}')">
-                <td><span class="bx-lente" onclick="event.stopPropagation(); apriFlipCardHome('${id(r)}', { origine: 'wishlist_pagina' })">${fig(r)}</span></td>
-                <td class="wl-td-nome"><b>${escapeHtml(r.nome)}${_wlPillVarianti(r.link)}</b><span>${escapeHtml(r.codice || '')}</span></td>
+                <td><span class="bx-lente" role="button" tabindex="0" aria-label="Apri ${escapeHtml(r.nome)}" onclick="event.stopPropagation(); apriFlipCardHome('${id(r)}', { origine: 'wishlist_pagina' })">${fig(r)}</span></td>
+                <td class="wl-td-nome"><b role="button" tabindex="0" data-apre-riga>${escapeHtml(r.nome)}${_wlPillVarianti(r.link)}</b><span>${escapeHtml(r.codice || '')}</span></td>
                 <td class="wl-num"><b>${r.prezzo > 0 ? eur(r.prezzo) : '—'}</b></td>
                 <td class="wl-num">${r.obiettivo != null ? eur(r.obiettivo) : '—'}</td>
                 <td class="wl-td-dist">${r.obiettivo != null ? `<div class="wl-pista"><div class="${b.cls}" style="width:${b.pct}%"></div></div><span class="${b.cls ? 'wl-ok' : ''}">${b.testo}</span>` : '<span>—</span>'}</td>
@@ -285,11 +285,11 @@ async function _wishlistDettaglio() {
         : (d <= 0 ? `sotto di ${formattaEuro(-d)}` : `mancano ${formattaEuro(d)} (−${Math.round(d / r.prezzo * 100)}%)`);
     const chi = _wishlistNelGruppo.get(String(r.id)) || [];
     const gruppo = chi.length ? `
-        <div class="wl-det-gruppo"><b>${escapeHtml(chi[0].nickname)} ce l’ha</b> · <a onclick="apriChat('${escapeJsAttr(String(chi[0].owner))}', '${escapeJsAttr(chi[0].nickname)}')">Contattal${'o'}</a> · <a onclick="apriDettaglioWidget('match', event)">Vedi nei Match →</a></div>` : '';
+        <div class="wl-det-gruppo"><b>${escapeHtml(chi[0].nickname)} ce l’ha</b> · <a role="button" tabindex="0" onclick="apriChat('${escapeJsAttr(String(chi[0].owner))}', '${escapeJsAttr(chi[0].nickname)}')">Contattal${'o'}</a> · <a role="button" tabindex="0" onclick="apriDettaglioWidget('match', event)">Vedi nei Match →</a></div>` : '';
     box.innerHTML = `
         <div class="wl-det">
             <div class="wl-det-testa">
-                <span class="bx-lente wl-det-fig" onclick="apriFlipCardHome('${idA}', { origine: 'wishlist_pagina' })">${src ? `<img src="${src}" alt="">` : ''}</span>
+                <span class="bx-lente wl-det-fig" role="button" tabindex="0" aria-label="Apri la carta" onclick="apriFlipCardHome('${idA}', { origine: 'wishlist_pagina' })">${src ? `<img src="${src}" alt="">` : ''}</span>
                 <div><div class="wl-det-nome">${escapeHtml(r.nome)}${_wlPillVarianti(r.link)}</div><div class="wl-det-sotto">${escapeHtml([r.codice, r.obiettivo != null ? 'obiettivo ' + formattaEuroTondo(r.obiettivo) : null].filter(Boolean).join(' · '))}</div></div>
             </div>
             <div class="wl-det-prezzo"><b>${r.prezzo > 0 ? formattaEuro(r.prezzo) : '—'}</b><span class="${d != null && d <= 0 ? 'wl-ok' : ''}">${distTxt}</span></div>
@@ -394,7 +394,7 @@ function _wishlistSealedRenderElenco() {
             ? `<img class="pg-fig" src="${immagineSrc}" alt="" onerror="this.style.display='none';">`
             : '<div class="pg-fig"></div>';
         return `
-            <div class="pg-riga" data-tocca onclick="apriModificaWishlistSealed('${r.id}')">
+            <div class="pg-riga" data-tocca role="button" tabindex="0" onclick="apriModificaWishlistSealed('${r.id}')">
                 ${fig}
                 <div class="pg-testo"><b>${escapeHtml(r.name)}</b><span>×${r.qty} · ${r.lingua ? escapeHtml(r.lingua) : 'Qualsiasi lingua'}</span></div>
                 <div class="pg-destra"><b>${eur(r.prezzoObiettivo)}</b>obiettivo</div>

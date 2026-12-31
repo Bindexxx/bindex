@@ -32,13 +32,6 @@ async function caricaListaLocationCheckbox() {
             if (typeof prezziAggiornaScelta === 'function') prezziAggiornaScelta();
         }
 
-        function toggleTutteLocation() {
-            const checkboxes = document.querySelectorAll('.checkboxLocationPrezzi');
-            const tutteSpuntate = [...checkboxes].every(cb => cb.checked);
-            checkboxes.forEach(cb => { cb.checked = !tutteSpuntate; });
-            document.getElementById('btnToggleTutteLocation').textContent = tutteSpuntate ? 'Seleziona tutte' : 'Deseleziona tutte';
-        }
-
         function _locationSelezionate() {
             return [...document.querySelectorAll('.checkboxLocationPrezzi:checked')].map(cb => cb.value);
         }
@@ -378,13 +371,6 @@ async function caricaListaLocationCheckbox() {
             });
             _scaffaliSealedCaricati = true;
             if (typeof prezziAggiornaScelta === 'function') prezziAggiornaScelta();
-        }
-
-        function toggleTutteScaffaliSealed() {
-            const checkboxes = document.querySelectorAll('.checkboxScaffalePrezziSealed');
-            const tutteSpuntate = [...checkboxes].every(cb => cb.checked);
-            checkboxes.forEach(cb => { cb.checked = !tutteSpuntate; });
-            document.getElementById('btnToggleTutteScaffaliSealed').textContent = tutteSpuntate ? 'Seleziona tutti' : 'Deseleziona tutti';
         }
 
         function _scaffaliSelezionatiSealed() {

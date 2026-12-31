@@ -31,13 +31,24 @@ function aggiornaStatCardHome() {
             return _elencoPrezziScaduti;
         }
 
+        // Il numero delle carte da correggere. Lo porta già l'elenco che ui/queue-correzioni.ui.js legge ogni minuto:
+        // si chiede al database solo se manca da più tempo, o se serve fresco (homeRileggi).
         let _contaCodaErroriRecente = null;
+        let _contaCodaErroriNumero = null;
         function _contaCodaErrori() {
             const adesso = Date.now();
-            if (_contaCodaErroriRecente && adesso - _contaCodaErroriRecente.quando < 3000) return _contaCodaErroriRecente.promessa;
+            if (_contaCodaErroriRecente && adesso - _contaCodaErroriRecente.quando < 75000) return _contaCodaErroriRecente.promessa;
             const promessa = _contaCodaErroriDalDb();
             _contaCodaErroriRecente = { quando: adesso, promessa };
             return promessa;
+        }
+        function _contaCodaErroriLetti(quante) {
+            _contaCodaErroriRecente = { quando: Date.now(), promessa: Promise.resolve(quante) };
+            if (quante !== _contaCodaErroriNumero) homeRileggi('inserimento', 'suggerimento');
+            _contaCodaErroriNumero = quante;
+        }
+        function _contaCodaErroriScaduto() {
+            if (_contaCodaErroriRecente && Date.now() - _contaCodaErroriRecente.quando >= 3000) _contaCodaErroriRecente = null;
         }
 
         async function _contaCodaErroriDalDb() {
@@ -46,17 +57,22 @@ function aggiornaStatCardHome() {
 
             const { count, error } = await correzioniManualiConta(userId);
 
-            if (error) { console.error('Errore conteggio coda con errori:', error.message); return 0; }
+            if (error) { console.error('Errore conteggio coda con errori:', error.message); _contaCodaErroriRecente = null; return 0; }
             return count || 0;
         }
 
-        async function _dispositiviAttiviOra() {
-            if (!(await authGetUserId())) return false;
-
-            const { data, error } = await claimGruppoStato();
-
-            if (error) { console.error('Errore lettura dispositivi attivi:', error.message); return false; }
-            return (data || []).length > 0;
+        // Quanti dispositivi del gruppo stanno lavorando: la stessa lettura vale per gli avvisi e per "Centro operativo".
+        let _dispositiviRecente = null;
+        function _dispositiviAlLavoro() {
+            if (_dispositiviRecente && Date.now() - _dispositiviRecente.quando < 20000) return _dispositiviRecente.promessa;
+            const promessa = (async () => {
+                if (!(await authGetUserId())) return 0;
+                const { data, error } = await claimGruppoStato();
+                if (error) { console.error('Errore lettura dispositivi attivi:', error.message); return 0; }
+                return new Set((data || []).map(r => r.dispositivo || r.claimed_by || r.id)).size;
+            })().catch(e => { console.error('Errore lettura dispositivi attivi:', e); return 0; });
+            _dispositiviRecente = { quando: Date.now(), promessa };
+            return promessa;
         }
 
         let _formatoDataAvvisiHomeCache = null;
@@ -80,14 +96,14 @@ function aggiornaStatCardHome() {
         }
 
         async function _caricaAvvisiHomeOra() {
-            const [codaErrori, qualcunoAlLavoro] = await Promise.all([_contaCodaErrori(), _dispositiviAttiviOra()]);
+            const [codaErrori, dispositivi] = await Promise.all([_contaCodaErrori(), _dispositiviAlLavoro()]);
             const prezziScaduti = _aggiornaElencoPrezziScaduti().length;
 
             const wishlistSottoTarget = carteReali.filter(c =>
                 c.tabella === 'wishlist' && c.prezzoObiettivo != null && c.price > 0 && c.price <= c.prezzoObiettivo
             );
 
-            _renderAvvisiHome({ prezziScaduti, codaErrori, wishlistSottoTarget: wishlistSottoTarget.length, qualcunoAlLavoro });
+            _renderAvvisiHome({ prezziScaduti, codaErrori, wishlistSottoTarget: wishlistSottoTarget.length, qualcunoAlLavoro: dispositivi > 0 });
         }
 
         function _renderAvvisiHome({ prezziScaduti, codaErrori, wishlistSottoTarget, qualcunoAlLavoro }) {

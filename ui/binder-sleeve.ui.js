@@ -328,6 +328,9 @@ async function _caricaGalleriaDefault(prefix, gridElId, onSelect) {
         img.onmouseenter = () => { img.style.borderColor = 'var(--primary)'; };
         img.onmouseleave = () => { img.style.borderColor = 'transparent'; };
         img.onclick = () => onSelect(f.name);
+        img.tabIndex = 0;
+        img.setAttribute('role', 'button');
+        img.setAttribute('aria-label', 'Usa l\'immagine ' + f.name);
         gridEl.appendChild(img);
     });
 }

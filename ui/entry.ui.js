@@ -373,27 +373,27 @@ async function caricaSelectLocationComune() {
 
             tr.innerHTML = `
                 <td data-label="Nome/Codice" class="ins-td-nome">
-                    <input type="text" placeholder="+ Scrivi nome o codice..." value="${escapeHtml(nameVal)}" autocomplete="off" autocorrect="off" spellcheck="false" oninput="handleEntryInput(this)" onkeydown="handleEntryCodiceKeydown(event, this)" onfocus="if (typeof selEntraCampo === 'function') selEntraCampo(this)" onclick="if (typeof selEntraCampo === 'function') selEntraCampo(this)" onblur="if (typeof selLasciaCampo === 'function') selLasciaCampo(this)">
+                    <input type="text" aria-label="Nome o codice della carta" placeholder="+ Scrivi nome o codice..." value="${escapeHtml(nameVal)}" autocomplete="off" autocorrect="off" spellcheck="false" oninput="handleEntryInput(this)" onkeydown="handleEntryCodiceKeydown(event, this)" onfocus="if (typeof selEntraCampo === 'function') selEntraCampo(this)" onclick="if (typeof selEntraCampo === 'function') selEntraCampo(this)" onblur="if (typeof selLasciaCampo === 'function') selLasciaCampo(this)">
                     <div class="ins-sommario"></div>
                     <div class="ins-gia"></div>
                     <div class="ins-scelta"></div>
                 </td>
-                <td data-label="Lingua" class="ins-td-sel"><select onchange="handleEntryInput(this)">${opz(_INS_LINGUE, langVal)}</select></td>
-                <td data-label="Cond." class="ins-td-sel"><select onchange="handleEntryInput(this)">${opz(_INS_CONDIZIONI, condVal)}</select></td>
+                <td data-label="Lingua" class="ins-td-sel"><select aria-label="Lingua" onchange="handleEntryInput(this)">${opz(_INS_LINGUE, langVal)}</select></td>
+                <td data-label="Cond." class="ins-td-sel"><select aria-label="Condizione" onchange="handleEntryInput(this)">${opz(_INS_CONDIZIONI, condVal)}</select></td>
                 <td data-label="REV" class="ins-td-chip"><label class="ins-chip"><input type="checkbox" ${revVal} onchange="handleEntryInput(this)">Reverse</label></td>
                 <td data-label="1st" class="ins-td-chip"><label class="ins-chip"><input type="checkbox" ${firstVal} onchange="handleEntryInput(this)">1ª ed.</label></td>
                 <td data-label="SIG" class="ins-td-chip" title="Ancora sigillata nella bustina originale"><label class="ins-chip"><input type="checkbox" ${sigVal} onchange="handleEntryInput(this)">Sigillata</label></td>
                 <td data-label="Quantità" class="ins-td-qty">
                     <div class="qty-control">
-                        <button type="button" class="qty-btn" onclick="stepEntryQty(this, -1)">-</button>
-                        <input type="number" value="${qtyVal}" min="1" class="qty-input" oninput="handleEntryInput(this)">
-                        <button type="button" class="qty-btn" onclick="stepEntryQty(this, 1)">+</button>
+                        <button type="button" class="qty-btn" onclick="stepEntryQty(this, -1)" aria-label="Una copia in meno">-</button>
+                        <input type="number" value="${qtyVal}" min="1" class="qty-input" aria-label="Quantità" oninput="handleEntryInput(this)">
+                        <button type="button" class="qty-btn" onclick="stepEntryQty(this, 1)" aria-label="Una copia in più">+</button>
                     </div>
                     <button type="button" class="ins-apri" onclick="insApriRiga(this)" aria-label="Apri o chiudi la riga"><i class="fa-solid fa-chevron-down"></i></button>
                 </td>
-                <td data-label="Location" class="ins-td-sel ins-td-loc"><select onchange="handleEntryInput(this)">${_insOpzioniLocation(locVal)}</select></td>
-                <td data-label="Contenitore" class="ins-td-sel ins-td-loc ins-td-loc2" title="Contenitore (facoltativo): dove sta fisicamente la carta"><select onchange="handleEntryInput(this)">${_insOpzioniLocation2(loc2Val)}</select></td>
-                <td data-label="Note" class="ins-td-note"><input type="text" placeholder="Nota (facoltativa)" title="La vedi solo tu" value="${escapeHtml(notesVal)}" oninput="handleEntryInput(this)"></td>
+                <td data-label="Location" class="ins-td-sel ins-td-loc"><select aria-label="Location" onchange="handleEntryInput(this)">${_insOpzioniLocation(locVal)}</select></td>
+                <td data-label="Contenitore" class="ins-td-sel ins-td-loc ins-td-loc2" title="Contenitore (facoltativo): dove sta fisicamente la carta"><select aria-label="Contenitore" onchange="handleEntryInput(this)">${_insOpzioniLocation2(loc2Val)}</select></td>
+                <td data-label="Note" class="ins-td-note"><input type="text" aria-label="Nota" maxlength="5000" placeholder="Nota (facoltativa)" title="La vedi solo tu" value="${escapeHtml(notesVal)}" oninput="handleEntryInput(this)"></td>
                 <td class="ins-td-togli">
                     <button type="button" class="ins-togli" onclick="removeEntryRow(this)" title="Togli riga"><i class="fa-solid fa-trash"></i><span class="ins-solo-tel"> Togli riga</span></button>
                 </td>
@@ -671,26 +671,26 @@ async function caricaSelectLocationComune() {
             ).join('');
 
             tr.innerHTML = `
-                <td data-label="Nome"><input type="text" placeholder="Cerca il prodotto (italiano o inglese, anche ETB, box, busta)" title="Scrivi il nome del prodotto in italiano o in inglese — es. ETB Evoluzioni Prismatiche, box Scintille Folgoranti — e scegli dal catalogo. Se non c'è, salvalo così: lo cerca l'estensione per nome." value="${escapeHtml(nameVal)}" oninput="handleEntryInputSealed(this)" onfocus="ssEntraCampo(this)" onkeydown="if (typeof selTastoNelCampo === 'function') selTastoNelCampo(event, this)" autocomplete="off"></td>
+                <td data-label="Nome"><input type="text" aria-label="Nome del prodotto" placeholder="Cerca il prodotto (italiano o inglese, anche ETB, box, busta)" title="Scrivi il nome del prodotto in italiano o in inglese — es. ETB Evoluzioni Prismatiche, box Scintille Folgoranti — e scegli dal catalogo. Se non c'è, salvalo così: lo cerca l'estensione per nome." value="${escapeHtml(nameVal)}" oninput="handleEntryInputSealed(this)" onfocus="ssEntraCampo(this)" onkeydown="if (typeof selTastoNelCampo === 'function') selTastoNelCampo(event, this)" autocomplete="off"></td>
                 <td data-label="Lingua">
-                    <select onchange="handleEntryInputSealed(this)">
+                    <select aria-label="Lingua" onchange="handleEntryInputSealed(this)">
                         ${_INS_LINGUE.map(l => `<option value="${l}" ${langVal === l ? 'selected' : ''}>${l}</option>`).join('')}
                     </select>
                 </td>
                 <td data-label="Integrità">
-                    <select onchange="handleEntryInputSealed(this)">${opzioniIntegrita}</select>
+                    <select aria-label="Integrità" onchange="handleEntryInputSealed(this)">${opzioniIntegrita}</select>
                 </td>
                 <td data-label="Quantità">
                     <div class="qty-control">
-                        <button type="button" class="qty-btn" onclick="stepEntryQtySealed(this, -1)">-</button>
-                        <input type="number" value="${qtyVal}" min="1" class="qty-input" oninput="handleEntryInputSealed(this)">
-                        <button type="button" class="qty-btn" onclick="stepEntryQtySealed(this, 1)">+</button>
+                        <button type="button" class="qty-btn" onclick="stepEntryQtySealed(this, -1)" aria-label="Un pezzo in meno">-</button>
+                        <input type="number" value="${qtyVal}" min="1" class="qty-input" aria-label="Quantità" oninput="handleEntryInputSealed(this)">
+                        <button type="button" class="qty-btn" onclick="stepEntryQtySealed(this, 1)" aria-label="Un pezzo in più">+</button>
                     </div>
                 </td>
-                <td data-label="Prezzo"><input type="number" step="0.01" min="0" placeholder="€ obiettivo" value="${escapeHtml(String(prezzoVal))}" oninput="handleEntryInputSealed(this)"></td>
-                <td data-label="Note"><input type="text" placeholder="Note" value="${escapeHtml(notesVal)}" oninput="handleEntryInputSealed(this)"></td>
+                <td data-label="Prezzo"><input type="number" step="0.01" min="0" aria-label="Prezzo obiettivo in euro" placeholder="€ obiettivo" value="${escapeHtml(String(prezzoVal))}" oninput="handleEntryInputSealed(this)"></td>
+                <td data-label="Note"><input type="text" aria-label="Note" maxlength="5000" placeholder="Note" value="${escapeHtml(notesVal)}" oninput="handleEntryInputSealed(this)"></td>
                 <td style="text-align: center;">
-                    <button type="button" class="btn-danger" onclick="removeEntryRowSealed(this)"><i class="fa-solid fa-trash"></i></button>
+                    <button type="button" class="btn-danger" onclick="removeEntryRowSealed(this)" aria-label="Togli riga"><i class="fa-solid fa-trash"></i></button>
                 </td>
             `;
 

@@ -137,7 +137,7 @@ async function renderGrigliaBinders() {
         const nomeAttr = escapeHtml(binder.nome || '');
         const sel = pc && String(_bindersSelezionato) === String(binder.id);
         return `
-            <div class="bn-tessera${sel ? ' selezionata' : ''}" onclick="bindersTessera('${idAttr}', event)" ondblclick="apriBinderDettaglio('${idAttr}')" title="${nomeAttr}">
+            <div class="bn-tessera${sel ? ' selezionata' : ''}" role="button" tabindex="0" onclick="bindersTessera('${idAttr}', event)" ondblclick="apriBinderDettaglio('${idAttr}')" title="${nomeAttr}">
                 ${_bindersCopertinaHtml(binder, copertinaUrl, false)}
                 <div class="bn-nome">${nomeAttr}</div>
                 <div class="bn-sotto">${stat.n} cart${stat.n === 1 ? 'a' : 'e'}</div>${stat.valore > 0 ? `<div class="bn-sotto">${formattaEuro(stat.valore)}</div>` : ''}
@@ -171,20 +171,6 @@ async function renderGrigliaBinders() {
     griglia.innerHTML = `<div class="bn-colonna">${sezione('SPECIALI', speciali)}${sezione('LOCATION', location)}
         ${visibili.length ? '<p class="bn-legenda"><i class="fa-solid fa-globe"></i> = pubblico · ' + (pc ? 'clic per l\u2019anteprima, doppio clic per aprirlo' : 'tocca un binder per aprirlo') + '</p>' : '<p class="bn-legenda">Nessun binder con questo nome.</p>'}
     </div>${anteprima}`;
-}
-
-async function _calcolaConteggioBinder(userId, binder) {
-    if (binder.tipo === 'location') {
-        return carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione' && c.location === binder.location_valore).length;
-    }
-    if (binder.tipo === 'wishlist') {
-        const { data, error } = await _selectTuttePagine(wishlistQueryTutte(userId));
-        if (error) { console.error('_calcolaConteggioBinder (wishlist):', error.message); return 0; }
-        return (data || []).length;
-    }
-    const { data, error } = await _selectTuttePagine(binderCarteQuery(userId, binder.id));
-    if (error) { console.error('_calcolaConteggioBinder (extra):', error.message); return 0; }
-    return (data || []).length;
 }
 
 async function _risolviCopertinaBinder(userId, binder) {
@@ -222,11 +208,6 @@ async function apriBinderDettaglio(binderId) {
     const titoloEl = document.getElementById('binderDettaglioTitolo');
     if (titoloEl) titoloEl.textContent = binder.nome || '';
 
-    if (binder.tipo === 'extra') {
-        const inputRinomina = document.getElementById('binderRinominaInput');
-        if (inputRinomina) inputRinomina.value = binder.nome || '';
-    }
-
     _aggiornaControlliRinominaPubblicazioneCondivisione(binder);
 
     await _caricaCarteBinderAttivo(binder);
@@ -236,9 +217,6 @@ async function apriBinderDettaglio(binderId) {
 }
 
 function _aggiornaControlliRinominaPubblicazioneCondivisione(binder) {
-    const rinominaWrap = document.getElementById('binderRinominaWrap');
-    if (rinominaWrap) rinominaWrap.style.display = 'none';
-
     const eGiaPubblicoFisso = binder.tipo === 'scambio' || (binder.tipo === 'location' && binder.location_valore === 'SCAMBIO');
     const pubblicazioneWrap = document.getElementById('binderPubblicazioneWrap');
     if (pubblicazioneWrap) {
@@ -303,6 +281,8 @@ async function impostaPubblicazioneBinderAttivo(pubblico) {
     binder.stato_pubblicazione = pubblico ? 'pubblico' : 'privato';
     binder.condivisibile = pubblico;
     _aggiornaControlliRinominaPubblicazioneCondivisione(binder);
+    if (pubblico) _avvisaNomeNonVisto(binder, 'binder');
+    await caricaNomeBinderAttivoStato();
 }
 
 function tornaAllaGrigliaBinders() {
@@ -717,7 +697,7 @@ function renderBinderElenco() {
         const immagineSrc = _urlImmagineVisualizzabile(card.immagine, 120);
         const meta = [card.code, card.lang, card.cond].filter(Boolean).map(escapeHtml).join(' · ') + (card.qty > 1 ? ` · ×${card.qty}` : '');
         return `
-            <div class="bn-riga" onclick="apriFlipCardHome('${idAttr}', { binderId: '${idBinderAttr}' })">
+            <div class="bn-riga" role="link" tabindex="0" onclick="apriFlipCardHome('${idAttr}', { binderId: '${idBinderAttr}' })">
                 <span class="bn-thumb">${immagineSrc ? `<img src="${immagineSrc}" alt="" loading="lazy" onerror="this.style.display='none';">` : ''}<i class="fa-solid fa-magnifying-glass-plus bn-lente"></i></span>
                 <span class="bn-riga-testo"><b>${escapeHtml(card.name || '')}</b><small>${meta}</small></span>
                 <span class="bn-riga-prezzo">${card.price > 0 ? formattaEuro(card.price) : '—'}</span>

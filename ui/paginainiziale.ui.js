@@ -251,18 +251,22 @@ function _salvaLayoutWidget(daAzioneUtente = true) {
     if (daAzioneUtente) _missioneAggancioPersonalizzaLayout();
 }
 
+// Missione "Personalizza" e traguardo "Il tuo telefono": basta un evento al giorno, poi li controlla il giro delle missioni.
+let _layoutRegistratoIl = null;
+
 async function _missioneAggancioPersonalizzaLayout() {
+    const oggi = MOTORE_MISSIONI.giornoDiRoma();
+    if (_layoutRegistratoIl === oggi) return;
+    _layoutRegistratoIl = oggi;
     try {
         const userId = await authGetUserId();
-        if (!userId) return;
-        const oggi = new Date().toISOString().slice(0, 10);
-        await missioneRiscattaCompletamento('m94_personalizza', 'giornaliera', oggi);
-        const { data: nuovo } = await traguardoRiscatta('t_il_tuo_telefono');
-        if (nuovo && typeof _missioniNotificaCompletamenti === 'function' && typeof CATALOGO_TRAGUARDI !== 'undefined') {
-            const t = CATALOGO_TRAGUARDI.find(x => x.id === 't_il_tuo_telefono');
-            if (t) _missioniNotificaCompletamenti([], [t]);
-        }
-    } catch (_) {   }
+        const { error } = userId ? await missioniLayoutModificatoRegistra(userId) : { error: true };
+        if (error) { _layoutRegistratoIl = null; return; }
+        await _watcherMissioniGiro();
+    } catch (e) {
+        _layoutRegistratoIl = null;
+        console.error('[missioni] registrazione layout modificato:', e);
+    }
 }
 
 function toggleDensitaWidgetHome() {

@@ -3,7 +3,7 @@
 // 2. a ogni giro: un set recente, al massimo MAX_CARTE carte → aggiunge solo quello che manca nel
 //    catalogo (_catalogo_tcgdex_scrivi). Non cancella e non sovrascrive niente.
 // Regola delle varianti: la stessa della prima importazione (rifatta su Buio Pesto, sql/139).
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.117.1";   // versione esatta, la stessa del sito (vendor/)
 
 const TCG = "https://api.tcgdex.net/v2";
 const MAX_CARTE = 80;            // carte per giro (TCGdex si blocca con troppe richieste di fila)

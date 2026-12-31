@@ -2,6 +2,7 @@
 
 const INTERVALLO_WIDGET_VELOCE_MS = 15000;
 const INTERVALLO_WIDGET_LENTO_MS = 60000;
+const INTERVALLO_MATCH_MS = 290000;   // i Match cambiano quando qualcuno aggiunge carte: basta ogni 5 minuti
 
 let _pollingVisibilitaAgganciato = false;
 let _giroLentoInCorso = false;
@@ -13,7 +14,7 @@ function avviaPollingWidgetHome() {
     _pollingWidgetInterval = setInterval(() => {
         if (document.hidden) return;
         if (!document.body.classList.contains('phone-detail-open') && !_editModeWidget) {
-            renderWidgetHome();
+            renderWidgetHome({ daSola: true });
         }
     }, INTERVALLO_WIDGET_VELOCE_MS);
 
@@ -37,13 +38,14 @@ async function _giroPollingLento() {
         _impostaSyncAttivo(true);
         try {
             await caricaAvvisiHome();
-            await aggiornaBadgeMatch();
+            if (Date.now() - _matchLettiIl >= INTERVALLO_MATCH_MS) await aggiornaBadgeMatch();
             await _aggiornaBadgeChat();
             await _controllaNotifichePush();
             await _aggiornaPokeballStatoEstensione();
+            await avvisaAdminErrori();
         } catch (e) { console.error('Errore polling avvisi (widget prezzi/inserimento/match):', e); }
         _impostaSyncAttivo(false);
-        renderWidgetHome();
+        renderWidgetHome({ daSola: true });
     } finally {
         _giroLentoInCorso = false;
     }
@@ -188,12 +190,17 @@ async function initPhoneShell() {
                     icon: '\u26a0', title: 'Carte da sistemare', text: '',
                     target: '#problemi', priority: 'high',
                 },
+                'errori-sito': {
+                    icon: '\u26a0', title: 'Errori nel sito', text: '',
+                    target: '#errori', priority: 'high',
+                },
             },
 
             onNotificationClick: (n) => {
                 if (!n || !n.target) return;
                 const sezione = n.target.charAt(0) === '#' ? n.target.slice(1) : n.target;
                 if (sezione === 'problemi') { if (typeof apriCarteDaSistemare === 'function') apriCarteDaSistemare(); return; }
+                if (sezione === 'errori') { window.open('admin.html#segnalazioni', '_blank'); return; }
                 apriDettaglioWidget(sezione, null);
             },
 

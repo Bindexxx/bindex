@@ -39,7 +39,7 @@ CATALOGO_WIDGET.suggerimento = {
 
             let righeRichieste = [];
             try {
-                const richiesteInfo = await CATALOGO_WIDGET.richieste.preview();
+                const richiesteInfo = await _anteprimaWidget('richieste');
                 const daGestire = (richiesteInfo.dati && richiesteInfo.dati.totale) || 0;
                 righeRichieste = (richiesteInfo.dati && richiesteInfo.dati.righeInAttesa) || [];
                 if (daGestire > 0) segnali.push({ id: 'richieste_da_gestire', testo: `${daGestire} scamb${daGestire === 1 ? 'io' : 'i'} da gestire`, stato: 'allerta', tab: 'richieste', immagini: (richiesteInfo.dati.immagini || []).slice(0, 3), righe: righeRichieste, valore: richiesteInfo.dati.valore || 0 });
@@ -67,7 +67,7 @@ CATALOGO_WIDGET.suggerimento = {
 
             let missioni = null;
             try {
-                const missioniInfo = await CATALOGO_WIDGET.missioni.preview();
+                const missioniInfo = await _anteprimaWidget('missioni');
                 const d = missioniInfo && missioniInfo.dati;
                 if (d && !d.placeholder && d.totali) {
                     const inPalio = (d.voci || []).filter(v => !v.fatta && v.ricompensa && v.ricompensa.tipo === 'polvere').reduce((t, v) => t + (v.ricompensa.quantita || 1), 0);
@@ -77,7 +77,7 @@ CATALOGO_WIDGET.suggerimento = {
                 if (mancanti > 0) segnali.push({ id: 'missioni_da_fare', testo: mancanti === 1 ? 'Ti manca 1 missione oggi' : `Ti mancano ${mancanti} missioni oggi`, stato: undefined, tab: 'missioni' });
             } catch (e) { console.error('[Centro operativo] missioni:', e); }
 
-            const dispositivi = await _daFareDispositiviAlLavoro();
+            const dispositivi = await _dispositiviAlLavoro();
             if (dispositivi > 0) segnali.push({ id: 'gruppo_al_lavoro', testo: 'Il gruppo sta lavorando', stato: undefined, tab: 'home' });
 
             _rilevaTransizioniDaFare(segnali);
@@ -110,14 +110,6 @@ CATALOGO_WIDGET.suggerimento = {
         },
         azione: (dati, punto) => { apriDettaglioWidget('dafare', punto); },
 };
-
-async function _daFareDispositiviAlLavoro() {
-    try {
-        const { data, error } = await claimGruppoStato();
-        if (error) { console.error('[Centro operativo] dispositivi:', error.message); return 0; }
-        return new Set((data || []).map(r => r.dispositivo || r.claimed_by || r.id)).size;
-    } catch (e) { console.error('[Centro operativo] dispositivi:', e); return 0; }
-}
 
 function _daFareMiniature(immagini, totale) {
     const lista = (immagini || []).map(i => _urlImmagineVisualizzabile(i, 80)).filter(Boolean).slice(0, 3);

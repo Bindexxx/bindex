@@ -4,17 +4,6 @@ function bindersQueryTutti(userId) {
     return supabaseClient.from('binders').select('*').eq('owner_id', userId).order('tipo').order('nome');
 }
 
-async function binderLocationMaterializza(userId, locationValore) {
-    return supabaseClient
-        .from('binders')
-        .upsert(
-            { owner_id: userId, tipo: 'location', location_valore: locationValore, nome: locationValore },
-            { onConflict: 'owner_id,tipo,location_valore' }
-        )
-        .select()
-        .single();
-}
-
 async function binderLocationMaterializzaBatch(userId, nomiLocation) {
     if (!nomiLocation || nomiLocation.length === 0) return { data: [], error: null };
     const righe = nomiLocation.map(nome => ({ owner_id: userId, tipo: 'location', location_valore: nome, nome }));
@@ -24,57 +13,31 @@ async function binderLocationMaterializzaBatch(userId, nomiLocation) {
         .select();
 }
 
-async function binderWishlistGarantisci(userId) {
-    const { data: esistente, error: errSelect } = await supabaseClient
-        .from('binders').select('*').eq('owner_id', userId).eq('tipo', 'wishlist').maybeSingle();
-    if (errSelect) return { data: null, error: errSelect };
-    if (esistente) return { data: esistente, error: null };
-
-    return supabaseClient
-        .from('binders')
-        .insert({ owner_id: userId, tipo: 'wishlist', nome: 'Wishlist' })
-        .select()
-        .single();
+// La riga di quel tipo, creata se manca. Il DB ne accetta una per persona (sql/214): se due dispositivi la creano
+// insieme, chi arriva secondo rilegge quella dell'altro.
+async function _garantisciUnoPerTipo(tabella, userId, riga) {
+    const leggi = () => supabaseClient.from(tabella).select('*').eq('owner_id', userId).eq('tipo', riga.tipo).order('created_at').limit(1).maybeSingle();
+    const esistente = await leggi();
+    if (esistente.error || esistente.data) return esistente;
+    const creata = await supabaseClient.from(tabella).insert({ owner_id: userId, ...riga }).select().single();
+    return creata.error && creata.error.code === '23505' ? leggi() : creata;
 }
 
-async function binderExtraGarantisci(userId, nomeDefault) {
-    const { data: esistente, error: errSelect } = await supabaseClient
-        .from('binders').select('*').eq('owner_id', userId).eq('tipo', 'extra').limit(1).maybeSingle();
-    if (errSelect) return { data: null, error: errSelect };
-    if (esistente) return { data: esistente, error: null };
-
-    return supabaseClient
-        .from('binders')
-        .insert({ owner_id: userId, tipo: 'extra', nome: nomeDefault || 'Il mio binder' })
-        .select()
-        .single();
+function binderWishlistGarantisci(userId) {
+    return _garantisciUnoPerTipo('binders', userId, { tipo: 'wishlist', nome: 'Wishlist' });
 }
 
-async function binderScambioGarantisci(userId) {
-    const { data: esistente, error: errSelect } = await supabaseClient
-        .from('binders').select('*').eq('owner_id', userId).eq('tipo', 'scambio').maybeSingle();
-    if (errSelect) return { data: null, error: errSelect };
-    if (esistente) return { data: esistente, error: null };
+function binderExtraGarantisci(userId, nomeDefault) {
+    return _garantisciUnoPerTipo('binders', userId, { tipo: 'extra', nome: nomeDefault || 'Il mio binder' });
+}
 
-    return supabaseClient
-        .from('binders')
-        .insert({ owner_id: userId, tipo: 'scambio', nome: 'Scambio' })
-        .select()
-        .single();
+function binderScambioGarantisci(userId) {
+    return _garantisciUnoPerTipo('binders', userId, { tipo: 'scambio', nome: 'Scambio' });
 }
 
 async function binderCarteImpostaQuantitaScambio(userId, binderId, cartaId, quantita) {
     return supabaseClient.from('binder_carte')
         .upsert({ owner_id: userId, binder_id: binderId, carta_id: cartaId, quantita_offerta: quantita }, { onConflict: 'owner_id,binder_id,carta_id' });
-}
-
-async function binderExtraRinomina(userId, binderId, nuovoNome) {
-    return supabaseClient
-        .from('binders')
-        .update({ nome: nuovoNome })
-        .eq('id', binderId)
-        .eq('owner_id', userId)
-        .eq('tipo', 'extra');
 }
 
 // Rilegge lo stato salvato: se il DB non lo cambia è un errore, mai "privato" sullo schermo e pubblico davvero.
@@ -102,10 +65,6 @@ async function binderProponiNome(userId, binderId, nomeProposto) {
 async function binderCarteImpostaQuantitaScambioBatch(userId, binderId, righe) {
     return supabaseClient.from('binder_carte')
         .upsert(righe.map(r => ({ owner_id: userId, binder_id: binderId, carta_id: r.cartaId, quantita_offerta: r.quantita })), { onConflict: 'owner_id,binder_id,carta_id' });
-}
-
-function binderLocationQueryCarte(userId, locationValore) {
-    return supabaseClient.from('carte').select('*').eq('owner_id', userId).eq('location', locationValore).eq('stato', 'collezione').order('nome');
 }
 
 async function binderAggiornaLayout(userId, binderId, layout) {
@@ -196,9 +155,6 @@ async function fotoProfiloAggiorna(id, payload) {
 }
 async function fotoProfiloUpload(path, blob) {
     return supabaseClient.storage.from('user-media').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
-}
-async function fotoProfiloRimuoviFile(path) {
-    return supabaseClient.storage.from('user-media').remove([path]);
 }
 async function fotoProfiloLeggiAltri(userIds) {
     return supabaseClient.rpc('leggi_foto_profilo', { p_user_ids: userIds });

@@ -142,3 +142,16 @@ async function _richiediScambioDopoLogin() {
     if (typeof renderLista === 'function') renderLista();
     if (typeof aggiornaTotale === 'function') aggiornaTotale();
 }
+
+// I comandi comuni alle tre pagine (utils/azioni.js).
+registraAzioni({
+    selezionaRiga: (id, casella) => toggleSelezione(id, casella.checked),
+    quantitaPiu: (id) => modificaQty(id, 1),
+    quantitaMeno: (id) => modificaQty(id, -1),
+    cerca: () => renderLista(),
+    copiaRiepilogo: () => copiaRiepilogo(),
+    chiudiImmagine: () => chiudiImmagineIngrandita(),
+    richiediScambio: () => avviaRichiestaScambio(_ownerUserId),
+    accedi: () => tentaLoginPubblico(),
+    chiudiLogin: () => chiudiLoginPubblico(),
+});

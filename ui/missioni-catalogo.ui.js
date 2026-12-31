@@ -1,4 +1,5 @@
-// Catalogo di missioni e traguardi (solo dati).
+// Catalogo di missioni e traguardi (solo dati). Due missioni che chiedono la stessa cosa (stessa metrica e stesso
+// valore) non escono mai insieme: ci pensa MOTORE_MISSIONI._estraiDaPool.
 
 const CATALOGO_MISSIONI = [
     { id: 'm01_primo_accesso', titolo: 'Primo accesso', categoria: 'costanza',
@@ -47,9 +48,8 @@ const CATALOGO_MISSIONI = [
       ricompensa: { tipo: 'polvere', quantita: 6 } },
 
     { id: 'm11_metti_ordine', titolo: 'Metti ordine', categoria: 'inserimento',
-      finestra: 'giornaliera', metrica: 'coda_errori_azzerata_oggi', operatore: '==', valore: true,
-      ricompensa: { tipo: 'polvere', quantita: 3 },
-      nota: 'ridefinita come binaria (non conteggio) — dafare_risolti traccia solo la transizione attivo->risolto del segnale aggregato coda_errori, una volta, non eventi singoli' },
+      finestra: 'giornaliera', metrica: 'errori_coda_vuota', operatore: '==', valore: true,
+      ricompensa: { tipo: 'polvere', quantita: 3 } },
 
     { id: 'm13_sfoglia_larchivio', titolo: "Sfoglia l'archivio", categoria: 'esplorazione',
       finestra: 'giornaliera', metrica: 'apertura_dettaglio_carta_periodo', operatore: '>=', valore: 10,
@@ -61,8 +61,7 @@ const CATALOGO_MISSIONI = [
 
     { id: 'm16_cacciatore_di_carte', titolo: 'Cacciatore di carte', categoria: 'inserimento',
       finestra: 'giornaliera', metrica: 'carte_aggiunte_periodo', operatore: '>=', valore: 1,
-      ricompensa: { tipo: 'polvere', quantita: 2 },
-      nota: 'duplicato concettuale di m02_una_carta_in_piu — il motore di assegnazione giornaliera deve evitare di estrarle insieme' },
+      ricompensa: { tipo: 'polvere', quantita: 2 } },
 
     { id: 'm17_completa_una_ricerca', titolo: 'Completa una ricerca', categoria: 'esplorazione',
       finestra: 'giornaliera', metrica: 'ricerche_eseguite_periodo', operatore: '>=', valore: 1,
@@ -127,8 +126,7 @@ const CATALOGO_MISSIONI = [
 
     { id: 'm37_il_prezzo_giusto', titolo: 'Il prezzo giusto', categoria: 'prezzi',
       finestra: 'giornaliera', metrica: 'prezzi_aggiornati_periodo', operatore: '>=', valore: 1,
-      ricompensa: { tipo: 'polvere', quantita: 3 },
-      nota: 'duplicato concettuale di m09_controllo_mercato' },
+      ricompensa: { tipo: 'polvere', quantita: 3 } },
 
     { id: 'm38_occhio_al_valore', titolo: 'Occhio al valore', categoria: 'esplorazione',
       finestra: 'giornaliera', metrica: 'apertura_valore_collezione_periodo', operatore: '>=', valore: 1,
@@ -136,8 +134,7 @@ const CATALOGO_MISSIONI = [
 
     { id: 'm40_portfolio', titolo: 'Portfolio', categoria: 'esplorazione',
       finestra: 'giornaliera', metrica: 'apertura_valore_collezione_periodo', operatore: '>=', valore: 1,
-      ricompensa: { tipo: 'polvere', quantita: 3 },
-      nota: 'duplicato concettuale di m38 — "consultare il valore medio" e "consultare il totale" sono la stessa apertura widget (la media è testo statico nell\'header, non un elemento cliccabile separato su cui propagare un\'origine come per m39/m83)' },
+      ricompensa: { tipo: 'polvere', quantita: 3 } },
 
     { id: 'm39_tesori_nascosti', titolo: 'Tesori nascosti', categoria: 'esplorazione',
       finestra: 'giornaliera', metrica: 'apertura_carta_top_valore_periodo', operatore: '>=', valore: 1,
@@ -155,10 +152,6 @@ const CATALOGO_MISSIONI = [
       finestra: 'giornaliera', metrica: 'missioni_completate_periodo', operatore: '>=', valore: 3,
       ricompensa: { tipo: 'polvere', quantita: 6 } },
 
-    { id: 'm52_giornata_piena', titolo: 'Giornata piena', categoria: 'meta',
-      finestra: 'giornaliera', metrica: 'missioni_completate_periodo', operatore: '>=', valore: 5,
-      ricompensa: { tipo: 'polvere', quantita: 10 } },
-
     { id: 'm53_giornata_perfetta', titolo: 'Giornata perfetta', categoria: 'meta',
       finestra: 'giornaliera', metrica: 'percentuale_missioni_giorno', operatore: '>=', valore: 100,
       ricompensa: { tipo: 'polvere', quantita: 15, bonus: 'possibilita_bustina' },
@@ -175,8 +168,7 @@ const CATALOGO_MISSIONI = [
 
     { id: 'm64_obiettivo_raggiunto', titolo: 'Obiettivo raggiunto', categoria: 'prezzi',
       finestra: 'giornaliera', metrica: 'wishlist_obiettivi_raggiunti', operatore: '>=', valore: 1,
-      ricompensa: { tipo: 'polvere', quantita: 6 },
-      nota: 'duplicato concettuale di m63' },
+      ricompensa: { tipo: 'polvere', quantita: 6 } },
 
     { id: 'm66_aggiornamento_completo', titolo: 'Aggiornamento completo', categoria: 'prezzi',
       finestra: 'settimanale', metrica: 'prezzi_aggiornati_settimana', operatore: '>=', valore: 5,
@@ -232,7 +224,7 @@ const CATALOGO_MISSIONI = [
       ricompensa: { tipo: 'polvere', quantita: 2 } },
 
     { id: 'm89_apri_il_pokedex', titolo: 'Apri il Pokédex', categoria: 'estensione',
-      finestra: 'giornaliera', metrica: 'estensione_aperta_periodo', operatore: '>=', valore: 1,
+      finestra: 'giornaliera', metrica: 'apertura_estensione_periodo', operatore: '>=', valore: 1,
       ricompensa: { tipo: 'polvere', quantita: 3 } },
 
     { id: 'm90_collega_il_mondo', titolo: 'Collega il mondo', categoria: 'estensione',
@@ -255,18 +247,14 @@ const CATALOGO_MISSIONI = [
       finestra: 'giornaliera', metrica: 'layout_modificato_periodo', operatore: '>=', valore: 1,
       ricompensa: { tipo: 'polvere', quantita: 3 } },
 
-    { id: 'm99_super_giornata', titolo: 'Super giornata', categoria: 'meta',
-      finestra: 'giornaliera', metrica: 'missioni_completate_periodo', operatore: '>=', valore: 7,
-      ricompensa: { tipo: 'polvere', quantita: 15, bonus: 'possibilita_bustina' } },
-
     { id: 'm100_leggenda_del_giorno', titolo: 'Leggenda del giorno', categoria: 'meta',
       finestra: 'giornaliera', metrica: 'percentuale_missioni_giorno', operatore: '>=', valore: 100,
-      ricompensa: { tipo: 'polvere', quantita: 20, bonus: 'possibilita_stampino' },
-      nota: 'duplicato concettuale di m53, stessa metrica speciale' },
+      ricompensa: { tipo: 'polvere', quantita: 20, bonus: 'possibilita_stampino' } },
 
     { id: 'm96_una_giornata_cardsync', titolo: 'Una giornata Bindex', categoria: 'meta',
-      finestra: 'settimanale', metrica: 'tutte_categorie_coperte_settimana', operatore: '==', valore: true,
-      ricompensa: { tipo: 'polvere', quantita: 12 } },
+      finestra: 'settimanale', metrica: 'categorie_distinte_settimana', operatore: '>=', valore: 6,
+      ricompensa: { tipo: 'polvere', quantita: 12 },
+      nota: 'le categorie sono 8, ma in più di metà delle settimane tra le missioni uscite ne manca qualcuna: 6 ci sono quasi sempre' },
 
     { id: 'm97_collezionista_sociale', titolo: 'Collezionista sociale', categoria: 'meta',
       finestra: 'giornaliera', metrica: 'collezione_e_social_oggi', operatore: '==', valore: true,
@@ -481,8 +469,6 @@ const CATALOGO_TRAGUARDI = [
     ...TRAGUARDI_SINGOLI,
 ];
 
-const _totaleTraguardiPerPercentuale = CATALOGO_TRAGUARDI.filter(t => t.metrica !== 'percentuale_traguardi_sbloccati').length;
-
 const _FRASI_MISSIONE = {
     accesso_oggi: { testo: () => 'Accedi al sito.' },
     apertura_binder_periodo: { frase: v => `Apri il widget Binders ${v === 1 ? 'una volta' : v + ' volte'}` },
@@ -491,31 +477,29 @@ const _FRASI_MISSIONE = {
     apertura_doppioni_periodo: { frase: () => `Apri il widget Doppioni` },
     apertura_estensione_periodo: { frase: () => `Apri il widget Estensione` },
     apertura_location_periodo: { frase: () => `Apri il widget Location` },
-    apertura_match_periodo: { frase: () => `Apri il widget Match` },
-    apertura_prezzi_periodo: { frase: () => `Apri il widget Prezzi` },
-    apertura_ultima_carta_periodo: { frase: () => `Apri il widget Ultima carta` },
+    apertura_match_periodo: { frase: () => `Apri il widget Match trovati` },
+    apertura_prezzi_periodo: { frase: () => `Apri il widget Controllo prezzi` },
+    apertura_ultima_carta_periodo: { frase: () => `Apri il widget Vetrina` },
     apertura_valore_collezione_periodo: { frase: () => `Apri il widget Valore collezione` },
-    apertura_visualizzazione_periodo: { frase: () => `Apri il widget Visualizzazione` },
-    apertura_wishlist_obiettivi_periodo: { frase: () => `Apri il widget Wishlist/Obiettivi` },
-    binder_aperture_periodo: { frase: v => `Fatti ${v === 1 ? 'visitare una volta' : 'visitare ' + v + ' volte'} il binder da qualcuno del gruppo` },
+    apertura_visualizzazione_periodo: { frase: () => `Apri il widget Collezione` },
+    apertura_wishlist_obiettivi_periodo: { frase: () => `Apri il widget Wishlist` },
+    binder_aperture_periodo: { frase: v => `Fatti visitare ${v === 1 ? 'una volta' : v + ' volte'} un binder pubblico da qualcun altro` },
     binder_pubblicati_periodo: { frase: v => `Pubblica ${v === 1 ? 'un binder' : v + ' binder'}` },
-    binder_pubblico_visitato_periodo: { frase: () => `Visita un binder pubblico di qualcun altro del gruppo (dal pannello Match)` },
-    carta_vecchia_aperta_periodo: { frase: () => `Apri il dettaglio di una carta aggiunta in un giorno precedente` },
+    binder_pubblico_visitato_periodo: { frase: () => `Visita un binder pubblico di qualcun altro (dal suo link o da Match trovati)` },
+    carta_vecchia_aperta_periodo: { testo: () => 'Apri oggi il dettaglio di una carta aggiunta nei giorni scorsi.' },
     carte_aggiunte_periodo: { frase: v => `Aggiungi ${v === 1 ? 'una carta' : v + ' carte'} alla collezione` },
     carte_distinte_dettaglio_periodo: { frase: v => `Apri il dettaglio di ${v} carte diverse` },
     carte_stessa_espansione_max: { testo: v => `Possiedi almeno ${v} carte della stessa espansione in collezione.` },
     categorie_distinte_settimana: { frase: v => `Completa missioni di ${v} categorie diverse` },
-    coda_errori_azzerata_oggi: { testo: () => 'Azzera la lista "Carte con problemi" in Inserimento.' },
-    collezione_e_social_oggi: { testo: () => 'Fai qualcosa in Inserimento/Collezione E qualcosa nella sezione sociale (Binder o Match), nello stesso giorno.' },
-    errori_coda_vuota: { testo: () => 'Non avere nessuna carta in errore in coda.' },
-    esplorazione_sociale_oggi: { testo: () => 'Apri il widget Binders o il widget Match.' },
+    collezione_e_social_oggi: { testo: () => 'Aggiungi o guarda una carta e apri Binders o Match trovati, nello stesso giorno.' },
+    errori_coda_vuota: { testo: () => 'Tieni vuota la lista "Carte con problemi" di Inserimento.' },
+    esplorazione_sociale_oggi: { testo: () => 'Apri il widget Binders o il widget Match trovati.' },
     giorni_consecutivi: { testo: v => `Sei in una serie di accessi di almeno ${v} ${v === 1 ? 'giorno' : 'giorni'} consecutivi.` },
-    estensione_aperta_periodo: { frase: () => `Apri il widget Estensione` },
     estensione_funzione_usata_periodo: { frase: () => `Usa davvero una funzione dell'estensione (es. avvia un controllo prezzi)` },
     layout_modificato_periodo: { frase: () => `Modifica il layout della Home (ordine o visibilità dei widget)` },
     location_aggiunta_periodo: { frase: v => `Assegna una location a ${v === 1 ? 'una carta' : v + ' carte'}` },
-    location_distinte: { frase: v => `Usa ${v === 1 ? 'una location' : v + ' location diverse'}` },
-    match_attivi_totale: { frase: () => `Trova una corrispondenza attiva nel gruppo (pannello Match)` },
+    location_distinte: { testo: v => `Tieni le tue carte in almeno ${v} location diverse.` },
+    match_attivi_totale: { frase: v => `Trova ${v === 1 ? 'una corrispondenza attiva' : v + ' corrispondenze attive'} nel gruppo (Match trovati)` },
     missioni_completate_periodo: { frase: v => `Completa ${v === 1 ? 'un\'altra missione' : v + ' missioni'}` },
     missioni_completate_totale: { frase: v => `Completa ${v} ${v === 1 ? 'missione' : 'missioni'} in totale` },
     percentuale_missioni_giorno: { testo: () => 'Completa tutte le missioni assegnate oggi.' },
@@ -524,16 +508,15 @@ const _FRASI_MISSIONE = {
     prezzi_scaduti_totale: { testo: () => 'Non avere nessuna carta con il prezzo da aggiornare.' },
     qr_generato_periodo: { frase: v => `Genera ${v === 1 ? 'un codice QR' : v + ' codici QR'} per condividere un binder` },
     ricerche_eseguite_periodo: { frase: v => `Completa ${v === 1 ? 'una ricerca' : v + ' ricerche'} (con un risultato aperto)` },
-    statistiche_distinte_periodo: { frase: v => `Consulta ${v} widget statistici diversi (Visualizzazione, Valore collezione, Location)` },
-    tutte_categorie_coperte_settimana: { testo: () => 'Completa almeno una missione per ciascuna categoria, nell\'arco della settimana.' },
-    tutti_widget_informativi_periodo: { testo: () => 'Apri tutti i widget informativi della Home.' },
+    statistiche_distinte_periodo: { frase: v => `Consulta ${v} widget statistici diversi (Collezione, Valore collezione, Location)` },
+    tutti_widget_informativi_periodo: { testo: () => 'Apri oggi tutti i widget che hai sulla Home (almeno 5).' },
     widget_distinti_periodo: { frase: v => `Apri ${v} widget diversi` },
     wishlist_obiettivi_raggiunti: { frase: v => `Raggiungi ${v === 1 ? 'un obiettivo' : v + ' obiettivi'} di prezzo in Wishlist` },
 };
 
 const _FRASI_TRAGUARDO = {
     accessi_totali: { frase: v => `${v} ${v === 1 ? 'accesso totale' : 'accessi totali'} al sito` },
-    binder_aperture_totale: { frase: v => `${v} ${v === 1 ? 'visita totale' : 'visite totali'} al tuo binder da parte del gruppo` },
+    binder_aperture_totale: { frase: v => `${v} ${v === 1 ? 'visita' : 'visite'} degli altri ai tuoi binder pubblici` },
     giorni_consecutivi: { frase: v => `${v} giorni consecutivi di accesso` },
     carte_totali: { frase: v => `${v} ${v === 1 ? 'carta' : 'carte'} in collezione` },
     categorie_traguardi_distinte_totale: { testo: v => `Sblocca almeno un traguardo in ${v} categorie diverse.` },

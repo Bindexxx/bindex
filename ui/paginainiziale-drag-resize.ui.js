@@ -287,4 +287,5 @@ function _posizionaContainerNelloSchermo() {
     container.style.width = r.width + 'px';
     container.style.height = r.height + 'px';
     container.style.borderRadius = r.borderRadius;
+    document.documentElement.style.setProperty('--sotto-barra', r.top + 'px');   // le finestre partono da qui
 }

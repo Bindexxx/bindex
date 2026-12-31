@@ -2,9 +2,9 @@
 
 Gestione collezione carte Pokémon condivisa tra un piccolo gruppo: sito web
 (GitHub Pages), estensione Chrome, backend Supabase (progetto
-`xpfibrzsffurdlypxnrw`, piano free). Un solo ambiente, ancora "di test"
-(account `nome@test.local`): il passaggio in produzione è pianificato a parte
-e la struttura del database resta com'è.
+`xpfibrzsffurdlypxnrw`, piano free). Un solo ambiente, ancora "di test": gli
+account sono `nome@bindex.it`, i più vecchi `nome@test.local`. Il passaggio in
+produzione è pianificato a parte e la struttura del database resta com'è.
 
 Sito: https://bindexxx.github.io/bindex/
 
@@ -22,6 +22,13 @@ Sito: https://bindexxx.github.io/bindex/
 (`scambio.html` è stata ritirata ed eliminata il 2026-09-25: lo Scambio ora
 passa dai binder pubblici.)
 
+Quando un link si manda su WhatsApp, Telegram e simili, titolo, descrizione e
+immagine vengono dai `<meta property="og:…">` in cima alla pagina: quelle app
+non eseguono gli script, quindi il nome del singolo binder non ci può stare.
+L'immagine è `assets/icone/anteprima-link.jpg` (se cambia, darle un nome
+nuovo: chi l'ha già scaricata tiene quella di prima). Le pagine condivise e
+l'admin chiedono ai motori di ricerca di non elencarle (`noindex`).
+
 ## Struttura del codice
 
 Script classici (niente moduli, niente bundler), caricati in ordine fisso
@@ -36,10 +43,7 @@ globale**.
 - `utils/*.js` — funzioni pure: `comuni.js` (escapeHtml, escapeJsAttr,
   formattaEuro, URL immagini — una sola copia per TUTTE le pagine),
   `formatters.js` (solo sito), `shared-public.js` (solo pagine pubbliche),
-  `admin-azioni.js` (solo admin). In `admin.html` e nei testi generati da
-  `ui/admin-*.js` niente `onclick=` o `<script>` scritti dentro: la CSP non li
-  esegue. Si scrive `data-clic="nome"` / `data-cambia="nome"` (con `data-arg`)
-  e si registra il nome con `adminAzioni({ … })`.
+  `azioni.js` (i comandi, vedi la regola 10).
 - `index.css` — stili di `index.html` (le pagine pubbliche hanno ancora il
   proprio `<style>` interno).
 - `ui/*.ui.js` — DOM, logica, eventi. Home a widget: motore in
@@ -56,12 +60,12 @@ globale**.
   riferimento per sapere com'è fatto il DB oggi.
 - `sql/` (file numerati) — migrazioni **storiche**: NON sono una copia fedele del database
   (mancano diversi file e alcuni sono superati). La fonte di verità è sempre
-  il DB live. Due query di SOLA LETTURA da eseguire nell'SQL editor:
-  `sql/verifica_dipendenze_db.sql` (tutto ciò che il codice usa esiste
-  davvero? atteso: zero righe) e `sql/esporta_schema_live.sql` (ricostruisce
-  dallo stato reale l'intera struttura del DB: tabelle, funzioni, viste,
-  vincoli, indici, RLS, policy, trigger, bucket); il risultato, copiato come
-  JSON, diventa la nuova fotografia con `tools/schema_da_export.py`).
+  il DB live. `sql/esporta_schema_live.sql`, di SOLA LETTURA, si lancia
+  nell'SQL editor e ricostruisce dallo stato reale l'intera struttura del DB
+  (tabelle, funzioni, viste, vincoli, indici, RLS, policy, trigger, bucket);
+  il risultato, copiato come JSON, diventa la nuova fotografia con
+  `tools/schema_da_export.py`. Che il codice usi solo funzioni, tabelle e
+  colonne che esistono lo controlla `tools/test-sito/prova-database.js`.
 - `releases/` — distribuzione dell'estensione: `cardsync-extension.zip`
   (struttura piatta), `latest-version.txt`, `aggiorna_cardsync.bat`.
 
@@ -87,6 +91,8 @@ globale**.
 6. **Librerie a versione esatta, servite da `vendor/`.** Oggi
    `supabase-js-2.117.1.js`, uguale in tutte le pagine: si aggiorna
    sostituendo il file in tutte insieme (vedi `vendor/LEGGIMI.txt`).
+   Le due funzioni server (`supabase/functions/`) usano la stessa versione
+   esatta; unire una PR non le pubblica, si fa dalla dashboard di Supabase.
    Chart.js 4.5.1 viene caricato solo all'apertura del grafico prezzi
    (`ui/prices.ui.js`).
    I file dell'Inserimento, segnati `type="dopo/inserimento"` in
@@ -97,21 +103,38 @@ globale**.
 8. **Le note sono private** (sql/205): le vede solo chi le ha scritte.
    Pagine pubbliche, scambi e coda del gruppo non le mostrano: una funzione
    del database che dà carte ad altri non restituisce mai la nota.
+9. **Missioni e traguardi li controlla il database** (`missioni_valuta`,
+   sql/211 e 218), che dà anche i premi: il sito mostra quello che risponde.
+   Se cambi `ui/missioni-catalogo.ui.js` serve uno script SQL nuovo, da
+   lanciare appena pubblicato il sito: lo scrive `tools/catalogo-missioni.js`.
+10. **Niente codice dentro l'HTML** in `admin.html` e nelle pagine che si
+    aprono con un link (`binder-pubblico`, `wishlist`, `scaffali-pubblico`,
+    `sealed`): la CSP esegue solo i file del sito, quindi `onclick=`,
+    `onerror=` e `<script>` scritti dentro non partono. Si scrive
+    `data-clic="nome"` (o `data-cambia`, `data-scrivi`, con `data-arg`) e si
+    registra il nome con `registraAzioni({ … })` (`utils/azioni.js`); a una
+    foto che può mancare si mette `data-se-manca` (`utils/comuni.js`). L'app
+    ha ancora gli `onclick`, ma non i file che usa insieme alle pagine
+    pubbliche.
 
 ## Pubblicazione e prove
 
 - A ogni push su `main` il workflow `.github/workflows/pubblica-sito.yml`
   pubblica il sito su GitHub Pages; prima `tools/versiona_file.py` aggiunge
   `?v=<impronta>` ai file di ogni pagina, l'elenco degli script in testa (così
-  si scaricano insieme) e la versione in `sw.js`.
+  si scaricano insieme) e la versione, in `sw.js` e nelle pagine: una pagina
+  rimasta aperta le confronta e propone di ricaricare
+  (`ui/versione-nuova.ui.js`).
 - Prima di ogni PR del sito: `cd tools/test-sito && npm install && npm test`
   (prova statica: script esistenti, nomi doppi tra script, `supabaseClient`
-  solo in `config/` e `data/`; prova delle 6 pagine in Chromium con Supabase
-  finto). Non copre le parti dopo il login. Le stesse prove partono da sole su
-  ogni PR e prima di pubblicare (`.github/workflows/prove.yml`): se una
-  fallisce il sito resta alla versione di prima.
+  solo in `config/` e `data/`; poi le 6 pagine in Chromium con Supabase finto,
+  anche dopo il login: cosa copre ogni file è scritto nel suo README). Le
+  stesse prove partono da sole su ogni PR e prima di pubblicare
+  (`.github/workflows/prove.yml`): se una fallisce il sito resta alla versione
+  di prima.
 - Prima di ogni PR dell'estensione: `cd tools/test-estensione && npm install
-  && npm test` (di default sullo zip pubblicato; vedi il suo README).
+  && npm test` (di default sullo zip pubblicato; vedi il suo README). Anche
+  queste partono da sole sulle PR e prima di pubblicare.
 - Copia di sicurezza del database: `tools/copia-database/` (il file va montato
   in un repository privato, vedi il suo LEGGIMI).
 
@@ -125,8 +148,8 @@ globale**.
 
 ## Estensione Chrome
 
-Sorgente = `releases/cardsync-extension.zip` (struttura piatta, 36 file; non
-esiste un repo separato). A ogni modifica, anche minima: stesso numero nuovo in
+Sorgente = `releases/cardsync-extension.zip` (struttura piatta; non esiste un
+repo separato). A ogni modifica, anche minima: stesso numero nuovo in
 `version` del `manifest.json`, in `VERSIONE_MOTORE` di `background.js` e in
 `releases/latest-version.txt`, più una voce in `CHANGELOG.md`. Il nome nel
 manifest resta "CardSync Pro" (lo cerca `aggiorna_cardsync.bat`).
@@ -138,7 +161,8 @@ manifest resta "CardSync Pro" (lo cerca `aggiorna_cardsync.bat`).
   visibile anche nella scheda Utenti dell'admin).
 - Il dominio in `externally_connectable` deve combaciare esattamente con
   quello del sito (oggi `https://bindexxx.github.io/bindex/*`).
-- "AMBIENTE DI TEST": il login col solo nome aggiunge `@test.local` in
-  `auth_ui.js` (estensione), `ui/auth.ui.js`, `ui/admin-shell.ui.js`,
-  `utils/shared-public.js` e nella funzione `admin_process_pending_request`
-  (sql/110). Al passaggio in produzione si cambiano tutti insieme.
+- "AMBIENTE DI TEST": il login col solo nome prova prima `@bindex.it` e poi
+  `@test.local` in `auth_ui.js` (estensione), `ui/auth.ui.js`,
+  `ui/admin-shell.ui.js` e `utils/shared-public.js`; gli account nuovi nascono
+  `@bindex.it` nella funzione `admin_process_pending_request` (sql/194). Al
+  passaggio in produzione si cambiano tutti insieme.

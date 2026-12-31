@@ -1,15 +1,11 @@
 // Scaffali dei prodotti sealed: chiamate a Supabase.
 
 async function scaffaliList(userId) {
-    return supabaseClient.from('scaffali').select('id, nome, tipo, stato_pubblicazione, condivisibile').eq('owner_id', userId).order('created_at');
+    return supabaseClient.from('scaffali').select('*').eq('owner_id', userId).order('created_at');
 }
 
-async function scaffaleGarantisciVetrina(userId) {
-    const { data: esistente, error: errSelect } = await supabaseClient
-        .from('scaffali').select('*').eq('owner_id', userId).eq('tipo', 'vetrina').maybeSingle();
-    if (errSelect) return { data: null, error: errSelect };
-    if (esistente) return { data: esistente, error: null };
-    return supabaseClient.from('scaffali').insert({ owner_id: userId, tipo: 'vetrina', nome: 'Vetrina' }).select().single();
+function scaffaleGarantisciVetrina(userId) {
+    return _garantisciUnoPerTipo('scaffali', userId, { tipo: 'vetrina', nome: 'Vetrina' });
 }
 
 async function scaffaleInsert(userId, nome) {
@@ -27,7 +23,7 @@ async function scaffaleImpostaPubblicazione(userId, scaffaleId, pubblico) {
 }
 
 async function scaffaleProdottiList(userId, scaffaleId) {
-    return supabaseClient.from('scaffale_prodotti').select('prodotto_id, ordine, aggiunta_il').eq('owner_id', userId).eq('scaffale_id', scaffaleId);
+    return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('prodotto_id, ordine, aggiunta_il').eq('owner_id', userId).eq('scaffale_id', scaffaleId).order('aggiunta_il').order('prodotto_id'));
 }
 
 async function scaffaleProdottiImpostaOrdine(userId, scaffaleId, prodottoIdsInOrdine) {
@@ -51,21 +47,8 @@ async function scaffaleProdottiTuttiUtente(userId) {
     return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('scaffale_id, prodotto_id, quantita_offerta').eq('owner_id', userId).order('scaffale_id').order('prodotto_id'));
 }
 
-async function scaffaleProdottiConteggiTutti(userId) {
-    return supabaseClient.from('scaffale_prodotti').select('scaffale_id').eq('owner_id', userId);
-}
-
-async function scaffaleScambioGarantisci(userId) {
-    const { data: esistente, error: errSelect } = await supabaseClient
-        .from('scaffali').select('*').eq('owner_id', userId).eq('tipo', 'scambio').maybeSingle();
-    if (errSelect) return { data: null, error: errSelect };
-    if (esistente) return { data: esistente, error: null };
-
-    return supabaseClient
-        .from('scaffali')
-        .insert({ owner_id: userId, tipo: 'scambio', nome: 'Scambio', stato_pubblicazione: 'pubblico', condivisibile: true })
-        .select()
-        .single();
+function scaffaleScambioGarantisci(userId) {
+    return _garantisciUnoPerTipo('scaffali', userId, { tipo: 'scambio', nome: 'Scambio', stato_pubblicazione: 'pubblico', condivisibile: true });
 }
 
 async function scaffaleProdottiQueryConQuantita(userId, scaffaleId) {
@@ -75,8 +58,4 @@ async function scaffaleProdottiQueryConQuantita(userId, scaffaleId) {
 async function scaffaleProdottoImpostaQuantitaScambio(userId, scaffaleId, prodottoId, quantita) {
     return supabaseClient.from('scaffale_prodotti')
         .upsert({ owner_id: userId, scaffale_id: scaffaleId, prodotto_id: prodottoId, quantita_offerta: quantita }, { onConflict: 'owner_id,scaffale_id,prodotto_id' });
-}
-
-async function scaffaliConta(userId) {
-    return supabaseClient.from('scaffali').select('id', { count: 'exact', head: true }).eq('owner_id', userId);
 }

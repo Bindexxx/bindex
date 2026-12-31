@@ -10,7 +10,8 @@ async function _storicoValoreConCache() {
         const userId = await authGetUserId();
         if (!userId) return [];
         const { data } = await storicoValoreUltimiGiorni(userId, 30);
-        if (data && data.length) _cacheStoricoValore = { quando: Date.now(), righe: data };
+        // Nessun giorno salvato (chi è appena arrivato): si richiede dopo 5 minuti, non a ogni giro della home.
+        if (data) _cacheStoricoValore = { quando: Date.now() - (data.length ? 0 : TTL_STORICO_VALORE_MS - 5 * 60000), righe: data };
         return data || [];
     } catch (e) {
         console.error('[widget variazione_valore]', e);
@@ -188,7 +189,7 @@ function _valMossoHtml() {
     const sotto = { mercato: n => `${n} variazion${n === 1 ? 'e' : 'i'}`, aggiunte: n => `${n} cart${n === 1 ? 'a' : 'e'}`,
         scambi: n => `${n} scambi${n === 1 ? 'o' : ''}`, rimozioni: n => `${n} rimozion${n === 1 ? 'e' : 'i'}`, manuali: n => `${n} modific${n === 1 ? 'a' : 'he'}` };
     const righe = _GRUPPI_MOVIMENTO.filter(g => somme[g.id]).map(g => `
-        <div class="val-mosso-riga" onclick="apriDettaglioWidget('variazione', event)">
+        <div class="val-mosso-riga" role="button" tabindex="0" onclick="apriDettaglioWidget('variazione', event)">
             <span class="val-mosso-ico"><i class="fa-solid ${g.icona}"></i></span>
             <div class="val-mosso-testo"><b>${g.label}</b><span>${sotto[g.id](somme[g.id].n)}</span></div>
             <b class="val-mosso-delta ${_varSegno(somme[g.id].somma)}">${formattaEuroVariazione(somme[g.id].somma)}</b>
@@ -223,7 +224,7 @@ function _valRender() {
         const v = c.variazioneNumerica;
         const sotto = [c.code, c.lang, c.cond].filter(Boolean).join(' · ');
         return `
-            <div class="val-top${i === 3 ? ' val-solo-pc-flex' : ''}" onclick="apriFlipCardHome('${escapeJsAttr(String(c.id))}', { origine: 'top_valore' })">
+            <div class="val-top${i === 3 ? ' val-solo-pc-flex' : ''}" role="button" tabindex="0" onclick="apriFlipCardHome('${escapeJsAttr(String(c.id))}', { origine: 'top_valore' })">
                 ${src ? `<img class="val-top-fig" src="${src}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<span class="val-top-fig"></span>'}
                 <div class="val-top-testo"><b>${escapeHtml(c.name || '—')}</b><span>${escapeHtml(sotto)}<em class="val-solo-pc"> · ${escapeHtml(c.location || '')}${Number(c.qty) > 1 ? ' · ×' + c.qty : ''}</em></span></div>
                 ${c.location ? `<span class="val-chip val-solo-tel">${escapeHtml(c.location)}</span>` : ''}
@@ -258,12 +259,12 @@ function _valRender() {
                     <div class="val-blocco">
                         <div class="val-titoletto"><span>Le più preziose</span><small class="val-solo-pc">top ${top.length}</small></div>
                         <div class="val-scheda val-scheda-lista">${righeTop}
-                            <div class="val-link" onclick="apriDettaglioWidget('visualizzazione', event)">Mostra tutte →</div></div>
+                            <div class="val-link" role="button" tabindex="0" onclick="apriDettaglioWidget('visualizzazione', event)">Mostra tutte →</div></div>
                     </div>` : ''}
                     <div class="val-blocco">
                         <div class="val-titoletto"><span>Cosa l’ha mosso <small>· ultimi 7 giorni</small></span></div>
                         <div class="val-scheda val-scheda-lista">${_valMossoHtml()}
-                            <div class="val-link" onclick="apriDettaglioWidget('variazione', event)">Tutti i movimenti →</div></div>
+                            <div class="val-link" role="button" tabindex="0" onclick="apriDettaglioWidget('variazione', event)">Tutti i movimenti →</div></div>
                     </div>
                 </div>
             </div>
@@ -395,7 +396,7 @@ function _varMiniatura(m, grande) {
     }
     const img = `<img class="var-img ${dim}" src="${src}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'var-ico',innerHTML:'<i class=&quot;fa-solid fa-image&quot;></i>'}))">`;
     if (og.tipo === 'carta') {
-        return `<span class="bx-lente" onclick="event.stopPropagation(); apriFlipCardHome('${escapeJsAttr(String(og.o.id))}')" title="Apri la carta">${img}</span>`;
+        return `<span class="bx-lente" role="button" tabindex="0" aria-label="Apri la carta" onclick="event.stopPropagation(); apriFlipCardHome('${escapeJsAttr(String(og.o.id))}')" title="Apri la carta">${img}</span>`;
     }
     return img;
 }
@@ -503,7 +504,7 @@ function _varRender() {
         const g = _varGiornoEtichetta(m.avvenuto_il);
         if (g !== ultimoGiorno) { html += `<div class="var-giorno">${g}</div>`; ultimoGiorno = g; }
         const d = m.valore_delta != null ? Number(m.valore_delta) : null;
-        html += `<div class="var-riga ${String(m.id) === String(_varSelId) ? 'sel' : ''}" data-mid="${m.id}" onclick="_varSeleziona('${m.id}')">
+        html += `<div class="var-riga ${String(m.id) === String(_varSelId) ? 'sel' : ''}" data-mid="${m.id}" role="link" tabindex="0" onclick="_varSeleziona('${m.id}')">
             ${_varMiniatura(m, false)}
             <div class="var-riga-testo"><div class="var-riga-nome">${escapeHtml(m.nome_snapshot || '—')}</div><div class="var-riga-meta">${_varMeta(m)}</div></div>
             <div class="var-riga-delta ${_varSegno(d)}">${d != null ? formattaEuroVariazione(d) : '—'}</div></div>`;
@@ -521,7 +522,7 @@ function _varRender() {
     container.innerHTML = `
         <div class="page-header">
             <span class="page-title">Variazione valore</span>
-            <span class="page-azione attiva" onclick="apriDettaglioWidget('valore', event)">Vai a Valore</span>
+            <span class="page-azione attiva" role="button" tabindex="0" onclick="apriDettaglioWidget('valore', event)">Vai a Valore</span>
         </div>
         <div class="var-pagina">
             <div class="var-testa">
@@ -577,7 +578,7 @@ async function renderPaginaVariazioneValore() {
         container.innerHTML = `
             <div class="page-header">
                 <span class="page-title">Variazione valore</span>
-                <span class="page-azione attiva" onclick="apriDettaglioWidget('valore', event)">Vai a Valore</span>
+                <span class="page-azione attiva" role="button" tabindex="0" onclick="apriDettaglioWidget('valore', event)">Vai a Valore</span>
             </div>
             <p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:2rem 0;">
                 Ancora nessun movimento registrato.<br>

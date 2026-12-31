@@ -2,9 +2,23 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.supabase.co https://images.weserv.nl https://raw.githubusercontent.com; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://xpfibrzsffurdlypxnrw.supabase.co wss://xpfibrzsffurdlypxnrw.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.supabase.co https://images.weserv.nl https://assets.tcgdex.net https://images.pokemontcg.io https://images.scrydex.com https://raw.githubusercontent.com; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://xpfibrzsffurdlypxnrw.supabase.co wss://xpfibrzsffurdlypxnrw.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Bindex — Wishlist</title>
+    <!-- La vede chi ha il link: i motori di ricerca non devono elencarla. -->
+    <meta name="robots" content="noindex">
+    <!-- Anteprima quando il link si manda su WhatsApp, Telegram e simili: leggono solo questo, senza aprire la pagina. -->
+    <meta property="og:site_name" content="Bindex">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="it_IT">
+    <meta property="og:title" content="Una wishlist di carte su Bindex">
+    <meta property="og:description" content="Le carte che vorrebbe: aprila e segna quelle che potresti procurare.">
+    <meta property="og:image" content="https://bindexxx.github.io/bindex/assets/icone/anteprima-link.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Il logo di Bindex">
+    <meta name="twitter:card" content="summary_large_image">
 
     <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="vendor/font/sito.css">
@@ -545,11 +559,11 @@
 
     <img class="copertina-banner" id="copertinaBinderBanner" alt="">
 
-    <div id="immagineModal" style="display:none; inset:0; background:rgba(0,0,0,0.7); z-index:200; align-items:center; justify-content:center;" onclick="chiudiImmagineIngrandita()">
-        <div class="bx-carta-schermo" onclick="event.stopPropagation()">
-            <button class="close-modal-btn bx-carta-chiudi" onclick="chiudiImmagineIngrandita()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
+    <div id="immagineModal" style="display:none; inset:0; background:rgba(0,0,0,0.7); z-index:200; align-items:center; justify-content:center;" data-clic="chiudiImmagine">
+        <div class="bx-carta-schermo" data-clic="niente">
+            <button class="close-modal-btn bx-carta-chiudi" data-clic="chiudiImmagine" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
             <div id="flipCardScene">
-                <div class="flip-card-inner" id="flipCardInner" onclick="toggleFlipCard()">
+                <div class="flip-card-inner" id="flipCardInner" role="group" tabindex="0" data-invio aria-label="Carta: Invio per girarla" data-clic="giraCarta">
                     <div class="flip-card-face flip-card-front">
                         <img id="flipCardFrontImg" src="" alt="">
                     </div>
@@ -605,25 +619,25 @@
                     </div>
                 </div>
             </div>
-            <button type="button" class="bx-carta-aggiungi" id="flipCardAggiungi" onclick="flipCardAggiungiAllaScelta()" style="display:none;"></button>
+            <button type="button" class="bx-carta-aggiungi" id="flipCardAggiungi" data-clic="cartaAllaScelta" style="display:none;"></button>
         </div>
     </div>
 
     <div class="container">
         <div class="binder-modalita-toggle" style="margin-bottom:0.6rem;">
-            <button type="button" class="binder-modalita-btn active" data-wtab="carte" onclick="_wishlistPubTab('carte')"><i class="fa-solid fa-layer-group"></i> Carte</button>
-            <button type="button" class="binder-modalita-btn" data-wtab="sealed" onclick="_wishlistPubTab('sealed')"><i class="fa-solid fa-box-archive"></i> Sealed</button>
+            <button type="button" class="binder-modalita-btn active" data-wtab="carte" data-clic="schedaWishlist" data-arg="carte"><i class="fa-solid fa-layer-group"></i> Carte</button>
+            <button type="button" class="binder-modalita-btn" data-wtab="sealed" data-clic="schedaWishlist" data-arg="sealed"><i class="fa-solid fa-box-archive"></i> Sealed</button>
         </div>
 
         <div id="wishlistTabCarteWrap">
             <div class="binder-modalita-toggle">
-                <button type="button" class="binder-modalita-btn" data-modalita="elenco" onclick="impostaModalitaBinderPubblico('elenco')"><i class="fa-solid fa-list"></i> Elenco</button>
-                <button type="button" class="binder-modalita-btn" data-modalita="libro" onclick="impostaModalitaBinderPubblico('libro')"><i class="fa-solid fa-book-open"></i> Sfoglia</button>
+                <button type="button" class="binder-modalita-btn" data-modalita="elenco" data-clic="modalitaBinder" data-arg="elenco"><i class="fa-solid fa-list"></i> Elenco</button>
+                <button type="button" class="binder-modalita-btn" data-modalita="libro" data-clic="modalitaBinder" data-arg="libro"><i class="fa-solid fa-book-open"></i> Sfoglia</button>
             </div>
 
             <div class="search-box" id="searchBoxWrap">
                 <i class="fa-solid fa-magnifying-glass" style="color: var(--text-muted);"></i>
-                <input type="text" id="searchInput" placeholder="Cerca carta o codice..." oninput="renderLista()">
+                <input type="text" id="searchInput" placeholder="Cerca carta o codice..." data-scrivi="cerca">
             </div>
 
             <div id="listaContainer">
@@ -642,16 +656,16 @@
             </div>
 
             <div class="binder-pagination" id="binderPagination" style="display:none;">
-                <button type="button" class="binder-page-btn" id="binderPrevBtn" onclick="binderPaginaIndietro()" aria-label="Pagina precedente"><i class="fa-solid fa-chevron-left"></i></button>
+                <button type="button" class="binder-page-btn" id="binderPrevBtn" data-clic="paginaIndietro" aria-label="Pagina precedente"><i class="fa-solid fa-chevron-left"></i></button>
                 <span id="binderPaginaLabel">Pagina 1 di 1</span>
-                <button type="button" class="binder-page-btn" id="binderNextBtn" onclick="binderPaginaAvanti()" aria-label="Pagina successiva"><i class="fa-solid fa-chevron-right"></i></button>
+                <button type="button" class="binder-page-btn" id="binderNextBtn" data-clic="paginaAvanti" aria-label="Pagina successiva"><i class="fa-solid fa-chevron-right"></i></button>
             </div>
         </div>
 
         <div id="wishlistTabSealedWrap" style="display:none;">
             <div class="search-box">
                 <i class="fa-solid fa-magnifying-glass" style="color: var(--text-muted);"></i>
-                <input type="text" id="searchInputSealed" placeholder="Cerca prodotto o codice..." oninput="renderListaSealed()">
+                <input type="text" id="searchInputSealed" placeholder="Cerca prodotto o codice..." data-scrivi="cercaSealed">
             </div>
             <div id="listaContainerSealed">
                 <div class="stato-caricamento"><i class="fa-solid fa-spinner fa-spin"></i> Caricamento prodotti sealed desiderati...</div>
@@ -666,19 +680,20 @@
             <div class="barra-totale-count" id="conteggioSelezionate">0 carte selezionate</div>
             <div class="barra-totale-value" id="totaleSelezionate">0,00 €</div>
         </div>
-        <button class="btn-copia" id="btnCopiaRiepilogo" onclick="copiaRiepilogoAttivo()" disabled>
+        <button class="btn-copia" id="btnCopiaRiepilogo" aria-label="Copia riepilogo" data-clic="copiaRiepilogoAttivo" disabled>
             <i class="fa-solid fa-copy"></i> <span class="bx-testo-copia">Copia riepilogo</span>
         </button>
     </div>
 
     </div>
 
-    <div id="btnPubblicoTornaSu" class="pokedex-ball" onclick="_clickTornaSuPubblico()" title="Torna su">
+    <div id="btnPubblicoTornaSu" class="pokedex-ball" role="button" tabindex="0" data-clic="tornaSu" title="Torna su" aria-label="Torna su">
         <i class="fa-solid fa-arrow-up"></i>
     </div>
     </div>
     </div>
 
+    <script src="ui/log-diagnostico.ui.js"></script>
     <script src="vendor/supabase-js-2.117.1.js"></script>    <script src="config/supabase.js" data-client="pubblico"></script>
     <script src="utils/pagination.utils.js"></script>
     <script src="data/card-back-viewer.repository.js"></script>
@@ -688,6 +703,8 @@
     <script src="data/cornice-pubblica.repository.js"></script>
     <script src="utils/theme-colori.js"></script>
     <script src="utils/comuni.js"></script>
+    <script src="utils/azioni.js"></script>
+    <script src="utils/tastiera.js"></script>
     <script src="data/pubblico.repository.js"></script>    <script src="utils/shared-public.js"></script>
     <script src="ui/card-back-viewer.ui.js"></script>
     <script src="ui/binder-libro.ui.js"></script>
@@ -695,13 +712,5 @@
     <script src="ui/wishlist.ui.js"></script>
     <script src="statusbar.js"></script>
     <script src="utils/cornice-pubblica.js"></script>
-    <script>
-        applicaTemaCondiviso();
-        (async () => {
-            await caricaCatalogo();
-            await applicaColoreCorniceProprietario(_ownerUserId);
-            initCorniciaPubblica();
-        })();
-    </script>
 </body>
 </html>

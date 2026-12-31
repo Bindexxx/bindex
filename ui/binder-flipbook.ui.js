@@ -49,6 +49,7 @@ function impostaModalitaBinderPubblico(modalita) {
         if (searchBox) searchBox.style.display = '';
         if (lista) lista.style.display = '';
         if (paginazione) paginazione.style.display = 'none';
+        if (carte.length) renderLista();     // le quantità scelte sfogliando
     } else {
         if (searchBox) searchBox.style.display = 'none';
         if (lista) lista.style.display = 'none';
@@ -119,14 +120,15 @@ function _libroHtmlCopertina() {
     const nome = escapeHtml(_binderInfo ? (_binderInfo.nome || '') : '');
     const icona = _iconaFallbackBinder(_binderInfo ? _binderInfo.tipo : 'location');
     const immagine = _libro.copertinaUrl
-        ? `<img src="${_libro.copertinaUrl}" alt="${nome}" onerror="this.remove();">`
+        ? `<img src="${_libro.copertinaUrl}" alt="${nome}" data-se-manca="togli">`
         : `<i class="fa-solid ${icona}"></i>`;
     const col = (_binderInfo && typeof _binderInfo.colore === 'string' && /^#[0-9a-fA-F]{6}$/.test(_binderInfo.colore)) ? _binderInfo.colore : null;
     return `<div class="libro-copertina"${col ? ` style="background:${col}"` : ''}>${immagine}<div class="libro-copertina-etichetta">${nome}</div></div>`;
 }
 
 function _libroHtmlSelezione(card, qtyMax, bloccata) {
-    const idAttr = String(card.id).replace(/'/g, "\\'");
+    const id = escapeHtml(String(card.id));
+    const nome = escapeHtml(card.name || '');
     const qtyAttuale = bloccata ? 0 : (selezioni[card.id] || 0);
     let prezzo = '';
     if (_libroPrezzoObiettivo) {
@@ -135,10 +137,10 @@ function _libroHtmlSelezione(card, qtyMax, bloccata) {
         prezzo = `<span class="bx-slot-prezzo">${formattaEuro(card.price)}</span>`;
     }
     if (bloccata) return `${prezzo}<span class="bx-slot-lucchetto"><i class="fa-solid fa-lock"></i></span>`;
-    const piu = `<button type="button" class="bx-slot-btn" aria-label="Aggiungi" onclick="event.stopPropagation(); modificaQty('${idAttr}', 1)" ${qtyAttuale >= qtyMax ? 'disabled' : ''}>+</button>`;
-    if (qtyAttuale <= 0) return `${prezzo}<div class="bx-slot-azione" onclick="event.stopPropagation();">${piu}</div>`;
-    return `${prezzo}<div class="bx-slot-azione bx-slot-azione-attiva" onclick="event.stopPropagation();">
-        <button type="button" class="bx-slot-btn" aria-label="Togli" onclick="event.stopPropagation(); modificaQty('${idAttr}', -1)">−</button>
+    const piu = `<button type="button" class="bx-slot-btn" aria-label="Aggiungi ${nome}" data-clic="quantitaPiu" data-arg="${id}" ${qtyAttuale >= qtyMax ? 'disabled' : ''}>+</button>`;
+    if (qtyAttuale <= 0) return `${prezzo}<div class="bx-slot-azione" data-clic="niente">${piu}</div>`;
+    return `${prezzo}<div class="bx-slot-azione bx-slot-azione-attiva" data-clic="niente">
+        <button type="button" class="bx-slot-btn" aria-label="Togli ${nome}" data-clic="quantitaMeno" data-arg="${id}">−</button>
         <span class="bx-slot-n">${qtyAttuale}</span>${piu}
     </div>`;
 }
@@ -154,3 +156,12 @@ function binderPaginaAvanti() {
 function binderPaginaIndietro() {
     if (_libro) { _libroGira(-1); return; }
 }
+
+registraAzioni({
+    modalitaBinder: (modalita) => impostaModalitaBinderPubblico(modalita),
+    paginaAvanti: () => binderPaginaAvanti(),
+    paginaIndietro: () => binderPaginaIndietro(),
+    apriCarta: (id) => apriFlipCard(id),
+    giraCarta: () => toggleFlipCard(),
+    cartaAllaScelta: () => flipCardAggiungiAllaScelta(),
+});

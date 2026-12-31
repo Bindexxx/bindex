@@ -12,19 +12,6 @@ function _gestisciResizeCorniceDebounced() {
     _resizeCorniceTimeout = setTimeout(_gestisciResizeCornice, 100);
 }
 
-function _applicaCorniceUtente(urlVerticale, urlOrizzontale) {
-}
-
-function _applicaSfondoUtente(url) {
-    const wrap = document.getElementById('phoneWidgetHomeWrap');
-    if (wrap && url) wrap.style.backgroundImage = `url('${url}')`;
-}
-
-function _aggiornaOrologioStatusBar() {
-    const el = document.getElementById('phoneStatusOra');
-    if (el) el.textContent = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-}
-
 function _impostaSyncAttivo(attivo) {
     const dot = document.getElementById('phoneSyncDot');
     if (dot) dot.classList.toggle('attivo', attivo);

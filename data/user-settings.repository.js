@@ -78,7 +78,3 @@ async function userSettingsUpsertLayoutHome(userId, tipo, layout) {
         aggiornato_il: new Date().toISOString(),
     });
 }
-
-async function preferenzeUtentePing() {
-    return supabaseClient.from('preferenze_utente').select('owner_id', { count: 'exact', head: true });
-}

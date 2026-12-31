@@ -33,4 +33,18 @@ const _SUPABASE_OPZIONI_PER_TIPO = {
 if (!_SUPABASE_OPZIONI_PER_TIPO[SUPABASE_TIPO_CLIENT]) {
     console.error('[config/supabase.js] attributo data-client mancante o sconosciuto ("' + SUPABASE_TIPO_CLIENT + '"): uso le opzioni standard. Valori ammessi: app, admin, pubblico.');
 }
-const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, _SUPABASE_OPZIONI_PER_TIPO[SUPABASE_TIPO_CLIENT] || {});
+// Le risposte che dicono un guasto del database arrivano all'admin da sole (ui/log-diagnostico.ui.js).
+async function _supabaseFetch(indirizzo, opzioni) {
+    const risposta = await fetch(indirizzo, opzioni);
+    if (!risposta.ok) window.avvisaErroreDatabase?.(indirizzo, risposta.clone());
+    return risposta;
+}
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { ..._SUPABASE_OPZIONI_PER_TIPO[SUPABASE_TIPO_CLIENT], global: { fetch: _supabaseFetch } });
+
+// Per le pagine pubbliche, che girano senza accesso: il token di chi è entrato nel sito da questo browser, se vale ancora.
+function accessoSalvato() {
+    try {
+        const sessione = JSON.parse(AUTH_STORAGE_SESSIONE.getItem(supabaseClient.auth.storageKey));
+        return sessione.expires_at * 1000 > Date.now() ? sessione.access_token : null;
+    } catch (_) { return null; }
+}

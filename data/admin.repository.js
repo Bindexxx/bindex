@@ -32,7 +32,7 @@ async function adminProfiloRuolo(userId) {
 }
 
 async function adminListaUtentiPerFiltro() {
-    return supabaseClient.from('profiles').select('id, username').order('username');
+    return _selectTuttePagine(supabaseClient.from('profiles').select('id, username').order('username').order('id'));
 }
 
 async function adminContaRichiestePendenti() {
@@ -40,11 +40,11 @@ async function adminContaRichiestePendenti() {
 }
 
 function adminQueryRichieste() {
-    return supabaseClient.from('pending_requests').select('*').is('deleted_at', null).order('created_at', { ascending: false });
+    return supabaseClient.from('pending_requests').select('*').is('deleted_at', null).order('created_at', { ascending: false }).order('id');
 }
 
 async function adminProfiliPerIds(ids) {
-    return supabaseClient.from('profiles').select('id, username').in('id', ids);
+    return _aBlocchi(ids, blocco => supabaseClient.from('profiles').select('id, username').in('id', blocco));
 }
 
 async function adminContestoRichiesta(requestId) {
@@ -68,7 +68,7 @@ async function adminArchiviaRichieste(ids) {
 }
 
 function adminQueryLogAdminEsportazione() {
-    return supabaseClient.from('admin_audit_log').select('*').order('created_at', { ascending: false });
+    return supabaseClient.from('admin_audit_log').select('*').order('created_at', { ascending: false }).order('id');
 }
 
 async function adminMediaStoragePath(mediaId) {
@@ -81,16 +81,17 @@ async function adminUploadImmaginiVisibili(path, blob) {
     return supabaseClient.storage.from('immaginivisibili').upload(path, blob, { upsert: true, contentType: 'image/png' });
 }
 async function adminMediaApprovatiDaSincronizzare() {
-    return supabaseClient
+    return _selectTuttePagine(supabaseClient
         .from('user_media')
         .select('id, user_id, slot, binder_id')
         .eq('status', 'approved')
         .eq('source', 'upload')
-        .in('slot', ['card_back', 'binder_cover']);
+        .in('slot', ['card_back', 'binder_cover'])
+        .order('id'));
 }
 
 async function adminDispositiviEstensione() {
-    return supabaseClient.from('dispositivi_estensione').select('owner_id, dispositivo, versione, visto_il').order('visto_il', { ascending: false });
+    return _selectTuttePagine(supabaseClient.from('dispositivi_estensione').select('owner_id, dispositivo, versione, visto_il').order('visto_il', { ascending: false }).order('owner_id').order('dispositivo'));
 }
 async function adminVersioneMinimaEstensione() {
     return supabaseClient.from('configurazione_app').select('valore').eq('chiave', 'versione_minima').maybeSingle();
@@ -102,7 +103,7 @@ async function adminUltimaVersioneEstensione() {
     } catch (_) { return null; }
 }
 async function adminListaUtenti() {
-    return supabaseClient.from('profiles').select('*').order('created_at', { ascending: true });
+    return _selectTuttePagine(supabaseClient.from('profiles').select('*').order('created_at', { ascending: true }).order('id'));
 }
 async function adminCambiaRuolo(userId, nuovoRuolo) {
     return supabaseClient.from('profiles').update({ role: nuovoRuolo }).eq('id', userId);

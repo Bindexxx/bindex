@@ -11,7 +11,7 @@ function _ballFilaCarte(titolo, carte, origine) {
 function _ballElencoRighe(voci) {
     if (!voci || !voci.length) return '';
     return voci.map(v => `
-        <div class="ball-riga ball-clic" onclick="_ballAzioneRiga(event,'carta','${String(v.id).replace(/'/g, "\\'")}','${v.origine || ''}')">
+        <div class="ball-riga ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'carta','${String(v.id).replace(/'/g, "\\'")}','${v.origine || ''}')">
             <span class="ball-nome">${v.nome}</span><span class="ball-dato">${v.dato}</span>
         </div>`).join('');
 }
@@ -135,7 +135,7 @@ const _ballCORPI = {
             '<span class="ball-k-lab">negli ultimi 7 giorni</span>';
         const blocco = '<div class="ball-ul">' + d.lista.map(c => {
             const url = c.immagine ? (_urlImmagineVisualizzabile(c.immagine, 64) || '') : '';
-            return `<div class="ball-clic" onclick="_ballAzioneRiga(event,'carta','${escapeJsAttr(String(c.id))}','ultime_aggiunte')">` +
+            return `<div class="ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'carta','${escapeJsAttr(String(c.id))}','ultime_aggiunte')">` +
                 (url ? `<img src="${url}" alt="" onerror="this.outerHTML='<span class=&quot;vuota&quot;></span>'">` : '<span class="vuota"></span>') +
                 `<span class="n"><b>${escapeHtml(c.nome || '—')}</b><small>${c.creataIl ? _ballQuando(c.creataIl) : c.quando}</small></span>` +
                 `<b>${formattaEuro(c.prezzo)}</b></div>`;
@@ -222,7 +222,7 @@ const _ballCORPI = {
         if (!d.daFare) return { inline, blocco: '<span class="ball-k-lab">Tutte le carte hanno almeno una foto.</span>' };
         const pill = (testo, corto, acceso) => `<span class="ball-pill${acceso ? ' acceso' : ''}" data-corto="${corto}" title="${testo}">${testo}</span>`;
         const righe = (d.prossime || []).map(c => `
-            <div class="ball-riga ball-clic" onclick="_ballAzioneRiga(event,'tab','foto')">
+            <div class="ball-riga ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'tab','foto')">
                 <span class="ball-nome">${escapeHtml(c.name || '')}</span>
                 <span class="ball-dato">${pill('Fronte', 'F', c.fronte)}${pill('Retro', 'R', c.retro)}${c.scambio ? pill('Scambio', 'S', false) : ''}</span>
             </div>`).join('');
@@ -260,7 +260,7 @@ const _ballCORPI = {
             return '';
         };
         const blocco = (d.voci || []).map(v =>
-            `<div class="ball-riga ball-clic" onclick="_ballAzioneRiga(event,'tab','missioni')">` +
+            `<div class="ball-riga ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'tab','missioni')">` +
             `<span class="ball-nome">${v.fatta ? '✓ ' : ''}${escapeHtml(v.titolo)}</span>` +
             `<span class="ball-dato">${v.fatta ? 'fatta' : premio(v.ricompensa)}</span></div>`
         ).join('');
@@ -468,7 +468,7 @@ const _ballCORPI = {
             `<div class="ball-k-big ball-k-mono"${nFare ? ' style="color:#d32f2f"' : ''}>${nFare}</div>` +
             `<span class="ball-k-lab">${nFare || nOpp ? `da fare adesso · ${nOpp} opportunità` : 'tutto in ordine'}</span>`;
         const scheda = (s, alto) =>
-            `<div class="ball-co-it${alto ? ' al' : ''} ball-clic" onclick="_ballAzioneRiga(event,'tab','${s.tab === 'home' ? 'dafare' : s.tab}')">` +
+            `<div class="ball-co-it${alto ? ' al' : ''} ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'tab','${s.tab === 'home' ? 'dafare' : s.tab}')">` +
             `<span class="ball-co-ic ${alto ? 'r' : (s.gruppo === 'opportunita' ? 'p' : 'g')}"><i class="fa-solid ${s.icona || 'fa-circle-info'}"></i></span>` +
             `<span class="n"><b>${esc(s.testo)}</b>${s.sotto ? `<span>${esc(s.sotto)}</span>` : ''}</span>` +
             ((s.immagini && s.immagini.length) ? `<span class="th">${s.immagini.map(u => `<img src="${_urlImmagineVisualizzabile(u, 64) || ''}" alt="" onerror="this.remove();">`).join('')}</span>` : '') +
@@ -478,7 +478,7 @@ const _ballCORPI = {
         if (!nFare && !nOpp) blocco += '<div class="ball-co-vuoto"><i class="fa-solid fa-circle-check"></i> Niente da fare adesso</div>';
         const m = d.missioni;
         blocco += '<div class="ball-co-foot">' +
-            `<div class="ball-clic" onclick="_ballAzioneRiga(event,'tab','missioni')"><b>Missioni di oggi</b><span>${m ? `${m.fatte} di ${m.totali}` : '—'}</span>` +
+            `<div class="ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'tab','missioni')"><b>Missioni di oggi</b><span>${m ? `${m.fatte} di ${m.totali}` : '—'}</span>` +
             (m ? `<span class="ball-barra-out"><span class="ball-barra-in" style="display:block;width:${Math.round((m.fatte / m.totali) * 100)}%"></span></span>` : '') + '</div>' +
             `<div><b>${d.gruppoAlLavoro ? '<span class="ball-co-dot"></span>' : ''}Il gruppo adesso</b><span>${d.gruppoAlLavoro ? 'qualcuno sta lavorando' : 'nessuno al lavoro'}</span></div>` +
             '</div></div>';
@@ -556,7 +556,7 @@ const _ballCORPI = {
             `<span class="ball-k-lab">location${prima ? ` · la più preziosa è ${escapeHtml(prima.nome)}` : ''}</span>`;
         const totaleValore = d.voci.reduce((t, v) => t + v.valore, 0) || 1;
         const attesa = d.inAttesa
-            ? `<div class="ball-riga ball-clic" onclick="_ballAzioneRiga(event,'location','?')">${_ballPill(`<i class="fa-solid fa-circle-question"></i> ${d.inAttesa} cart${d.inAttesa === 1 ? 'a' : 'e'} in “?”`, false)}</div>`
+            ? `<div class="ball-riga ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'location','?')">${_ballPill(`<i class="fa-solid fa-circle-question"></i> ${d.inAttesa} cart${d.inAttesa === 1 ? 'a' : 'e'} in “?”`, false)}</div>`
             : '';
         const blocco = attesa + d.voci.slice(0, 3).map(v =>
             _ballRigaBarra(escapeHtml(v.nome), formattaEuro(v.valore), (v.valore / totaleValore) * 100,
@@ -577,8 +577,8 @@ const _ballCORPI = {
 
         const blocco =
             '<div class="ball-stat-griglia">' +
-                `<div class="ball-stat ball-clic" onclick="_ballAzioneRiga(event,'tab','binder')"><b>${scambio}</b><span>Scambio</span></div>` +
-                `<div class="ball-stat ball-clic" onclick="_ballAzioneRiga(event,'tab','binder')"><b>${wishlist}</b><span>Wishlist</span></div>` +
+                `<div class="ball-stat ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'tab','binder')"><b>${scambio}</b><span>Scambio</span></div>` +
+                `<div class="ball-stat ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'tab','binder')"><b>${wishlist}</b><span>Wishlist</span></div>` +
             '</div>' +
             (totale > 0 ? _ballPulsante('Apri Binders', `_ballAzioneRiga(event,'tab','binder')`) : '');
         return { inline, blocco };
@@ -603,7 +603,7 @@ const _ballCORPI = {
         const blocco = conversazioni.map(c => {
             const label = (typeof escapeHtml === 'function' ? escapeHtml(c.label) : c.label);
             const labelAttr = escapeJsAttr(c.label);
-            return `<div class="ball-riga ball-clic" onclick="_ballAzioneRiga(event,'chat-conversazione','${c.ownerAltro}','${labelAttr}')"><span class="ball-nome">${label}</span><span class="ball-dato">${c.count}</span></div>`;
+            return `<div class="ball-riga ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'chat-conversazione','${c.ownerAltro}','${labelAttr}')"><span class="ball-nome">${label}</span><span class="ball-dato">${c.count}</span></div>`;
         }).join('');
         return { inline, blocco };
     },

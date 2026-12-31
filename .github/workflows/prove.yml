@@ -1,6 +1,7 @@
-# Prove del sito (tools/test-sito) su ogni PR e, chiamate da pubblica-sito.yml, prima di ogni
-# pubblicazione. Nessun dato vero e nessuna chiave: Supabase è finto.
-name: Prove del sito
+# Prove del sito (tools/test-sito) e dell'estensione (tools/test-estensione) su ogni PR e, chiamate
+# da pubblica-sito.yml, prima di ogni pubblicazione. Nessun dato vero e nessuna chiave: Supabase,
+# Chrome e Cardmarket sono finti.
+name: Prove del sito e dell'estensione
 
 on:
   pull_request:
@@ -34,4 +35,28 @@ jobs:
 
       - name: Prove del sito
         working-directory: tools/test-sito
+        run: npm test
+
+  # Sullo zip di releases/, quello che i PC scaricano dal sito. Va accanto alle prove del sito, che
+  # durano di più: l'attesa non cambia.
+  estensione:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Scarica il repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Prepara Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Installa gli strumenti delle prove
+        working-directory: tools/test-estensione
+        run: npm install --no-audit --no-fund
+
+      - name: Prove dell'estensione
+        working-directory: tools/test-estensione
         run: npm test

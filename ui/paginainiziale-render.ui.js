@@ -10,12 +10,45 @@ let _renderHomeInCorso = null;
 let _renderHomeAccodato = null;
 let _anteprimeTardiveDaRiusare = new Map();
 
-function renderWidgetHome() {
+// Ogni quanto si rileggono dal database le tessere quando la home si ridisegna da sola (ogni 15 secondi): i dati che
+// cambiano per mano di altri circa ogni minuto, gli altri ogni 5. Con un'azione, o tornando da una pagina, si rilegge subito.
+const _WIDGET_RILETTURA_MS = {
+    inserimento: 50000, richieste: 50000, suggerimento: 50000,
+    binder: 290000, scaffali: 290000, condividi: 290000, foto: 290000,
+    missioni: 290000, achievement: 290000, bustina: 290000, polvere: 290000,
+};
+let _anteprimeLette = new Map();   // id del widget → { quando, vale, anteprima }
+
+// Dal prossimo disegno si rileggono le tessere dette, oppure tutte.
+function homeRileggi(...tessere) {
+    if (tessere.length) { tessere.forEach(id => _anteprimeLette.delete(id)); return; }
+    _anteprimeLette = new Map();
+    if (typeof _contaCodaErroriScaduto === 'function') _contaCodaErroriScaduto();
+}
+
+function _anteprimaWidget(id, w) {
+    const def = CATALOGO_WIDGET[id], ogni = _WIDGET_RILETTURA_MS[id];
+    if (!ogni) return def.preview(w);
+    const lette = _anteprimeLette, letta = lette.get(id);
+    if (letta && Date.now() - letta.quando < letta.vale) return letta.anteprima;
+    const nuova = { quando: Date.now(), vale: 10000, anteprima: Promise.resolve(def.preview(w)) };   // in corso: la usa anche "Centro operativo"
+    lette.set(id, nuova);
+    nuova.anteprima.then(a => {
+        // Le letture non riuscite, o a metà, si rifanno al prossimo giro.
+        const intera = a && a.dati && !a.dati.placeholder && !a.provvisoria && a.righe && a.righe[0] !== '—';
+        nuova.vale = intera ? ogni : 0;
+    }, () => { nuova.vale = 0; });
+    return nuova.anteprima;
+}
+
+// daSola: la home si ridisegna senza che tu abbia fatto niente (orologio, prezzi o rarità arrivati nel frattempo).
+function renderWidgetHome({ daSola = false } = {}) {
+    if (!daSola) homeRileggi();
     if (_renderHomeInCorso) {
         if (!_renderHomeAccodato) {
             _renderHomeAccodato = _renderHomeInCorso.catch(() => {}).then(() => {
                 _renderHomeAccodato = null;
-                return renderWidgetHome();
+                return renderWidgetHome({ daSola: true });
             });
         }
         return _renderHomeAccodato;
@@ -52,7 +85,7 @@ async function _eseguiRenderWidgetHome() {
         } else if (!def.bloccato) {
             let timerTetto = null;
             try {
-                const richiesta = (w.instanceId && daRiusare.get(w.instanceId)) || Promise.resolve(def.preview(w));
+                const richiesta = (w.instanceId && daRiusare.get(w.instanceId)) || Promise.resolve(_anteprimaWidget(w.id, w));
                 const tetto = new Promise(ris => { timerTetto = setTimeout(() => { if (w.instanceId) anteprimeInRitardo.set(w.instanceId, richiesta); ris(null); }, tettoAnteprimaMs); });
                 anteprima = (await Promise.race([richiesta, tetto])) || { righe: ['—'] };
             } catch (e) { console.error('Errore preview widget ' + w.id + ':', e); }
@@ -89,7 +122,8 @@ async function _eseguiRenderWidgetHome() {
             ? `<div class="widget-tile-thumb-row"><img class="widget-tile-thumb${classeRarita}" src="${_urlImmagineVisualizzabile(anteprima.immagine, 96) || ''}" alt="" onerror="this.style.display='none';"></div>`
             : '';
 
-        const azioneClick = _editModeWidget || def.decorativo ? '' : `onclick="_eseguiAzioneWidget('${w.instanceId}', event)"`;
+        const nome = escapeHtml([def.titolo, ...(anteprima.righe || [])].join(', '));
+        const azioneClick = _editModeWidget || def.decorativo ? '' : `role="link" tabindex="0" aria-label="${nome}" onclick="_eseguiAzioneWidget('${w.instanceId}', event)"`;
 
         const _t = _tagliaEffettiva(w, misura);
         const _ta = _tagliaAspettoWidget(w, misura);
@@ -228,7 +262,7 @@ async function _eseguiRenderWidgetHome() {
     if (primoRender && anteprimeInRitardo.size) {
         Promise.allSettled([...anteprimeInRitardo.values()]).then(() => {
             _anteprimeTardiveDaRiusare = anteprimeInRitardo;
-            renderWidgetHome();
+            renderWidgetHome({ daSola: true });
         });
     }
 }
@@ -303,17 +337,6 @@ async function _eseguiAzioneWidget(instanceId, evt) {
     apriDettaglioWidget(def.tab || w.id, punto);
 }
 
-function _spostaWidget(indiceVisibile, direzione) {
-    const visibili = _layoutWidget.filter(w => w.visibile);
-    const target = visibili[indiceVisibile];
-    const idxReale = _layoutWidget.indexOf(target);
-    const idxScambio = _layoutWidget.indexOf(visibili[indiceVisibile + direzione]);
-    if (idxScambio === undefined || idxScambio < 0) return;
-    [_layoutWidget[idxReale], _layoutWidget[idxScambio]] = [_layoutWidget[idxScambio], _layoutWidget[idxReale]];
-    _salvaLayoutWidget();
-    renderWidgetHome();
-}
-
 function _nascondiWidget(instanceId) {
     const idx = _layoutWidget.findIndex(x => x.instanceId === instanceId);
     if (idx < 0) return;
@@ -334,11 +357,11 @@ function _apriPickerAggiungiWidget() {
 
     const container = document.getElementById('widgetPickerLista');
     const vociMulti = multi.map(([id, def]) => `
-        <div class="widget-picker-riga" onclick="_aggiungiIstanzaWidget('${id}')">
+        <div class="widget-picker-riga" role="button" tabindex="0" onclick="_aggiungiIstanzaWidget('${id}')">
             <i class="fa-solid ${def.icona}"></i> Aggiungi ${def.titolo}
         </div>`);
     const vociSingole = nascosti.map(w => `
-        <div class="widget-picker-riga" onclick="_mostraWidget('${w.id}')">
+        <div class="widget-picker-riga" role="button" tabindex="0" onclick="_mostraWidget('${w.id}')">
             <i class="fa-solid ${CATALOGO_WIDGET[w.id].icona}"></i> ${CATALOGO_WIDGET[w.id].titolo}
         </div>`);
     const tutte = [...vociMulti, ...vociSingole].join('');

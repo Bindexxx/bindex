@@ -1,3 +1,5 @@
+/* Dove si è con la tastiera, su quello che si clicca senza essere un pulsante vero (utils/tastiera.js). */
+:is([role="button"], [role="link"], [role="checkbox"], [data-invio]):focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 
 html, body {
     margin: 0;
@@ -54,6 +56,9 @@ html, body {
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
 }
+/* La barra col totale sta davanti alla fine della pagina: qui sotto si lascia il suo spazio, altrimenti copre le ultime
+   righe e le frecce del binder. */
+body:is(.binder-pubblico-selezionabile, .scaffale-pubblico-selezionabile) #phoneContenutoScorribile { padding-bottom: 90px; }
 
 :root { --pokeball-size: clamp(32px, 5vw, 56px); }
 .pokedex-ball {
@@ -97,6 +102,14 @@ html, body {
 }
 .pokedex-ball-tendina:active { cursor: grabbing; }
 
+/* Elenco sul telefono: quantità e prezzo vanno sotto. Tutto su una riga, del nome della carta restava una lettera. */
+@media (max-width: 520px) {
+    .card-row:has(.qty-control) { flex-wrap: wrap; row-gap: 0.4rem; }
+    .card-row:has(.qty-control) .card-info { flex-basis: calc(100% - 100px); }
+    .card-row:has(.qty-control) .card-name { white-space: normal; }
+    .card-row .qty-control { margin-left: auto; }
+}
+
 .bx-slot-prezzo {
     position: absolute; left: 4px; top: 4px; z-index: 3;
     background: rgba(20,16,30,0.85); color: #fff; font-size: 0.6rem; font-weight: 800;
@@ -116,6 +129,8 @@ html, body {
 }
 .bx-slot-azione-attiva .bx-slot-btn { box-shadow: none; background: rgba(255,255,255,0.22); }
 .bx-slot-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+/* col dito si prende anche intorno: sbagliando di poco si apriva la carta */
+@media (pointer: coarse) { .bx-slot-btn { position: relative; } .bx-slot-btn::after { content: ''; position: absolute; inset: -9px; } }
 .bx-slot-n { min-width: 14px; text-align: center; font-size: 0.7rem; font-weight: 800; }
 .bx-slot-lucchetto {
     position: absolute; right: 4px; bottom: 4px; z-index: 4; width: 22px; height: 22px; border-radius: 50%;
@@ -129,6 +144,8 @@ html, body {
     display: flex; flex-direction: column; align-items: center; gap: 0.8rem;
 }
 .bx-carta-schermo #flipCardScene { width: min(100%, calc((100dvh - 190px) * 5 / 7)); }
+/* Con le foto vere sotto la carta: senza, su un portatile la X e "Aggiungi" finivano fuori dallo schermo. */
+.bx-carta-schermo:has(.fr-mini) #flipCardScene { width: min(100%, calc((100dvh - 310px) * 5 / 7)); }
 .bx-carta-chiudi { position: absolute; top: -0.2rem; right: -0.2rem; color: #fff; background: rgba(0,0,0,0.5); width: 34px; height: 34px; border-radius: 50%; z-index: 30; }
 .bx-carta-aggiungi { width: 100%; justify-content: center; padding: 0.85rem 1rem; font-size: 0.9rem; }
 @media (max-width: 520px) {
@@ -186,7 +203,7 @@ body > .og-velo { position: fixed; }
 .og-ok p { color: var(--text-muted); font-size: 0.88rem; line-height: 1.45; margin: 0 0 0.8rem; }
 .og-ok p b { color: var(--text-dark); }
 .og-ok-etichetta { font-weight: 700; margin-bottom: 0.4rem !important; }
-.og-codice { width: 100%; border: 2px dashed var(--primary); background: none; color: var(--primary); border-radius: 16px; padding: 0.8rem; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.18em; cursor: pointer; margin-bottom: 0.6rem; }
+.og-codice { width: 100%; border: 2px dashed var(--primary); background: none; color: var(--primary); border-radius: 16px; padding: 0.8rem 0.4rem; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: clamp(1.15rem, 6vw, 1.5rem); font-weight: 800; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; margin-bottom: 0.6rem; }
 .og-codice.copiato { background: var(--primary-light); }
 .og-nota { font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; margin: 0.6rem 0; }
 .og-stato-lista { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -215,3 +232,10 @@ body.dark-mode .og-pill.ko { background: rgba(244, 67, 54, 0.18); color: #ef9a9a
 .fr-visore-testa button { background: rgba(255,255,255,0.15); color: #fff; border: 0; border-radius: 50%; width: 44px; height: 44px; font-size: 1.1rem; cursor: pointer; }
 .bx-foto-reali { width: 100%; color: #fff; }
 .bx-foto-reali:empty { display: none; }
+
+/* Dove si usa il dito i campi hanno il testo da 16 pixel (31/12/2026): sotto quella misura iPhone ingrandisce la
+   pagina quando li tocchi, e poi la lascia ingrandita. */
+@media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea { font-size: 16px !important; }
+}
+input:placeholder-shown { text-overflow: ellipsis; }

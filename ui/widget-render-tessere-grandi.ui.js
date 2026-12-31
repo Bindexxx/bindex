@@ -64,7 +64,7 @@ function _ballTintaDaNome(nome) {
 
 function _ballMiniCarta(c, badge, origine) {
     const titolo = String(c.nome || '').replace(/"/g, '&quot;');
-    const clic = `onclick="_ballAzioneRiga(event,'carta','${c.id}','${origine || ''}')"`;
+    const clic = `role="button" tabindex="0" aria-label="${titolo}" onclick="_ballAzioneRiga(event,'carta','${c.id}','${origine || ''}')"`;
     const badgeHtml = badge ? `<b class="ball-mini-badge">${badge}</b>` : '';
 
     const speciale = c.rarita && /ultra|secret/i.test(String(c.rarita));
@@ -100,28 +100,11 @@ function _ballSparkline(serie, colore) {
 
 function _ballRigaBarra(nome, dato, percento, azione) {
     const p = Math.max(0, Math.min(100, percento));
-    const clic = azione ? ` onclick="${azione}" class="ball-riga-set ball-clic"` : ' class="ball-riga-set"';
+    const clic = azione ? ` role="button" tabindex="0" onclick="${azione}" class="ball-riga-set ball-clic"` : ' class="ball-riga-set"';
     return `<div${clic}>
         <div class="ball-riga"><span class="ball-nome">${nome}</span><span class="ball-dato">${dato}</span></div>
         <div class="ball-barra-out"><div class="ball-barra-in" style="width:${p}%"></div></div>
     </div>`;
-}
-
-function _ballRiga(nome, ...dati) {
-    return `<div class="ball-riga">
-        <span class="ball-nome">${nome}</span>
-        ${dati.map(d => `<span class="ball-dato">${d}</span>`).join('')}
-    </div>`;
-}
-
-function _ballCorpoSegnaposto(titolo, d) {
-    return {
-        inline:
-            `<p class="ball-k-tit">${titolo}</p>` +
-            '<div class="ball-k-mid ball-attesa">In arrivo</div>' +
-            `<span class="ball-k-lab">${(d && d.testo) || ''}</span>`,
-        blocco: ''
-    };
 }
 
 const _BALL_TAVOLOZZA = ['#7c4dff', '#e0457b', '#1f88c9', '#e6a100', '#2f8f6b', '#9a5a2a', '#5aa8d8', '#8a8f98'];

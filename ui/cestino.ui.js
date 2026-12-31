@@ -1,25 +1,27 @@
 // Cestino (Impostazioni → Account e dati): ripristina o elimina per sempre.
 
 const CESTINO_GIORNI = 30;
-let _cestinoVoci = [];
+const CESTINO_PAGINA = 100;
+let _cestinoVoci = [];       // quelle già lette, dalla più recente
+let _cestinoTotale = 0;
 let _cestinoInCorso = null;
 
 function cestinoAggiorna() {
     if (_cestinoInCorso) return _cestinoInCorso;
-    _cestinoInCorso = _cestinoCarica().finally(() => { _cestinoInCorso = null; });
+    _cestinoInCorso = _cestinoCarica(0).finally(() => { _cestinoInCorso = null; });
     return _cestinoInCorso;
 }
 
-async function _cestinoCarica() {
+async function _cestinoCarica(inizio) {
     const card = document.getElementById('impCestinoCard');
     if (!card) return;
     let risposta;
     try {
-        risposta = await cestinoLista(100);
+        risposta = await cestinoLista(new Date(Date.now() - CESTINO_GIORNI * 86400000).toISOString(), inizio, CESTINO_PAGINA);
     } catch (e) {
         risposta = { data: null, error: e };
     }
-    const { data, error } = risposta || {};
+    const { data, error, count } = risposta || {};
     if (error) {
         if (_cestinoTabellaAssente(error)) { _cestinoAttivo = false; card.style.display = 'none'; return; }
         console.error('[cestino] lettura:', error.message || error);
@@ -30,11 +32,16 @@ async function _cestinoCarica() {
     _cestinoAttivo = true;
     card.style.display = '';
     _cestinoMessaggio('', false);
-    const limite = Date.now() - CESTINO_GIORNI * 86400000;
-    _cestinoVoci = (data || []).filter(v => {
-        const t = new Date(v.eliminato_il).getTime();
-        return isNaN(t) || t > limite;
-    });
+    const prima = inizio ? _cestinoVoci : [];
+    const giaLette = new Set(prima.map(v => v.id));
+    _cestinoVoci = prima.concat((data || []).filter(v => !giaLette.has(v.id)));
+    _cestinoTotale = Math.max(count || 0, _cestinoVoci.length);
+    _cestinoRender();
+}
+
+function _cestinoTogli(v) {
+    _cestinoVoci = _cestinoVoci.filter(x => x.id !== v.id);
+    _cestinoTotale--;
     _cestinoRender();
 }
 
@@ -57,10 +64,10 @@ function _cestinoRender() {
     const riassunto = document.getElementById('impCestinoRiassunto');
     const svuota = document.getElementById('impCestinoSvuota');
     if (!lista) return;
-    const n = _cestinoVoci.length;
+    const n = _cestinoTotale;
     if (riassunto) {
         riassunto.textContent = n
-            ? `${n} ${n === 1 ? 'elemento' : 'elementi'}: ognuno resta qui ${CESTINO_GIORNI} giorni, poi sparisce`
+            ? `${n.toLocaleString('it-IT')} ${n === 1 ? 'elemento' : 'elementi'}: ognuno resta qui ${CESTINO_GIORNI} giorni, poi sparisce`
             : `Le carte e i sealed che elimini restano qui ${CESTINO_GIORNI} giorni`;
     }
     if (svuota) {
@@ -77,6 +84,21 @@ function _cestinoRender() {
     }
     const frammento = document.createDocumentFragment();
     _cestinoVoci.forEach(v => frammento.appendChild(_cestinoRiga(v)));
+    const restano = n - _cestinoVoci.length;
+    if (restano > 0) {
+        const altri = document.createElement('button');
+        altri.type = 'button';
+        altri.id = 'impCestinoAltri';
+        altri.className = 'btn-secondary imp-btn';
+        altri.textContent = restano > CESTINO_PAGINA
+            ? `Mostra altri ${CESTINO_PAGINA} (ne restano ${restano.toLocaleString('it-IT')})`
+            : `Mostra gli ultimi ${restano}`;
+        altri.addEventListener('click', () => {
+            altri.disabled = true;
+            _cestinoCarica(_cestinoVoci.length).finally(() => { altri.disabled = false; });
+        });
+        frammento.appendChild(altri);
+    }
     lista.appendChild(frammento);
 }
 
@@ -197,8 +219,7 @@ async function _cestinoRipristina(v, bottone) {
         }
         return;
     }
-    _cestinoVoci = _cestinoVoci.filter(x => x.id !== v.id);
-    _cestinoRender();
+    _cestinoTogli(v);
     _cestinoMessaggio('✓ ' + _cestinoNome(v) + (v.tabella === 'carte' ? ' è tornata dov\'era.' : ' è tornato dov\'era.'), false);
     try {
         if (v.tabella === 'carte' && typeof caricaCarteReali === 'function') await caricaCarteReali();
@@ -226,8 +247,7 @@ async function _cestinoEliminaUno(v, bottone) {
         _cestinoMessaggio('Eliminazione non riuscita: riprova tra poco.', true);
         return;
     }
-    _cestinoVoci = _cestinoVoci.filter(x => x.id !== v.id);
-    _cestinoRender();
+    _cestinoTogli(v);
     _cestinoMessaggio('Eliminato per sempre: ' + _cestinoNome(v) + '.', false);
 }
 
@@ -253,6 +273,7 @@ async function cestinoSvuotaChiedi() {
         return;
     }
     _cestinoVoci = [];
+    _cestinoTotale = 0;
     _cestinoRender();
     _cestinoMessaggio('Cestino svuotato.', false);
 }

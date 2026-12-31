@@ -13,7 +13,9 @@ Lo usa la GitHub Action .github/workflows/pubblica-sito.yml a ogni push su main:
   3. alla fine di <head> elenca gli script della pagina (<link rel="preload">), così il browser
      li scarica tutti insieme (vedi con_precarichi);
   4. scrive in sw.js la versione del sito (impronta di tutti i file), così il
-     service worker sa che c'è una versione nuova e butta la cache vecchia.
+     service worker sa che c'è una versione nuova e butta la cache vecchia. La
+     stessa versione sta in un <meta> di ogni pagina: una pagina rimasta aperta
+     si accorge che ne è uscita un'altra (ui/versione-nuova.ui.js).
 
 I file nel repository NON vengono toccati: le versioni esistono solo nella
 copia pubblicata. Uso: python3 tools/versiona_file.py <cartella_uscita>
@@ -79,6 +81,9 @@ def main():
             if nome.lower().endswith('.html'):
                 pagine.append(percorso)
 
+    versione = hashlib.sha256('\n'.join(sorted(impronte_sito)).encode()).hexdigest()[:12]
+    meta = f'<meta name="versione-sito" content="{versione}">\n'
+
     totale = 0
     for pagina in sorted(pagine):
         with open(pagina, encoding='utf-8') as f:
@@ -99,13 +104,12 @@ def main():
             totale += 1
             return m.group(1) + pulito + '?v=' + impronta(file_vero) + m.group(3)
 
-        nuovo = con_precarichi(TAG.sub(sostituisci, testo))
+        nuovo = con_precarichi(TAG.sub(sostituisci, testo)).replace('</head>', meta + '</head>', 1)
         with open(pagina, 'w', encoding='utf-8') as f:
             f.write(nuovo)
         rel = os.path.relpath(pagina, uscita)
         print(f'{rel}: versioni aggiunte' + (f' — file non trovati (lasciati com\'erano): {mancanti}' if mancanti else ''))
 
-    versione = hashlib.sha256('\n'.join(sorted(impronte_sito)).encode()).hexdigest()[:12]
     sw = os.path.join(uscita, 'sw.js')
     if os.path.isfile(sw):
         with open(sw, encoding='utf-8') as f:

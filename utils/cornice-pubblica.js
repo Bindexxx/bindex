@@ -1,9 +1,8 @@
 // Cornice delle pagine pubbliche.
 
-function _clickTornaSuPubblico() {
-    const schermo = document.getElementById('phoneScreen');
-    if (schermo) schermo.scrollTo({ top: 0, behavior: 'smooth' });
-}
+registraAzioni({
+    tornaSu: () => document.getElementById('phoneContenutoScorribile').scrollTo({ top: 0, behavior: 'smooth' }),
+});
 
 async function applicaColoreCorniceProprietario(ownerId) {
     if (!ownerId || typeof coloreCorniceProprietarioGet !== 'function' || typeof derivaVariabiliTema !== 'function') return;
@@ -75,3 +74,11 @@ function _avviaSincronizzaPallinaTendina() {
     }
     requestAnimationFrame(fotogramma);
 }
+
+// Si parte da qui: è l'ultimo script di binder-pubblico, wishlist e scaffali-pubblico. caricaCatalogo() è nel loro.
+applicaTemaCondiviso();
+(async () => {
+    await caricaCatalogo();
+    await applicaColoreCorniceProprietario(_ownerUserId);
+    initCorniciaPubblica();
+})();

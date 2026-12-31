@@ -287,7 +287,7 @@ function _collRigaTelefonoHtml(card) {
             <div class="coll-riga-top">
                 ${_collMiniatura(card, 'coll-mini')}
                 <div class="coll-riga-testo">
-                    <div class="coll-nome">${escapeHtml(card.name || '(senza nome)')}${_collPillVarianti(card.link)}</div>
+                    <div class="coll-nome" role="button" tabindex="0" data-apre-riga>${escapeHtml(card.name || '(senza nome)')}${_collPillVarianti(card.link)}</div>
                     <div class="coll-meta">${escapeHtml(_collMeta(card, true))}</div>
                 </div>
                 ${_collChip(card)}
@@ -300,11 +300,6 @@ function _collRigaTelefonoHtml(card) {
             </div>
             ${aperta ? `<div class="coll-azioni" onclick="event.stopPropagation()">${_collAzioniHtml(card)}</div>` : ''}
         </div>`;
-}
-
-function _collListaTelefono(data) {
-    if (!data.length) return '<p class="coll-vuoto">Nessun oggetto trovato.</p>';
-    return data.map(_collRigaTelefonoHtml).join('');
 }
 
 function _collRigaDom(corpo, id) {
@@ -446,11 +441,6 @@ function _collTesseraHtml(card) {
         </button>`;
 }
 
-function _collGriglia(data) {
-    if (!data.length) return '<p class="coll-vuoto">Nessun oggetto trovato.</p>';
-    return `<div class="coll-griglia">${data.map(_collTesseraHtml).join('')}</div>`;
-}
-
 const _COLL_PRIMO_BLOCCO = 80;
 const _COLL_BLOCCO = 200;
 let _collGiroBlocchi = 0;
@@ -480,9 +470,12 @@ function _collDisegnaABlocchi(corpo, dati, rigaHtml, apri, chiudi, selContenitor
 }
 
 function _collTh(etichetta, chiave, classe) {
-    const attiva = chiave && (_collOrdine === chiave || (chiave === 'prezzo' && _collOrdine.startsWith('prezzo')) || (chiave === 'nome' && _collOrdine === 'nome_za'));
-    const freccia = !chiave ? '' : (attiva ? ((chiave === 'prezzo' && _collOrdine === 'prezzo_su') || _collOrdine === 'nome' ? ' ↑' : ' ↓') : ' <span class="coll-th-pigro">↕</span>');
-    return `<th class="${classe || ''}${attiva ? ' attiva' : ''}"${chiave ? ` onclick="collOrdinaColonna('${chiave}')"` : ''}>${etichetta}${freccia}</th>`;
+    if (!chiave) return `<th class="${classe || ''}">${etichetta}</th>`;
+    const attiva = _collOrdine === chiave || (chiave === 'prezzo' && _collOrdine.startsWith('prezzo')) || (chiave === 'nome' && _collOrdine === 'nome_za');
+    const inSu = (chiave === 'prezzo' && _collOrdine === 'prezzo_su') || _collOrdine === 'nome';
+    const freccia = attiva ? (inSu ? ' ↑' : ' ↓') : ' <span class="coll-th-pigro">↕</span>';
+    const verso = attiva ? ` aria-sort="${inSu ? 'ascending' : 'descending'}"` : '';
+    return `<th class="${classe || ''}${attiva ? ' attiva' : ''}"${verso} onclick="collOrdinaColonna('${chiave}')"><span role="button" tabindex="0" data-apre-riga>${etichetta}${freccia}</span></th>`;
 }
 
 function _collTabellaPC(data) {
@@ -491,8 +484,8 @@ function _collTabellaPC(data) {
         const sel = String(_collSelId) === String(card.id);
         const wish = card.tabella === 'wishlist';
         return `${_collTestaGruppo(card, 'pc')}<tr class="${sel ? 'sel' : ''}${wish ? ' e-wish' : ''}" data-coll-id="${escapeHtml(String(card.id))}" onclick="collToccaRiga('${id}')">
-            <td class="coll-td-check">${_collEdSealed(card) ? '' : `<input type="checkbox" class="riga-checkbox" data-id="${escapeHtml(String(card.id))}" data-tabella="${card.tabella}" onclick="event.stopPropagation(); aggiornaSelezioneMultipla();">`}</td>
-            <td><div class="coll-td-carta">${_collMiniatura(card, 'coll-mini piccola')}<div><div class="coll-nome">${escapeHtml(card.name || '(senza nome)')}${_collPillVarianti(card.link)}</div><div class="coll-meta">${escapeHtml([card.code, card.tipo === 'sealed' ? 'Sealed' : null].filter(Boolean).join(' · '))}</div></div></div></td>
+            <td class="coll-td-check">${_collEdSealed(card) ? '' : `<input type="checkbox" class="riga-checkbox" aria-label="Seleziona ${escapeHtml(card.name || 'la carta')}" data-id="${escapeHtml(String(card.id))}" data-tabella="${card.tabella}" onclick="event.stopPropagation(); aggiornaSelezioneMultipla();">`}</td>
+            <td><div class="coll-td-carta">${_collMiniatura(card, 'coll-mini piccola')}<div><div class="coll-nome" role="button" tabindex="0" data-apre-riga>${escapeHtml(card.name || '(senza nome)')}${_collPillVarianti(card.link)}</div><div class="coll-meta">${escapeHtml([card.code, card.tipo === 'sealed' ? 'Sealed' : null].filter(Boolean).join(' · '))}</div></div></div></td>
             <td>${_collChip(card)}</td>
             <td>${escapeHtml(card.lang || '—')}</td>
             <td>${card.tipo === 'sealed' ? '—' : escapeHtml(card.cond || '—')}</td>
@@ -524,7 +517,7 @@ function _collDettaglioHtml(data) {
     }
     const id = _collAttr(card.id), t = card.tabella;
     const src = _urlImmagineVisualizzabile(card.immagine);
-    const campo = (etichetta, valore, azione) => `<div class="coll-campo${azione ? ' editabile' : ''}"${azione ? ` onclick="${azione}" title="Clicca per modificare"` : ''}><span>${etichetta}</span><b>${valore}</b></div>`;
+    const campo = (etichetta, valore, azione) => `<div class="coll-campo${azione ? ' editabile' : ''}"${azione ? ` role="button" tabindex="0" onclick="${azione}" title="Clicca per modificare"` : ''}><span>${etichetta}</span><b>${valore}</b></div>`;
     const wish = t === 'wishlist';
     if (_collEdSealed(card)) {
         return `
@@ -559,7 +552,7 @@ function _collDettaglioHtml(data) {
             ${campo('Prezzo', formattaEuro(card.price), `modificaCampoInline('${id}', '${t}', 'prezzo', ${Number(card.price) || 0}, 'Prezzo (€)', 'numero')`)}
             ${campo('Codice', escapeHtml(card.code || '—'), `modificaCampoInline('${id}', '${t}', 'codice', '${_collAttr(card.code)}', 'Codice')`)}
         </div>
-        <div class="coll-campo coll-note editabile" onclick="modificaCampoInline('${id}', '${t}', 'note', '${_collAttr(card.notes)}', 'Note', 'facoltativo')" title="Clicca per modificare">
+        <div class="coll-campo coll-note editabile" role="button" tabindex="0" onclick="modificaCampoInline('${id}', '${t}', 'note', '${_collAttr(card.notes)}', 'Note', 'facoltativo')" title="Clicca per modificare">
             <span>Note</span><b>${card.notes ? escapeHtml(card.notes) : '—'}</b></div>
         <div class="coll-azioni coll-azioni-pc">${_collAzioniHtml(card)}</div>`;
 }

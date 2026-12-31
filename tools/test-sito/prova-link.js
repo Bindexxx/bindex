@@ -1,6 +1,8 @@
 // Link delle pagine pubbliche (31/12/2026): l'identificativo nell'indirizzo si controlla prima di usarlo e un
 // messaggio d'errore si vede sempre come testo. binder-pubblico.html, scaffali-pubblico.html e wishlist.html veri
-// in Chromium con Supabase finto. In più le foto reali (sql/206): si aprono anche con un apostrofo nel percorso.
+// in Chromium con Supabase finto. In più le foto reali (sql/206): si aprono anche con un apostrofo nel percorso,
+// il codice delle richieste degli ospiti (sql/216): lungo, e si può scrivere come capita, e il link allo Scambio di una
+// persona: apre il suo binder e la visita si segna a nome di chi guarda, se è entrato nel sito (sql/218).
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const fs = require('fs');
 const path = require('path');
@@ -19,9 +21,10 @@ const CARTA = { id: BUONO, nome: 'Pikachu', codice: 'BS 58', lingua: 'IT', condi
 const FOTO = { carta_id: BUONO, tipo: 'fronte', etichetta: null, storage_path: `${BUONO}/l'altra foto.jpg`, creato_il: '2026-12-31T10:00:00Z' };
 
 // risposte = { funzione: righe } per le funzioni che devono riuscire; le altre rispondono con un errore.
-async function pagina(browser, indirizzo, risposte) {
+async function pagina(browser, indirizzo, risposte, sessione) {
   const contesto = await browser.newContext({ serviceWorkers: 'block' });
-  const chiamate = [], errori = [];
+  const chiamate = [], errori = [], dettagli = {};
+  if (sessione) await contesto.addInitScript((x) => localStorage.setItem('sb-xpfibrzsffurdlypxnrw-auth-token', JSON.stringify(x)), sessione);
   await contesto.route('**/*', (r) => {
     const url = new URL(r.request().url());
     if (url.hostname.endsWith('supabase.co')) {
@@ -29,6 +32,7 @@ async function pagina(browser, indirizzo, risposte) {
       const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: h, body: '' });
       chiamate.push(f);
+      dettagli[f] = { corpo: r.request().postDataJSON(), accesso: r.request().headers().authorization };
       if (f in risposte) return r.fulfill({ contentType: 'application/json', headers: h, body: JSON.stringify(risposte[f]) });
       // Un errore del DB ripete quello che ha ricevuto: qui dentro c'è dell'HTML.
       return r.fulfill({ status: 400, contentType: 'application/json', headers: h, body: JSON.stringify({ code: '22P02', message: TESTO }) });
@@ -41,7 +45,7 @@ async function pagina(browser, indirizzo, risposte) {
   const pg = await contesto.newPage();
   pg.on('pageerror', (e) => errori.push(String(e.message || e).slice(0, 200)));
   await pg.goto('http://prova.local/' + indirizzo);
-  return { pg, contesto, chiamate, errori };
+  return { pg, contesto, chiamate, errori, dettagli };
 }
 
 async function apri(browser, nome, parametro, valore) {
@@ -67,13 +71,71 @@ async function provaFoto(browser) {
   uguale('foto reale: nessun errore JavaScript', errori, []);
 }
 
+// Un ospite chiede una carta, riceve il codice e poi controlla la richiesta scrivendolo in modi diversi.
+async function provaOspite(browser) {
+  const RIGA = [{ nome: 'Pikachu', immagine: null, quantita: 1, prezzo: 5, stato_riga: 'in_attesa', motivo_chiusura: null, creato_il: '2026-12-31T10:00:00Z', proprietario_nickname: 'Uno' }];
+  const { pg, contesto, chiamate, errori } = await pagina(browser, 'binder-pubblico.html?binder=' + BUONO, {
+    leggi_binder_pubblico_info: [{ ...INFO[0], tipo: 'scambio' }], leggi_binder_pubblico: [CARTA], leggi_foto_carte: [],
+    invia_richiesta_ospite: 'RQ-7F3K-9QXT', leggi_richiesta_ospite: RIGA });
+  await pg.setViewportSize({ width: 320, height: 640 });
+  await pg.waitForFunction(() => typeof carte !== 'undefined' && carte.length === 1, null, { timeout: 10000 });
+  await pg.evaluate((id) => { selezioni[carte[0].id] = 1; apriSceltaRichiesta(id); _ospiteApriModulo(); }, BUONO);
+  await pg.fill('#ogNome', 'Ada');
+  await pg.click('.og-chip[data-tipo="persona"]');
+  await pg.check('#ogConsenso');
+  await pg.click('#ogInvia');
+  await pg.locator('.og-codice').waitFor({ timeout: 10000 });
+  const inviata = await pg.evaluate(() => {
+    const b = document.querySelector('.og-codice');
+    const r = document.createRange(); r.selectNodeContents(b.firstChild);
+    return { testo: b.textContent.trim(), righe: r.getClientRects().length, esce: b.scrollWidth > b.clientWidth };
+  });
+  if (process.env.SCATTI) await pg.screenshot({ path: path.join(process.env.SCATTI, 'ospite-codice.png') });
+  const scritti = [];
+  await pg.evaluate(() => { const vera = pubblicoLeggiRichiestaOspite; window.__chiesti = []; pubblicoLeggiRichiestaOspite = (c) => { window.__chiesti.push(c); return vera(c); }; });
+  for (const t of ['RQ-7F3K-9QXT', 'rq-7f3k-9qxt', '7f3k 9qxt', 'rq7f3k9qxt', 'RQ-7F3K', '7f3k']) {
+    await pg.evaluate(() => { chiudiFoglioOspite(); apriControlloRichiestaOspite(); });
+    const proposto = await pg.inputValue('#ogCodice');
+    await pg.fill('#ogCodice', '');
+    await pg.locator('#ogCodice').pressSequentially(t);
+    await pg.click('#ogControllaBtn');
+    await pg.locator('.og-stato-riga').waitFor({ timeout: 10000 });
+    scritti.push([t, proposto, await pg.evaluate(() => _ospiteUltimoCodice())]);
+  }
+  const chiesti = await pg.evaluate(() => window.__chiesti);
+  if (process.env.SCATTI) await pg.screenshot({ path: path.join(process.env.SCATTI, 'ospite-controllo.png') });
+  await contesto.close();
+  uguale('ospite: dopo l\'invio vede il codice intero, su una riga anche su un telefono piccolo', inviata, { testo: 'RQ-7F3K-9QXT', righe: 1, esce: false });
+  uguale('ospite: il campo accetta tutto il codice, comunque sia scritto', chiesti.map(x => x.replace(/[^A-Z0-9]/gi, '').toUpperCase().replace(/^RQ/, '')), ['7F3K9QXT', '7F3K9QXT', '7F3K9QXT', '7F3K9QXT', '7F3K', '7F3K']);
+  uguale('ospite: la volta dopo ritrova il codice scritto per bene', scritti.map(x => x[2]), ['RQ-7F3K-9QXT', 'RQ-7F3K-9QXT', 'RQ-7F3K-9QXT', 'RQ-7F3K-9QXT', 'RQ-7F3K', 'RQ-7F3K']);
+  controlla('ospite: la richiesta è partita una volta sola', chiamate.filter(x => x === 'invia_richiesta_ospite').length === 1, chiamate);
+  uguale('ospite: nessun errore JavaScript', errori, []);
+}
+
+// Il link "Il suo Scambio" di Match trovati
+async function provaVisita(browser) {
+  const ALTRO = '00000000-0000-0000-0000-0000000000a7', ora = Math.floor(Date.now() / 1000);
+  const visita = async (sessione) => {
+    const { pg, contesto, errori, dettagli } = await pagina(browser, 'binder-pubblico.html?scambio=' + ALTRO, {
+      leggi_binder_id_owner: BUONO, leggi_binder_pubblico_info: [{ ...INFO[0], tipo: 'scambio' }], leggi_binder_pubblico: [CARTA], leggi_foto_carte: [], registra_apertura_binder_pubblico: null }, sessione);
+    await pg.waitForFunction(() => typeof carte !== 'undefined' && carte.length === 1, null, { timeout: 10000 });
+    await contesto.close();
+    const { registra_apertura_binder_pubblico: segnata, leggi_binder_pubblico: lettura, leggi_binder_id_owner: cercato } = dettagli;
+    return { cercato: cercato.corpo, segnata: segnata.corpo, chi: segnata.accesso === lettura.accesso ? 'ospite' : segnata.accesso, errori };
+  };
+  const [entrato, scaduto, ospite] = await Promise.all([visita({ access_token: 'il-mio', expires_at: ora + 900 }), visita({ access_token: 'il-mio', expires_at: ora - 5 }), visita()]);
+  uguale('link allo Scambio di una persona: apre il suo binder', [ospite.cercato, ospite.segnata], [{ p_owner_id: ALTRO, p_tipo: 'scambio', p_location_valore: null }, { p_binder_id: BUONO }]);
+  uguale('visita: a nome di chi è entrato, altrimenti come ospite', [entrato.chi, scaduto.chi, ospite.chi], ['Bearer il-mio', 'ospite', 'ospite']);
+  uguale('visita: nessun errore JavaScript', [...entrato.errori, ...scaduto.errori, ...ospite.errori], []);
+}
+
 (async () => {
-  const c = vm.createContext({});
+  const c = vm.createContext({ document: { addEventListener() {} } });
   vm.runInContext(fs.readFileSync(path.join(RADICE, 'utils/comuni.js'), 'utf8'), c);
   uguale('eUuid: solo identificativi interi', [BUONO, BUONO.toLowerCase(), BUONO.slice(1), BUONO + 'a', ' ' + BUONO, TESTO, '', null].map(x => c.eUuid(x)), [true, true, false, false, false, false, false, false]);
 
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-  await Promise.all([provaFoto(browser), ...PAGINE.map(async ([nome, parametro]) => {
+  await Promise.all([provaFoto(browser), provaOspite(browser), provaVisita(browser), ...PAGINE.map(async ([nome, parametro]) => {
     const [storpio, corto, errore] = await Promise.all([TESTO, BUONO.slice(0, 20), BUONO].map(v => apri(browser, nome, parametro, v)));
     uguale(`${nome}: indirizzo storpiato, "Link non valido" e nessuna lettura dal DB`, [/^Link non valido/.test(storpio.testo), storpio.intruso, storpio.chiamate], [true, false, []]);
     uguale(`${nome}: indirizzo tagliato, idem`, [/^Link non valido/.test(corto.testo), corto.chiamate], [true, []]);

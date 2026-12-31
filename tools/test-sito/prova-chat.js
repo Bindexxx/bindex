@@ -5,7 +5,8 @@
 //   - invio non riuscito: il testo torna nel campo col motivo; chiudendo, quello non inviato si ritrova;
 //     una frase rapida non cancella quello che stavi scrivendo;
 //   - più di 1.000 messaggi: si vedono gli ultimi, i precedenti a richiesta senza saltare di posto;
-//   - si segnano letti solo se c'è qualcosa di nuovo; nell'elenco c'è l'ultimo messaggio di ognuna.
+//   - si segnano letti solo se c'è qualcosa di nuovo; nell'elenco c'è l'ultimo messaggio di ognuna;
+//   - il numero sulla home si legge in una volta, solo dalle mie conversazioni.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const fs = require('fs');
 const path = require('path');
@@ -21,7 +22,7 @@ const attesa = (ms) => new Promise(ok => setTimeout(ok, ms));
 const quando = (minutiFa) => new Date(Date.now() - minutiFa * 60000).toISOString();
 
 const finto = {
-  ritardo: { 'u-anna': 900, 'u-bruno': 30, 'u-tanti': 0 }, invioRotto: false, invii: [], letture: [], segnati: [],
+  ritardo: { 'u-anna': 900, 'u-bruno': 30, 'u-tanti': 0 }, invioRotto: false, invii: [], letture: [], nonLetti: [], segnati: [],
   conversazioni: [['c-anna', 'u-anna', 3], ['c-bruno', 'u-bruno', 2], ['c-tanti', 'u-tanti', 1]].map(([id, altro, g]) => ({ id, owner_a: altro, owner_b: IO.id, creato_il: quando(g * 1440) })),
   messaggi: [{ id: 'a1', conversazione_id: 'c-anna', mittente_id: 'u-anna', testo: 'ciao da Anna', creato_il: quando(3000), letto_il: null },
     { id: 'b1', conversazione_id: 'c-bruno', mittente_id: 'u-bruno', testo: 'ciao da Bruno', creato_il: quando(10), letto_il: null },
@@ -53,6 +54,10 @@ async function supabase(r) {
   }
   if (nome === 'messaggi') {
     const conv = q.get('conversazione_id');
+    if (!conv) {   // il numero sulla home: i non letti di tutte le mie conversazioni, con una lettura sola
+      finto.nonLetti.push([q.get('select'), q.get('conversazioni.or'), q.get('mittente_id'), q.get('letto_il')]);
+      return json(finto.messaggi.filter(m => m.mittente_id !== IO.id && !m.letto_il));
+    }
     let righe = finto.messaggi.filter(m => (conv.startsWith('eq.') ? conv === 'eq.' + m.conversazione_id : conv.includes(m.conversazione_id)));
     if (q.get('mittente_id')) righe = righe.filter(m => m.mittente_id !== IO.id && !m.letto_il);
     if (q.get('creato_il')) righe = righe.filter(m => m.creato_il < q.get('creato_il').slice(3));
@@ -168,6 +173,12 @@ async function supabase(r) {
   await pg.evaluate(async () => { chiudiChat(); await renderPaginaChat(); });
   const elenco = await pg.evaluate(() => [...document.querySelectorAll('#chatInboxLista .pg-riga')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
   uguale('elenco: l\'ultimo messaggio di ognuna, la più recente in alto, e quanti da leggere', elenco.map(t => t.replace(/^\w /, '')), ['tanti appena arrivato', 'bruno Tu: Grazie mille!', 'anna 1 Tu: segreto per Anna']);
+  // 7. il numero sulla home: una lettura sola, delle conversazioni a cui partecipo
+  finto.messaggi.push({ id: 'z1', conversazione_id: 'c-bruno', mittente_id: 'u-bruno', testo: 'ci sei?', creato_il: new Date().toISOString(), letto_il: null });
+  finto.nonLetti.length = 0;
+  const home = await pg.evaluate(async () => { await _aggiornaBadgeChat(); return [_numChatNonLetti, _chatUltimeConversazioni.map(c => [c.label, c.ownerAltro, c.count])]; });
+  uguale('home: quanti da leggere e di chi, il più recente per primo', home, [2, [['bruno', 'u-bruno', 1], ['anna', 'u-anna', 1]]]);
+  uguale('home: i non letti con una lettura sola, solo delle mie conversazioni', finto.nonLetti, [['id,conversazione_id,mittente_id,creato_il,conversazioni!inner(id)', '(owner_a.eq.u-io,owner_b.eq.u-io)', 'neq.u-io', 'is.null']]);
   uguale('nessun errore JavaScript', errori, []);
   await browser.close();
   chiudi();

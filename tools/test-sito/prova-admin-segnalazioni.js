@@ -4,6 +4,8 @@
 //     da gestire e sparisce a zero; "Da gestire" e "Gestite" separano le due liste;
 //   - Caterpie: nome di chi segnala, testo com'è scritto (niente HTML eseguito), pagina col suo nome, browser
 //     leggibile, schermo, log chiuso che si apre; "Copia" mette negli appunti tutto quello che serve;
+//   - errori del sito (sql/220): che cosa, quante volte e dove, senza un nome; "Copia" e "Gestita" come per le altre; se la
+//     tabella non c'è ancora il resto si vede lo stesso;
 //   - conversazione: chi ha segnalato e con chi parlava; i messaggi si leggono solo toccando "Leggi i messaggi",
 //     in ordine, e si richiudono;
 //   - "Gestita" scrive sulla tabella giusta, toglie la segnalazione dalla lista, finisce nel Registro in una frase
@@ -51,6 +53,11 @@ function dati() {
       { id: 'b3', owner_id: 'u-fra', descrizione: 'Già sistemato', pagina: null, browser: null, schermo: null, log_diagnostico: null, creato_il: '2026-12-20T09:00:00Z', gestita_il: '2026-12-21T09:00:00Z' },
     ],
     segnalazioni_chat: [{ id: 'c1', conversazione_id: 'conv1', segnalato_da: 'u-ire', motivo: 'Insiste con lo scambio', creato_il: '2026-12-24T18:00:00Z', gestita_il: null }],
+    errori_sito: [
+      { id: 'e1', impronta: 'x', messaggio: 'TypeError: <b>x</b> is null <img src=x onerror="window.colpito=1">', dove: 'at apri (/bindex/ui/a.js:12:3)', pagina: 'set', browser: IPHONE, versione: 'abc123', volte: 12,
+        creato_il: '2026-12-22T10:00:00Z', ultima_volta: '2026-12-25T11:00:00Z', gestita_il: null },
+      { id: 'e2', impronta: 'y', messaggio: 'Database, carte: 57014 tempo scaduto', dove: '', pagina: 'home', browser: UA, versione: 'abc123', volte: 1, creato_il: '2026-12-10T10:00:00Z', ultima_volta: '2026-12-10T10:00:00Z', gestita_il: '2026-12-11T10:00:00Z' },
+    ],
     conversazioni: [{ id: 'conv1', owner_a: 'u-fra', owner_b: 'u-ire' }, { id: 'conv2', owner_a: 'u-bill', owner_b: 'u-fra' }],
     messaggi: [
       { id: 'm1', conversazione_id: 'conv1', mittente_id: 'u-fra', testo: 'Mi dai la Umbreon?', creato_il: '2026-12-24T17:00:00Z', richiesta_etichetta: null },
@@ -127,9 +134,9 @@ function supabaseFinto(DB, reg) {
     }, SESSIONE);
     const pg = await c.newPage();
     pg.on('pageerror', (e) => reg.errori.push(e.message));
-    await pg.goto(base + '/admin.html');
+    await pg.goto(base + '/admin.html' + (opz.daNotifica ? '#segnalazioni' : ''));
     await pg.waitForSelector('#dash', { state: 'visible', timeout: 15000 });
-    await pg.click('.tab-btn[data-tab="segnalazioni"]');
+    if (!opz.daNotifica) await pg.click('.tab-btn[data-tab="segnalazioni"]');
     await pg.waitForFunction(() => !/Caricamento/.test(document.getElementById('segnalazioni-list').textContent), null, { timeout: 10000 });
     const stato = () => pg.evaluate(() => {
       const n = document.getElementById('count-segnalazioni');
@@ -146,7 +153,17 @@ function supabaseFinto(DB, reg) {
 
   // ---- PC
   const p = await apri();
-  uguale('tutte insieme dalla più nuova, il numero conta quelle da gestire', await p.stato(), { numero: '3', filtri: ['Da gestire 3 *', 'Gestite 1'], schede: ['bug b1', 'chat c1', 'bug b2'] });
+  uguale('tutte insieme dalla più nuova, il numero conta quelle da gestire', await p.stato(), { numero: '4', filtri: ['Da gestire 4 *', 'Gestite 2'], schede: ['bug b1', 'chat c1', 'bug b2', 'errore e1'] });
+
+  const testoE1 = await p.scheda('e1').innerText();
+  controlla('errore del sito: che cosa, quante volte, pagina e telefono, senza nomi', /⚠️ Errore del sito/.test(testoE1) && /12 volte, l'ultima 25\/12\/2026, 12:00:00/.test(testoE1) && testoE1.includes('TypeError: <b>x</b> is null') && /pagina Set · Safari su iPhone/.test(testoE1) && await p.scheda('e1').locator('.sg-nome').count() === 0, testoE1);
+  await p.scheda('e1').locator('[data-azione="copia"]').click();
+  const copiatoE1 = await p.pg.evaluate(() => window.copiato || '');
+  controlla('errore del sito: si copia tutto', ['visto 12 volte', 'TypeError: <b>x</b> is null', 'Pagina: set', IPHONE, 'abc123', 'at apri (/bindex/ui/a.js:12:3)'].every(x => copiatoE1.includes(x)), copiatoE1);
+  await p.scheda('e1').locator('[data-azione="gestita"]').click();
+  await p.pg.waitForFunction(() => /segnato gestito un errore del sito/.test(document.getElementById('logadmin-list').textContent));
+  uguale('errore del sito: Gestita', [p.reg.scritte[0].slice(0, 2), (await p.stato()).numero], [['errori_sito', ['e1']], '3']);
+  p.reg.scritte.length = 0; p.DB.admin_audit_log.length = 0;
 
   const testoB1 = await p.scheda('b1').innerText();
   controlla('Caterpie: chi segnala, pagina, browser e schermo leggibili', /🐛 Caterpie/.test(testoB1) && /bill · 25\/12\/2026, 11:00:00/.test(testoB1) && /pagina Inserimento · Chrome su Windows · 1280×720/.test(testoB1), testoB1);
@@ -184,7 +201,7 @@ function supabaseFinto(DB, reg) {
   await p.pg.waitForFunction(() => document.getElementById('count-segnalazioni').textContent === '2');
   const [tab, ids, corpo] = p.reg.scritte[0];
   controlla('Gestita: tabella e riga giuste, con la data', tab === 'segnalazioni_chat' && ids.join() === 'c1' && !isNaN(Date.parse(corpo.gestita_il)) && Object.keys(corpo).join() === 'gestita_il', p.reg.scritte);
-  uguale('Gestita: esce dalla lista e il numero scende', await p.stato(), { numero: '2', filtri: ['Da gestire 2 *', 'Gestite 2'], schede: ['bug b1', 'bug b2'] });
+  uguale('Gestita: esce dalla lista e il numero scende', await p.stato(), { numero: '2', filtri: ['Da gestire 2 *', 'Gestite 4'], schede: ['bug b1', 'bug b2'] });
   await p.scheda('b1').locator('[data-azione="gestita"]').click();
   await p.pg.waitForFunction(() => document.getElementById('count-segnalazioni').textContent === '1');
   uguale('Gestita: anche per i Caterpie', p.reg.scritte[1].slice(0, 2), ['segnalazioni_bug', ['b1']]);
@@ -192,7 +209,7 @@ function supabaseFinto(DB, reg) {
   uguale('nel Registro in una frase', await p.pg.locator('#logadmin-list .name').allTextContents(), ['capo ha segnato gestita una segnalazione di bill', 'capo ha segnato gestita una segnalazione di ire']);
 
   await p.pg.locator('#segnalazioni-filtri button', { hasText: 'Gestite' }).click();
-  uguale('Gestite: le altre, sempre dalla più nuova', await p.stato(), { numero: '1', filtri: ['Da gestire 1', 'Gestite 3 *'], schede: ['bug b1', 'chat c1', 'bug b3'] });
+  uguale('Gestite: le altre, sempre dalla più nuova', await p.stato(), { numero: '1', filtri: ['Da gestire 1', 'Gestite 5 *'], schede: ['bug b1', 'chat c1', 'errore e1', 'bug b3', 'errore e2'] });
   controlla('Gestite: dice quando e senza dati non scrive "null"', /gestita il 21\/12\/2026/.test(await p.scheda('b3').innerText()) && !/null|undefined/.test(await p.scheda('b3').innerText()), await p.scheda('b3').innerText());
   await p.scheda('b1').locator('[data-azione="riapri"]').click();
   await p.pg.waitForFunction(() => document.getElementById('count-segnalazioni').textContent === '2');
@@ -207,7 +224,7 @@ function supabaseFinto(DB, reg) {
   await p.c.close();
 
   // ---- niente da leggere, errore del DB
-  const vuoto = dati(); vuoto.segnalazioni_bug = []; vuoto.segnalazioni_chat = [];
+  const vuoto = dati(); vuoto.segnalazioni_bug = []; vuoto.segnalazioni_chat = []; vuoto.errori_sito = [];
   const v = await apri({ DB: vuoto });
   controlla('nessuna segnalazione: lo dice, senza numero', (await v.stato()).numero === null && /Nessuna segnalazione da gestire\./.test(await v.pg.locator('#segnalazioni-list').innerText()));
   controlla('nessuna conversazione segnalata: non le chiede', !v.reg.richieste.some(r => r.startsWith('GET conversazioni')), v.reg.richieste);
@@ -215,6 +232,10 @@ function supabaseFinto(DB, reg) {
   const e = await apri({ errore: 'segnalazioni_chat' });
   controlla('errore del DB: lo dice', /Errore: database in pausa/.test(await e.pg.locator('#segnalazioni-list').innerText()), await e.pg.locator('#segnalazioni-list').innerText());
   await e.c.close();
+  const senza = await apri({ errore: 'errori_sito', daNotifica: true });
+  controlla('dalla notifica dell\'app si apre già questa scheda', await senza.pg.locator('#segnalazioni-list').isVisible());
+  uguale('senza la tabella degli errori le altre ci sono', (await senza.stato()).schede, ['bug b1', 'chat c1', 'bug b2']);
+  await senza.c.close();
 
   // ---- telefono
   const t = await apri({ viewport: { width: 390, height: 844 }, tocco: true });

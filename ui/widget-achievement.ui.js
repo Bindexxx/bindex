@@ -126,7 +126,7 @@ function _achievementCard(a) {
     const inVetrina = _achievementVetrinaIds.includes(a.id);
     const dataSbloccato = _achievementSbloccatiData[a.id] ? new Date(_achievementSbloccatiData[a.id]).toLocaleDateString('it-IT') : '';
     const titoloAttr = escapeHtml(a.titolo);
-    return `<div class="ach-tessera aperta r-${rar}" onclick="_achievementToggleVetrina('${a.id}')" title="${titoloAttr} — sbloccato il ${dataSbloccato}${inVetrina ? ' (in evidenza, tocca per togliere)' : ' (tocca per mettere in evidenza)'}">
+    return `<div class="ach-tessera aperta r-${rar}" role="button" tabindex="0" aria-pressed="${!!inVetrina}" onclick="_achievementToggleVetrina('${a.id}')" title="${titoloAttr} — sbloccato il ${dataSbloccato}${inVetrina ? ' (in evidenza, tocca per togliere)' : ' (tocca per mettere in evidenza)'}">
         ${inVetrina ? '<i class="fa-solid fa-star ach-stella"></i>' : ''}
         <span class="ach-icona"><i class="fa-solid ${_achievementIcona(a.id)}"></i></span>
         <b>${titoloAttr}</b><small>${_ACHIEVEMENT_RARITA_SING[rar]}</small>

@@ -50,18 +50,26 @@ async function ordiniUltimoCompletato(userId) {
 }
 
 async function storicoPrezziGrafico(cartaId, tabella) {
-    return supabaseClient
+    return _selectTuttePagine(supabaseClient
         .from('storico_prezzi')
         .select('prezzo, registrato_il')
         .eq('carta_id', cartaId)
         .eq('tabella', tabella)
-        .order('registrato_il');
+        .order('registrato_il').order('id'));
 }
 
 async function claimGruppoStato(sogliaMinuti) {
     return supabaseClient.rpc('leggi_stato_claim_gruppo', { p_soglia_minuti: sogliaMinuti });
 }
 
+// Le due colonne che insieme distinguono una riga di ogni ricerca: con un ordine fisso si legge a pagine.
+const _MATCH_CHIAVI = {
+    trova_match_scambio_wishlist: ['mia_carta_id', 'altra_wishlist_id'],
+    trova_match_wishlist_scambio: ['mia_wishlist_id', 'altra_carta_id'],
+    trova_match_scambio_wishlist_sealed: ['mio_prodotto_id', 'altra_wishlist_sealed_id'],
+    trova_match_wishlist_scambio_sealed: ['mia_wishlist_sealed_id', 'altro_prodotto_id'],
+};
 async function trovaMatch(nomeFunzioneRpc, userId) {
-    return supabaseClient.rpc(nomeFunzioneRpc, { p_owner_id: userId });
+    const [mia, altra] = _MATCH_CHIAVI[nomeFunzioneRpc];
+    return _selectTuttePagine(supabaseClient.rpc(nomeFunzioneRpc, { p_owner_id: userId }).order('mio_nome').order(mia).order(altra));
 }

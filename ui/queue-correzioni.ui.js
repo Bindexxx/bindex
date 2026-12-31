@@ -14,6 +14,7 @@ function _togliAvvisoCarteDaSistemare() {
 }
 
 function avvisaCarteDaSistemare(userId, righe) {
+    _contaCodaErroriLetti(righe.length);
     if (!userId || typeof CSBar === 'undefined' || !CSBar || typeof CSBar.avvisa !== 'function') return;
     if (!righe.length) { _togliAvvisoCarteDaSistemare(); prefProblemiAvvisatiSet(userId, []); return; }
     const avvisate = prefProblemiAvvisatiGet(userId);
@@ -36,7 +37,7 @@ async function _controllaCarteDaSistemare() {
     if (document.hidden) return;
     const userId = await authGetUserId();
     if (!userId) return;
-    const { data, error } = await correzioniManualiLista(userId);
+    const { data, error } = await correzioniManualiNomi(userId);
     if (error) return;
     avvisaCarteDaSistemare(userId, data || []);
 }
@@ -115,7 +116,7 @@ async function caricaCarteConProblemi() {
                         ${conScelta && !opzioni.length ? `<button class="btn-main" onclick="${apriScelta}('${r.id}')" style="font-size:0.75rem; padding:0.4rem 0.7rem; margin:0;"><i class="fa-solid fa-wand-magic-sparkles"></i> ${sealed ? 'Scegli il prodotto' : 'Scegli la carta'}</button>` : ''}
                         <button class="btn-secondary" onclick="modificaERiprovaCartaFallita('${r.id}', '${nomeAttr}')" style="font-size:0.75rem; padding:0.4rem 0.7rem;"><i class="fa-solid fa-pen"></i> Correggi e riprova</button>
                         <button class="btn-secondary" onclick="riprovaCartaFallita('${r.id}')" style="font-size:0.75rem; padding:0.4rem 0.7rem;"><i class="fa-solid fa-rotate-right"></i> Riprova</button>
-                        <button class="btn-secondary" style="color:var(--danger); background-color:var(--danger-bg); font-size:0.75rem; padding:0.4rem 0.7rem;" onclick="eliminaCartaFallita('${r.id}')"><i class="fa-solid fa-trash"></i></button>
+                        <button class="btn-secondary" style="color:var(--danger); background-color:var(--danger-bg); font-size:0.75rem; padding:0.4rem 0.7rem;" onclick="eliminaCartaFallita('${r.id}')" aria-label="Elimina"><i class="fa-solid fa-trash"></i></button>
                         ${opzioniHtml}
                     </div>
                 `;

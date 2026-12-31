@@ -8,7 +8,8 @@
 -- NON tocca i file salvati (immagini-carte, user-media, bustina-assets): alcune foto possono essere
 -- usate anche dalle carte di Bindex. Restano dove sono.
 -- Prima di cancellare salva TUTTO in public.cancellati_193 (una riga jsonb per riga cancellata,
--- compresi auth.users e auth.identities): il ROLLBACK la rimette.
+-- compresi auth.users e auth.identities). Quella copia è stata tolta per sempre con la 204 (30/12/2026):
+-- non si torna più indietro, e il file ROLLBACK non c'è più.
 -- Già eseguita. Email e id sono stati tolti dal repo pubblico: per rilanciarla vanno rimessi a mano.
 -- Contiene DELETE: si lancia dall'SQL Editor. Tutto in un solo blocco: o va tutto o niente.
 

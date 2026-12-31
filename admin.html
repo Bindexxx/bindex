@@ -5,7 +5,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.supabase.co https://images.weserv.nl https://raw.githubusercontent.com; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://xpfibrzsffurdlypxnrw.supabase.co wss://xpfibrzsffurdlypxnrw.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bindex — Admin</title>
+<meta name="robots" content="noindex">
 <link rel="stylesheet" href="vendor/font/sito.css">
+<script src="ui/log-diagnostico.ui.js"></script>
 <script src="vendor/supabase-js-2.117.1.js"></script><script src="config/supabase.js" data-client="admin"></script>
 <style>
   :root {
@@ -257,6 +259,8 @@
   .ash-num b { color: var(--primary); }
   .ash-p-piede { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border-color); }
   @media (max-width: 899px) { #shop-admin-pannello { border-radius: 0; } }
+  /* sotto i 16 pixel iPhone ingrandisce la pagina quando tocchi un campo */
+  @media (pointer: coarse) { input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], #mfa-codice), select, textarea { font-size: 16px !important; } }
 </style>
 </head>
 <body>
@@ -321,7 +325,7 @@
 
   <div class="panel active" id="panel-richieste">
     <div class="search-bar" style="flex-wrap:wrap;">
-      <select id="filtroTipoRichieste">
+      <select id="filtroTipoRichieste" aria-label="Tipo di richiesta">
         <option value="all">Tutti i tipi</option>
         <option value="password_reset">Reset password</option>
         <option value="username_change">Cambio username</option>
@@ -329,10 +333,10 @@
         <option value="binder_nome">Nome Binder</option>
         <option value="scaffale_nome">Nome Scaffale</option>
       </select>
-      <select id="filtroUtenteRichieste">
+      <select id="filtroUtenteRichieste" aria-label="Utente">
         <option value="all">Tutti gli utenti</option>
       </select>
-      <select id="filtroStatoRichieste">
+      <select id="filtroStatoRichieste" aria-label="Stato">
         <option value="all">Tutti gli stati</option>
         <option value="pending">Da approvare</option>
         <option value="approved">Approvate</option>
@@ -340,9 +344,9 @@
       </select>
     </div>
     <div class="search-bar" style="flex-wrap:wrap; align-items:center;">
-      <label style="margin:0; font-size:12px; font-weight:600; color:var(--text-muted); white-space:nowrap;">Dal</label>
+      <label style="margin:0; font-size:12px; font-weight:600; color:var(--text-muted); white-space:nowrap;" for="filtroDataDaRichieste">Dal</label>
       <input type="date" id="filtroDataDaRichieste" style="flex:0 0 auto;">
-      <label style="margin:0; font-size:12px; font-weight:600; color:var(--text-muted); white-space:nowrap;">al</label>
+      <label style="margin:0; font-size:12px; font-weight:600; color:var(--text-muted); white-space:nowrap;" for="filtroDataARichieste">al</label>
       <input type="date" id="filtroDataARichieste" style="flex:0 0 auto;">
       <button class="btn-small btn-ghost" data-preset="oggi">Oggi</button>
       <button class="btn-small btn-ghost" data-preset="7g">Ultimi 7gg</button>
@@ -367,7 +371,7 @@
   <div class="panel" id="panel-utenti">
     <div class="search-bar">
       <input type="text" id="utenti-search" placeholder="Cerca per nome utente…">
-      <select id="utenti-filter">
+      <select id="utenti-filter" aria-label="Stato degli utenti">
         <option value="all">Tutti</option>
         <option value="active">Attivi</option>
         <option value="banned">Bannati</option>
@@ -388,7 +392,7 @@
 
   <div class="panel" id="panel-logadmin">
     <div class="search-bar">
-      <select id="logadmin-filtro"><option value="all">Tutte le azioni</option></select>
+      <select id="logadmin-filtro" aria-label="Tipo di azione"><option value="all">Tutte le azioni</option></select>
       <button class="btn-small btn-ghost" id="logadmin-csv">⬇️ Esporta (CSV)</button>
     </div>
     <div class="card" id="logadmin-list"><div class="empty-state">Caricamento…</div></div>
@@ -407,15 +411,15 @@
     <div class="card">
       <h3 style="margin-top:0;">Metti un lavoro in corso</h3>
       <div class="search-bar" style="flex-wrap:wrap; gap:0.6rem;">
-        <select id="wipTargetTipo" data-cambia="wipAggiornaCampoId">
+        <select id="wipTargetTipo" aria-label="Che cosa" data-cambia="wipAggiornaCampoId">
           <option value="widget">Widget Home</option>
           <option value="pagina">Pagina</option>
           <option value="binder_speciale">Binder speciale (non ancora verificato lato client)</option>
           <option value="funzione">Singola funzione (non ancora verificato lato client)</option>
         </select>
-        <select id="wipTargetScelta" data-cambia="wipAggiornaCampoId" style="min-width:220px;"></select>
+        <select id="wipTargetScelta" aria-label="Quale" data-cambia="wipAggiornaCampoId" style="min-width:220px;"></select>
         <input type="text" id="wipTargetId" placeholder="id del bersaglio" style="min-width:220px; display:none;">
-        <select id="wipMessaggio">
+        <select id="wipMessaggio" aria-label="Messaggio">
           <option value="Un Ditto ha copiato qualche impostazione di troppo. Stiamo sistemando.">Un Ditto ha copiato qualche impostazione di troppo…</option>
           <option value="Il Professor Oak sta facendo un controllo qualità. Torniamo presto.">Il Professor Oak sta facendo un controllo qualità…</option>
           <option value="Team Rocket ha temporaneamente preso possesso di questa pagina. Stiamo recuperando tutto.">Team Rocket ha preso possesso di questa pagina…</option>
@@ -459,7 +463,7 @@
 <script src="data/wip.repository.js"></script>
 <script src="state/admin.state.js"></script>
 <script src="utils/admin-formatters.js"></script>
-<script src="utils/admin-azioni.js"></script>
+<script src="utils/azioni.js"></script>
 <script src="ui/admin-shell.ui.js"></script>
 <script src="ui/admin-requests.ui.js"></script>
     <script src="ui/admin-requests-utility.ui.js"></script>

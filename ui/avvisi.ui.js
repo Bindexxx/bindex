@@ -40,7 +40,8 @@ function _avvisoTipoDaTesto(testo) {
 }
 
 function _avvisoPulisci(testo) {
-    return String(testo == null ? '' : testo).replace(/^\s*(❌|⚠️|⚠|✅|✓|✔️|✔)\s*/u, '');
+    return String(testo == null ? '' : testo).replace(/^\s*(❌|⚠️|⚠|✅|✓|✔️|✔)\s*/u, '')
+        .replace(/new row for relation "\w+" violates check constraint "\w+_limiti\w*"/, 'un testo è troppo lungo o un numero è fuori misura'); // sql/215
 }
 
 function _avvisoCreaBolla(testo, opz) {
@@ -67,7 +68,7 @@ function _avvisoCreaBolla(testo, opz) {
         });
         bolla.appendChild(btn);
     }
-    if (!opz.fisso) {
+    if (!opz.fisso || opz.chiudibile) {
         const chiudi = document.createElement('button');
         chiudi.type = 'button';
         chiudi.className = 'avviso-chiudi';

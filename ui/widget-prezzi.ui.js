@@ -158,7 +158,7 @@ async function _pagDettaglio() {
     const src = r.immagine ? (_urlImmagineVisualizzabile(r.immagine, 240) || '') : '';
     const testa = `
         <div class="pa-det-testa">
-            <span class="bx-lente pa-det-fig" onclick="apriFlipCardHome('${escapeJsAttr(String(r.id))}')">${src ? `<img src="${src}" alt="">` : '<i class="fa-solid fa-image"></i>'}</span>
+            <span class="bx-lente pa-det-fig" role="button" tabindex="0" aria-label="Apri la carta" onclick="apriFlipCardHome('${escapeJsAttr(String(r.id))}')">${src ? `<img src="${src}" alt="">` : '<i class="fa-solid fa-image"></i>'}</span>
             <div class="pa-det-testo">
                 <div class="pa-det-nome">${escapeHtml(r.name || '—')}</div>
                 <div class="pa-det-sotto">${escapeHtml([r.code, r.location].filter(Boolean).join(' · '))}</div>
@@ -230,8 +230,8 @@ function _pagDisegna() {
         const percTxt = perc != null && isFinite(perc) ? `${su ? '+' : '−'}${Math.abs(perc).toFixed(1).replace('.', ',')}%` : '';
         const segno = su ? '+' : '−';
         return `
-            <div class="pa-riga${String(r.id) === String(_pagSelId) ? ' sel' : ''}" data-id="${escapeHtml(String(r.id))}" onclick="_pagTocca('${escapeJsAttr(String(r.id))}')">
-                <div class="pa-fig" onclick="if (_pagEPC()) { event.stopPropagation(); apriFlipCardHome('${escapeJsAttr(String(r.id))}'); }">${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove();">` : '<i class="fa-solid fa-image"></i>'}</div>
+            <div class="pa-riga${String(r.id) === String(_pagSelId) ? ' sel' : ''}" data-id="${escapeHtml(String(r.id))}" role="link" tabindex="0" onclick="_pagTocca('${escapeJsAttr(String(r.id))}')">
+                <div class="pa-fig"${_pagEPC() ? ' role="button" tabindex="0" aria-label="Apri la carta"' : ''} onclick="if (_pagEPC()) { event.stopPropagation(); apriFlipCardHome('${escapeJsAttr(String(r.id))}'); }">${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove();">` : '<i class="fa-solid fa-image"></i>'}</div>
                 <div class="pa-testo"><b>${escapeHtml(r.name || '—')}</b><span class="pa-solo-tel">${escapeHtml(sotto)}</span><span class="pa-solo-pc">${escapeHtml(sottoPc)}</span></div>
                 ${r.location ? `<span class="pa-loc pa-solo-tel">${escapeHtml(r.location)}</span>` : ''}
                 <div class="pa-prima pa-solo-pc"><span>${eur(base).replace(' €', '')}</span> → <b>${eur(Number(r.price) || 0)}</b></div>
@@ -244,7 +244,7 @@ function _pagDisegna() {
     };
     const rigaInvariata = r => {
         const src = r.immagine ? (_urlImmagineVisualizzabile(r.immagine, 120) || '') : '';
-        return `<div class="pa-riga pa-riga-inv${String(r.id) === String(_pagSelId) ? ' sel' : ''}" data-id="${escapeHtml(String(r.id))}" onclick="_pagTocca('${escapeJsAttr(String(r.id))}')">
+        return `<div class="pa-riga pa-riga-inv${String(r.id) === String(_pagSelId) ? ' sel' : ''}" data-id="${escapeHtml(String(r.id))}" role="button" tabindex="0" onclick="_pagTocca('${escapeJsAttr(String(r.id))}')">
             <div class="pa-fig">${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove();">` : '<i class="fa-solid fa-image"></i>'}</div>
             <div class="pa-testo"><b>${escapeHtml(r.name || '—')}</b><span>${escapeHtml(r.location || '')}</span></div>
             <div class="pa-destra"><b>${eur(Number(r.price) || 0)}</b><span>invariata</span></div></div>`;
@@ -259,7 +259,7 @@ function _pagDisegna() {
         <div class="pa-invariate"><span>${invariate.length} invariat${invariate.length === 1 ? 'a' : 'e'}</span>
             <button type="button" onclick="_pagMostraInvariate()">${_pagInvariateAperte ? 'Nascondi ↑' : 'Mostra ↓'}</button></div>
         ${_pagInvariateAperte ? invariate.map(rigaInvariata).join('') : ''}` : '';
-    const tab = (p, e) => `<span class="pa-tab${_pagPeriodo === p ? ' attivo' : ''}" onclick="_pagImpostaPeriodo('${p}')">${e}</span>`;
+    const tab = (p, e) => `<span class="pa-tab${_pagPeriodo === p ? ' attivo' : ''}" role="button" tabindex="0" aria-pressed="${_pagPeriodo === p}" onclick="_pagImpostaPeriodo('${p}')">${e}</span>`;
     const quando = _pagUltimoControllo ? _pagQuando(_pagUltimoControllo) : '';
 
     c.innerHTML = `
@@ -441,7 +441,7 @@ async function prezziRiepilogo() {
         box.innerHTML = `
             <div class="pz-box"><span>Ultimo<em class="pz-solo-pc"> controllo</em></span><b>${ultimo || '—'}</b>${frecce || ''}</div>
             <div class="pz-box"><span>Da aggiornare</span><b class="${scadute.length ? 'pz-allerta' : ''}">${scadute.length} cart${scadute.length === 1 ? 'a' : 'e'}</b>
-                ${scadute.length ? `<a class="pz-link-sotto" onclick="apriModalePrezziScaduti()"><em class="pz-solo-tel">vedi</em><em class="pz-solo-pc">mai controllate o più vecchie di ${SOGLIA_GIORNI_PREZZO_SCADUTO} giorni</em></a>` : '<small>tutte aggiornate</small>'}</div>
+                ${scadute.length ? `<a class="pz-link-sotto" role="button" tabindex="0" onclick="apriModalePrezziScaduti()"><em class="pz-solo-tel">vedi</em><em class="pz-solo-pc">mai controllate o più vecchie di ${SOGLIA_GIORNI_PREZZO_SCADUTO} giorni</em></a>` : '<small>tutte aggiornate</small>'}</div>
             <div class="pz-box"><span><em class="pz-solo-tel">Pronti</em><em class="pz-solo-pc">Chi sta controllando adesso</em></span>
                 <b>${attivi == null ? '…' : (attivi ? '<i class="pz-pallino on"></i> al lavoro' : '<i class="pz-pallino"></i> nessuno')}</b>
                 <small><em class="pz-solo-tel">${attivi ? 'del gruppo' : 'al momento'}</em><em class="pz-solo-pc">${attivi ? 'un dispositivo del gruppo' : 'parte con l’estensione aperta'}</em></small></div>`;
@@ -452,7 +452,7 @@ async function prezziRiepilogo() {
         const userId = await authGetUserId();
         const [{ data }, presenza] = await Promise.all([
             userId ? ordiniUltimoCompletato(userId) : Promise.resolve({ data: [] }),
-            typeof _dispositiviAttiviOra === 'function' ? _dispositiviAttiviOra() : Promise.resolve(false),
+            _dispositiviAlLavoro(),
         ]);
         attivi = !!presenza;
         const quando = data && data[0] ? data[0].completato_il : null;

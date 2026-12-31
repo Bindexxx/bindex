@@ -31,9 +31,10 @@ CATALOGO_WIDGET.polvere = {
             _widgetPolvereAggiorna();
             const s = _widgetPolvereSaldo.valore;
             if (s == null) return { righe: ['saldo in arrivo'], dati: null };
+            const provvisoria = _widgetPolvereSaldo.inCorso;   // sta arrivando il numero nuovo: si rifà al prossimo giro
             const w = _widgetPolvereSaldo.settimana;
             const righe = [`${s.toLocaleString('it-IT')} ✧`];
             if (w > 0) righe.push(`+${w.toLocaleString('it-IT')} ✧ questa settimana`);
-            return { righe, dati: { saldo: s, settimana: w } };
+            return { righe, dati: { saldo: s, settimana: w }, provvisoria };
         },
 };

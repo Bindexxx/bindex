@@ -9,8 +9,8 @@ CATALOGO_WIDGET.richieste = {
         if (!userId) return { righe: ['—'], dati: { totale: 0 } };
         if (!_widgetRichiesteCache || Date.now() - _widgetRichiesteCache.quando > 60000) {
             const [ric, prop] = await Promise.all([
-                richiesteScambioRicevuteList(userId),
-                (typeof scambiProposteList === 'function') ? scambiProposteList(userId) : Promise.resolve({ data: [] }),
+                richiesteScambioRicevuteList(userId, true),
+                (typeof scambiProposteList === 'function') ? scambiProposteList(userId, true) : Promise.resolve({ data: [] }),
             ]);
             if (ric.error) { console.error('[widget-richieste] preview:', ric.error.message); return { righe: ['—'], dati: null }; }
             // Senza sql/154 la lettura delle proposte fallisce: il widget mostra solo le richieste di prima.

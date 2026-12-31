@@ -67,7 +67,7 @@ async function raritaAggiorna() {
         });
         cache = Object.assign(prefRaritaCacheGet(), nuovo);
         prefRaritaCacheSet(cache);
-        if (raritaApplica(carteReali, cache) && typeof renderWidgetHome === 'function') renderWidgetHome();
+        if (raritaApplica(carteReali, cache) && typeof renderWidgetHome === 'function') renderWidgetHome({ daSola: true });
     } catch (e) {
         _raritaErroreTs = Date.now();
         console.error('Rarità:', e);

@@ -143,9 +143,9 @@ async function renderPaginaSealed() {
             </div>
             <div class="sl-cerca"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Cerca tra i sealed…" oninput="_sealedCercaInput(this.value)"></div>
             <div class="sl-chips">
-                <span class="sl-chip${_sealedOrdinamento === 'valore' ? ' attivo' : ''}" data-ord="valore" onclick="_sealedImpostaOrdinamento('valore')">Valore</span>
-                <span class="sl-chip${_sealedOrdinamento === 'quantita' ? ' attivo' : ''}" data-ord="quantita" onclick="_sealedImpostaOrdinamento('quantita')">Quantità</span>
-                <span class="sl-chip${_sealedOrdinamento === 'alfabetico' ? ' attivo' : ''}" data-ord="alfabetico" onclick="_sealedImpostaOrdinamento('alfabetico')">A → Z</span>
+                <span class="sl-chip${_sealedOrdinamento === 'valore' ? ' attivo' : ''}" data-ord="valore" role="button" tabindex="0" aria-pressed="${_sealedOrdinamento === 'valore'}" onclick="_sealedImpostaOrdinamento('valore')">Valore</span>
+                <span class="sl-chip${_sealedOrdinamento === 'quantita' ? ' attivo' : ''}" data-ord="quantita" role="button" tabindex="0" aria-pressed="${_sealedOrdinamento === 'quantita'}" onclick="_sealedImpostaOrdinamento('quantita')">Quantità</span>
+                <span class="sl-chip${_sealedOrdinamento === 'alfabetico' ? ' attivo' : ''}" data-ord="alfabetico" role="button" tabindex="0" aria-pressed="${_sealedOrdinamento === 'alfabetico'}" onclick="_sealedImpostaOrdinamento('alfabetico')">A → Z</span>
             </div>
             <div id="sealedElenco"></div>
         </div>
@@ -166,6 +166,7 @@ function _sealedImpostaOrdinamento(ordine) {
     prefFiltroPaginaSet('sealed', 'ordine', ordine);
     document.querySelectorAll('#sealed .sl-chip').forEach(el => {
         el.classList.toggle('attivo', el.dataset.ord === ordine);
+        el.setAttribute('aria-pressed', el.dataset.ord === ordine);
     });
     _sealedRenderElenco();
 }
@@ -201,7 +202,7 @@ function _sealedRenderElenco() {
     elenco.innerHTML = righe.map(r => {
         const sotto = [r.codice || null, `×${r.qty}`, r.inScambio > 0 ? 'in Scambio' : null].filter(Boolean).join(' · ');
         return `
-            <div class="sl-riga${String(r.id) === String(_sealedDettaglioId) ? ' sel' : ''}" data-id="${escapeHtml(String(r.id))}" onclick="_sealedApriDettaglio('${escapeJsAttr(String(r.id))}')">
+            <div class="sl-riga${String(r.id) === String(_sealedDettaglioId) ? ' sel' : ''}" data-id="${escapeHtml(String(r.id))}" role="button" tabindex="0" onclick="_sealedApriDettaglio('${escapeJsAttr(String(r.id))}')">
                 ${_sealedFigHtml(r.immagine)}
                 <div class="sl-riga-testo"><b>${escapeHtml(r.nome)}</b><span>${escapeHtml(sotto)}</span></div>
                 <div class="sl-riga-destra"><b>${eur(r.valoreTotale)}</b><span>${r.scaffale ? escapeHtml(r.scaffale) : 'nessuno scaffale'}</span></div>
@@ -275,7 +276,7 @@ function _sealedRenderDettaglio() {
     const normali = scaffali.filter(x => x.tipo !== 'scambio');
     const offerte = Number(_quantitaOfferteScambioSealed[String(p.id)]) || 0;
     const dove = normali.map(x => `
-        <div class="sl-dove" onclick="_sealedVaiAScaffale('${escapeJsAttr(String(x.id))}')">
+        <div class="sl-dove" role="button" tabindex="0" onclick="_sealedVaiAScaffale('${escapeJsAttr(String(x.id))}')">
             <div class="sl-dove-icona"><i class="fa-solid ${x.tipo === 'vetrina' ? 'fa-star' : 'fa-box-archive'}"></i></div>
             <b>${escapeHtml(_scaNomeScaffale(x))}</b>
         </div>`).join('') + `

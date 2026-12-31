@@ -328,30 +328,37 @@ function toggleMenuCompatto(id) {
             return nome;
         }
 
+        // Dove va la tendina: al posto del valore, qualunque punto del campo si sia cliccato.
+        // Si chiede subito: dopo un await event.currentTarget è vuoto.
+        function _valoreDelCampo(event) {
+            const campo = event.currentTarget;
+            return campo.querySelector('b, select') || campo;
+        }
+
         // Contenitore dalla scheda della carta ('' = nessuno)
         async function modificaContenitoreInline(event, id, valoreAttuale) {
-            const span = event.target.closest('span');
+            const dove = _valoreDelCampo(event);
             const opzioni = ['', ...(await _contenitoriDisponibili())];
-            _apriSelectInline(span, id, 'carte', 'location_secondaria', valoreAttuale || '', opzioni, 'Nessuno');
+            _apriSelectInline(dove, id, 'carte', 'location_secondaria', valoreAttuale || '', opzioni, 'Nessuno');
         }
 
         async function modificaLocationInline(event, id, tabella, valoreAttuale) {
-            const span = event.target.closest('span');
+            const dove = _valoreDelCampo(event);
             let opzioni = await _locationDisponibili();
             if (valoreAttuale && !opzioni.includes(valoreAttuale)) opzioni = [valoreAttuale, ...opzioni];
-            _apriSelectInline(span, id, tabella, 'location', valoreAttuale, opzioni);
+            _apriSelectInline(dove, id, tabella, 'location', valoreAttuale, opzioni);
         }
 
         function modificaLinguaInline(event, id, tabella, valoreAttuale) {
-            const span = event.target.closest('span');
+            const dove = _valoreDelCampo(event);
             const opzioni = ['IT', 'EN', 'DE', 'FR', 'ES', 'PT', 'JP', 'KOR', 'CHN', 'CHN-T', 'IND', 'THAI', 'RU'];
             if (tabella === 'wishlist') opzioni.unshift('');
-            _apriSelectInline(span, id, tabella, 'lingua', valoreAttuale, opzioni);
+            _apriSelectInline(dove, id, tabella, 'lingua', valoreAttuale, opzioni);
         }
 
         function modificaCondizioneInline(event, id, tabella, valoreAttuale) {
-            const span = event.target.closest('span');
-            _apriSelectInline(span, id, tabella, 'condizione', valoreAttuale,
+            const dove = _valoreDelCampo(event);
+            _apriSelectInline(dove, id, tabella, 'condizione', valoreAttuale,
                 ['MT', 'NM+', 'NM', 'NM-', 'EX+', 'EX', 'EX-', 'GD+', 'GD', 'GD-', 'LP+', 'LP', 'LP-', 'PL+', 'PL', 'PL-', 'PO+', 'PO']);
         }
 
@@ -374,6 +381,7 @@ function toggleMenuCompatto(id) {
         function _apriSelectInline(elemento, id, tabella, campo, valoreAttuale, opzioni, etichettaVuota = 'Qualsiasi') {
             if (valoreAttuale && !opzioni.includes(valoreAttuale)) opzioni = [valoreAttuale, ...opzioni];
             const select = document.createElement('select');
+            select.setAttribute('aria-label', _ETICHETTE_CAMPI_INLINE[campo] || campo);
             select.style.cssText = 'font-size:0.75rem; padding:0.25rem; border-radius:6px; border:1px solid var(--primary); font-weight:700;';
             opzioni.forEach(opt => {
                 const o = document.createElement('option');
@@ -398,6 +406,8 @@ function toggleMenuCompatto(id) {
             };
             elemento.replaceWith(select);
             select.focus();
+            // aperta subito: un clic in meno, e con le frecce si sceglie invece di salvare la prima voce
+            try { select.showPicker(); } catch (_) {   }
         }
 
         async function modificaCampoInline(id, tabella, campo, valoreAttuale, etichetta, tipo) {

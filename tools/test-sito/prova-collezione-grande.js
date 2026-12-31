@@ -2,8 +2,8 @@
 // che come quello vero rifiuta gli indirizzi oltre 16 KB (circa 415 id di carte) e dà al massimo 1.000 righe.
 //   - selezionare tutto e poi mettere in un contenitore, spostare, eliminare e annullare funziona su tutte;
 //     se una richiesta non riesce, il messaggio dice quante erano già fatte;
-//   - i prezzi da aggiornare si contano dall'ultimo controllo, anche se il prezzo non è cambiato, e la home, la
-//     pagina Prezzi e la missione "Mercato pulito" dicono lo stesso numero, senza leggere lo storico carta per carta.
+//   - i prezzi da aggiornare si contano dall'ultimo controllo, anche se il prezzo non è cambiato, e la home e la
+//     pagina Prezzi dicono lo stesso numero, senza leggere lo storico carta per carta.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const fs = require('fs');
 const path = require('path');
@@ -103,21 +103,19 @@ async function supabase(r) {
   // 1. prezzi da aggiornare
   await pg.evaluate(async () => { await caricaAvvisiHome(); caricaAttivitaRecentiHome(); });
   await attesa(500);
-  const prezzi = await pg.evaluate(async (io) => {
+  const prezzi = await pg.evaluate(async () => {
     const home = _elencoPrezziScaduti.length;
     await prezziRiepilogo();
-    const inizio = new Date(); inizio.setHours(0, 0, 0, 0);
     return {
       home, pagina: Number(/(\d+) cart/.exec(document.getElementById('pzStat').textContent)[1]), conFoto: _elencoPrezziScaduti.every(c => 'immagine' in c),
-      missione: (await missioniPrezziScadutiTotale(io)).count, aggiornati: (await missioniPrezziAggiornatiPeriodo(io, 'carte', inizio.toISOString(), new Date().toISOString())).error,
       mai: _elencoPrezziScaduti.filter(c => c.ultimoTesto === 'mai controllata').length,
       ultimi: (await CATALOGO_WIDGET.prezzi_recenti.preview()).dati.lista.map(c => c.nome),
     };
-  }, IO.id);
-  uguale('prezzi da aggiornare: home, pagina Prezzi e missione dicono lo stesso numero', [prezzi.home, prezzi.pagina, prezzi.missione], [DA_AGGIORNARE, DA_AGGIORNARE, DA_AGGIORNARE]);
+  });
+  uguale('prezzi da aggiornare: home e pagina Prezzi dicono lo stesso numero', [prezzi.home, prezzi.pagina], [DA_AGGIORNARE, DA_AGGIORNARE]);
   uguale('"mai controllata" solo per chi non ha mai avuto un prezzo', [prezzi.mai, prezzi.conFoto], [10, true]);
   controlla('ultimi prezzi: le carte lette da poco, anche a prezzo invariato', prezzi.ultimi.length === 5 && prezzi.ultimi.every(n => Number(n.slice(6)) >= 1160 && Number(n.slice(6)) < 1190), prezzi.ultimi);
-  uguale('lo storico dei prezzi non si legge più carta per carta', [finto.storico.filter(Boolean).length, prezzi.aggiornati], [0, null]);
+  uguale('lo storico dei prezzi non si legge più carta per carta', finto.storico.filter(Boolean), []);
 
   // 2. selezione di tutta la Collezione
   await pg.evaluate(() => { window._detti = []; window.mostraAvviso = (t) => { _detti.push(t); return Promise.resolve(); }; window.chiediConferma = async () => true; return apriDettaglioWidget('visualizzazione'); });

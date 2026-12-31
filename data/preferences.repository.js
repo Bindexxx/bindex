@@ -1,7 +1,6 @@
 // Preferenze di questo dispositivo, in localStorage (quelle dell'account sono in
 // user-settings.repository.js).
 
-function prefMantieniAccessoGet() { return localStorage.getItem('cardsyncMantieniAccesso'); }
 function prefMantieniAccessoSet(valore) { localStorage.setItem('cardsyncMantieniAccesso', valore); }
 
 // Un solo accesso con l'estensione (estensione 5.83): ultimo accesso e ultimo "Esci" voluto su questo
@@ -35,7 +34,6 @@ function prefMessaggioIngressoPrendi() {
 }
 
 function prefSiteThemeGet() { return localStorage.getItem('siteTheme'); }
-function prefSiteThemeSet(nome) { localStorage.setItem('siteTheme', nome); }
 
 function prefColorePrincipaleGet() { return localStorage.getItem('cardsyncColorePrincipale'); }
 function prefColorePrincipaleSet(hex) { localStorage.setItem('cardsyncColorePrincipale', hex); }
@@ -65,9 +63,6 @@ function prefAlertPrezzoVistiGet() {
     try { return new Set(JSON.parse(localStorage.getItem('alertPrezzoVisti') || '[]')); } catch (_) { return new Set(); }
 }
 function prefAlertPrezzoVistiSet(visti) { localStorage.setItem('alertPrezzoVisti', JSON.stringify([...visti])); }
-
-function prefBinderLayoutGet() { return localStorage.getItem(CHIAVE_BINDER_LAYOUT); }
-function prefBinderLayoutSet(layout) { localStorage.setItem(CHIAVE_BINDER_LAYOUT, layout); }
 
 function prefAmbitoPrezziGet() { return localStorage.getItem('cardsyncAmbitoPrezzi') === 'gruppo' ? 'gruppo' : 'soloMie'; }
 function prefAmbitoPrezziSet(ambito) { localStorage.setItem('cardsyncAmbitoPrezzi', ambito === 'gruppo' ? 'gruppo' : 'soloMie'); }
@@ -175,6 +170,14 @@ function prefProblemiAvvisatiGet(userId) {
 }
 function prefProblemiAvvisatiSet(userId, ids) {
     try { localStorage.setItem('cardsyncProblemiAvvisati_' + userId, JSON.stringify([...ids].slice(0, 500))); } catch (_) {}
+}
+
+// Quando è comparso l'ultimo errore del sito già detto all'admin nella tendina, su questo browser.
+function prefErroriAvvisatiGet() {
+    try { return localStorage.getItem('cardsyncErroriAvvisati') || ''; } catch (_) { return ''; }
+}
+function prefErroriAvvisatiSet(quando) {
+    try { localStorage.setItem('cardsyncErroriAvvisati', quando); } catch (_) {}
 }
 
 // Pagine aperte (ui/pagine-aperte.ui.js): [{ tab, w, s, v }], dalla più vecchia alla più recente.

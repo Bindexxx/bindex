@@ -5,7 +5,7 @@
 //     proposte tolte dalle richieste di prima, saldo, passi, Accetta / Rifiuta / Fatto / Annulla;
 //   - finestra della proposta: oggetti già scelti, quantità, euro da una parte sola, Pareggia,
 //     invio con i dati giusti, "Cambia" che manda la nuova al posto della vecchia;
-//   - Match: scheda Scambi con lo scambio suggerito che apre la proposta;
+//   - Match: scheda Scambi con lo scambio suggerito che apre la proposta, e il link allo Scambio di chi ha carte che cerco;
 //   - chat: striscia dello scambio aperto, etichetta cliccabile, proposta allegata togliibile;
 //   - widget Scambi: conta richieste e proposte da gestire.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
@@ -107,6 +107,7 @@ const MATCH = {
   ],
   trova_match_scambio_wishlist: [
     { mia_carta_id: 'c-mio1', mio_nome: 'Pikachu', mio_prezzo: 3, altro_owner_id: ALTRO, altra_email: null, altra_wishlist_id: 'aw1', altro_prezzo_obiettivo: null, altro_nickname: 'Marco', altra_disponibili: 1 },
+    { mia_carta_id: 'c-mio2', mio_nome: 'Eevee', mio_prezzo: 1.5, altro_owner_id: 'u-terzo', altra_email: null, altra_wishlist_id: 'aw2', altro_prezzo_obiettivo: null, altro_nickname: 'Luca', altra_disponibili: 1 },
   ],
 };
 const MESSAGGI = [
@@ -334,10 +335,15 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   await pg.evaluate(() => apriDettaglioWidget('match'));
   await pg.waitForSelector('#match .match-sugg', { timeout: 5000 });
   const tabMatch = await pg.$$eval('#match .match-tabbtn', b => b.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  uguale('Match: schede', tabMatch, ['Scambi · 1', 'Lo cerchi · 2', 'Lo hai tu · 1']);
+  uguale('Match: schede', tabMatch, ['Scambi · 1', 'Lo cerchi · 2', 'Lo hai tu · 2']);
   const sugg = await testo('#match .match-sugg');
   controlla('Match: Charmander per Pikachu, +1 €', /Charmander/.test(sugg) && /Pikachu/.test(sugg) && !/Squirtle/.test(sugg.split('Tu dai')[0].replace(/\+ 1 altro.*/, '')) && /Ricevi 1,00 € in più/.test(sugg), sugg);
   await scatto('4-match-scambi');
+  await pg.click('#match .match-tabbtn:nth-child(3)');
+  uguale('Match: il link allo Scambio c\'è solo per chi ha carte che cerco', await pg.$$eval('#match .match-dettaglio .match-persona', p => p.map(x => [x.dataset.owner, (x.querySelector('a.match-scrivi') || { getAttribute() {} }).getAttribute('href')])),
+    [['u-altro', 'binder-pubblico.html?scambio=u-altro'], ['u-terzo', undefined]]);
+  await scatto('4-match-lo-hai-tu');
+  await pg.click('#match .match-tabbtn:nth-child(1)');
   await pg.click('#match .match-sugg .match-fondo');
   await pg.waitForSelector('#propostaScambio .prop-chip', { timeout: 4000 });
   uguale('Match: la proposta parte dallo scambio suggerito', await pg.$$eval('#propostaScambio .prop-chip', c => c.map(x => x.textContent.trim())), ['Charmander', 'Pikachu']);

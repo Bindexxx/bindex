@@ -578,7 +578,7 @@ function setMRidisegnaHome() {
     if (typeof renderWidgetHome !== 'function') return;
     if (document.body.classList.contains('phone-detail-open')) return;
     if (typeof _editModeWidget !== 'undefined' && _editModeWidget) return;
-    renderWidgetHome();
+    renderWidgetHome({ daSola: true });
 }
 
 function setAvviaMotore() {

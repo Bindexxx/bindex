@@ -38,11 +38,19 @@ async function correzioniManualiConta(userId) {
 }
 
 async function correzioniManualiLista(userId) {
-    return supabaseClient
+    return _selectTuttePagine(supabaseClient
         .from('correzioni_manuali_carte')
         .select('*')
         .eq('owner_id', userId)
-        .order('creato_il', { ascending: false });
+        .order('creato_il', { ascending: false }).order('id'));
+}
+
+async function correzioniManualiNomi(userId) {
+    return _selectTuttePagine(supabaseClient
+        .from('correzioni_manuali_carte')
+        .select('id, nome')
+        .eq('owner_id', userId)
+        .order('creato_il', { ascending: false }).order('id'));
 }
 
 async function correzioniManualiLeggiRiga(id) {

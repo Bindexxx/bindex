@@ -23,7 +23,7 @@ const leggi = (f) => fs.readFileSync(path.join(RADICE, f), 'utf8');
 // ───────────── Node: lettura del testo ─────────────
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(leggi('utils/sealed-cerca.js') + '\n;this.esporta = { SEALED_CATEGORIE, sealedNormalizza, sealedSlugDaNome, sealedParole, sealedLeggiTesto, sealedOrdina, sealedEspansioniDei, sealedAbbinaNomi, sealedUrlConLingua, sealedCategoriaDaUrl };', ctx);
+vm.runInContext(leggi('utils/sealed-cerca.js') + '\n;this.esporta = { SEALED_CATEGORIE, sealedNormalizza, sealedSlugDaNome, sealedParole, sealedLeggiTesto, sealedOrdina, sealedEspansioniDei, sealedAbbinaNomi, sealedUrlConLingua };', ctx);
 const U = ctx.esporta;
 const ESP = [{ id: 5001, nome: 'Evoluzioni Prismatiche' }, { id: 5002, nome: 'Scintille Folgoranti' }, { id: 5003, nome: 'Collect 151' }];
 
@@ -119,6 +119,7 @@ const STUB = `
   async function codaCarteUltimoInvio() { return { data: [], error: null }; }
   async function codaCarteConta() { return { count: 0, error: null }; }
   function _aggiornaPallinoMenu() {}
+  function _contaCodaErroriLetti() {}
   async function correzioniManualiConta() { return { count: 0 }; }
   const CORR = [
     { id: 'c1', owner_id: 'u-prova', nome: 'etb prismatica', lingua: 'IT', tipo: 'sealed', destinazione: 'collezione', qty: 1, integrita_packaging: 'sigillo_danneggiato', errore_msg: 'Non trovato', opzioni_disambiguazione: null, creato_il: '2026-11-26T10:00:00Z' },

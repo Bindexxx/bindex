@@ -23,14 +23,14 @@ async function provaLink() {
     supabaseClient: { from: () => {
       let nuovo = null;
       const righe = () => { if (nuovo && !stato.bloccato) Object.assign(stato, nuovo); return { id: B, tipo: 'wishlist', nome: 'Wishlist', stato_pubblicazione: stato.stato_pubblicazione }; };
-      const q = { select: () => q, eq: () => q, update: (x) => { nuovo = x; return q; }, maybeSingle: async () => ({ data: righe(), error: null }), then: (ok) => ok({ data: [righe()], error: null }) };
+      const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, update: (x) => { nuovo = x; return q; }, maybeSingle: async () => ({ data: righe(), error: null }), then: (ok) => ok({ data: [righe()], error: null }) };
       return q;
     } },
     authGetSession: async () => ({ user: { id: U } }), authGetUserId: async () => U, userSettingsGet: async () => ({ data: null }),
     prefSiteThemeGet: () => null, prefDarkModeGet: () => false,
     mostraAvviso: (t) => stato.avvisi.push(t), chiediConferma: async () => { stato.conferme++; return stato.risposta; },
   });
-  for (const f of ['data/binder.repository.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/navigation-condivisione.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), c, { filename: f });
+  for (const f of ['data/binder.repository.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/binder-design.ui.js', 'ui/navigation-condivisione.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), c, { filename: f });
 
   uguale('privata e dici no: nessun link, resta privata', [await c._linkPubblicoCondivisione(), stato.conferme, stato.stato_pubblicazione], ['', 1, 'privato']);
   stato.risposta = true; stato.bloccato = true;
@@ -51,6 +51,31 @@ async function provaLink() {
   stato.bloccato = false;
   await c.impostaPubblicazioneBinderAttivo(false);
   uguale('spento l\'interruttore: privata', [stato.stato_pubblicazione, vm.runInContext('_bindersElenco[0].stato_pubblicazione', c)], ['privato', 'privato']);
+}
+
+// Due dispositivi al primo ingresso: il DB accetta una riga per tipo (sql/214), chi arriva secondo la rilegge.
+async function provaInsieme() {
+  const righe = [];
+  const c = vm.createContext({ supabaseClient: { from: (tabella) => {
+    const filtri = {}; let nuova = null;
+    const trova = () => righe.filter((r) => r.tabella === tabella && Object.keys(filtri).every((k) => r[k] === filtri[k]));
+    const q = {
+      select: () => q, order: () => q, limit: () => q, eq: (k, v) => { filtri[k] = v; return q; }, insert: (x) => { nuova = x; return q; },
+      maybeSingle: async () => ({ data: trova()[0] || null, error: null }),
+      single: async () => {
+        if (righe.some((r) => r.tabella === tabella && r.owner_id === nuova.owner_id && r.tipo === nuova.tipo)) return { data: null, error: { code: '23505', message: 'duplicate key' } };
+        righe.push({ tabella, id: righe.length + 1, ...nuova });
+        return { data: righe[righe.length - 1], error: null };
+      },
+    };
+    return q;
+  } } });
+  for (const f of ['data/binder.repository.js', 'data/scaffali.repository.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), c, { filename: f });
+  for (const f of ['binderWishlistGarantisci', 'binderScambioGarantisci', 'binderExtraGarantisci', 'scaffaleScambioGarantisci', 'scaffaleGarantisciVetrina']) {
+    const [a, b] = await Promise.all([c[f](U), c[f](U)]);
+    controlla(`due dispositivi insieme (${f}): stessa riga, nessun errore`, a.data && b.data && !a.error && !b.error && a.data.id === b.data.id, [a, b]);
+  }
+  uguale('una riga per tipo', righe.map((r) => r.nome), ['Wishlist', 'Scambio', 'Il mio binder', 'Scambio', 'Vetrina']);
 }
 
 async function provaPagina(browser, pubblica) {
@@ -84,6 +109,7 @@ async function provaPagina(browser, pubblica) {
 
 (async () => {
   await provaLink();
+  await provaInsieme();
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   const [privata, pubblica] = await Promise.all([provaPagina(browser, false), provaPagina(browser, true)]);
   controlla('wishlist.html privata: dice che è privata', /Questa wishlist è privata/.test(privata.testo), privata.testo.trim().slice(0, 150));

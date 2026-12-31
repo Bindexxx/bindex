@@ -27,7 +27,7 @@ async function _ballCaricaLibreriaDaDb() {
             };
         });
         _ballLIBRERIA_SET = Object.assign({}, _ballLIBRERIA_SET, daDb);
-        renderWidgetHome();
+        renderWidgetHome({ daSola: true });
     } catch (e) {
         console.error('Libreria set da DB:', e);
     } finally {

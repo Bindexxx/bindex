@@ -6,7 +6,14 @@
 -- Dopo la fotografia: sql/204 ha tolto la tabella cancellati_193, sql/205 toglie le note da quello che vedono gli altri,
 -- sql/206 controlla per intero il percorso delle foto reali, sql/207 copia ban e disattivazione in auth.users,
 -- sql/208 blocca la riga mentre si gestisce una richiesta di scambio, sql/209 toglie dal Cestino quello che passa con
--- uno scambio, sql/210 riscrive admin_hard_delete_user e lascia eliminare all'admin i file degli utenti.
+-- uno scambio, sql/210 riscrive admin_hard_delete_user e lascia eliminare all'admin i file degli utenti, sql/211 fa
+-- controllare missioni e traguardi al database (missioni_valuta), sql/212 lascia scrivere nella coda solo da coda_carte,
+-- sql/213 fa passare dall'approvazione i nomi di binder e scaffali che vedono gli altri e controlla i nickname,
+-- sql/214 lascia un solo binder per tipo a persona (e un solo scaffale «Scambio»), sql/215 mette i limiti
+-- su quantità, prezzi, testi, richieste e file caricati, sql/216 allunga il codice delle richieste degli ospiti,
+-- sql/218 toglie le missioni impossibili e segna visite ai binder pubblici, binder pubblicati e location assegnate,
+-- sql/219 toglie 6 funzioni che nessuno chiama (completa_lavoro, leggi_sealed_condiviso…), sql/220 aggiunge gli errori
+-- che il sito manda da solo (errori_sito).
 -- NON contiene dati e NON va eseguita sul DB (è documentazione, tutto esiste già). Per ricreare lo schema
 -- in un progetto vuoto va rivista a mano: mancano ruoli, estensioni, sequenze e il trigger su auth.users
 -- (sql/14_schema_trigger.sql), le colonne calcolate sono scritte come default e i vincoli non sono in ordine.
