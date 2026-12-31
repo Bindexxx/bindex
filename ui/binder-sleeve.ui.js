@@ -165,20 +165,20 @@ async function caricaSleeveBinderAttivoStato() {
     const editorWrap = document.getElementById('cardBackEditorWrap');
     if (!statoEl || !previewEl || !editorWrap) return;
     document.getElementById('cardBackError').style.display = 'none';
+    statoEl.textContent = 'Caricamento…';
+    previewEl.innerHTML = '<i class="fa-solid fa-image" style="color:var(--text-muted);"></i>';
+    editorWrap.style.display = 'none';
+    _cardBackFieldState = null;
+    const binderId = _binderAttivo;
 
     const userId = await authGetUserId();
-    if (!userId || !_binderAttivo) { statoEl.textContent = 'Apri un binder per gestirne la sleeve.'; return; }
+    if (!userId || !binderId) { statoEl.textContent = 'Apri un binder per gestirne la sleeve.'; return; }
 
-    const { data: media, error } = await userMediaGet(userId, _binderAttivo, 'card_back');
+    const { data: media, error } = await userMediaGet(userId, binderId, 'card_back');
+    if (_binderAttivo !== binderId) return;
     if (error) { statoEl.textContent = 'Errore nel controllare lo stato: ' + error.message; return; }
 
-    if (!media) {
-        statoEl.textContent = 'Nessuna sleeve caricata ancora per questo binder — verrà mostrato il retro di sistema.';
-        previewEl.innerHTML = '<i class="fa-solid fa-image" style="color:var(--text-muted);"></i>';
-        editorWrap.style.display = 'none';
-        _cardBackFieldState = null;
-        return;
-    }
+    if (!media) { statoEl.textContent = 'Nessuna sleeve caricata ancora per questo binder — verrà mostrato il retro di sistema.'; return; }
 
     let previewUrl = null;
     if (media.source === 'default') {
@@ -186,6 +186,7 @@ async function caricaSleeveBinderAttivoStato() {
         previewUrl = pub?.publicUrl || null;
     } else {
         const { data: signed } = await storageSignedUrlUserMedia(media.storage_path);
+        if (_binderAttivo !== binderId) return;
         previewUrl = signed?.signedUrl || null;
     }
     if (previewUrl) {
@@ -216,9 +217,10 @@ async function gestisciUploadSleeveBinderAttivo(event) {
     if (!file) return;
     const errEl = document.getElementById('cardBackError');
     errEl.style.display = 'none';
+    const binderId = _binderAttivo;   // durante il caricamento se ne può aprire un altro
 
     const userId = await authGetUserId();
-    if (!userId || !_binderAttivo) { errEl.textContent = 'Apri un binder prima di caricare una sleeve.'; errEl.style.display = 'block'; return; }
+    if (!userId || !binderId) { errEl.textContent = 'Apri un binder prima di caricare una sleeve.'; errEl.style.display = 'block'; return; }
 
     let pngBlob;
     try {
@@ -232,13 +234,13 @@ async function gestisciUploadSleeveBinderAttivo(event) {
         return;
     }
 
-    const path = `${userId}/${_binderAttivo}/card_back`;
+    const path = `${userId}/${binderId}/card_back`;
     const { error: errUpload } = await storageUploadUserMedia(path, pngBlob);
     if (errUpload) { errEl.textContent = '❌ Errore nel caricamento: ' + errUpload.message; errEl.style.display = 'block'; event.target.value = ''; return; }
 
     const { data: mediaRow, error: errUpsert } = await userMediaUpsertELeggi({
         user_id: userId,
-        binder_id: _binderAttivo,
+        binder_id: binderId,
         slot: 'card_back',
         storage_path: path,
         source: 'upload',
@@ -259,13 +261,14 @@ async function gestisciUploadSleeveBinderAttivo(event) {
 
 async function salvaPosizioniSleeveBinderAttivo() {
     const statoEl = document.getElementById('cardBackPosStato');
-    if (!_cardBackFieldState || !_binderAttivo) return;
+    const binderId = _binderAttivo, posizioni = _cardBackFieldState;
+    if (!posizioni || !binderId) return;
 
     const userId = await authGetUserId();
     if (!userId) { statoEl.textContent = 'Sessione non valida.'; return; }
 
     statoEl.textContent = 'Salvataggio…';
-    const { error } = await userMediaUpdateMetadata(userId, _binderAttivo, 'card_back', _cardBackFieldState);
+    const { error } = await userMediaUpdateMetadata(userId, binderId, 'card_back', posizioni);
     statoEl.textContent = error ? ('❌ Errore: ' + error.message) : '✅ Posizioni salvate.';
 }
 
@@ -286,13 +289,14 @@ function toggleGalleriaDefaultSleeveBinderAttivo() {
 async function selezionaDefaultSleeveBinderAttivo(filename) {
     const errEl = document.getElementById('cardBackError');
     errEl.style.display = 'none';
+    const binderId = _binderAttivo;
 
     const userId = await authGetUserId();
-    if (!userId || !_binderAttivo) { errEl.textContent = 'Apri un binder prima.'; errEl.style.display = 'block'; return; }
+    if (!userId || !binderId) { errEl.textContent = 'Apri un binder prima.'; errEl.style.display = 'block'; return; }
 
     const { error } = await userMediaUpsert({
         user_id: userId,
-        binder_id: _binderAttivo,
+        binder_id: binderId,
         slot: 'card_back',
         storage_path: `card_back/${filename}`,
         source: 'default',

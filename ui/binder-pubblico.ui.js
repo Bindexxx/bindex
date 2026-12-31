@@ -200,7 +200,7 @@ function copiaRiepilogo() {
     });
 }
 
-async function apriFlipCard(id) {
+function apriFlipCard(id) {
     const card = carte.find(c => String(c.id) === String(id));
     if (!card) return;
 
@@ -220,11 +220,10 @@ async function apriFlipCard(id) {
         ${eWishlist ? `<div style="font-size:0.85rem;">Vuole: <strong>${card.qtyDisponibile}</strong></div>` : ''}
         ${card.varianti ? `<div style="font-size:0.78rem; opacity:0.85; margin-top:0.4rem;">✨ ${escapeHtml(card.varianti)}</div>` : ''}
     `;
-    await _renderSleeve(card);
-
     document.getElementById('immagineModal').style.display = 'flex';
     _flipCardIdAperta = card.id;
     _flipCardAggiornaAggiungi();
+    _renderSleeve(card).catch(e => console.error('[binder pubblico] sleeve:', e));
     _bxFotoReali(card.id);
 
     if (_flipCardTimeout) clearTimeout(_flipCardTimeout);
@@ -272,7 +271,7 @@ async function _renderSleeve(card) {
         }
     }
 
-    if (!_sleeveRisolta) return;
+    if (!_sleeveRisolta || _flipCardIdAperta !== card.id) return;
 
     const cbdBgImg = document.getElementById('cbdBgImg');
     cbdBgImg.onerror = () => { wrap.style.display = 'none'; };

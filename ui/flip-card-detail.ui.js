@@ -101,6 +101,7 @@ function apriFlipCardHome(id, opzioni = {}) {
             if (!idBinder) return;
 
             await apriBinderDettaglio(idBinder);
+            if (String(_binderAttivo) !== String(idBinder)) return;
 
             const layout = BINDER_LAYOUTS[_binderLayout] || BINDER_LAYOUTS['3x3'];
             const perPagina = layout.cols * layout.rows;

@@ -87,19 +87,21 @@ async function renderPaginaPrezziAggiornati() {
 }
 
 async function _pagCarica() {
-    if (!_pagCache[_pagPeriodo]) {
-        const { data, error } = await variazioniPrezziDa(_pagDaISO(_pagPeriodo));
+    const periodo = _pagPeriodo, cache = _pagCache;
+    const inVista = () => _pagPeriodo === periodo && _pagCache === cache;   // intanto se ne può scegliere un altro
+    if (!cache[periodo]) {
+        const { data, error } = await variazioniPrezziDa(_pagDaISO(periodo));
         if (error) {
             console.error('[prezzi aggiornati] variazioni:', error.message);
-            const c = document.getElementById('prezziaggContenuto');
+            const c = inVista() && document.getElementById('prezziaggContenuto');
             if (c) c.innerHTML = '<div class="stato-vuoto"><i class="fa-solid fa-triangle-exclamation"></i><br>Non riesco a leggere le variazioni. Riprova più tardi.</div>';
             return;
         }
         const mappa = new Map();
         (data || []).forEach(r => { if (r.tabella === 'carte') mappa.set(String(r.oggetto_id), Number(r.prezzo_base)); });
-        _pagCache[_pagPeriodo] = mappa;
+        cache[periodo] = mappa;
     }
-    _pagDisegna();
+    if (inVista()) _pagDisegna();
 }
 
 function _pagImpostaPeriodo(p) {

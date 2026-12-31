@@ -5,6 +5,7 @@
 //     Catalogo (conferma, ignora), Lavori in corso (scelta, attiva, interruttore), foto da approvare;
 //   - Utenti: nel Registro finiscono i nomi dei dati anagrafici cambiati, non i valori; Hard delete (sql/210)
 //     toglie prima i file, a gruppi, e poi l'account; se i file non si tolgono o manca lo script si ferma;
+//     aprendo un utente subito dopo un altro si vedono e si cambiano solo i dati del secondo;
 //   - la pagina non ha errori e non prova a eseguire niente che la CSP blocca.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const http = require('http');
@@ -31,10 +32,12 @@ const DB = {
   work_in_progress: [{ id: 'w1', target_tipo: 'pagina', target_id: 'home', messaggio: 'x', attivo: true, attivato_il: '2026-12-01T10:00:00Z' }],
   pending_requests: [{ id: 'r1', type: 'photo_upload', status: 'pending', user_id: 'u-ire', payload: { media_id: 'm1' }, created_at: '2026-12-01T10:00:00Z' }],
   user_media: [{ id: 'm1', slot: 'avatar', storage_path: 'u-ire/a.png', user_id: 'u-ire' }],
+  activity_log: ['u-ire', 'u-admin'].map(u => ({ user_id: u, action: 'fatto da ' + u, source: 'sito', created_at: '2026-12-01T10:00:00Z' })),
 };
 const scritte = [];
 const registro = [];
 let file = [];            // [bucket, percorso] dell'utente ire
+let lenta = null;         // promessa: l'attività di ire arriva solo quando si risolve
 let storageFermo = false; // le regole dello Storage non lasciano eliminare: risponde senza errore e non toglie niente
 
 async function supabaseFinto(route) {
@@ -67,6 +70,7 @@ async function supabaseFinto(route) {
     return json(200, nome === 'shop_admin_salva' ? 'a1' : nome === 'shop_admin_ritira' ? 1 : null);
   }
   if (req.method() !== 'GET' && req.method() !== 'HEAD') { scritte.push([req.method() + ' ' + nome, corpo, url.searchParams.get('id')]); return json(200, []); }
+  if (lenta && nome === 'activity_log' && url.searchParams.get('user_id') === 'eq.u-ire') await lenta;
   let righe = DB[nome] || [];
   for (const [k, v] of url.searchParams) {
     const m = /^eq\.(.*)$/.exec(v);
@@ -173,6 +177,21 @@ async function supabaseFinto(route) {
 
   // ---- Utenti
   await vai('utenti');
+  let arriva;
+  lenta = new Promise(ok => { arriva = ok; });
+  await pg.click('#utenti-list [data-open="u-ire"]');
+  await pg.click('#modal-close');
+  await pg.click('#utenti-list [data-open="u-admin"]');
+  await pg.waitForFunction(() => !document.getElementById('chat-minorenne-check').disabled);
+  arriva();
+  await pg.waitForTimeout(200);
+  const attivita = await pg.textContent('#modal-activity-log');
+  controlla('Utenti: aperto un altro utente, l\'attività del primo non arriva nella sua finestra', /fatto da u-admin/.test(attivita) && !/u-ire/.test(attivita), attivita);
+  await pg.click('#chat-minorenne-check');
+  await pg.click('#adm-dialog-ok');
+  await pg.waitForFunction(() => /marcato come minorenne/.test(document.getElementById('status-msg').textContent));
+  uguale('…e «minorenne» si segna solo su quello che si vede', scritte.filter(x => /chat_restrizioni/.test(x[0])).map(x => x[1]), [{ owner_id: 'u-admin', minorenne: true }]);
+  await pg.click('#modal-close');
   await pg.click('#utenti-list [data-open="u-ire"]');
   await pg.fill('#anag-telefono', '333 1234567');
   await pg.click('[data-act="salva-anagrafica"]');
