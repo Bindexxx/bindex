@@ -58,7 +58,7 @@ const sandbox = {
   setEspansioniLeggiTutte: async () => SET,
 };
 vm.createContext(sandbox);
-for (const f of ['data/catalogo.repository.js', 'utils/ricerca-indice.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['data/catalogo.repository.js', 'utils/collezioni-classiche.js', 'utils/ricerca-indice.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
 // catalogo_cerca (sql/132, sql/135), quanto basta
 sandbox.catalogoCerca = async (p) => {
   const parole = String(p.nome || '').toLowerCase().split(/\s+/).filter(Boolean), stampato = c => (c.codice ? parseInt((/(\d+)$/.exec(c.codice) || [])[1], 10) : c.numero);

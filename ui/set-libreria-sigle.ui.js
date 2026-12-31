@@ -120,6 +120,12 @@ function _ballChiaveCodice(codice) {
     return String(codice || '').toUpperCase().replace(/[\s\-_]/g, '').replace(/^(.*?)0*(\d+)$/, '$1$2');
 }
 
+// "CEL BS 73" e "30C DS 11" sono delle Collezioni Classiche: la n. 4 di CEL-CC e la n. 3 di 30C-CC (utils/collezioni-classiche.js)
+function _ballClassica(testa, numero) {
+    const m = testa.match(/^(CEL|30C)-(.+)$/), c = m ? classicheStampate(numero, { sigle: [m[1] + '-CC'], origini: [m[2]] })[0] : null;
+    return c ? { set: c.sigla, variante: null, numero: c.numero } : null;
+}
+
 function _ballLeggiCodice(codice) {
     if (!codice) return null;
     const t = String(codice).trim().toUpperCase()
@@ -134,6 +140,8 @@ function _ballLeggiCodice(codice) {
         if (testa && /[A-Z]/.test(testa)) {
             const b = _ballSetBaseConAlias(testa);
             const numero = parseInt(m[2], 10);
+            const classica = _ballClassica(testa, numero);
+            if (classica) return classica;
             const promo = _ballPromo(testa, numero) || _ballPromoSenzaNumero(t);
             return { set: b.set, variante: b.variante, numero, ...(promo ? { promo } : {}) };
         }

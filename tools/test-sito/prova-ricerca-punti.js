@@ -70,7 +70,7 @@ const sandbox = {
   setEspansioniLeggiTutte: async () => [{ sigla: 'OBF', lingua: 'INT' }, { sigla: 'HS', lingua: 'INT' }, { sigla: 'EX', lingua: 'INT' }, { sigla: 'SV3@JP', lingua: 'JP' }],
 };
 vm.createContext(sandbox);
-for (const f of ['utils/ricerca-indice.js', 'ui/selettore-carte.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['utils/collezioni-classiche.js', 'utils/ricerca-indice.js', 'ui/selettore-carte.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
 vm.runInContext('this._p = { ricercaIndiceCarteDellaVoce, ricercaDettagliLink, ricercaIndiceApri, ricercaIndiceCerca, ricercaIndiceTerne, ricercaIndiceVoce, ricercaIndiceLinguaDellaRiga, _selCaricaSigle, _selLeggiTesto, _selEsegui, _selRicPrepara, _selRighePerPagine, stato: () => _selRicStato };', sandbox);
 const P = sandbox._p;
 

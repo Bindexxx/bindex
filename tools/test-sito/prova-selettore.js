@@ -22,7 +22,7 @@ const sandbox = {
   ],
 };
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(RADICE, 'ui/selettore-carte.ui.js'), 'utf8') +
+vm.runInContext(fs.readFileSync(path.join(RADICE, 'utils/collezioni-classiche.js'), 'utf8') + fs.readFileSync(path.join(RADICE, 'ui/selettore-carte.ui.js'), 'utf8') +
   '\n;this._prova = { _selLeggiTesto, _selCaricaSigle, _selEsegui, _selCarta, _selCodiceVisibile, _selTestoCoda, _selUnicaPrecisa, _selEtichettaVariante, spento: () => _selSpento };', sandbox);
 const S = sandbox._prova;
 
@@ -110,7 +110,7 @@ const S = sandbox._prova;
 
   // ── masterset promo (BOO, PPS, WCD, Battle Academy) quando il catalogo li ha ──
   const indicePromo = { codici: new Map(['PAL', 'PAR', 'SFA', 'BOO', 'BOO23', 'BOO24', 'PPS6', 'PPS7', 'WCD23', 'WCD25', 'BA22', 'BA24', 'MCD16'].map(c => [c, [{ sigla: c, lingua: 'INT' }]])),
-    famiglie: { BOO: ['BOO', 'BOO23', 'BOO24'], PPS: ['PPS6', 'PPS7'], WCD: ['WCD23', 'WCD25'], BA: ['BA22', 'BA24'], MCD: ['MCD16'], TK: [], MFB: [] } };
+    famiglie: { BOO: ['BOO', 'BOO23', 'BOO24'], PPS: ['PPS6', 'PPS7'], WCD: ['WCD23', 'WCD25'], BA: ['BA22', 'BA24'], MCD: ['MCD16'], TK: [], MFB: [], CC: [] } };
   const leggiP = (t) => { const q = S._selLeggiTesto(t, indicePromo); return { nome: q.nome, numero: q.numero, codici: q.codici, famiglia: q.famiglia, serie: q.serie, icona: q.icona, preciso: q.preciso }; };
   uguale('"boo pal 050": senza anno, ma col set d\'origine è precisa', leggiP('boo pal 050'), { nome: null, numero: 50, codici: ['PAL'], famiglia: 'BOO', serie: 'PAL', icona: null, preciso: true });
   uguale('"boo24 pal 050"', leggiP('boo24 pal 050'), { nome: null, numero: 50, codici: ['BOO24', 'PAL'], famiglia: 'BOO', serie: 'PAL', icona: null, preciso: true });
@@ -144,7 +144,7 @@ const S = sandbox._prova;
   // lettura del codice delle tue carte (ui/set-libreria-sigle.ui.js)
   const sbSigle = { console };
   vm.createContext(sbSigle);
-  vm.runInContext(fs.readFileSync(path.join(RADICE, 'ui/set-libreria-sigle.ui.js'), 'utf8') + '\n;this._p = { _ballLeggiCodice, _ballChiaveCodice };', sbSigle);
+  vm.runInContext(fs.readFileSync(path.join(RADICE, 'utils/collezioni-classiche.js'), 'utf8') + fs.readFileSync(path.join(RADICE, 'ui/set-libreria-sigle.ui.js'), 'utf8') + '\n;this._p = { _ballLeggiCodice, _ballChiaveCodice };', sbSigle);
   const L = sbSigle._p;
   const promo = (c) => { const l = L._ballLeggiCodice(c); return l && l.promo ? l.promo.set + '|' + l.promo.codice : null; };
   uguale('carte promo: masterset e chiave', ['BOO24 PAL 012', 'BOO ASR 103', 'PPS6 SFA 063', 'PPS8 MEE 006', 'WCD16 BKP 39', 'WCD25 086', 'BA24 A19', 'BA20 C42'].map(promo),

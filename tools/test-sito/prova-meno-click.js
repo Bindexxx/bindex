@@ -93,7 +93,7 @@ function pezzo(file, nome, inizio = 'function ' + nome + '(') {
     </div>
     </body></html>`);
   await pg.addScriptTag({ content: STUB });
-  for (const f of ['utils/sealed-cerca.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js', 'ui/selettore-sealed.ui.js']) {
+  for (const f of ['utils/sealed-cerca.js', 'utils/collezioni-classiche.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js', 'ui/selettore-sealed.ui.js']) {
     await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
   }
   await pg.addScriptTag({ content: pezzo('utils/comuni.js', 'eInCorso', 'const _lavoriInCorso') });

@@ -36,7 +36,7 @@ const sandbox = {
   setEspansioniLeggiTutte: async () => SET.map(s => ({ sigla: s.sigla, nome: s.nome, lingua: s.lingua, carte_totali: s.carte, carte_base: s.sigla === 'MEW' ? 165 : null, data_uscita: s.uscita || null })),
 };
 vm.createContext(sandbox);
-for (const f of ['utils/ricerca-indice.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['utils/collezioni-classiche.js', 'utils/ricerca-indice.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
 vm.runInContext('this._p = { _selRicPrepara, _selCaricaSigle, _selCompletaProposte, _selLeggiTesto, _selRestoDelNome, _riChiaveNome, ricercaIndiceCerca, ric: () => _selRic, stato: () => _selRicStato };', sandbox);
 const P = sandbox._p;
 

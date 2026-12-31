@@ -13,6 +13,8 @@ const _SEL_FAMIGLIE = {
     WCD: { nome: 'WCD', lungo: 'WCD (mazzi dei Mondiali)', segno: 'firma e retro diverso', parole: /\bworld\s*championships?(?:\s*decks?)?\b/gi, aiuto: 'Mazzi dei Mondiali: masterset a parte per anno.' },
     TK:  { nome: 'Trainer Kit', lungo: 'Trainer Kit', parole: /\btrainer\s*kit\b/gi, aiuto: 'Non serve sapere né il kit né il mazzo.' },
     MFB: { nome: 'My First Battle', lungo: 'My First Battle', parole: /\bmy\s*first\s*battle\b/gi, aiuto: 'Mazzi per bambini col logo in basso a destra: un masterset per mazzo.' },
+    // CEL-CC e 30C-CC (utils/collezioni-classiche.js)
+    CC:  { nome: 'Collezione Classica', lungo: 'della Collezione Classica', segno: { 'CEL-CC': 'logo dei 25 anni', '30C-CC': 'logo dei 30 anni' }, parole: /\b(?:collezione\s*classica|classic\s*collection)\b/gi, aiuto: 'Carte di una volta ristampate in Gran Festa (col logo dei 25 anni) e nel 30° Anniversario (bordo dorato e logo dei 30 anni): sigla e numero sono quelli di allora.' },
 };
 const _SEL_LINGUA_SET = { JP: 'JP', KOR: 'KOR', CHN: 'CHN', 'CHN-T': 'CHN-T' };
 const _SEL_LINGUA_RIGA = { JP: 'JP', KOR: 'KOR', CHN: 'CHN', 'CHN-T': 'CHN-T' };
@@ -36,7 +38,7 @@ async function _selCaricaSigle() {
     });
     const famiglie = {};
     Object.keys(_SEL_FAMIGLIE).forEach(f => {
-        const re = f === 'MFB' ? /^MFB/ : new RegExp('^' + f + '(?:\\d|$)');
+        const re = f === 'MFB' ? /^MFB/ : f === 'CC' ? /-CC$/ : new RegExp('^' + f + '(?:\\d|$)');
         famiglie[f] = [...codici.keys()].filter(c => re.test(c));
     });
     const indice = { codici, famiglie };
@@ -417,7 +419,7 @@ function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
             stampato.codici.forEach(c => { if (!q.codici.includes(c)) q.codici.push(c); });
             return;
         }
-        const famiglia = (P.match(/^(BOO|PPS|WCD|BA|MFB|MCD|TK)(?=\d|$)/) || [])[1];
+        const famiglia = (P.match(/^(BOO|PPS|WCD|BA|MFB|MCD|TK|CC)(?=\d|$)/) || [])[1];
         // "boo" da solo è la famiglia (non sai l'anno), anche se il Trick or Trade 2022 ha proprio la sigla BOO: lui è "boo22"
         if (famiglia && P === famiglia) { q.famiglia = famiglia; return; }
         if (P === 'BOO22' && indice.codici.has('BOO')) { q.famiglia = 'BOO'; q.codici.push('BOO'); return; }
@@ -505,6 +507,14 @@ function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
         // "sv 056 wcd10": Supreme Victors, che da sola non è una sigla
         if (q.famiglia === 'WCD' && q.numero != null && parole.some(x => /^sv$/i.test(x))) { tieni(parole.filter(x => !/^sv$/i.test(x))); q.codici.push('PL3'); }
     }
+    // "cel collezione classica 4": è CEL-CC. "cel bs 73", "30c ds 11": Cardmarket scrive così quelle carte, con la sigla di allora
+    if (q.famiglia === 'CC') q.codici = q.codici.map(c => indice.famiglie.CC.includes(c + '-CC') ? c + '-CC' : c);
+    const festa = !q.famiglia && q.numero != null && q.codici.find(c => indice.famiglie.CC.includes(c + '-CC')), sv = parole.find(x => /^sv$/i.test(x));      // "cel sv 145": Supreme Victors
+    const diAllora = festa && (q.codici.length === 2 ? q.codici.find(c => c !== festa) : q.codici.length === 1 && sv ? 'SV' : null);
+    if (diAllora && classicheStampate(q.numero, { sigle: [festa + '-CC'], origini: _selAltreSigle(diAllora) }).length) {
+        q.famiglia = 'CC'; q.codici = [festa + '-CC', diAllora];
+        if (diAllora === 'SV') tieni(parole.filter(x => x !== sv));
+    }
     // "TG10": in Bindex le serie speciali sono espansioni a parte. Con la sigla ("brs tg10") una sola,
     // senza ("houndoom TG10/TG30": sulla carta la sigla non c'è) tutte quelle con le TG.
     if (q.serieStampata) {
@@ -547,7 +557,7 @@ function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
     });
     q.nome = pulisci(parole) || null;
     // "pps" e basta: le prime carte delle ultime serie; "pps8": le sue. "pal pps8" sono le sue carte che vengono da PAL
-    if (q.famiglia && !q.nome && q.numero == null && !q.icona && q.codici.every(c => (indice.famiglie[q.famiglia] || []).includes(c))) _selAnteprima(q, q.codici.length ? q.codici.slice() : _selSetCheIniziano(q.famiglia, 'INT', indice).map(x => x.codice), q.codici.length === 1, linguaRiga);
+    if (q.famiglia && !q.nome && q.numero == null && !q.icona && q.codici.every(c => (indice.famiglie[q.famiglia] || []).includes(c))) _selAnteprima(q, q.codici.length ? q.codici.slice() : q.famiglia === 'CC' ? indice.famiglie.CC.slice() : _selSetCheIniziano(q.famiglia, 'INT', indice).map(x => x.codice), q.codici.length === 1, linguaRiga);
     // "charizard 151": è anche il nome di un set. Se un Charizard è la n. 151 si vedono tutti e due
     const setNumero = q.nome && q.numero != null && q.totale == null && !q.codici.length && !q.famiglia && !q.serieStampata
         ? _selNomiInteri(_SEL_LINGUA_SET[String(linguaRiga || '').toUpperCase()] || 'INT', indice).get(String(q.numero)) : null;
@@ -824,7 +834,7 @@ function _selCarta(r) {
         setNome: r.set_nome || siglaVista, lingua: r.lingua || 'INT',
         base: r.base !== false, versioni: r.versioni || 1, carteBase: r.carte_base ?? null,
         versione: _selEtichettaVariante(r.variante) || (v ? 'V' + v : ''),
-        codice: r.codice || null,      // masterset promo: "PAL 050" in BOO24, "A42" in BA24
+        codice: r.codice || classicaCodice(r.sigla, r.numero),      // masterset promo: "PAL 050" in BOO24, "A42" in BA24; Collezioni Classiche: "BS 73"
         pagina: r.cardmarket_id || null,
     };
 }
@@ -848,9 +858,10 @@ function _selCodiceVisibile(c) {
     return `${c.siglaVista} · ${c.numeroTesto}${c.carteBase ? '/' + c.carteBase : ''}`;
 }
 
-// Il codice come lo scrive Cardmarket, per le espansioni che l'estensione non traduce: "HIF SV49", "CL SL7", "BW 04". Le altre
-// sigle di Bindex le traduce lei (_SIGLE_CATALOGO_CARDMARKET).
+// Il codice come lo scrive Cardmarket, per le espansioni che l'estensione non traduce: "HIF SV49", "CL SL7", "BW 04" e, delle
+// Collezioni Classiche, "CEL BS 73". Le altre sigle di Bindex le traduce lei (_SIGLE_CATALOGO_CARDMARKET).
 function _selCodiceCardmarket(c) {
+    if (_selFamigliaRistampa(c) === 'CC') return `${c.siglaVista.replace('-CC', '')} ${c.codice}`;
     const s = c.siglaVista === 'HIF-SV' ? [null, 'HIF', 'SV'] : _SEL_RE_PICCOLA.exec(c.siglaVista || '');
     if (s) return `${_selAltreSigle(s[1])[1] || s[1]} ${s[2]}${c.numero}`;
     return /^(?:BWP|XYP)$/.test(c.siglaVista) ? `${c.siglaVista === 'BWP' ? 'BW' : 'XYP'} ${String(c.numero).padStart(2, '0')}` : null;
@@ -895,21 +906,62 @@ async function _selCercaCodice(sigle, codice) {
 
 // Prize Pack, Trick or Trade, mazzi dei Mondiali e Battle Academy ristampano carte di altre espansioni lasciando sigla e
 // numero (24/12/2026): su una Prize Pack c'è scritto "PAL 185" come sulla carta di Evoluzioni a Paldea, ma è un altro
-// prodotto con un altro prezzo. Chi non lo sa scrive "pal 185" e deve vederle. In Bindex il loro codice è "PAL 185".
-const _SEL_RISTAMPE = ['PPS', 'BOO', 'WCD', 'BA'];
-function _selFamigliaRistampa(c) { return _SEL_RISTAMPE.find(f => new RegExp('^' + f + '\\d*$').test(c.siglaVista || '')) || null; }
+// prodotto con un altro prezzo. Chi non lo sa scrive "pal 185" e deve vederle. In Bindex il loro codice è "PAL 185". Lo stesso
+// vale per le Collezioni Classiche: il Charizard 4/102 può essere quello di Gran Festa (31/12/2026).
+const _SEL_RISTAMPE = ['CC', 'PPS', 'BOO', 'WCD', 'BA'];
+function _selFamigliaRistampa(c) { return _SEL_RISTAMPE.find(f => (f === 'CC' ? /-CC$/ : new RegExp('^' + f + '\\d*$')).test(c.siglaVista || '')) || null; }
+function _selSegno(c) { const segno = _SEL_FAMIGLIE[_selFamigliaRistampa(c)]?.segno; return (segno && segno[c.siglaVista]) || segno; }
+
+// Le carte [{ sigla, numero }] lette da Bindex, nello stesso ordine.
+async function _selCartePerNumeri(coppie) {
+    if (!coppie.length || typeof catalogoCartePerNumeri !== 'function') return [];
+    const { data, error } = await catalogoCartePerNumeri(coppie), posto = c => coppie.findIndex(x => x.sigla === c.sigla && x.numero === c.numero);
+    if (error) console.warn('[selettore carte] carte per numero:', error.message);
+    return _selRighePerPagine(data || []).map(_selCarta).sort((a, b) => posto(a) - posto(b));
+}
 
 // Le ristampe delle carte [sigla, numero]. Nei mazzi dei Mondiali la sigla può essere quella di Cardmarket ("TM 051" è la
 // n. 51 di TRI, "SV 056" quella di Supreme Victors, che per il catalogo è PL3) e qualche carta ha solo il numero ("177"):
 // quelle valgono se si chiamano come la carta trovata.
 async function _selCercaRistampe(coppie, indice) {
-    const sigle = _SEL_RISTAMPE.flatMap(f => indice.famiglie[f] || []), codici = new Set();
+    const sigle = _SEL_RISTAMPE.filter(f => f !== 'CC').flatMap(f => indice.famiglie[f] || []), codici = new Set(), classiche = new Set();
     coppie.forEach(([sigla, numero]) => {
+        classicheStampate(numero, { sigle: indice.famiglie.CC, origini: _selAltreSigle(sigla) }).forEach(c => classiche.add(c));
         const tre = String(numero).padStart(3, '0');
         _selAltreSigle(sigla).forEach(s => [String(numero), String(numero).padStart(2, '0'), tre].forEach(n => codici.add(`${s} ${n}`)));
         codici.add(tre);
     });
-    return codici.size ? (await _selCercaCodice(sigle, [...codici])).carte : [];
+    const [vecchie, promo] = await Promise.all([_selCartePerNumeri([...classiche]), codici.size ? _selCercaCodice(sigle, [...codici]) : { carte: [] }]);
+    return vecchie.concat(promo.carte);
+}
+
+// Le carte delle Collezioni Classiche dal numero stampato, che il DB non ha: "cel bs 73", "charizard cel-cc 4". Senza la sigla di
+// allora, "cel-cc 4" può essere anche la quarta dell'elenco: in Bindex si scriveva così fino al 31/12/2026. Si sceglie a mano.
+async function _selCercaClassiche(esito, q, scritti, serie, indice) {
+    esito.sigle = scritti.length ? scritti : indice.famiglie.CC;
+    const stampate = classicheStampate(q.numero, { sigle: esito.sigle, origini: serie ? _selAltreSigle(serie) : null, totale: q.totale });
+    const elenco = serie || q.totale != null ? [] : scritti.filter(s => !stampate.some(c => c.sigla === s && c.numero === q.numero)).map(sigla => ({ sigla, numero: q.numero }));
+    const carte = await _selCartePerNumeri([...stampate, ...elenco]), sue = q.nome ? carte.filter(c => _selComincia(c.nome, q.nome)) : carte;
+    esito.carte = sue.length ? sue : carte;
+    esito.trovate = esito.carte.length;
+    esito.daScegliere = !sue.length || sue.some(c => _selNumeroDellaCarta(c) !== q.numero);
+    return esito;
+}
+
+// "cel 73", "charizard gran festa 4": di Gran Festa e del 30° c'è anche la Collezione Classica, col numero di allora. true = il
+// set non ha quel numero, sono loro quelle che cerchi; altrimenti si vedono dopo la sua.
+async function _selAggiungiClassiche(esito, q, sigle) {
+    const stampate = classicheStampate(q.numero, { sigle, totale: q.totale }), chiavi = new Set(stampate.map(_selChiaveCarta));
+    const sua = c => chiavi.has(_selChiaveCarta(c)) && (!q.nome || _selComincia(c.nome, q.nome)), gia = esito.carte.filter(sua);
+    const nuove = (await _selCartePerNumeri(stampate.filter(c => !gia.some(x => _selChiaveCarta(x) === _selChiaveCarta(c))))).filter(sua), classiche = gia.concat(nuove);
+    if (!classiche.length) return false;
+    const delSet = c => !sua(c) && q.codici.includes(c.siglaVista) && !c.altroNome && _selNumeroDellaCarta(c) === q.numero && (q.totale == null || c.carteBase === q.totale);
+    const prime = esito.carte.filter(delSet);
+    classiche.forEach(c => { c.altroNome = false; if (esito.possibili) esito.possibili.add(_selChiaveCarta(c)); });
+    esito.carte = [...prime, ...classiche, ...esito.carte.filter(c => !sua(c) && !delSet(c))];
+    esito.trovate += nuove.length;
+    if (!prime.length) esito.sigle = sigle;
+    return !prime.length;
 }
 
 // true per le carte trovate che hanno proprio la sigla, o il totale, e il numero che hai scritto: hanno loro le ristampe.
@@ -929,7 +981,7 @@ async function _selAggiungiRistampe(esito, trovate, q, indice) {
         sue.push(...await _selCarteOriginali(ristampe, indice));
     }
     if (!ristampe.length) return;
-    const posto = c => _SEL_RISTAMPE.indexOf(_selFamigliaRistampa(c)), anno = c => parseInt(c.siglaVista.replace(/\D/g, ''), 10) || 22;      // "BOO" è quella del 2022
+    const posto = c => _SEL_RISTAMPE.indexOf(_selFamigliaRistampa(c)), anno = c => parseInt(c.siglaVista.replace(/\D/g, ''), 10) || 22;      // "BOO" è quella del 2022, come Gran Festa
     ristampe.sort((a, b) => posto(a) - posto(b) || anno(b) - anno(a) || a.numero - b.numero);
     // "versione trick or trade" di OBF 130 è la stessa pagina Cardmarket di BOO24 OBF 130: si vede una volta
     const pagine = new Set(ristampe.map(c => c.pagina).filter(Boolean)), prime = sue.filter(c => c.base || !pagine.has(c.pagina)), messe = new Set([...sue, ...ristampe].map(_selChiaveCarta));
@@ -1032,6 +1084,7 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
         // quello che resta è il set d'origine della carta ("pal" in "boo pal 050")
         const origine = q.codici.filter(c => !tutta.includes(c));
         if (origine.length === 1) serie = origine[0];
+        if (q.famiglia === 'CC' && q.numero != null) return _selCercaClassiche(esito, q, scritti, serie, indice);
     } else if (q.codici.length) {
         sigle = _selSiglePerCodici(q.codici, linguaSet, indice);
     }
@@ -1125,7 +1178,13 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
         const dalSet = await _selEsegui({ ...q, nome: null, codici: q.setDiRiserva, dalNome: true, setDiRiserva: [] }, linguaRiga, indice, { limite, conIndice });
         return { ...dalSet, daScegliere: true };
     }
-    if (conRistampe && !esito.errore) {
+    // "gengar 15": il catalogo e Bindex numerano le Collezioni Classiche a modo loro, sulla carta c'è scritto 94. In fondo, e si sceglie a mano
+    const altroNumero = q.numero != null && q.famiglia !== 'CC' ? esito.carte.filter(c => _selFamigliaRistampa(c) === 'CC' && _selNumeroDellaCarta(c) !== q.numero) : [];
+    altroNumero.forEach(c => { c.altroNome = true; if (esito.possibili) esito.possibili.delete(_selChiaveCarta(c)); });
+    if (altroNumero.length) esito.carte = esito.carte.filter(c => !altroNumero.includes(c)).concat(altroNumero);
+    const feste = conIndice && q.numero != null && !q.famiglia && !q.serieStampata && !esito.errore ? indice.famiglie.CC.filter(s => q.codici.some(c => c === s || c + '-CC' === s)) : [];
+    const sonoLoro = feste.length > 0 && await _selAggiungiClassiche(esito, q, feste);
+    if (conRistampe && !sonoLoro && !esito.errore) {
         const dalle = () => [...new Map(esito.carte.filter(c => _selProprioLei(c, q)).map(c => [c.siglaVista, [c.siglaVista, q.numero]])).values()].slice(0, 6);
         await _selAggiungiRistampe(esito, diQuesti || await _selCercaRistampe(dalle(), indice), q, indice);
     }
@@ -1317,7 +1376,7 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
     // stesso numero stampato (la n. 10 di BRS-TG è la TG10 di BRS)
     const mostrate = new Set(tutte.map(c => {
         const [, base, serie] = /^(.+)-(TG|GG|SV|CC)$/.exec(c.siglaVista) || [null, c.siglaVista, ''];
-        return `${base}|${serie}${_selNumeroDellaCarta(c)}`.toUpperCase();
+        return `${base}|${serie}${serie === 'CC' ? c.numero : _selNumeroDellaCarta(c)}`.toUpperCase();
     }));
     const soloCarte = solo.filter(x => !mostrate.has(`${x.sigla}|${_riNumeroStampato(x.numero)}`.toUpperCase())).map(x => _selCartaSoloCatalogo(x, qi));
     // "xyp 13" su una riga italiana: le promo XY le ha solo il catalogo, ma vengono prima delle XY-P giapponesi
@@ -1339,8 +1398,8 @@ function _selUnicaPrecisa(esito) {
     const cercate = esito.sigle || [];
     const basi = esito.carte.filter(c => c.base && !c.altroNome && cercate.includes(c.sigla)
         && (esito.q.codiceCarta ? c.codice === esito.q.codiceCarta : _selNumeroDellaCarta(c) === esito.q.numero));
-    // "obf 125/165": il totale non è quello di OBF, uno dei due è sbagliato. Decide chi scrive
-    if (basi.length && esito.senzaTotale && basi[0].carteBase != null && basi[0].carteBase !== esito.q.totale && (basi[0].lingua || 'INT') === 'INT') return null;
+    // "obf 125/165": il totale non è quello di OBF, uno dei due è sbagliato. Decide chi scrive ("cel 4/102": è quello di allora)
+    if (basi.length && esito.senzaTotale && basi[0].carteBase != null && basi[0].carteBase !== esito.q.totale && (basi[0].lingua || 'INT') === 'INT' && _selFamigliaRistampa(basi[0]) !== 'CC') return null;
     // "mew 151/165" su una riga giapponese: MEW è un set internazionale, la carta è un'altra
     if (basi.length !== 1 || (esito.linguaSet && esito.linguaSet !== 'INT' && basi[0].lingua === 'INT')) return null;
     return _selVersioneChiara(esito, basi[0]) ? basi[0] : null;
@@ -1380,7 +1439,7 @@ function _selMiniaturaHtml(immagine, larghezza) {
 }
 
 function _selTesseraHtml(c, i, { scelta = false, azione = '_selScegliDaPannello', prima = i === 0 && c.base } = {}) {
-    const linguaSet = c.lingua && c.lingua !== 'INT' ? ` · ${c.lingua}` : '', segno = _SEL_FAMIGLIE[_selFamigliaRistampa(c)]?.segno;
+    const linguaSet = c.lingua && c.lingua !== 'INT' ? ` · ${c.lingua}` : '', segno = _selSegno(c);
     return `
         <button type="button" class="sel-carta${prima ? ' sel-top' : ''}${scelta ? ' sel-scelta' : ''}" onclick="${azione}(${i})" aria-pressed="${scelta ? 'true' : 'false'}">
             ${_selMiniaturaHtml(c.immagine, 160)}
@@ -2008,6 +2067,7 @@ function _selIndovinoTesto() {
         case 'MFB': pezzi.push('mfb'); break;
         case 'MCD': pezzi.push('mcd', c.numero != null ? String(c.numero) : ''); break;
         case 'TK':  pezzi.push('tk', c.numero != null ? String(c.numero) : ''); break;
+        case 'CC':  return '';      // Bindex le ha tutte, e "charizard bs 4" sarebbe quello di allora
         default:    pezzi.push(c.sigla, c.numero != null ? String(c.numero) : '');
     }
     return pezzi.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
