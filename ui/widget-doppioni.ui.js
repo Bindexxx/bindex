@@ -565,7 +565,7 @@ async function _doppioniConfermaSposta(indiceOpzione, quantitaRichiesta) {
     _doppioniRenderControlli(stessoGruppo, posizioni);
 }
 
-// Le copie da spostare: se non sono tutte, il DB le mette prima in una riga nuova (sql/223).
+// Le copie da spostare: se non sono tutte, il DB le mette prima in una riga nuova (sql/224).
 async function _doppioniRigaDaSpostare(tipo, riga, quantita, copie) {
     if (quantita >= copie) return { data: riga.id, error: null };
     return dividiCopie(tipo, riga.id, quantita, copie);

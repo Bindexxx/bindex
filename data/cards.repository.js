@@ -30,7 +30,7 @@ async function cardsDeleteById(isWishlist, id) {
     return supabaseClient.from(isWishlist ? 'wishlist' : 'carte').delete().eq('id', id);
 }
 
-// Divide le copie di una riga di carte o prodotti sealed: quella quantità passa in una riga nuova, tutto insieme (sql/223).
+// Divide le copie di una riga di carte o prodotti sealed: quella quantità passa in una riga nuova, tutto insieme (sql/224).
 // copieViste = quante ne mostrava la pagina: se nel frattempo sono cambiate il DB si rifiuta. Restituisce l'id della riga nuova.
 async function dividiCopie(tipo, id, quantita, copieViste) {
     return supabaseClient.rpc('dividi_copie', { p_tipo: tipo, p_id: id, p_quantita: quantita, p_copie_viste: copieViste });

@@ -35,7 +35,7 @@ function binderScambioGarantisci(userId) {
     return _garantisciUnoPerTipo('binders', userId, { tipo: 'scambio', nome: 'Scambio' });
 }
 
-// Quante copie di una carta stanno in Scambio: se non sono tutte il DB la divide in due righe (sql/223, vedi dividiCopie).
+// Quante copie di una carta stanno in Scambio: se non sono tutte il DB la divide in due righe (sql/224, vedi dividiCopie).
 async function scambioOffriCarta(cartaId, quantita, copieViste) {
     return supabaseClient.rpc('scambio_offri_carta', { p_carta_id: cartaId, p_quantita: quantita, p_copie_viste: copieViste });
 }

@@ -1,5 +1,5 @@
 // Copie offerte in Scambio e copie spostate dai Doppioni (31/12/2026): index.html vero in Chromium, database finto in memoria.
-//   - carte: divide il DB in un colpo solo (sql/223); due tocchi veloci su «Salva» mandano una richiesta sola; se il DB
+//   - carte: divide il DB in un colpo solo (sql/224); due tocchi veloci su «Salva» mandano una richiesta sola; se il DB
 //     rifiuta perché le copie sono cambiate si legge il motivo e la pagina si aggiorna;
 //   - sealed: non si offrono più pezzi di quelli che si hanno; togliendo un prodotto da uno scaffale normale resta in Scambio;
 //   - Doppioni: non si propone il posto in cui le copie sono già, una location che va in Scambio da sola non perde
@@ -39,7 +39,7 @@ function tabella(db, nome) {
   };
 }
 
-// Le due funzioni di sql/223, quel tanto che serve al sito.
+// Le due funzioni di sql/224, quel tanto che serve al sito.
 function dividi(db, dove, id, quantita, viste) {
   const r = db[dove].find(x => x.id === id);
   if (r.qty !== viste) return null;

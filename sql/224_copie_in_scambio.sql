@@ -1,4 +1,4 @@
--- 223 (31/12/2026): le copie offerte in Scambio sono sempre quelle giuste.
+-- 224 (31/12/2026): le copie offerte in Scambio sono sempre quelle giuste.
 --
 -- Per offrire 1 copia di una carta che ne ha 4 il sito faceva quattro chiamate: leggeva la carta, creava una riga nuova
 -- con 1 copia, abbassava l'altra a 3 e metteva la nuova in Scambio. Con due tocchi veloci, o se una chiamata non
@@ -13,14 +13,14 @@
 --     le richieste che partono da sole (sql/213) il limite di sql/215 diventa 200.
 --
 -- Va lanciato PRIMA di pubblicare il sito nuovo, che usa le due funzioni. Il sito di adesso funziona anche dopo.
--- Ritorno indietro: 223_copie_in_scambio_ROLLBACK.sql (le offerte abbassate restano abbassate).
+-- Ritorno indietro: 224_copie_in_scambio_ROLLBACK.sql (le offerte abbassate restano abbassate).
 
 begin;
 
 do $do$
 begin
   if to_regprocedure('public.dividi_copie(text, uuid, integer, integer)') is not null then
-    raise exception '223: è già stato lanciato: non cambia niente';
+    raise exception '224: è già stato lanciato: non cambia niente';
   end if;
 end
 $do$;
@@ -190,9 +190,9 @@ begin
   foreach v_nome in array array['concludi_riga_richiesta(uuid,text)', '_scambio_trasferisci_riga(uuid)'] loop
     v_def := pg_get_functiondef(('public.' || v_nome)::regprocedure);
     if (select count(*) from regexp_matches(v_def, v_coppia, 'g')) <> 2 then
-      raise exception '223: in % le righe da scambiare non sono quelle che conosco', v_nome;
+      raise exception '224: in % le righe da scambiare non sono quelle che conosco', v_nome;
     end if;
-    execute regexp_replace(v_def, v_coppia, '\3\2\1 -- sql/223', 'g');
+    execute regexp_replace(v_def, v_coppia, '\3\2\1 -- sql/224', 'g');
   end loop;
 end
 $do$;
@@ -219,10 +219,10 @@ do $do$
 declare
   v_def text := pg_get_functiondef('public._limite_richieste()'::regprocedure);
   v_prima text := $a$if v_n >= 50 then raise exception 'Hai già 50 richieste in attesa di un admin: aspetta la risposta prima di mandarne altre'; end if;$a$;
-  v_dopo text := $b$if v_n >= (case when pg_trigger_depth() > 1 then 200 else 50 end) then raise exception 'Hai già % richieste in attesa di un admin: aspetta la risposta prima di mandarne altre', v_n; end if; -- sql/223$b$;
+  v_dopo text := $b$if v_n >= (case when pg_trigger_depth() > 1 then 200 else 50 end) then raise exception 'Hai già % richieste in attesa di un admin: aspetta la risposta prima di mandarne altre', v_n; end if; -- sql/224$b$;
 begin
   if (length(v_def) - length(replace(v_def, v_prima, ''))) / length(v_prima) <> 1 then
-    raise exception '223: in _limite_richieste la riga da cambiare non c''è una volta sola';
+    raise exception '224: in _limite_richieste la riga da cambiare non c''è una volta sola';
   end if;
   execute replace(v_def, v_prima, v_dopo);
 end
@@ -235,7 +235,7 @@ select (select count(*) from pg_proc where pronamespace = 'public'::regnamespace
            and proname in ('dividi_copie', 'scambio_offri_carta', '_offerta_entro_copie', '_copie_abbassano_offerta')) as funzioni_nuove,
        (select count(*) from pg_trigger where tgname in ('trg_binder_carte_offerta_entro_copie', 'trg_scaffale_prodotti_offerta_entro_copie',
            'trg_carte_abbassano_offerta', 'trg_sealed_abbassano_offerta') and tgenabled = 'O') as controlli_attivi,
-       (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%-- sql/223%'
+       (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%-- sql/224%'
            and proname in ('concludi_riga_richiesta', '_scambio_trasferisci_riga', '_limite_richieste')) as funzioni_aggiornate,
        (select count(*) from public.binder_carte b join public.carte c on c.id = b.carta_id where b.quantita_offerta > coalesce(c.qty, 1))
      + (select count(*) from public.scaffale_prodotti s join public.prodotti_sealed p on p.id = s.prodotto_id where s.quantita_offerta > coalesce(p.qty, 1)) as offerte_troppo_alte,
