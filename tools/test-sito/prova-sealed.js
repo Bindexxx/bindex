@@ -108,9 +108,6 @@ const STUB = `
   let _tipoInserimento = 'sealed';
   let _destinazioneInserimento = 'collezione';
   window.__coda = []; window.__avvisi = []; window.__ricerche = []; window.__eliminate = []; window.__aggiornati = [];
-  function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
-  function escapeJsAttr(s) { return String(s == null ? '' : s).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'").replace(/"/g, '&quot;'); }
-  function urlEsternoSicuro(u) { return /^https:/.test(u || '') ? u : null; }
   function _urlImmagineVisualizzabile(i) { return i; }
   async function authGetUserId() { return 'u-prova'; }
   async function assicuraLoginSupabase() {}
@@ -175,6 +172,7 @@ async function provaBrowser() {
     <div id="pannelloCarteProblemi" style="display:none"><div id="listaCarteProblemi"></div></div>
     <div id="impostazioni"><div id="importCsvVista"></div></div>
     ${modale}</body></html>`);
+  await pg.addScriptTag({ content: leggi('utils/comuni.js') });
   await pg.addScriptTag({ content: STUB });
   for (const f of ['utils/sealed-cerca.js', 'ui/entry.ui.js', 'ui/selettore-sealed.ui.js', 'ui/queue-correzioni.ui.js', 'ui/import-csv.ui.js', 'ui/widget-sealed.ui.js']) {
     await pg.addScriptTag({ content: leggi(f) + '\n//# sourceURL=' + f });

@@ -34,8 +34,13 @@ const _IMPORT_CSV_COND = {
 
 let _impCsv = null;
 
+// Excel in italiano salva i CSV in Windows-1252: se il file non è UTF-8 valido si legge così, o le accentate si rovinano.
+async function _importCsvTesto(file) {
+    const byte = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(byte); } catch (e) { return new TextDecoder('windows-1252').decode(byte); }
+}
+
 function _importCsvParse(testo) {
-    if (testo.charCodeAt(0) === 0xFEFF) testo = testo.slice(1);
     const primaRiga = testo.split(/\r?\n/, 1)[0] || '';
     const sep = (primaRiga.match(/;/g) || []).length > (primaRiga.match(/,/g) || []).length ? ';' : ',';
     const righe = [];
@@ -119,7 +124,7 @@ function _importCsvValuta() {
         const cond = condBase ? (condSegno && condBase !== 'MT' && !(condBase === 'PO' && condSegno === '-') ? condBase + condSegno : condBase) : 'NM';
         if (condGrezza && !condBase) avvisi.push(`condizione "${condGrezza}" non riconosciuta → NM`);
         const qtyGrezza = val(r, 'qty');
-        const qty = Math.max(1, parseInt(qtyGrezza, 10) || 1);
+        const qty = Math.min(100000, Math.max(1, parseInt(qtyGrezza, 10) || 1));   // sql/215
         if (qtyGrezza && String(qty) !== qtyGrezza) avvisi.push(`quantità "${qtyGrezza}" → ${qty}`);
         const loc = val(r, 'location');
         const loc2 = val(r, 'location_secondaria');   // sql/162: contenitore, solo carte in collezione
@@ -177,8 +182,11 @@ function _importCsvDaInviare() {
     return _impCsv.righe.filter(r => r.stato !== 'saltata' && !(r.stato === 'gia' && _impCsv.saltaGia));
 }
 
+// Da quando parte il primo blocco l'elenco resta quello: ripartendo dopo un errore non salta e non ripete nessuna riga.
+const _importCsvFermo = () => !!(_impCsv && (_impCsv.invio || _impCsv.partite));
+
 function importCsvApri() {
-    if (!_impCsv || !_impCsv.invio) _impCsv = { file: '', tabella: null, mappa: [], dest: 'collezione', tipo: 'carta', saltaGia: true, righe: null, inviate: 0, errore: '', invio: false, mostraTutte: false };
+    if (!_importCsvFermo() || _impCsv.finito) _impCsv = { file: '', tabella: null, mappa: [], dest: 'collezione', tipo: 'carta', saltaGia: true, righe: null, partite: null, inviate: 0, errore: '', invio: false, mostraTutte: false };
     document.getElementById('impostazioni')?.classList.add('imp-csv-aperto');
     _importCsvRender();
     const cont = document.querySelector('.container');
@@ -192,8 +200,15 @@ function importCsvChiudi() {
     if (v) v.innerHTML = '';
 }
 
-function importCsvIndietro() {
+// Dopo un errore a metà: quelle già in coda restano, le altre non partono.
+function importCsvLasciaPerdere() {
     if (!_impCsv || _impCsv.invio) return;
+    _impCsv = null;
+    importCsvApri();
+}
+
+function importCsvIndietro() {
+    if (!_impCsv || _importCsvFermo()) return;
     _impCsv.tabella = null; _impCsv.righe = null; _impCsv.file = ''; _impCsv.inviate = 0; _impCsv.errore = '';
     _importCsvRender();
 }
@@ -207,7 +222,7 @@ async function importaCsvDaFile(input) {
 async function _importCsvLeggi(file) {
     if (!_impCsv) importCsvApri();
     try {
-        const tabella = _importCsvParse(await file.text());
+        const tabella = _importCsvParse(await _importCsvTesto(file));
         _impCsv.file = file.name || 'file.csv';
         _impCsv.errore = '';
         if (tabella.length < 2) { _impCsv.errore = 'Il file è vuoto o ha solo l\'intestazione.'; _importCsvRender(); return; }
@@ -253,7 +268,7 @@ function importCsvScaricaModello() {
 }
 
 function _importCsvCambiaColonna(i, campo) {
-    if (!_impCsv || _impCsv.invio) return;
+    if (!_impCsv || _importCsvFermo()) return;
     if (campo) _impCsv.mappa = _impCsv.mappa.map((c, k) => (k !== i && c === campo ? '' : c));
     _impCsv.mappa[i] = campo;
     _importCsvValuta();
@@ -262,7 +277,7 @@ function _importCsvCambiaColonna(i, campo) {
 }
 
 function _importCsvImposta(chiave, valore) {
-    if (!_impCsv || _impCsv.invio) return;
+    if (!_impCsv || (_importCsvFermo() && chiave !== 'mostraTutte')) return;
     _impCsv[chiave] = valore;
     if (chiave !== 'saltaGia' && chiave !== 'mostraTutte') _importCsvValuta();
     _importCsvRender();
@@ -294,14 +309,14 @@ async function importCsvInvia() {
     const s = _impCsv;
     if (!s || s.invio) return;
     const userId = await authGetUserId();
-    if (!userId) return;
-    if (s.tipo === 'sealed' && s.sealedPromessa) {   // i link del catalogo sealed, se la ricerca è ancora in corso
+    if (!userId || s.invio) return;   // un secondo tocco mentre si aspettava
+    if (s.tipo === 'sealed' && s.sealedPromessa && !s.partite) {   // i link del catalogo sealed, se la ricerca è ancora in corso
         if (s.attesaSealed) return;
         s.attesaSealed = true;
         try { await s.sealedPromessa; } finally { s.attesaSealed = false; }
         if (s.invio) return;
     }
-    const righe = _importCsvDaInviare().map(r => ({ owner_id: userId, ...r.db }));
+    const righe = s.partite || _importCsvDaInviare().map(r => ({ owner_id: userId, ...r.db }));
     if (!righe.length) return;
     s.invio = true; s.errore = ''; s.totale = righe.length;
     _importCsvRender();
@@ -317,11 +332,13 @@ async function importCsvInvia() {
         const { error } = await queueInsertRighe(blocco);
         if (error) {
             s.invio = false;
-            s.errore = `Il blocco ${Math.floor(i / _IMPORT_CSV_BLOCCO) + 1} non è partito (${error.message}). I blocchi prima sono già in coda: riprova da qui.`;
+            s.errore = s.inviate ? `Il blocco ${Math.floor(i / _IMPORT_CSV_BLOCCO) + 1} non è partito (${error.message}). I blocchi prima sono già in coda: riprova da qui.`
+                : `Nessuna carta è stata messa in coda (${error.message}): riprova.`;
             _importCsvRender();
             return;
         }
         s.inviate = i + blocco.length;
+        s.partite = righe;
         _importCsvRender();
     }
     s.invio = false; s.finito = true;
@@ -342,6 +359,7 @@ function _importCsvRender() {
     const v = document.getElementById('importCsvVista');
     if (!v || !_impCsv) return;
     const s = _impCsv;
+    const fermo = _importCsvFermo();
     const esc = (t) => escapeHtml(String(t == null ? '' : t));
 
     if (!s.tabella) {
@@ -372,12 +390,12 @@ function _importCsvRender() {
         <div class="csv-col">
             <span class="csv-col-file">${esc(h || '(senza nome)')}</span>
             <i class="fa-solid fa-arrow-right"></i>
-            <select onchange="_importCsvCambiaColonna(${i}, this.value)" ${s.invio ? 'disabled' : ''}>
+            <select onchange="_importCsvCambiaColonna(${i}, this.value)" ${fermo ? 'disabled' : ''}>
                 ${_IMPORT_CSV_CAMPI.map(([k, et]) => `<option value="${k}"${s.mappa[i] === k ? ' selected' : ''}>${et}</option>`).join('')}
             </select>
         </div>`).join('');
     const seg = (chiave, opzioni) => `<div class="csv-seg">${opzioni.map(([k, et]) =>
-        `<button type="button" class="${s[chiave] === k ? 'attivo' : ''}" onclick="_importCsvImposta('${chiave}', '${k}')" ${s.invio ? 'disabled' : ''}>${et}</button>`).join('')}</div>`;
+        `<button type="button" class="${s[chiave] === k ? 'attivo' : ''}" onclick="_importCsvImposta('${chiave}', '${k}')" ${fermo ? 'disabled' : ''}>${et}</button>`).join('')}</div>`;
 
     const righe = s.righe || [];
     const n = { ok: 0, gia: 0, avviso: 0, saltata: 0 };
@@ -403,7 +421,7 @@ function _importCsvRender() {
                 </tr>`).join('')}
             </tbody></table></div>
             ${righe.length > MOSTRA ? `<button type="button" class="csv-altre" onclick="_importCsvImposta('mostraTutte', ${!s.mostraTutte})">${s.mostraTutte ? 'Mostra solo le prime' : `… e altre ${righe.length - MOSTRA} righe`}</button>` : ''}
-            ${n.gia ? `<label class="csv-salta"><input type="checkbox" ${s.saltaGia ? 'checked' : ''} ${s.invio ? 'disabled' : ''} onchange="_importCsvImposta('saltaGia', this.checked)"> <b>Salta i ${n.gia} già presenti</b> — toglila se sono davvero copie in più</label>` : ''}`;
+            ${n.gia ? `<label class="csv-salta"><input type="checkbox" ${s.saltaGia ? 'checked' : ''} ${fermo ? 'disabled' : ''} onchange="_importCsvImposta('saltaGia', this.checked)"> <b>Salta i ${n.gia} già presenti</b> — toglila se sono davvero copie in più</label>` : ''}`;
 
     let piede;
     if (s.invio || s.inviate > 0 || s.finito) {
@@ -415,12 +433,12 @@ function _importCsvRender() {
             <div class="csv-prog">
                 <div class="csv-prog-testa"><b>${s.finito ? `In coda: ${s.inviate} carte` : `In coda: ${s.inviate} di ${tot}`}</b><span>${s.finito ? 'fatto' : `blocco ${bloccoOra} di ${blocchi} · da ${_IMPORT_CSV_BLOCCO} righe`}</span></div>
                 <div class="pg-barra-track"><div class="pg-barra-fill" style="width:${perc}%"></div></div>
-                ${s.errore ? `<p class="csv-errore">${esc(s.errore)}</p><div class="csv-azioni-riga"><button type="button" class="btn-main" onclick="importCsvInvia()"><i class="fa-solid fa-rotate"></i> Riprova da qui</button></div>`
+                ${s.errore ? `<p class="csv-errore">${esc(s.errore)}</p><div class="csv-azioni-riga"><button type="button" class="btn-main" onclick="importCsvInvia()"><i class="fa-solid fa-rotate"></i> Riprova da qui</button><button type="button" class="btn-secondary" onclick="importCsvLasciaPerdere()">Lascia perdere le altre</button></div>`
                     : s.finito ? `<p class="csv-nota">Fatto: le trovi in Inserimento, in "Ultimo invio". L'estensione cerca codici e prezzi come sempre.</p><div class="csv-azioni-riga"><button type="button" class="btn-secondary" onclick="importCsvChiudi(); _impCsv = null;">Chiudi</button></div>`
                     : '<p class="csv-nota">Puoi chiudere la pagina: i blocchi già inviati restano in coda. Se un blocco non parte, lo riprovi da qui.</p>'}
             </div>`;
     } else {
-        piede = `
+        piede = `${s.errore ? `<p class="csv-errore">${esc(s.errore)}</p>` : ''}
             <div class="csv-piede">
                 <p class="csv-nota">Finiscono nella stessa coda di Inserimento: l'estensione cerca codici e prezzi come sempre, e le trovi in "Ultimo invio".</p>
                 <button type="button" class="btn-secondary" onclick="importCsvIndietro()">Indietro</button>

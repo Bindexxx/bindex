@@ -5,7 +5,7 @@
 //   - Doppioni: non si propone il posto in cui le copie sono già, una location che va in Scambio da sola non perde
 //     l'offerta, un sealed spostato lascia lo scaffale di prima.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
-const { IO, carta, lancia, apriSito } = require('./lib/sito-finto');
+const { IO, carta, lancia, apriSito, tabella } = require('./lib/sito-finto');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
 const SCAMBIO = 'b1', MIO = 'b2', S_SCAMBIO = 's1', VETRINA = 's2', ARMADIO = 's3';
@@ -18,26 +18,6 @@ const nuovo = () => ({
   prodotti_sealed: [['p1', 'ETB', 2], ['p2', 'Bustina', 1], ['p3', 'Box', 4]].map(([id, nome, qty]) => ({ id, nome, qty, owner_id: IO.id, stato: 'collezione', prezzo: 10, created_at: new Date().toISOString() })),
   scaffale_prodotti: [['p2', S_SCAMBIO, 1], ['p2', VETRINA, 0], ['p3', VETRINA, 0]].map(([prodotto_id, scaffale_id, quantita_offerta]) => ({ owner_id: IO.id, prodotto_id, scaffale_id, quantita_offerta })),
 });
-
-// Le tabelle in memoria: filtri eq. e neq., inserire (anche sopra una riga uguale), cambiare, cancellare.
-function tabella(db, nome) {
-  return (url, req) => {
-    const q = [...url.searchParams], righe = db[nome];
-    const trovata = (r) => q.every(([k, v]) => { const m = /^(eq|neq)\.(.*)$/.exec(v); return !m || (String(r[k]) === m[2]) === (m[1] === 'eq'); });
-    if (req.method() === 'POST') {
-      const chiavi = (url.searchParams.get('on_conflict') || '').split(',').filter(Boolean);
-      return [].concat(req.postDataJSON()).map(r => {
-        const uguale = chiavi.length && righe.find(x => chiavi.every(k => x[k] === r[k]));
-        if (uguale) return Object.assign(uguale, r);
-        righe.push(r = { id: 'n' + righe.length, ...r });
-        return r;
-      });
-    }
-    if (req.method() === 'PATCH') righe.filter(trovata).forEach(r => Object.assign(r, req.postDataJSON()));
-    if (req.method() === 'DELETE') db[nome] = righe.filter(r => !trovata(r));
-    return db[nome].filter(trovata);
-  };
-}
 
 // Le due funzioni di sql/224, quel tanto che serve al sito.
 function dividi(db, dove, id, quantita, viste) {
