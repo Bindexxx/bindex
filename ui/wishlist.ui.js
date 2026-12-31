@@ -159,7 +159,7 @@ function renderLista() {
             <div class="card-row ${selezionata ? 'selected' : ''}" id="row-${c.id}">
                 <input type="checkbox" class="card-checkbox" ${selezionata ? 'checked' : ''}
                        onchange="toggleSelezione('${c.id}', this.checked)">
-                ${(() => { const immagineSrc = _urlImmagineVisualizzabile(c.immagine); return immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" onclick="event.stopPropagation(); apriFlipCard('${c.id}')" onerror="this.style.display='none';">` : ''; })()}
+                ${(() => { const immagineSrc = _urlImmagineVisualizzabile(c.immagine); return immagineSrc ? `<img src="${immagineSrc}" alt="" class="card-thumb" role="button" tabindex="0" aria-label="Vedi ${escapeHtml(c.name)}" onclick="event.stopPropagation(); apriFlipCard('${c.id}')" onerror="this.style.display='none';">` : ''; })()}
                 <div class="card-info">
                     <div class="card-name">${escapeHtml(c.name)}${c.code ? ` <span style="color:var(--text-muted); font-weight:600;">(${escapeHtml(c.code)})</span>` : ''}</div>
                     <div class="card-meta">

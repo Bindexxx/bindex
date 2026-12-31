@@ -166,7 +166,7 @@ function _matchRenderDaDati() {
         const elencoS = suggeriti.map(g => {
             const d = g.sugg.differenza;
             const chip = Math.abs(d) < 0.005 ? '<span class="bx-stato bx-stato-conclusa">Pari</span>' : `<span class="bx-stato">${d > 0 ? '+' : '−'}${formattaEuro(Math.abs(d))}</span>`;
-            return `<div class="match-mrow ${g.ownerAltro === _matchPersonaSel.scambi ? 'sel' : ''}" onclick="_matchSelezionaPersona('${g.ownerAltro}')">
+            return `<div class="match-mrow ${g.ownerAltro === _matchPersonaSel.scambi ? 'sel' : ''}" role="button" tabindex="0" onclick="_matchSelezionaPersona('${g.ownerAltro}')">
                 <div class="match-avatar" data-avatar-utente="${g.ownerAltro}">${escapeHtml(g.label.charAt(0).toUpperCase())}</div>
                 <div class="match-mtesto"><div class="match-persona-nome">${escapeHtml(g.label)}${g.nuovi ? ' <span class="match-punto"></span>' : ''}</div><div class="match-persona-sotto">ricevi ${g.sugg.ricevi.length} · dai ${g.sugg.dai.length}</div></div>
                 ${chip}<i class="fa-solid fa-chevron-right match-freccia"></i></div>`;
@@ -204,7 +204,7 @@ function _matchRenderDaDati() {
             ? `${g.righe.length} cart${g.righe.length === 1 ? 'a' : 'e'} della tua Wishlist · ${formattaEuro(g.totale)}`
             : `cerca ${g.righe.length} tu${g.righe.length === 1 ? 'a carta' : 'e carte'} in Scambio`;
         const chip = g.inBudget ? `<span class="bx-stato bx-stato-conclusa">${g.inBudget} ${tab === 'cerchi' ? 'sotto obiettivo' : 'nel budget'}</span>` : '';
-        return `<div class="match-mrow ${g.ownerAltro === _matchPersonaSel[tab] ? 'sel' : ''}" onclick="_matchSelezionaPersona('${g.ownerAltro}')">
+        return `<div class="match-mrow ${g.ownerAltro === _matchPersonaSel[tab] ? 'sel' : ''}" role="button" tabindex="0" onclick="_matchSelezionaPersona('${g.ownerAltro}')">
             <div class="match-avatar" data-avatar-utente="${g.ownerAltro}">${escapeHtml(g.label.charAt(0).toUpperCase())}</div>
             <div class="match-mtesto"><div class="match-persona-nome">${escapeHtml(g.label)}${g.nuovi ? ' <span class="match-punto"></span>' : ''}</div><div class="match-persona-sotto">${sotto}</div></div>
             ${chip}<i class="fa-solid fa-chevron-right match-freccia"></i></div>`;

@@ -344,7 +344,7 @@ function renderPaginaRichieste() {
     const elenco = voci.map(v => {
         const nome = _scambiNomeVoce(v);
         const chip = _scambiChip(v);
-        return `<div class="ric-riga ${v.id === _scambiSel ? 'sel' : ''}" onclick="_richiesteApri('${escapeJsAttr(String(v.id))}')">
+        return `<div class="ric-riga ${v.id === _scambiSel ? 'sel' : ''}" role="button" tabindex="0" onclick="_richiesteApri('${escapeJsAttr(String(v.id))}')">
             ${_richiesteAvatarHtml(v.kind === 'richiesta' ? v.g : { altro: v.altro }, nome)}
             <div class="match-mtesto"><div class="match-persona-nome">${escapeHtml(nome)}${v.ospite ? ' <span class="ric-chip-ospite">OSPITE</span>' : ''}${v.gruppo === 'fare' ? ' <span class="match-punto"></span>' : ''}</div>
                 <div class="match-persona-sotto">${_scambiSottoRiga(v, nome)}</div></div>

@@ -26,6 +26,7 @@ function _impostazioniApri(pagina) {
         target.querySelectorAll('.imp-voce.espandibile').forEach(v => v.classList.add('aperta'));
         target.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
+    _impostazioniVociPremibili();
     _impostazioniAlMostrare(gruppo);
 }
 
@@ -45,9 +46,21 @@ function _impostazioniAlMostrare(gruppo) {
     if (gruppo === 'codici' && typeof codiciAggiorna === 'function') codiciAggiorna();
 }
 
+// Da stretto le voci si aprono toccandole, quindi sono pulsanti anche per la tastiera; sul PC sono già aperte.
+function _impostazioniVociPremibili() {
+    const pc = _impostazioniEPC();
+    document.querySelectorAll('#impostazioni .imp-voce.espandibile').forEach(v => {
+        if (pc) { ['role', 'tabindex', 'aria-expanded'].forEach(a => v.removeAttribute(a)); return; }
+        v.setAttribute('role', 'button');
+        v.tabIndex = 0;
+        v.setAttribute('aria-expanded', v.classList.contains('aperta'));
+    });
+}
+
 function _impostazioniEspandi(voce) {
     if (!voce || _impostazioniEPC()) return;
     const aperta = voce.classList.toggle('aperta');
+    voce.setAttribute('aria-expanded', aperta);
     if (aperta && voce.classList.contains('imp-profilo')) _impostazioniAlMostrare('profilo');
 }
 
@@ -141,6 +154,7 @@ function _impostazioniTornaHub() {
         return;
     }
     document.querySelectorAll('#impostazioni .imp-voce.espandibile.aperta').forEach(v => v.classList.remove('aperta'));
+    _impostazioniVociPremibili();
     _impostazioniAlMostrare('notifiche');
 }
 

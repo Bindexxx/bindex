@@ -98,6 +98,7 @@ function _paginaPubblicaBinderAttivo() {
                 colorDark : "#2a2438",
                 colorLight : "#ffffff"
             });
+            container.querySelector('img')?.setAttribute('alt', 'Codice QR del link');
             document.getElementById('btnCondividiNativo').style.display = navigator.share ? 'flex' : 'none';
             modal.style.display = 'flex';
         }

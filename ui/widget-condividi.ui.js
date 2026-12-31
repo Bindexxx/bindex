@@ -126,12 +126,12 @@ async function renderPaginaCondividi() {
 
     const sezione = (titolo, elenco) => elenco.length ? `<div class="cd-sezione">${titolo}</div>` : '';
     const tile = (e) => `
-        <div class="cd-tile${e.pubblico ? '' : ' cd-privato'}" onclick="_condividiScegli('${escapeJsAttr(e.key)}')">
+        <div class="cd-tile${e.pubblico ? '' : ' cd-privato'}" role="button" tabindex="0" onclick="_condividiScegli('${escapeJsAttr(e.key)}')">
             ${_condividiCoverHtml(e)}
             <div class="cd-stato">${_condividiElStato(e)}</div>
         </div>`;
     const riga = (e) => `
-        <div class="cd-riga${e.key === _condividiSelKey ? ' sel' : ''}${e.pubblico ? '' : ' cd-privato'}" data-key="${escapeHtml(e.key)}" onclick="_condividiScegli('${escapeJsAttr(e.key)}')">
+        <div class="cd-riga${e.key === _condividiSelKey ? ' sel' : ''}${e.pubblico ? '' : ' cd-privato'}" data-key="${escapeHtml(e.key)}" role="button" tabindex="0" onclick="_condividiScegli('${escapeJsAttr(e.key)}')">
             ${_condividiCoverHtml(e, true)}
             <div class="cd-riga-testo"><b>${escapeHtml(e.nome)}</b><span>${_condividiElTipoEtichetta(e)}</span></div>
             <span class="cd-chip ${e.pubblico ? 'cd-chip-pub' : 'cd-chip-priv'}"><i class="fa-solid ${e.pubblico ? 'fa-globe' : 'fa-lock'}"></i> ${e.fisso ? 'Sempre pubblico' : (e.pubblico ? 'Pubblico' : 'Privato')}</span>
@@ -289,7 +289,7 @@ async function _condividiRenderDettaglio(el, dest, foglio, conta) {
                     <button type="button" class="cd-btn cd-solo-pc" onclick="_condividiScaricaQr()"><i class="fa-solid fa-download"></i> Scarica QR</button>
                 </div>
                 <div class="cd-det-azioni">
-                    <div class="cd-link cd-solo-pc"><i class="fa-solid fa-link"></i><input type="text" id="condividiLinkInput" readonly value="${escapeHtml(link)}"><button type="button" class="cd-btn cd-btn-pieno" onclick="_copiaLinkCondividiWidget()"><i class="fa-solid fa-copy"></i> Copia</button></div>
+                    <div class="cd-link cd-solo-pc"><i class="fa-solid fa-link"></i><input type="text" id="condividiLinkInput" readonly aria-label="Link da condividere" value="${escapeHtml(link)}"><button type="button" class="cd-btn cd-btn-pieno" onclick="_copiaLinkCondividiWidget()"><i class="fa-solid fa-copy"></i> Copia</button></div>
                     <div class="cd-bottoni">
                         ${nativo ? '<button type="button" class="cd-btn cd-btn-pieno cd-btn-largo" onclick="_condividiNativoWidget()"><i class="fa-solid fa-share-nodes"></i> Condividi…</button>' : ''}
                         <button type="button" class="cd-btn cd-solo-pc" onclick="_condividiApriAnteprima()"><i class="fa-solid fa-arrow-up-right-from-square"></i> Apri anteprima</button>
@@ -306,7 +306,10 @@ async function _condividiRenderDettaglio(el, dest, foglio, conta) {
 
     const qrContainer = dest.querySelector('.cd-qr');
     _condividiQrEl = qrContainer;
-    try { new QRCode(qrContainer, { text: link, width: 168, height: 168, colorDark: '#2a2438', colorLight: '#ffffff' }); }
+    try {
+        new QRCode(qrContainer, { text: link, width: 168, height: 168, colorDark: '#2a2438', colorLight: '#ffffff' });
+        qrContainer.querySelector('img')?.setAttribute('alt', 'Codice QR del link');
+    }
     catch (e) { console.error('[condividi] QR non generato:', e); qrContainer.textContent = 'QR non disponibile'; }
 
     if (conta) {

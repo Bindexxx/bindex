@@ -42,6 +42,27 @@ window.addEventListener('resize', () => {
     if (document.body.classList.contains('phone-detail-open')) _csbSopraPagina(true);
 });
 
+// Con una pagina aperta la Home è coperta: esce dal giro del tasto Tab, che riparte dalla pagina.
+// Chiudendo la pagina si torna sulla tessera da cui la si era aperta.
+let _tesseraDiPartenza = null;
+function _cursoreNellaPagina() {
+    const home = document.getElementById('phonePagineWrap');
+    if (home && !home.inert) {
+        const tessera = document.activeElement && document.activeElement.closest('.widget-tile');
+        _tesseraDiPartenza = tessera ? tessera.dataset.widgetId : null;
+        home.inert = true;
+    }
+    const pagina = document.querySelector('.view-section.active');
+    if (!pagina || pagina.contains(document.activeElement)) return;
+    pagina.tabIndex = -1;
+    pagina.focus({ preventScroll: true });
+}
+function _cursoreNellaHome() {
+    const tessera = [...document.querySelectorAll('.widget-tile')].find(t => t.dataset.widgetId === _tesseraDiPartenza);
+    _tesseraDiPartenza = null;
+    if (tessera && !document.body.classList.contains('phone-detail-open')) tessera.focus({ preventScroll: true });
+}
+
 async function apriDettaglioWidget(tabId, evt) {
     clearTimeout(_chiusuraDettaglioTimeout);
 
@@ -101,6 +122,7 @@ async function apriDettaglioWidget(tabId, evt) {
         if (tabId === 'impostazioni' && typeof _impostazioniTornaHub === 'function') _impostazioniTornaHub();
         requestAnimationFrame(() => container.classList.add('container-aperto'));
     }
+    _cursoreNellaPagina();
     _beep(880, 70);
     _aggiornaTastoFisico();
     if (typeof paRegistra === 'function') paRegistra(tabId);   // pagine aperte (ui/pagine-aperte.ui.js)
@@ -136,6 +158,8 @@ function chiudiDettaglioWidget() {
     if (container) container.classList.remove('container-aperto');
     _beep(440, 70);
     document.body.classList.remove('phone-detail-open');
+    const home = document.getElementById('phonePagineWrap');
+    if (home) home.inert = false;
     _aggiornaTastoFisico();
 
     clearTimeout(_chiusuraDettaglioTimeout);
@@ -148,6 +172,6 @@ function chiudiDettaglioWidget() {
             btnFisico.classList.remove('a-schermo-intero');
         }
         _csbSopraPagina(false);
-        renderWidgetHome();
+        Promise.resolve(renderWidgetHome()).then(_cursoreNellaHome);
     }, DURATA_ANIMAZIONE_DETTAGLIO_MS);
 }

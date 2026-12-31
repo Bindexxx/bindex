@@ -137,7 +137,7 @@ async function renderGrigliaBinders() {
         const nomeAttr = escapeHtml(binder.nome || '');
         const sel = pc && String(_bindersSelezionato) === String(binder.id);
         return `
-            <div class="bn-tessera${sel ? ' selezionata' : ''}" onclick="bindersTessera('${idAttr}', event)" ondblclick="apriBinderDettaglio('${idAttr}')" title="${nomeAttr}">
+            <div class="bn-tessera${sel ? ' selezionata' : ''}" role="button" tabindex="0" onclick="bindersTessera('${idAttr}', event)" ondblclick="apriBinderDettaglio('${idAttr}')" title="${nomeAttr}">
                 ${_bindersCopertinaHtml(binder, copertinaUrl, false)}
                 <div class="bn-nome">${nomeAttr}</div>
                 <div class="bn-sotto">${stat.n} cart${stat.n === 1 ? 'a' : 'e'}</div>${stat.valore > 0 ? `<div class="bn-sotto">${formattaEuro(stat.valore)}</div>` : ''}
@@ -697,7 +697,7 @@ function renderBinderElenco() {
         const immagineSrc = _urlImmagineVisualizzabile(card.immagine, 120);
         const meta = [card.code, card.lang, card.cond].filter(Boolean).map(escapeHtml).join(' · ') + (card.qty > 1 ? ` · ×${card.qty}` : '');
         return `
-            <div class="bn-riga" onclick="apriFlipCardHome('${idAttr}', { binderId: '${idBinderAttr}' })">
+            <div class="bn-riga" role="link" tabindex="0" onclick="apriFlipCardHome('${idAttr}', { binderId: '${idBinderAttr}' })">
                 <span class="bn-thumb">${immagineSrc ? `<img src="${immagineSrc}" alt="" loading="lazy" onerror="this.style.display='none';">` : ''}<i class="fa-solid fa-magnifying-glass-plus bn-lente"></i></span>
                 <span class="bn-riga-testo"><b>${escapeHtml(card.name || '')}</b><small>${meta}</small></span>
                 <span class="bn-riga-prezzo">${card.price > 0 ? formattaEuro(card.price) : '—'}</span>

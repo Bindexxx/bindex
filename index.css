@@ -105,6 +105,10 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        /* Dove si è con la tastiera, su quello che si clicca senza essere un pulsante vero (utils/tastiera.js). */
+        :is([role="button"], [role="link"], [role="checkbox"], [data-invio]):focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+        .view-section:focus { outline: none; }
+
         body {
             background-color: var(--bg-color);
             color: var(--text-dark);

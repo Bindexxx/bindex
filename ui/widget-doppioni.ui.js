@@ -103,8 +103,8 @@ async function renderPaginaDoppioni() {
             </div>
             <p class="pg-sotto" id="doppioniRiepilogo" style="margin:-6px 0 12px;"></p>
             <div class="dp-seg" id="doppioniToggleModalita">
-                <span class="dp-seg-voce attivo" data-mod="carte" onclick="_doppioniCambiaModalita('carte')">Carte</span>
-                <span class="dp-seg-voce" data-mod="box" onclick="_doppioniCambiaModalita('box')">Box</span>
+                <span class="dp-seg-voce attivo" data-mod="carte" role="button" tabindex="0" aria-pressed="true" onclick="_doppioniCambiaModalita('carte')">Carte</span>
+                <span class="dp-seg-voce" data-mod="box" role="button" tabindex="0" aria-pressed="false" onclick="_doppioniCambiaModalita('box')">Box</span>
             </div>
             <div id="doppioniCorpo"></div>
         </div>
@@ -117,6 +117,7 @@ function _doppioniCambiaModalita(modalita) {
     _doppioniModalita = modalita;
     document.querySelectorAll('#doppioniToggleModalita .dp-seg-voce').forEach(el => {
         el.classList.toggle('attivo', el.dataset.mod === modalita);
+        el.setAttribute('aria-pressed', el.dataset.mod === modalita);
     });
     _doppioniRenderCorpo();
 }
@@ -145,9 +146,9 @@ function _doppioniRenderCorpo() {
     corpo.innerHTML = `
         <div class="dp-cerca"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Cerca tra i doppioni…" oninput="_doppioniCercaInput(this.value)" value="${escapeHtml(_doppioniModalita === 'carte' ? _doppioniRicercaCarte : _doppioniRicercaBox)}"></div>
         <div class="dp-chips" id="doppioniChips">
-            <span class="dp-chip ${ordinamento === 'quantita' ? 'attivo' : ''}" data-ord="quantita" onclick="_doppioniImpostaOrdinamento('quantita')">Quantità</span>
-            <span class="dp-chip ${ordinamento === 'valore' ? 'attivo' : ''}" data-ord="valore" onclick="_doppioniImpostaOrdinamento('valore')">Valore</span>
-            <span class="dp-chip ${ordinamento === 'alfabetico' ? 'attivo' : ''}" data-ord="alfabetico" onclick="_doppioniImpostaOrdinamento('alfabetico')">A → Z</span>
+            <span class="dp-chip ${ordinamento === 'quantita' ? 'attivo' : ''}" data-ord="quantita" role="button" tabindex="0" aria-pressed="${ordinamento === 'quantita'}" onclick="_doppioniImpostaOrdinamento('quantita')">Quantità</span>
+            <span class="dp-chip ${ordinamento === 'valore' ? 'attivo' : ''}" data-ord="valore" role="button" tabindex="0" aria-pressed="${ordinamento === 'valore'}" onclick="_doppioniImpostaOrdinamento('valore')">Valore</span>
+            <span class="dp-chip ${ordinamento === 'alfabetico' ? 'attivo' : ''}" data-ord="alfabetico" role="button" tabindex="0" aria-pressed="${ordinamento === 'alfabetico'}" onclick="_doppioniImpostaOrdinamento('alfabetico')">A → Z</span>
         </div>
         <p class="dp-suggerimento dp-solo-tel">Tocca una riga per vedere la ${_doppioniModalita === 'carte' ? 'carta a tutto schermo' : 'scheda'} e spostare le copie.</p>
         <div class="dp-layout">
@@ -177,6 +178,7 @@ function _doppioniImpostaOrdinamento(ordine) {
     prefFiltroPaginaSet('doppioni', _doppioniModalita === 'carte' ? 'ordine_carte' : 'ordine_box', ordine);
     document.querySelectorAll('#doppioniChips .dp-chip').forEach(el => {
         el.classList.toggle('attivo', el.dataset.ord === ordine);
+        el.setAttribute('aria-pressed', el.dataset.ord === ordine);
     });
     _doppioniRenderGriglia();
 }
@@ -220,8 +222,8 @@ function _doppioniRenderGriglia() {
             ? [prima.lang, prima.cond].filter(Boolean).join(' · ')
             : [prima.codice, prima.lingua].filter(Boolean).join(' · ');
         return `
-            <div class="dp-riga${_doppioniInline && indiceReale === _doppioniGruppoApertoIndice ? ' sel' : ''}" data-i="${indiceReale}" onclick="_doppioniApriDettaglio(${indiceReale})">
-                <div class="dp-fig dp-fig-${g.tipo}" ${g.tipo === 'carte' ? `onclick="if (_doppioniEPC()) { event.stopPropagation(); apriFlipCardHome('${escapeJsAttr(String(g.righe[0].id))}', { nascondiVaiAlBinder: true }); }"` : ''}>${fig}</div>
+            <div class="dp-riga${_doppioniInline && indiceReale === _doppioniGruppoApertoIndice ? ' sel' : ''}" data-i="${indiceReale}" role="link" tabindex="0" onclick="_doppioniApriDettaglio(${indiceReale})">
+                <div class="dp-fig dp-fig-${g.tipo}" ${g.tipo === 'carte' ? `${_doppioniEPC() ? 'role="button" tabindex="0" aria-label="Apri la carta" ' : ''}onclick="if (_doppioniEPC()) { event.stopPropagation(); apriFlipCardHome('${escapeJsAttr(String(g.righe[0].id))}', { nascondiVaiAlBinder: true }); }"` : ''}>${fig}</div>
                 <div class="dp-riga-testo">
                     <b>${escapeHtml(g.nome)}</b>
                     <span>${escapeHtml(g.tipo === 'carte' ? [prima.code, dettaglio].filter(Boolean).join(' · ') : dettaglio)}</span>
@@ -277,7 +279,7 @@ function _doppioniMostraVisualStaticoBox(gruppo) {
     const immagineSrc = gruppo.immagine ? (_urlImmagineVisualizzabile(gruppo.immagine, 500) || '') : '';
     contenitore.innerHTML = `
         <div class="doppioni-box-visual">
-            <button class="close-modal-btn" onclick="_doppioniChiudiDettaglio()"><i class="fa-solid fa-xmark"></i></button>
+            <button class="close-modal-btn" onclick="_doppioniChiudiDettaglio()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
             ${immagineSrc ? `<img src="${immagineSrc}" alt="">` : '<div class="doppioni-cover-vuota" style="width:100%; aspect-ratio:3/4;"><i class="fa-solid fa-box-archive"></i></div>'}
             <div class="pg-stat">
                 <div><b>${gruppo.qtyTotale}</b><span>Copie totali</span></div>
@@ -408,7 +410,7 @@ function _doppioniRenderControlli(gruppo, posizioni) {
             ? [prima.code, prima.lang, prima.cond].filter(Boolean).join(' · ')
             : [prima.codice, prima.lingua].filter(Boolean).join(' · ');
         const idMod = escapeJsAttr(String(prima.id));
-        const apri = gruppo.tipo === 'carte' ? `onclick="apriFlipCardHome('${idMod}', { nascondiVaiAlBinder: true })"` : '';
+        const apri = gruppo.tipo === 'carte' ? `role="button" tabindex="0" aria-label="Apri la carta" onclick="apriFlipCardHome('${idMod}', { nascondiVaiAlBinder: true })"` : '';
         controlli.innerHTML = `
             <div class="dp-p-testa">
                 <span class="dp-p-fig dp-fig-${gruppo.tipo}" ${apri}>${src ? `<img src="${src}" alt="">` : `<i class="fa-solid ${gruppo.tipo === 'carte' ? 'fa-image' : 'fa-box'}"></i>`}</span>
@@ -441,7 +443,7 @@ function _doppioniRenderControlli(gruppo, posizioni) {
 
     controlli.innerHTML = `
         <div class="doppioni-pannello-corpo">
-            <button class="close-modal-btn" onclick="_doppioniChiudiDettaglio()"><i class="fa-solid fa-xmark"></i></button>
+            <button class="close-modal-btn" onclick="_doppioniChiudiDettaglio()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
             <div class="page-header" style="padding:0 1.6rem 0.6rem 0;"><span class="page-title" style="font-size:1rem;">${escapeHtml(gruppo.nome)}</span></div>
             <div class="pg-stat">
                 <div><b>${gruppo.qtyTotale}</b><span>Copie totali</span></div>

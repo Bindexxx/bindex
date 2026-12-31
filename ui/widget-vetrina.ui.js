@@ -62,7 +62,7 @@ function _renderRicercaCartaVetrina(valore) {
         const griglia = (lista) => '<div class="vetrina-sugg">' + lista.map(c => {
             const idAttr = _escapeHtmlVetrina(c.id).replace(/'/g, "\\'");
             const url = c.immagine ? (_urlImmagineVisualizzabile(c.immagine, 128) || '') : '';
-            return `<div class="vetrina-sugg-c" onclick="_selezionaCartaVetrina('${idAttr}')" title="${_escapeHtmlVetrina(c.name || '')}">` +
+            return `<div class="vetrina-sugg-c" role="button" tabindex="0" onclick="_selezionaCartaVetrina('${idAttr}')" title="${_escapeHtmlVetrina(c.name || '')}">` +
                 (url ? `<img src="${url}" alt="" onerror="this.outerHTML='<span class=&quot;vuota&quot;></span>'">` : '<span class="vuota"></span>') +
                 `<b>${_escapeHtmlVetrina(c.name || '')}</b><span>${c.price != null ? formattaEuro(c.price) : '—'}</span></div>`;
         }).join('') + '</div>';
@@ -90,7 +90,7 @@ function _renderRicercaCartaVetrina(valore) {
             ? `<img src="${url}" alt="" style="width:32px; height:44px; object-fit:cover; border-radius:4px; flex-shrink:0;" onerror="this.style.display='none';">`
             : `<i class="fa-solid fa-image" style="width:32px; text-align:center; color:var(--text-muted); flex-shrink:0;"></i>`;
         return `
-            <div class="widget-picker-riga" onclick="_selezionaCartaVetrina('${idAttr}')" title="${nomeAttr}">
+            <div class="widget-picker-riga" role="button" tabindex="0" onclick="_selezionaCartaVetrina('${idAttr}')" title="${nomeAttr}">
                 ${thumb}
                 <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_escapeHtmlVetrina(c.name || '')}
                     <span style="color:var(--text-muted); font-weight:400; font-size:0.78rem;">${c.code ? ' · ' + _escapeHtmlVetrina(c.code) : ''}</span>

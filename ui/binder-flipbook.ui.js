@@ -127,6 +127,7 @@ function _libroHtmlCopertina() {
 
 function _libroHtmlSelezione(card, qtyMax, bloccata) {
     const idAttr = String(card.id).replace(/'/g, "\\'");
+    const nome = escapeHtml(card.name || '');
     const qtyAttuale = bloccata ? 0 : (selezioni[card.id] || 0);
     let prezzo = '';
     if (_libroPrezzoObiettivo) {
@@ -135,10 +136,10 @@ function _libroHtmlSelezione(card, qtyMax, bloccata) {
         prezzo = `<span class="bx-slot-prezzo">${formattaEuro(card.price)}</span>`;
     }
     if (bloccata) return `${prezzo}<span class="bx-slot-lucchetto"><i class="fa-solid fa-lock"></i></span>`;
-    const piu = `<button type="button" class="bx-slot-btn" aria-label="Aggiungi" onclick="event.stopPropagation(); modificaQty('${idAttr}', 1)" ${qtyAttuale >= qtyMax ? 'disabled' : ''}>+</button>`;
+    const piu = `<button type="button" class="bx-slot-btn" aria-label="Aggiungi ${nome}" onclick="event.stopPropagation(); modificaQty('${idAttr}', 1)" ${qtyAttuale >= qtyMax ? 'disabled' : ''}>+</button>`;
     if (qtyAttuale <= 0) return `${prezzo}<div class="bx-slot-azione" onclick="event.stopPropagation();">${piu}</div>`;
     return `${prezzo}<div class="bx-slot-azione bx-slot-azione-attiva" onclick="event.stopPropagation();">
-        <button type="button" class="bx-slot-btn" aria-label="Togli" onclick="event.stopPropagation(); modificaQty('${idAttr}', -1)">−</button>
+        <button type="button" class="bx-slot-btn" aria-label="Togli ${nome}" onclick="event.stopPropagation(); modificaQty('${idAttr}', -1)">−</button>
         <span class="bx-slot-n">${qtyAttuale}</span>${piu}
     </div>`;
 }

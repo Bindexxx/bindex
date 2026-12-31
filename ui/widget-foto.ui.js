@@ -152,7 +152,7 @@ function _fotoDisegnaPagina() {
 
     const righe = lista.map(c => {
         const idA = escapeJsAttr(String(c.id));
-        return `<div class="ft-riga ${pc && String(c.id) === String(_fotoSelId) ? 'sel' : ''}" onclick="_fotoApriRiga('${idA}')">
+        return `<div class="ft-riga ${pc && String(c.id) === String(_fotoSelId) ? 'sel' : ''}"${pc ? '' : ' role="button" tabindex="0"'} onclick="_fotoApriRiga('${idA}')">
             ${_fotoMiniaturaHtml(c)}
             <div class="ft-riga-testo"><b>${escapeHtml(c.name || '(senza nome)')}</b>
                 <span>${escapeHtml(String(c.code || '').replace(/\s+/g, ' ').trim())}${c.price ? ' · ' + formattaEuro(c.price) : ''}</span>
@@ -197,7 +197,7 @@ function _fotoSlotHtml(foto, tipo, etichetta) {
     if (foto) {
         const url = fotoRealeUrl(foto.storage_path);
         return `<div class="ft-slot pieno">
-            <img src="${escapeHtml(url)}" alt="" onclick="apriFotoRealeGrande('${escapeJsAttr(url)}', '${escapeJsAttr(fotoRealeNome(foto))}')">
+            <img src="${escapeHtml(url)}" alt="" role="button" tabindex="0" aria-label="Ingrandisci la foto: ${escapeHtml(fotoRealeNome(foto))}" onclick="apriFotoRealeGrande('${escapeJsAttr(url)}', '${escapeJsAttr(fotoRealeNome(foto))}')">
             <span class="ft-slot-ok"><i class="fa-solid fa-check"></i></span>
             <button type="button" class="ft-slot-via" onclick="_fotoElimina('${escapeJsAttr(String(foto.id))}')" aria-label="Elimina la foto"><i class="fa-solid fa-trash"></i></button>
         </div>`;
@@ -240,6 +240,7 @@ function _fotoDisegnaQr() {
     try {
         const u = new URL(window.location.href); u.search = '?apri=foto'; u.hash = '';
         new QRCode(box, { text: u.href, width: 96, height: 96 });
+        box.querySelector('img')?.setAttribute('alt', 'Codice QR per aprire Foto carte sul telefono');
     } catch (e) { console.warn('[foto] QR:', e); }
 }
 

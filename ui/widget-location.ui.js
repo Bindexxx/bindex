@@ -589,7 +589,7 @@ function _locPannelloDisegna() {
     const righe = carte.map(c => {
         const src = c.immagine ? (_urlImmagineVisualizzabile(c.immagine, 96) || '') : '';
         const q = Number(c.qty) || 1;
-        return `<div class="loc-p-riga" onclick="apriFlipCardHome('${escapeJsAttr(String(c.id))}')">
+        return `<div class="loc-p-riga" role="button" tabindex="0" onclick="apriFlipCardHome('${escapeJsAttr(String(c.id))}')">
             ${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<span class="loc-p-fig"></span>'}
             <div><b>${escapeHtml(c.name || '—')}</b><span>${q > 1 ? `x${q} · ${formattaEuro(c.price)} cad.` : formattaEuro(c.price)}</span></div>
             <b>${formattaEuro((Number(c.price) || 0) * q)}</b></div>`;
@@ -652,7 +652,7 @@ function _locDisegna() {
             ? `<img src="${_locAttr(url)}" alt="${_locAttr(nome)}" loading="lazy" onerror="this.outerHTML='<i class=&quot;fa-solid ${_locIconaFallback(nome)} loc-ico&quot;></i>';">`
             : `<i class="fa-solid ${_locIconaFallback(nome)} loc-ico"></i>`;
         const check = (modificabile && _locSelezionando)
-            ? `<label class="loc-check" title="Seleziona" onclick="event.stopPropagation();"><input type="checkbox" ${sel ? 'checked' : ''} onclick="event.stopPropagation(); _locToggleSel(${i})"></label>`
+            ? `<label class="loc-check" title="Seleziona" onclick="event.stopPropagation();"><input type="checkbox" aria-label="Seleziona ${_locAttr(nome)}" ${sel ? 'checked' : ''} onclick="event.stopPropagation(); _locToggleSel(${i})"></label>`
             : (sistema ? '<span class="loc-lock" title="Contenitore di sistema"><i class="fa-solid fa-lock"></i></span>' : '');
         const attesa = (b && b.nome_in_attesa)
             ? `<span class="loc-attesa" title="${_locAttr(`Binder: ${b.nome} (${b.nome_in_attesa} — in attesa di approvazione)`)}"><i class="fa-solid fa-hourglass-half"></i></span>` : '';
@@ -666,7 +666,7 @@ function _locDisegna() {
         const perc = maxValore > 0 ? Math.max(valore > 0 ? 3 : 0, Math.round((valore / maxValore) * 100)) : 0;
         const barra = (!vuota && !(nome === '?' && n === 0)) ? `<div class="loc-bar"><span style="width:${perc}%;"></span></div>` : '';
         return `
-            <div class="loc-tile${vuota ? ' loc-vuota' : ''}${sel ? ' loc-sel' : ''}" data-i="${i}" title="${_locAttr(nome)}" onclick="_locClicTessera(${i})">
+            <div class="loc-tile${vuota ? ' loc-vuota' : ''}${sel ? ' loc-sel' : ''}" data-i="${i}" title="${_locAttr(nome)}"${check.includes('checkbox') ? '' : ' role="button" tabindex="0"'} onclick="_locClicTessera(${i})">
                 ${badge}${check}${attesa}
                 <div class="loc-cover">${cover}</div>
                 <div class="loc-nome">${escapeHtml(nome)}</div>
@@ -675,7 +675,7 @@ function _locDisegna() {
             </div>`;
     }).join('');
 
-    const chip = (o, etichetta) => `<span class="loc-chip${_locOrd === o ? ' attivo' : ''}" onclick="_locImpostaOrdine('${o}')">${etichetta}</span>`;
+    const chip = (o, etichetta) => `<span class="loc-chip${_locOrd === o ? ' attivo' : ''}" role="button" tabindex="0" aria-pressed="${_locOrd === o}" onclick="_locImpostaOrdine('${o}')">${etichetta}</span>`;
     container.innerHTML = `
         <div class="pg-pagina">
             <div class="page-header loc-testa">
@@ -807,7 +807,7 @@ async function renderPaginaLocation(opzioni) {
 // un contenitore può avere carte di più location. Sulla carta è location_secondaria.
 
 function _locVisteHtml() {
-    const b = (v, et, ico) => `<span class="loc-chip${_locVista === v ? ' attivo' : ''}" onclick="_locImpostaVista('${v}')"><i class="fa-solid ${ico}"></i> ${et}</span>`;
+    const b = (v, et, ico) => `<span class="loc-chip${_locVista === v ? ' attivo' : ''}" role="button" tabindex="0" aria-pressed="${_locVista === v}" onclick="_locImpostaVista('${v}')"><i class="fa-solid ${ico}"></i> ${et}</span>`;
     return `<div class="loc-chips loc-viste">${b('location', 'Location', 'fa-map-pin')}${b('contenitori', 'Contenitori', 'fa-box-archive')}</div>`;
 }
 
@@ -877,7 +877,7 @@ function _contDisegna(container) {
     const tessera = (v, i) => {
         const vuoto = v.n === 0;
         return `
-            <div class="loc-tile${vuoto ? ' loc-vuota' : ''}${_contSel === v.nome ? ' loc-attiva' : ''}" data-cont="${i}" title="${_locAttr(v.nome || 'Senza contenitore')}" onclick="_contClic(${i})">
+            <div class="loc-tile${vuoto ? ' loc-vuota' : ''}${_contSel === v.nome ? ' loc-attiva' : ''}" data-cont="${i}" title="${_locAttr(v.nome || 'Senza contenitore')}" role="button" tabindex="0" onclick="_contClic(${i})">
                 ${vuoto ? '<span class="loc-badge-vuota">VUOTO</span>' : ''}
                 <div class="loc-cover"><i class="fa-solid ${v.nome ? 'fa-box-archive' : 'fa-circle-question'} loc-ico"></i></div>
                 <div class="loc-nome">${v.nome ? escapeHtml(v.nome) : 'Senza contenitore'}</div>
@@ -924,7 +924,7 @@ function _contDettaglioHtml(nome, inModale) {
     if (!v) return '<p style="color:var(--text-muted);">Contenitore non trovato.</p>';
     const j = escapeJsAttr(nome || '');
     const righe = [...v.perLoc.entries()].sort((a, b) => b[1].valore - a[1].valore || b[1].n - a[1].n).map(([loc, x]) => `
-        <div class="loc-p-riga" onclick="_contVediCarte('${j}', '${escapeJsAttr(loc)}')">
+        <div class="loc-p-riga" role="button" tabindex="0" onclick="_contVediCarte('${j}', '${escapeJsAttr(loc)}')">
             <span class="loc-p-fig" style="display:flex; align-items:center; justify-content:center; height:26px;"><i class="fa-solid fa-map-pin" style="font-size:.75rem; color:var(--text-muted);"></i></span>
             <div><b>${escapeHtml(loc)}</b><span>${x.n} ${x.n === 1 ? 'carta' : 'carte'}</span></div>
             <b>${_locEur(x.valore)}</b></div>`).join('');
@@ -957,7 +957,7 @@ function _locContenitoriDellaLocationHtml(nomeLocation) {
     const conti = new Map();
     carte.forEach(c => { const k = c.locationSecondaria || ''; conti.set(k, (conti.get(k) || 0) + 1); });
     const voci = [...conti.entries()].sort((a, b) => (a[0] === '') - (b[0] === '') || b[1] - a[1]).map(([k, n]) =>
-        `<span class="loc-chip" onclick="_contVediCarte('${escapeJsAttr(k)}', '${escapeJsAttr(nomeLocation)}')" title="Vedi queste carte">${k ? '📦 ' + escapeHtml(k) : 'senza contenitore'} <b>${n}</b></span>`).join('');
+        `<span class="loc-chip" role="button" tabindex="0" onclick="_contVediCarte('${escapeJsAttr(k)}', '${escapeJsAttr(nomeLocation)}')" title="Vedi queste carte">${k ? '📦 ' + escapeHtml(k) : 'senza contenitore'} <b>${n}</b></span>`).join('');
     return `<div class="loc-p-titolo"><b>Nei contenitori</b><span>tocca per vedere le carte</span></div><div class="loc-chips" style="margin:8px 0 0;">${voci}</div>`;
 }
 

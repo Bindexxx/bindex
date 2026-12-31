@@ -64,7 +64,7 @@ function _ballTintaDaNome(nome) {
 
 function _ballMiniCarta(c, badge, origine) {
     const titolo = String(c.nome || '').replace(/"/g, '&quot;');
-    const clic = `onclick="_ballAzioneRiga(event,'carta','${c.id}','${origine || ''}')"`;
+    const clic = `role="button" tabindex="0" aria-label="${titolo}" onclick="_ballAzioneRiga(event,'carta','${c.id}','${origine || ''}')"`;
     const badgeHtml = badge ? `<b class="ball-mini-badge">${badge}</b>` : '';
 
     const speciale = c.rarita && /ultra|secret/i.test(String(c.rarita));
@@ -100,7 +100,7 @@ function _ballSparkline(serie, colore) {
 
 function _ballRigaBarra(nome, dato, percento, azione) {
     const p = Math.max(0, Math.min(100, percento));
-    const clic = azione ? ` onclick="${azione}" class="ball-riga-set ball-clic"` : ' class="ball-riga-set"';
+    const clic = azione ? ` role="button" tabindex="0" onclick="${azione}" class="ball-riga-set ball-clic"` : ' class="ball-riga-set"';
     return `<div${clic}>
         <div class="ball-riga"><span class="ball-nome">${nome}</span><span class="ball-dato">${dato}</span></div>
         <div class="ball-barra-out"><div class="ball-barra-in" style="width:${p}%"></div></div>

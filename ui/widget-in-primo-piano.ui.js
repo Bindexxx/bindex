@@ -182,7 +182,7 @@ function _primoPianoCorpo(d) {
 
     const html = categorie.map(([cat, titolo, voci]) =>
         `<div class="pp-gruppo" data-cat="${cat}">` +
-            `<div class="pp-titolo" onclick="_ppApriPagina('${cat}', event)"><span>${titolo}</span><i class="fa-solid fa-chevron-right"></i></div>` +
+            `<div class="pp-titolo" role="button" tabindex="0" onclick="_ppApriPagina('${cat}', event)"><span>${titolo}</span><i class="fa-solid fa-chevron-right"></i></div>` +
             `<div class="pp-fila">${voci.map(v => _ppMini(v, cat)).join('')}</div>` +
         '</div>'
     ).join('');
@@ -200,7 +200,7 @@ function _ppMini(v, cat) {
         ? `<b class="ball-mini-badge pp-var ${v.varia > 0 ? 'pp-su' : 'pp-giu'}">${_ppFmtVar(v.varia)}</b>`
         : '';
     return `<span class="ball-mini" style="background:linear-gradient(150deg, ${tinta}, rgba(0,0,0,.35))" title="${nome}" ` +
-        `data-id="${_ppEsc(v.id)}" data-tipo="${v.tipo}" data-cat="${cat}" onclick="_ppClicMini(event, this)">` +
+        `data-id="${_ppEsc(v.id)}" data-tipo="${v.tipo}" data-cat="${cat}" role="button" tabindex="0" aria-label="${nome}" onclick="_ppClicMini(event, this)">` +
         `<i></i><u></u>${img}${copie}${varia}</span>`;
 }
 
@@ -377,7 +377,7 @@ function _ppRenderElencoPagina() {
     if (sotto) sotto.textContent = _ppSottoTitolo();
     const filtri = document.getElementById('primopianoFiltri');
     if (filtri) filtri.innerHTML = _PP_CATEGORIE_PAGINA.map(c =>
-        `<span class="pg-filtro${c.id === def.id ? ' attivo' : ''}" data-cat="${c.id}" onclick="_ppImpostaCategoriaPagina('${c.id}')">${c.etichetta} &middot; ${(dati[_PP_CAMPO_DATI[c.id]] || []).length}</span>`
+        `<span class="pg-filtro${c.id === def.id ? ' attivo' : ''}" data-cat="${c.id}" role="button" tabindex="0" aria-pressed="${c.id === def.id}" onclick="_ppImpostaCategoriaPagina('${c.id}')">${c.etichetta} &middot; ${(dati[_PP_CAMPO_DATI[c.id]] || []).length}</span>`
     ).join('');
 
     const testa = document.getElementById('primopianoTesta');
@@ -395,7 +395,7 @@ function _ppRenderElencoPagina() {
         podioEl.innerHTML = inPodio.length ? `<div class="pp-podio">${inPodio.map((v, i) => {
             const perc = totColl > 0 ? Math.round(v.prezzo / totColl * 100) : null;
             const sottoTxt = v.copie > 1 ? `×${v.copie} · ${_ppEur(v.prezzo * v.copie)} in tutto` : (perc != null ? `${perc}% della collezione` : '');
-            return `<div class="pp-podio-voce pp-rango-${i + 1}" data-id="${_ppEsc(v.id)}" data-tipo="${v.tipo}" data-cat="${def.id}" onclick="_ppClicMini(event, this)">
+            return `<div class="pp-podio-voce pp-rango-${i + 1}" data-id="${_ppEsc(v.id)}" data-tipo="${v.tipo}" data-cat="${def.id}" role="button" tabindex="0" onclick="_ppClicMini(event, this)">
                 ${_ppFoto(v, i === 0 ? 300 : 240, `<span class="pp-medaglia pp-medaglia-${i + 1}">${i + 1}</span>`)}
                 <div class="pp-pag-nome">${_ppEsc(v.nome)}</div>
                 <b class="pp-podio-prezzo">${_ppEur(v.prezzo)}</b>
@@ -416,7 +416,7 @@ function _ppRenderElencoPagina() {
     if (nota) {
         nota.innerHTML = tutte.length ? `
             <div class="pp-piede"><span id="primopianoConteggio">${_ppEsc(_ppTestoConteggio(def, Math.min(voci.length + inPodio.length, tutte.length), tutte.length))}</span>
-            <a onclick="apriDettaglioWidget('${link[1]}', event)">${link[0]} &rarr;</a></div>` : '';
+            <a role="button" tabindex="0" onclick="apriDettaglioWidget('${link[1]}', event)">${link[0]} &rarr;</a></div>` : '';
     }
 
     if (!tutte.length) {
@@ -438,7 +438,7 @@ function _ppRenderElencoPagina() {
             valori = `<b>${_ppEur(v.prezzo)}</b><span>cad.</span>`;
         }
         return `
-            <div class="pp-pag-tile" data-id="${_ppEsc(v.id)}" data-tipo="${v.tipo}" data-cat="${def.id}" onclick="_ppClicMini(event, this)">
+            <div class="pp-pag-tile" data-id="${_ppEsc(v.id)}" data-tipo="${v.tipo}" data-cat="${def.id}" role="button" tabindex="0" onclick="_ppClicMini(event, this)">
                 ${_ppFoto(v, 200, extra)}
                 <div class="pp-pag-nome">${_ppEsc(v.nome)}</div>
                 <div class="pp-pag-valori">${valori}</div>

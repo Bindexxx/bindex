@@ -116,7 +116,7 @@ async function caricaCarteConProblemi() {
                         ${conScelta && !opzioni.length ? `<button class="btn-main" onclick="${apriScelta}('${r.id}')" style="font-size:0.75rem; padding:0.4rem 0.7rem; margin:0;"><i class="fa-solid fa-wand-magic-sparkles"></i> ${sealed ? 'Scegli il prodotto' : 'Scegli la carta'}</button>` : ''}
                         <button class="btn-secondary" onclick="modificaERiprovaCartaFallita('${r.id}', '${nomeAttr}')" style="font-size:0.75rem; padding:0.4rem 0.7rem;"><i class="fa-solid fa-pen"></i> Correggi e riprova</button>
                         <button class="btn-secondary" onclick="riprovaCartaFallita('${r.id}')" style="font-size:0.75rem; padding:0.4rem 0.7rem;"><i class="fa-solid fa-rotate-right"></i> Riprova</button>
-                        <button class="btn-secondary" style="color:var(--danger); background-color:var(--danger-bg); font-size:0.75rem; padding:0.4rem 0.7rem;" onclick="eliminaCartaFallita('${r.id}')"><i class="fa-solid fa-trash"></i></button>
+                        <button class="btn-secondary" style="color:var(--danger); background-color:var(--danger-bg); font-size:0.75rem; padding:0.4rem 0.7rem;" onclick="eliminaCartaFallita('${r.id}')" aria-label="Elimina"><i class="fa-solid fa-trash"></i></button>
                         ${opzioniHtml}
                     </div>
                 `;

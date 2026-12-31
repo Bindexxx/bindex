@@ -7,7 +7,7 @@ function _bustinaCostruisciOverlay() {
 
     root.innerHTML = `
         <div id="bustinaGbFrame">
-            <div id="bustinaCloseBtn" onclick="_bustinaChiudiOverlay()"><i class="fa-solid fa-xmark"></i></div>
+            <div id="bustinaCloseBtn" role="button" tabindex="0" aria-label="Chiudi" onclick="_bustinaChiudiOverlay()"><i class="fa-solid fa-xmark"></i></div>
             <div id="bustinaScreenWrapper">
 
                 <!-- Bustina/e disponibili: pokéball pronta al tap. Niente

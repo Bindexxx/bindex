@@ -219,7 +219,7 @@ function _shopFoglio() {
     const a = _shop.articoli.find(x => String(x.id) === String(_shop.foglioId));
     if (!a) return '';
     return `<div class="sh-velo" onclick="shopChiudiFoglio()"><div class="sh-foglio" onclick="event.stopPropagation()">
-        <div class="sh-maniglia" onclick="shopChiudiFoglio()"></div>${_shopDettaglio(a)}</div></div>`;
+        <div class="sh-maniglia" role="button" tabindex="0" aria-label="Chiudi" onclick="shopChiudiFoglio()"></div>${_shopDettaglio(a)}</div></div>`;
 }
 
 async function shopCompraArticolo(id) {

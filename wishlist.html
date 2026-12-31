@@ -563,7 +563,7 @@
         <div class="bx-carta-schermo" onclick="event.stopPropagation()">
             <button class="close-modal-btn bx-carta-chiudi" onclick="chiudiImmagineIngrandita()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
             <div id="flipCardScene">
-                <div class="flip-card-inner" id="flipCardInner" onclick="toggleFlipCard()">
+                <div class="flip-card-inner" id="flipCardInner" role="group" tabindex="0" data-invio aria-label="Carta: Invio per girarla" onclick="toggleFlipCard()">
                     <div class="flip-card-face flip-card-front">
                         <img id="flipCardFrontImg" src="" alt="">
                     </div>
@@ -680,14 +680,14 @@
             <div class="barra-totale-count" id="conteggioSelezionate">0 carte selezionate</div>
             <div class="barra-totale-value" id="totaleSelezionate">0,00 €</div>
         </div>
-        <button class="btn-copia" id="btnCopiaRiepilogo" onclick="copiaRiepilogoAttivo()" disabled>
+        <button class="btn-copia" id="btnCopiaRiepilogo" aria-label="Copia riepilogo" onclick="copiaRiepilogoAttivo()" disabled>
             <i class="fa-solid fa-copy"></i> <span class="bx-testo-copia">Copia riepilogo</span>
         </button>
     </div>
 
     </div>
 
-    <div id="btnPubblicoTornaSu" class="pokedex-ball" onclick="_clickTornaSuPubblico()" title="Torna su">
+    <div id="btnPubblicoTornaSu" class="pokedex-ball" role="button" tabindex="0" onclick="_clickTornaSuPubblico()" title="Torna su" aria-label="Torna su">
         <i class="fa-solid fa-arrow-up"></i>
     </div>
     </div>
@@ -702,6 +702,7 @@
     <script src="data/cornice-pubblica.repository.js"></script>
     <script src="utils/theme-colori.js"></script>
     <script src="utils/comuni.js"></script>
+    <script src="utils/tastiera.js"></script>
     <script src="data/pubblico.repository.js"></script>    <script src="utils/shared-public.js"></script>
     <script src="ui/card-back-viewer.ui.js"></script>
     <script src="ui/binder-libro.ui.js"></script>

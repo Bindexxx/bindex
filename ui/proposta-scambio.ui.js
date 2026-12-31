@@ -204,7 +204,7 @@ function _propostaVoceHtml(lato, v) {
     const quantita = (sel && v.disponibili > 1) ? `<div class="richiedi-qty prop-qty" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
             <button type="button"${q <= 1 ? ' disabled' : ''} onclick="_propostaQuantita('${lato}', '${k}', -1)" aria-label="Una copia in meno">−</button><span>${q}</span>
             <button type="button"${q >= v.disponibili ? ' disabled' : ''} onclick="_propostaQuantita('${lato}', '${k}', 1)" aria-label="Una copia in più">+</button></div>` : '';
-    return `<div class="prop-voce${sel ? ' sel' : ''}" role="checkbox" aria-checked="${sel}" tabindex="0" data-chiave="${escapeHtml(v.chiave)}" onclick="_propostaScegli('${lato}', '${k}')" onkeydown="_propostaTastoVoce(event, '${lato}', '${k}')">
+    return `<div class="prop-voce${sel ? ' sel' : ''}" role="checkbox" aria-checked="${sel}" tabindex="0" data-chiave="${escapeHtml(v.chiave)}" onclick="_propostaScegli('${lato}', '${k}')">
         <span class="prop-spunta"><i class="fa-solid fa-check"></i></span>${img}
         <div class="prop-voce-testo"><div class="prop-voce-nome">${escapeHtml(v.nome)}</div>${meta.length ? `<div class="prop-voce-meta">${meta.join(' · ')}</div>` : ''}</div>
         <div class="prop-voce-prezzo">${v.prezzo != null ? formattaEuro(v.prezzo) : '—'}</div>
@@ -278,10 +278,6 @@ function _propostaScegli(lato, chiave) {
     _propostaErrore('');
     _propostaRenderLato(lato);
     _propostaAggiornaConti();
-}
-
-function _propostaTastoVoce(e, lato, chiave) {
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); _propostaScegli(lato, chiave); }
 }
 
 function _propostaQuantita(lato, chiave, delta) {

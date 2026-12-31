@@ -68,7 +68,7 @@ async function provaPagina(browser, [nome, indirizzo, risposte, apri, varianti])
   uguale('varianti dal link', [LINK, LINK + '&isReverseHolo=Y', LINK + '&isFirstEd=Y', LINK + '&isReverseHolo=N', '#', null].map(x => c.variantiDaLink(x)), ['', 'Reverse holo', 'Prima edizione', '', '', '']);
 
   const index = fs.readFileSync(path.join(RADICE, 'index.html'), 'utf8');
-  uguale('campi Note: c\'è scritto che le vedi solo tu', ['editNote', 'editSealedNote', 'editWsNote'].filter(id => !new RegExp(`<label>Note <span[^>]*>— le vedi solo tu</span></label>\\s*<input type="text" id="${id}"[ >]`).test(index)), []);
+  uguale('campi Note: c\'è scritto che le vedi solo tu', ['editNote', 'editSealedNote', 'editWsNote'].filter(id => !new RegExp(`<label for="${id}">Note <span[^>]*>— le vedi solo tu</span></label>\\s*<input type="text" id="${id}"[ >]`).test(index)), []);
 
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   for (const caso of CASI) await provaPagina(browser, caso);

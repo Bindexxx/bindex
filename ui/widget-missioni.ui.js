@@ -234,7 +234,7 @@ function _missioniProssimoTraguardoHtml(dati, riscossi) {
         : `${valoreVisualizzato} su ${t.valore}`;
     const premio = _missioniPremioBreve(t.ricompensa);
     return `
-        <div class="msn-card msn-card-cliccabile" onclick="apriDettaglioWidget('achievement', event)" title="Tocca per vedere tutti i traguardi">
+        <div class="msn-card msn-card-cliccabile" role="button" tabindex="0" onclick="apriDettaglioWidget('achievement', event)" title="Tocca per vedere tutti i traguardi">
             <div class="msn-card-titolo">Prossimo traguardo${premio ? `<span class="msn-card-premio">${escapeHtml(premio)}</span>` : ''}</div>
             <div class="msn-card-nome">${escapeHtml(t.titolo)}</div>
             <div class="pg-barra-track" style="margin-bottom:5px;"><div class="pg-barra-fill" style="width:${percent}%;"></div></div>
@@ -290,7 +290,7 @@ function _righeMissioneHtml(m, dati, soddisfatta, appenaCompletata) {
         : `<div class="msn-destra">${avanzamento ? `<span>${avanzamento}</span>` : ''}<b>${escapeHtml(premio)}</b></div>`;
     return `
         <div class="msn-riga-blocco">
-            <div class="pg-riga msn-riga" onclick="_toggleDettaglioMissione('${m.id}')">
+            <div class="pg-riga msn-riga" role="button" tabindex="0" onclick="_toggleDettaglioMissione('${m.id}')">
                 <div class="msn-check${soddisfatta ? ' fatta' : ''}">${soddisfatta ? '<i class="fa-solid fa-check"></i>' : ''}</div>
                 <div style="flex:1; min-width:0;">
                     <div class="msn-riga-testo-riga1${soddisfatta ? ' fatta' : ''}">${escapeHtml(m.titolo)}${badgeNuova}</div>

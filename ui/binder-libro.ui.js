@@ -207,7 +207,7 @@ function _libroHtmlPagina(indicePagina) {
         const immagineSrc = _urlImmagineVisualizzabile(card.immagine, 300);
         const extra = _libroTasca(card, idAttr);
         tasche += `
-            <div class="binder-slot binder-slot-filled${extra.classi}" onclick="_libroClickCarta('${idAttr}')" title="${nomeAttr}">
+            <div class="binder-slot binder-slot-filled${extra.classi}" role="link" tabindex="0" aria-label="${nomeAttr}" onclick="_libroClickCarta('${idAttr}')" title="${nomeAttr}">
                 ${extra.sotto}
                 <div class="binder-slot-fallback"><i class="fa-solid fa-image"></i><span>${nomeAttr}</span></div>
                 ${immagineSrc ? `<img src="${immagineSrc}" alt="${nomeAttr}" loading="lazy" draggable="false" onerror="this.remove();">` : ''}

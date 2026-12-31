@@ -15,6 +15,8 @@
 //    costante di primo livello è usata da qualche parte, ogni immagine di assets/ è citata.
 // 9) i link che si condividono hanno titolo, descrizione e immagine per WhatsApp e simili (31/12/2026), e le pagine
 //    che si aprono solo con un link non finiscono nei motori di ricerca.
+// 10) tutto quello che si clicca si raggiunge anche dalla tastiera, i pulsanti con la sola icona e i campi hanno
+//     un nome per chi usa un lettore di schermo (31/12/2026). Come si comporta lo prova prova-tastiera.js.
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -246,6 +248,77 @@ for (const pagina of ['index.html', 'binder-pubblico.html', 'scaffali-pubblico.h
 }
 for (const pagina of ['binder-pubblico.html', 'scaffali-pubblico.html', 'wishlist.html', 'sealed.html', 'admin.html']) {
   controlla(`${pagina}: i motori di ricerca non la elencano`, /<meta name="robots" content="noindex">/.test(fs.readFileSync(path.join(RADICE, pagina), 'utf8')));
+}
+// 10) tastiera ed etichette
+{
+  // Il tag aperto che comincia in i, intero: le virgolette e i pezzi ${…} dei template possono contenere dei ">".
+  const tagAperto = (t, i) => {
+    let apice = null, livello = 0;
+    for (let j = i + 1; j < t.length; j++) {
+      const c = t[j];
+      if (c === '$' && t[j + 1] === '{') { livello++; j++; continue; }
+      if (livello) { livello += c === '{' ? 1 : c === '}' ? -1 : 0; continue; }
+      if (apice) { if (c === apice) apice = null; continue; }
+      if ((c === '"' || c === "'") && t[j - 1] === '=') { apice = c; continue; }
+      if (c === '>') return t.slice(i, j + 1);
+    }
+    return '';
+  };
+  const CON_TASTIERA = PAGINE.filter(p => !/admin|sealed/.test(p));
+  for (const pagina of CON_TASTIERA) controlla(`${pagina}: carica utils/tastiera.js`, scriptDi(pagina).some(s => s.file === 'utils/tastiera.js'));
+  const testi = new Map();
+  for (const pagina of PAGINE) {
+    testi.set(pagina, fs.readFileSync(path.join(RADICE, pagina), 'utf8').replace(/<!--[\s\S]*?-->/g, c => c.replace(/[^\n]/g, ' ')));
+    for (const s of scriptDi(pagina)) if (s.tipo === 'file' && !s.vendor && !/admin/.test(s.file)) testi.set(s.file, s.testo);
+  }
+  // Lo sfondo di una finestra: si chiude con Esc, l'elenco è quello di utils/tastiera.js.
+  const finestre = testi.get('utils/tastiera.js').match(/FINESTRE = '([^']+)'/)[1].split(', ');
+  const sfondo = (tag) => finestre.some(f => (f[0] === '#' ? tag.includes(`id="${f.slice(1)}"`) : new RegExp(`class="[^"]*${f.slice(1)}[" ]`).test(tag)));
+  // Il pulsante è dentro il riquadro (data-apre-riga, o uno vero): il clic arriva al riquadro.
+  const PULSANTE_DENTRO = ['collToccaRiga', 'collOrdinaColonna', '_wishlistSeleziona', '_wishlistOrdinaPer', '_doppioniSelezionaSorgente'];
+  // Ruolo e tabindex li mette _impostazioniVociPremibili(), solo quando la voce si apre davvero.
+  const MESSI_DOPO = ['_impostazioniEspandi'];
+  // La tabella, la home e il menu di prima: ci sono ancora ma non si vedono mai.
+  const NON_SI_VEDONO = /^(ui\/cards\.ui\.js|ui\/home\.ui\.js)$/;
+  const NON_SI_VEDE = ['toggleAttivitaRecentiHome', 'closeDrawer', '_apriPickerAggiungiWidget'];
+  const NATIVI = ['a', 'button', 'input', 'label', 'option', 'select', 'summary', 'textarea'];
+  const muti = [], senzaNome = [];
+  let cliccabili = 0;
+  for (const [file, testo] of testi) {
+    const dove = (i) => `${file}:${testo.slice(0, i).split('\n').length}`;
+    for (const m of testo.matchAll(/<([a-zA-Z][\w-]*)(?=[\s$])/g)) {
+      const tag = tagAperto(testo, m.index), nome = m[1].toLowerCase();
+      if (nome === 'button' && !/\s(?:aria-label|title)=/.test(tag) && !NON_SI_VEDONO.test(file)) {
+        const da = m.index + tag.length, dentro = testo.slice(da, testo.indexOf('</button>', da));
+        if (/<(?:i|img|svg)\b/.test(dentro) && !dentro.replace(/<[^>]*>/g, '').trim()) senzaNome.push(dove(m.index));   // vuoto = lo scrive il codice
+      }
+      const azione = (tag.match(/(?<![\w-])onclick=(["'])([\s\S]*?)\1/) || [])[2];
+      if (azione === undefined || /^\s*event\.stopPropagation\(\);?\s*$/.test(azione)) continue;
+      cliccabili++;
+      if (NATIVI.includes(nome) && !(nome === 'a' && !/\shref=/.test(tag))) continue;
+      if (/\b(?:role|data-invio)\b/.test(tag) && /\btabindex=/.test(tag)) continue;
+      const fa = (chiamate(azione) || []).concat((azione.match(/^\s*(\w+)/) || []).slice(1));
+      if (sfondo(tag) || NON_SI_VEDONO.test(file) || [...PULSANTE_DENTRO, ...MESSI_DOPO, ...NON_SI_VEDE].some(f => fa.includes(f))) continue;
+      muti.push(`${dove(m.index)} ${tag.replace(/\s+/g, ' ').slice(0, 90)}`);
+    }
+  }
+  uguale(`i ${cliccabili} elementi che si cliccano si raggiungono con Tab`, muti, []);
+  uguale('i pulsanti con la sola icona hanno un nome', senzaNome, []);
+
+  for (const pagina of PAGINE) {
+    const html = testi.get(pagina).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+    const legati = new Set([...html.matchAll(/<label\b[^>]*\sfor="([^"]+)"/g)].map(m => m[1]));
+    const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]));
+    const nudi = [];
+    for (const m of html.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)) {
+      const id = (m[0].match(/\sid="([^"]+)"/) || [])[1];
+      if (/type="(?:hidden|file)"|display:\s*none/.test(m[0]) || /\s(?:aria-label|aria-labelledby|placeholder)=/.test(m[0]) || legati.has(id)) continue;
+      if (html.lastIndexOf('<label', m.index) > html.lastIndexOf('</label>', m.index)) continue;
+      if (/^filter(Location|Contenitore|Lang)$/.test(id)) continue;     // i filtri della tabella di prima
+      nudi.push(id || m[0].slice(0, 80));
+    }
+    uguale(`${pagina}: ogni campo ha un'etichetta e ogni etichetta il suo campo`, [nudi, [...legati].filter(f => !ids.has(f))], [[], []]);
+  }
 }
 const installata = JSON.parse(fs.readFileSync(path.join(RADICE, 'manifest.webmanifest'), 'utf8'));
 uguale('app installata: si chiama Bindex', [installata.name, installata.short_name, vecchioNome(installata.description)], ['Bindex', 'Bindex', false]);

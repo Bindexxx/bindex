@@ -122,7 +122,8 @@ async function _eseguiRenderWidgetHome() {
             ? `<div class="widget-tile-thumb-row"><img class="widget-tile-thumb${classeRarita}" src="${_urlImmagineVisualizzabile(anteprima.immagine, 96) || ''}" alt="" onerror="this.style.display='none';"></div>`
             : '';
 
-        const azioneClick = _editModeWidget || def.decorativo ? '' : `onclick="_eseguiAzioneWidget('${w.instanceId}', event)"`;
+        const nome = escapeHtml([def.titolo, ...(anteprima.righe || [])].join(', '));
+        const azioneClick = _editModeWidget || def.decorativo ? '' : `role="link" tabindex="0" aria-label="${nome}" onclick="_eseguiAzioneWidget('${w.instanceId}', event)"`;
 
         const _t = _tagliaEffettiva(w, misura);
         const _ta = _tagliaAspettoWidget(w, misura);
@@ -356,11 +357,11 @@ function _apriPickerAggiungiWidget() {
 
     const container = document.getElementById('widgetPickerLista');
     const vociMulti = multi.map(([id, def]) => `
-        <div class="widget-picker-riga" onclick="_aggiungiIstanzaWidget('${id}')">
+        <div class="widget-picker-riga" role="button" tabindex="0" onclick="_aggiungiIstanzaWidget('${id}')">
             <i class="fa-solid ${def.icona}"></i> Aggiungi ${def.titolo}
         </div>`);
     const vociSingole = nascosti.map(w => `
-        <div class="widget-picker-riga" onclick="_mostraWidget('${w.id}')">
+        <div class="widget-picker-riga" role="button" tabindex="0" onclick="_mostraWidget('${w.id}')">
             <i class="fa-solid ${CATALOGO_WIDGET[w.id].icona}"></i> ${CATALOGO_WIDGET[w.id].titolo}
         </div>`);
     const tutte = [...vociMulti, ...vociSingole].join('');
