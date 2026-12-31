@@ -11,6 +11,8 @@
 -- sql/213 fa passare dall'approvazione i nomi di binder e scaffali che vedono gli altri e controlla i nickname,
 -- sql/214 lascia un solo binder per tipo a persona (e un solo scaffale «Scambio»), sql/215 mette i limiti
 -- su quantità, prezzi, testi, richieste e file caricati, sql/216 allunga il codice delle richieste degli ospiti,
+-- sql/217 accetta solo numeri nell'esito di un controllo prezzi, sql/224 divide nel database le copie offerte in Scambio
+-- (dividi_copie, scambio_offri_carta), sql/225 tiene separate reverse, prima edizione e normali che arrivano dalla coda,
 -- sql/218 toglie le missioni impossibili e segna visite ai binder pubblici, binder pubblicati e location assegnate,
 -- sql/219 toglie 6 funzioni che nessuno chiama (completa_lavoro, leggi_sealed_condiviso…), sql/220 aggiunge gli errori
 -- che il sito manda da solo (errori_sito).
