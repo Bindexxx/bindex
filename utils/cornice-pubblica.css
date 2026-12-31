@@ -193,6 +193,7 @@ body > .og-velo { position: fixed; }
 .og-info { display: flex; gap: 0.6rem; align-items: flex-start; background: var(--primary-light); border-radius: 14px; padding: 0.7rem 0.8rem; font-size: 0.82rem; line-height: 1.4; margin-bottom: 0.8rem; }
 .og-area { width: 100%; box-sizing: border-box; padding: 0.7rem 0.9rem; border-radius: 14px; border: 1px solid var(--border-color); background: var(--primary-light); color: var(--text-dark); font: inherit; font-size: 0.9rem; resize: vertical; margin-bottom: 0.8rem; }
 .og-consenso { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; margin-bottom: 0.8rem; cursor: pointer; }
+.og-consenso a { color: var(--primary); font-weight: 700; }
 .og-consenso input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--primary); margin-top: 1px; }
 .og-errore { color: #d32f2f; font-size: 0.8rem; margin: 0 0 0.6rem; }
 .og-invia { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; background: var(--primary); color: #fff; border: 0; border-radius: 16px; padding: 0.9rem; font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; min-height: 48px; }

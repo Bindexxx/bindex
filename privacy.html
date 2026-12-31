@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Bindex — I tuoi dati</title>
+    <meta name="robots" content="noindex">
+
+    <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="vendor/font/sito.css">
+
+    <style>
+        :root {
+            color-scheme: light dark;
+            --bg-color: #f3eeff; --card-bg: #ffffff; --primary: #5e35b1; --primary-light: #ede7ff;
+            --text-dark: #2a2438; --text-muted: #655b79; --border-color: #e2d9f3;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #121018; --card-bg: #1c1826; --primary: #b9a2ff; --primary-light: rgba(124, 77, 255, 0.2);
+                --text-dark: #f1edfa; --text-muted: #b3a9c8; --border-color: #2f2840;
+            }
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Space Grotesk', sans-serif; background: var(--bg-color); color: var(--text-dark); line-height: 1.55; font-size: 1rem;
+               padding: calc(1.2rem + env(safe-area-inset-top)) 1rem calc(2.5rem + env(safe-area-inset-bottom)); }
+        main { max-width: 720px; margin: 0 auto; }
+        a { color: var(--primary); font-weight: 700; }
+        .torna { display: inline-block; padding: 0.5rem 0; font-size: 0.9rem; }
+        h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.6rem 0 0.4rem; }
+        .sotto { color: var(--text-muted); }
+        section { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 1.1rem 1.2rem; margin-top: 1rem; }
+        h2 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+        section > p + p, section > ul + p { margin-top: 0.7rem; }
+        ul { padding-left: 1.2rem; }
+        li + li { margin-top: 0.35rem; }
+        dt { font-weight: 700; margin-top: 0.85rem; }
+        dt:first-of-type { margin-top: 0; }
+        .breve { background: var(--primary-light); }
+    </style>
+</head>
+<body>
+    <main>
+        <a class="torna" href="./">← Torna a Bindex</a>
+        <h1>I tuoi dati su Bindex</h1>
+        <p class="sotto">Quali dati tiene, chi li vede e come farli cancellare. Aggiornata il 31 dicembre 2026.</p>
+
+        <section class="breve">
+            <h2>In breve</h2>
+            <ul>
+                <li>I dati servono solo a usare Bindex: tenere la collezione, scambiare carte e parlarsi.</li>
+                <li>Niente pubblicità, niente cookie e nessun servizio che studia le visite.</li>
+                <li>Se hai un profilo scarichi i tuoi dati da Impostazioni, alla voce Account e dati. Per cancellarli basta chiederlo.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>Se hai un profilo</h2>
+            <dl>
+                <dt>Nome utente, nickname e foto</dt>
+                <dd>Il nome utente lo assegna l'amministratore. Il nickname e la foto li scegli tu e li vedono gli altri membri. Il nickname lo vede anche chi apre un tuo link.</dd>
+                <dt>Password</dt>
+                <dd>Non la può leggere nessuno. L'amministratore può sostituirla, non vederla.</dd>
+                <dt>Carte, sealed, wishlist, binder, foto e prezzi</dt>
+                <dd>Li vedi tu. Quello che condividi con un link lo vede chiunque abbia il link. Gli altri membri vedono quello che metti in Scambio e, nei Match, le carte della tua wishlist che hanno loro: puoi nasconderli da Impostazioni. Quando il gruppo controlla i prezzi, l'estensione di chi aiuta riceve i dati delle carte da cercare su Cardmarket.</dd>
+                <dt>Note</dt>
+                <dd>Quelle su carte, sealed e wishlist le vedi solo tu.</dd>
+                <dt>Messaggi</dt>
+                <dd>Li leggete tu e l'altra persona. L'amministratore può aprire una conversazione solo se uno dei due la segnala.</dd>
+                <dt>Scambi e richieste</dt>
+                <dd>Li vedono le due persone coinvolte e l'amministratore.</dd>
+                <dt>Quello che fai sul sito</dt>
+                <dd>Accessi, ricerche, carte e pagine aperte. Servono a contare le missioni e i premi. Li vede l'amministratore.</dd>
+                <dt>Segnalazioni</dt>
+                <dd>Quello che scrivi, con la pagina, il browser, la misura dello schermo e gli ultimi errori. Le legge l'amministratore.</dd>
+                <dt>Estensione</dt>
+                <dd>Un codice casuale che distingue il computer, la versione e l'ultimo utilizzo. Il codice lo vede anche il gruppo mentre quel computer controlla i prezzi.</dd>
+                <dt>Email per gli avvisi</dt>
+                <dd>Solo se la scrivi nelle Impostazioni. Gli avvisi via email non sono ancora attivi, quindi per ora non viene usata.</dd>
+                <dt>Nome, cognome, telefono ed email</dt>
+                <dd>Solo se l'amministratore li ha annotati per sapere di chi è il profilo. Li vede solo l'amministratore. Puoi chiedere quali sono, correggerli o farli togliere.</dd>
+            </dl>
+        </section>
+
+        <section>
+            <h2>Se non hai un profilo</h2>
+            <p>Se apri un link, Bindex conta che quel binder è stato aperto, non da chi.</p>
+            <p>Se mandi una richiesta, il nome, il contatto e il messaggio che scrivi servono a risponderti. Li vedono la persona a cui la mandi e l'amministratore. Si cancellano da soli quando la richiesta si chiude, o dopo 7 giorni se nessuno risponde.</p>
+            <p>Insieme alla richiesta parte un codice casuale che distingue il tuo browser. Serve a bloccare chi manda richieste moleste.</p>
+        </section>
+
+        <section>
+            <h2>Chi altro è coinvolto</h2>
+            <ul>
+                <li><b>Supabase</b> tiene il database e le foto. Chi amministra il database può leggerne il contenuto, tranne le password.</li>
+                <li><b>GitHub</b> pubblica il sito.</li>
+                <li><b>images.weserv.nl</b> rimpicciolisce le foto del catalogo e vede quali si aprono. Se non risponde, le foto arrivano da TCGdex, pokemontcg.io o Scrydex.</li>
+            </ul>
+            <p>Come ogni sito che visiti, questi servizi vedono l'indirizzo IP da cui ti colleghi. GitHub lo registra per motivi di sicurezza. Alcuni hanno sede fuori dall'Unione Europea.</p>
+        </section>
+
+        <section>
+            <h2>Per quanto tempo</h2>
+            <p>Finché hai il profilo. Quando si cancella spariscono per sempre la collezione, le foto, i messaggi e gli scambi, anche dalla parte degli altri.</p>
+            <p>Nel tuo browser restano l'accesso e le preferenze, come i colori e i filtri. Li togli cancellando i dati del sito.</p>
+        </section>
+
+        <section>
+            <h2>Cosa puoi chiedere</h2>
+            <p>Di vedere i tuoi dati, correggerli, averne una copia o cancellarli, oppure che non si usino più per qualcosa. Bindex li usa perché servono a darti quello che hai chiesto. Per le richieste senza profilo vale il consenso che dai con la casella, e puoi ritirarlo.</p>
+            <p>Se pensi che i tuoi dati non siano trattati bene puoi rivolgerti al <a href="https://www.garanteprivacy.it" rel="noopener noreferrer">Garante per la protezione dei dati personali</a>.</p>
+        </section>
+
+        <section>
+            <h2>Chi ne risponde</h2>
+            <p>[NOME E COGNOME]<br>[CONTATTO]</p>
+        </section>
+    </main>
+</body>
+</html>

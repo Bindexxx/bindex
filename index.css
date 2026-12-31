@@ -3388,6 +3388,7 @@
         .pdx-login-btn { padding:0.9rem; }
         .pdx-login-reset { text-align:center; margin-top:0.8rem; }
         .pdx-login-reset a { font-size:0.85rem; color:var(--text-muted); text-decoration:underline; }
+        .pdx-login-reset a + a { margin-left:1.2rem; }
         .pdx-login-disinst { padding:0.8rem; margin-top:1rem; font-size:0.88rem; }
 
         @media (max-height: 960px), (max-width: 480px) {
@@ -6751,7 +6752,7 @@ body.dark-mode #achievement { --ach-legg-bg: #4a3a12; --ach-rara-bg: #173450; --
 #impostazioni .imp-slider-riga span { font-size: 0.8rem; font-weight: 700; color: var(--text-dark); min-width: 48px; text-align: right; }
 #impostazioni .imp-colore { width: 36px; height: 36px; border: 1px solid var(--border-color); border-radius: 10px; padding: 2px; cursor: pointer; background: var(--card-bg); flex: 0 0 auto; }
 #impostazioni .imp-select { max-width: 46%; }
-#impostazioni .imp-btn { padding: 6px 12px; font-size: 0.8rem; white-space: nowrap; }
+#impostazioni .imp-btn { padding: 6px 12px; font-size: 0.8rem; white-space: nowrap; text-decoration: none; }
 #impostazioni .imp-bottoni { display: flex; gap: 6px; flex: 0 0 auto; }
 #impostazioni .imp-conn { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 #impostazioni .imp-conn h4 { font-size: 0.85rem; font-weight: 700; margin: 0; color: var(--text-dark); }

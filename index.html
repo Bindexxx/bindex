@@ -1112,6 +1112,11 @@
                             <input type="file" id="importCsvFile" accept=".csv,text/csv" style="display:none;" onchange="importaCsvDaFile(this)">
                             <button class="btn-main imp-btn" onclick="caricaInserimento().then(ok => ok && importCsvApri())"><i class="fa-solid fa-file-import"></i> Importa</button>
                         </div>
+                        <div class="imp-voce">
+                            <span class="imp-ico"><i class="fa-solid fa-user-shield"></i></span>
+                            <div class="imp-voce-testo"><h4>Dati personali</h4><p>Quali dati tiene Bindex, chi li vede e come farli cancellare</p></div>
+                            <a class="btn-secondary imp-btn" href="privacy.html" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> Leggi</a>
+                        </div>
                     </div>
                     <div id="impCestinoCard" class="imp-card">
                         <div class="imp-voce espandibile" onclick="_impostazioniEspandi(this); cestinoAggiorna();">
@@ -1622,6 +1627,7 @@
                     <button class="btn-main pdx-login-btn" id="authSubmit" style="width: 100%;">Accedi</button>
                     <div class="pdx-login-reset">
                         <a href="#" onclick="apriModaleResetPassword(); return false;">Password dimenticata?</a>
+                        <a href="privacy.html">Dati personali</a>
                     </div>
                 </div>
 

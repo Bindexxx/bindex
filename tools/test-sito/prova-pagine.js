@@ -1,4 +1,4 @@
-// Le 6 pagine aperte in Chromium da un server locale, con Supabase finto (nessun accesso fatto:
+// Le 6 pagine e privacy.html aperte in Chromium da un server locale, con Supabase finto (nessun accesso fatto:
 // le pagine mostrano il login o il messaggio "link non valido"), font e immagini esterne bloccati:
 // - nessun errore JavaScript (pageerror);
 // - nessun console.error che non sia una risorsa di rete bloccata apposta;
@@ -52,7 +52,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   await contesto.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => (/\.supabase\.co\//.test(r.request().url()) ? r.fallback() : r.abort()));
   await contesto.routeWebSocket(/supabase\.co/, (ws) => ws.close());
 
-  for (const pagina of PAGINE) {
+  for (const pagina of [...PAGINE, 'privacy.html']) {
     const pg = await contesto.newPage();
     const errori = [], console_ = [];
     pg.on('pageerror', (e) => errori.push(String(e.message || e).slice(0, 200)));
