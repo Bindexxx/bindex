@@ -232,6 +232,13 @@ async function _condividiScegli(key) {
     }
 }
 
+// Uno scambio si può chiedere solo dal binder e dallo scaffale «Scambio»: gli altri si guardano e basta.
+function _condividiCosaVede(el) {
+    if (el.tipo === 'wishlist') return 'chi apre il link vede le carte che cerchi e segna quelle che può procurarti';
+    const cosa = el.kind === 'binder' ? 'chi apre il link lo sfoglia come un libro' : 'chi apre il link vede i prodotti';
+    return el.tipo === 'scambio' ? cosa + ' e può chiederti uno scambio' : cosa;
+}
+
 async function _condividiRenderDettaglio(el, dest, foglio, conta) {
     const nome = escapeHtml(el.nome);
     const chiudi = foglio ? '<button type="button" class="cd-chiudi" onclick="chiudiCondividiPannelloShare()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>' : '';
@@ -246,7 +253,7 @@ async function _condividiRenderDettaglio(el, dest, foglio, conta) {
                 <div class="cd-privato-corpo">
                     ${_condividiCoverHtml(el)}
                     <div class="cd-det-nome">${nome} è privato</div>
-                    <p class="cd-det-sotto">Solo tu lo vedi. Rendilo pubblico per avere il link e il QR: chi lo apre lo sfoglia e può chiederti uno scambio.</p>
+                    <p class="cd-det-sotto">Solo tu lo vedi. Rendilo pubblico per avere il link e il QR: ${_condividiCosaVede(el)}.</p>
                     <button type="button" class="cd-btn cd-btn-pieno" onclick="_condividiRendiPubblico('${escapeJsAttr(el.key)}')"><i class="fa-solid fa-globe"></i> Rendi pubblico</button>
                     <p class="cd-det-sotto" style="font-size:0.78rem;">Puoi tornare privato quando vuoi, dalle impostazioni.</p>
                 </div>
@@ -273,7 +280,7 @@ async function _condividiRenderDettaglio(el, dest, foglio, conta) {
                 ${_condividiCoverHtml(el, true)}
                 <div class="cd-det-titoli">
                     <div class="cd-det-nome">${nome}</div>
-                    <div class="cd-det-sotto">${stato}${el.kind === 'binder' ? ' · chi apre il link lo sfoglia come un libro e può chiederti uno scambio' : ' · chi apre il link vede i prodotti e può chiederti uno scambio'}</div>
+                    <div class="cd-det-sotto">${stato} · ${_condividiCosaVede(el)}</div>
                 </div>
             </div>
             <div class="cd-det-corpo">

@@ -22,6 +22,13 @@ Sito: https://bindexxx.github.io/bindex/
 (`scambio.html` è stata ritirata ed eliminata il 2026-09-25: lo Scambio ora
 passa dai binder pubblici.)
 
+Quando un link si manda su WhatsApp, Telegram e simili, titolo, descrizione e
+immagine vengono dai `<meta property="og:…">` in cima alla pagina: quelle app
+non eseguono gli script, quindi il nome del singolo binder non ci può stare.
+L'immagine è `assets/icone/anteprima-link.jpg` (se cambia, darle un nome
+nuovo: chi l'ha già scaricata tiene quella di prima). Le pagine condivise e
+l'admin chiedono ai motori di ricerca di non elencarle (`noindex`).
+
 ## Struttura del codice
 
 Script classici (niente moduli, niente bundler), caricati in ordine fisso

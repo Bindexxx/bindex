@@ -60,6 +60,10 @@ async function provaProprietario() {
   };
   controlla('Condividi: lo scaffale con un nome mai approvato lo dice', /Nome in attesa di un admin<\/b><span>per ora chi apre il link legge "Scaffale"/.test(await pannello({ nome_da_approvare: true })));
   controlla('Condividi: con un nome approvato no', !/admin/.test(await pannello({})));
+  // Lo scambio si chiede solo dal binder e dallo scaffale «Scambio» (31/12/2026): prima lo prometteva per tutti.
+  uguale('Condividi: dice cosa può fare chi apre il link', [['binder', 'extra'], ['binder', 'scambio'], ['binder', 'wishlist'], ['scaffale', 'libero'], ['scaffale', 'scambio']].map(([kind, tipo]) => c._condividiCosaVede({ kind, tipo }).replace('chi apre il link ', '')),
+    ['lo sfoglia come un libro', 'lo sfoglia come un libro e può chiederti uno scambio', 'vede le carte che cerchi e segna quelle che può procurarti', 'vede i prodotti', 'vede i prodotti e può chiederti uno scambio']);
+  controlla('e lo si legge nel pannello', /cd-det-sotto">[^<]* · chi apre il link vede i prodotti<\/div>/.test(await pannello({})));
 }
 
 async function provaPagina(browser, pagina, parametro, id) {

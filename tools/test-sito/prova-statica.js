@@ -13,6 +13,8 @@
 // 7) il testo tra apici dentro un on…="f('…')" passa da escapeJsAttr(), non da escapeHtml() che lascia gli apici.
 // 8) niente codice che non serve più (31/12/2026): ogni script del sito è caricato da una pagina, ogni funzione o
 //    costante di primo livello è usata da qualche parte, ogni immagine di assets/ è citata.
+// 9) i link che si condividono hanno titolo, descrizione e immagine per WhatsApp e simili (31/12/2026), e le pagine
+//    che si aprono solo con un link non finiscono nei motori di ricerca.
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -222,6 +224,28 @@ for (const foglio of ['vendor/font/sito.css', 'vendor/font/ricerca.css']) {
   const stili = fs.readdirSync(RADICE).filter(f => /\.(css|webmanifest)$/.test(f)).map(f => fs.readFileSync(path.join(RADICE, f), 'utf8')).join('\n');
   const immagini = fs.readdirSync(path.join(RADICE, 'assets'), { recursive: true }).map(f => f.replace(/\\/g, '/')).filter(f => /\.\w+$/.test(f));
   uguale(`le ${immagini.length} immagini di assets/ sono usate`, immagini.filter(f => !(testi + stili).includes('assets/' + f)), []);
+}
+// Larghezza e altezza di un JPEG, dal primo blocco SOF.
+function misureJpeg(dati) {
+  for (let i = 2; i < dati.length;) {
+    const blocco = dati[i + 1];
+    if (blocco >= 0xc0 && blocco <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(blocco)) return [dati.readUInt16BE(i + 7), dati.readUInt16BE(i + 5)];
+    i += 2 + dati.readUInt16BE(i + 2);
+  }
+  return null;
+}
+for (const pagina of ['index.html', 'binder-pubblico.html', 'scaffali-pubblico.html', 'wishlist.html']) {
+  const html = fs.readFileSync(path.join(RADICE, pagina), 'utf8');
+  const dato = (nome) => (html.match(new RegExp(`<meta (?:property|name)="${nome}" content="([^"]*)">`)) || [])[1] || '';
+  controlla(`${pagina}: anteprima del link con titolo e descrizione`, dato('og:title') && dato('og:description') && dato('twitter:card') === 'summary_large_image');
+  // l'indirizzo dell'immagine deve essere intero; WhatsApp scarta quelle pesanti
+  const file = path.join(RADICE, dato('og:image').replace('https://bindexxx.github.io/bindex/', ''));
+  const c_e = fs.existsSync(file) && fs.statSync(file).isFile();
+  uguale(`${pagina}: l'immagine dell'anteprima c'è, è leggera e ha le misure scritte`,
+    [c_e, c_e && fs.statSync(file).size < 300 * 1024, c_e && misureJpeg(fs.readFileSync(file))], [true, true, [Number(dato('og:image:width')), Number(dato('og:image:height'))]]);
+}
+for (const pagina of ['binder-pubblico.html', 'scaffali-pubblico.html', 'wishlist.html', 'sealed.html', 'admin.html']) {
+  controlla(`${pagina}: i motori di ricerca non la elencano`, /<meta name="robots" content="noindex">/.test(fs.readFileSync(path.join(RADICE, pagina), 'utf8')));
 }
 const installata = JSON.parse(fs.readFileSync(path.join(RADICE, 'manifest.webmanifest'), 'utf8'));
 uguale('app installata: si chiama Bindex', [installata.name, installata.short_name, vecchioNome(installata.description)], ['Bindex', 'Bindex', false]);
