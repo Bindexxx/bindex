@@ -1,32 +1,56 @@
 // Collezione: selezione di più righe.
 
+// Le carte scelte si tengono qui e non nelle caselle: la pagina si ridisegna, e un filtro può nascondere una carta già scelta.
+const _righeScelte = new Map();        // id → tabella
+
 function toggleSelezionaTutte(checked) {
-            document.querySelectorAll('.riga-checkbox').forEach(cb => { cb.checked = checked; });
-            aggiornaSelezioneMultipla();
-        }
-
-        function _righeSelezionate() {
-            return [...document.querySelectorAll('.riga-checkbox:checked')].map(cb => ({
-                id: cb.dataset.id, tabella: cb.dataset.tabella,
-            }));
-        }
-
-        function svuotaSelezioneMultipla() {
-            document.querySelectorAll('.riga-checkbox:checked').forEach(cb => { cb.checked = false; });
-            if (typeof collSvuotaSelezioneTel === 'function') collSvuotaSelezioneTel();
+            document.querySelectorAll('.riga-checkbox').forEach(cb => { cb.checked = checked; _segnaScelta(cb.dataset.id, cb.dataset.tabella, checked); });
             _aggiornaBarraSelezioneMultipla();
         }
 
-        function aggiornaSelezioneMultipla() {
+        function _segnaScelta(id, tabella, scelta) {
+            if (scelta) _righeScelte.set(String(id), tabella); else _righeScelte.delete(String(id));
+        }
+
+        function _righeSelezionate() {
+            return [..._righeScelte].map(([id, tabella]) => ({ id, tabella }));
+        }
+
+        // Quante delle scelte non si vedono con i filtri di adesso.
+        function _scelteNonInVista() {
+            if (!_righeScelte.size || typeof _collUltimiDati === 'undefined') return 0;
+            const inVista = new Set(_collUltimiDati.map(c => String(c.id)));
+            return [..._righeScelte.keys()].filter(id => !inVista.has(id)).length;
+        }
+
+        function svuotaSelezioneMultipla() {
+            _righeScelte.clear();
+            document.querySelectorAll('.riga-checkbox:checked').forEach(cb => { cb.checked = false; });
+            document.querySelectorAll('#collCorpo .scelta').forEach(el => el.classList.remove('scelta'));
+            _aggiornaBarraSelezioneMultipla();
+        }
+
+        function aggiornaSelezioneMultipla(casella) {
+            _segnaScelta(casella.dataset.id, casella.dataset.tabella, casella.checked);
             _aggiornaBarraSelezioneMultipla();
         }
 
         function _aggiornaBarraSelezioneMultipla() {
-            const selezionate = document.querySelectorAll('.riga-checkbox:checked').length;
-            const barra = document.getElementById('barraSelezioneMultipla');
-            barra.style.display = selezionate > 0 ? 'flex' : 'none';
+            if (_righeScelte.size) {        // una carta eliminata o passata di mano non è più da contare
+                const cisono = new Set(carteReali.map(c => String(c.id)));
+                [..._righeScelte.keys()].forEach(id => { if (!cisono.has(id)) _righeScelte.delete(id); });
+            }
+            const scelte = _righeScelte.size, nascoste = _scelteNonInVista();
+            if (typeof _collInSelezione === 'function') document.body.classList.toggle('coll-selezione', _collInSelezione());
+            const tutte = document.getElementById('collSceglieTutte');
+            if (tutte) {
+                const caselle = [...document.querySelectorAll('#collCorpo .riga-checkbox')], segnate = caselle.filter(cb => cb.checked).length;
+                tutte.checked = segnate > 0 && segnate === caselle.length;
+                tutte.indeterminate = segnate > 0 && segnate < caselle.length;
+            }
+            document.getElementById('barraSelezioneMultipla').style.display = scelte > 0 ? 'flex' : 'none';
             document.getElementById('conteggioSelezioneMultipla').textContent =
-                `${selezionate} cart${selezionate === 1 ? 'a selezionata' : 'e selezionate'}`;
+                `${scelte} cart${scelte === 1 ? 'a selezionata' : 'e selezionate'}${nascoste ? `, ${nascoste} non in vista` : ''}`;
         }
 
         // Le selezioni lunghe si salvano a blocchi: se una richiesta non riesce, le prime carte sono già fatte.
@@ -38,11 +62,13 @@ function toggleSelezionaTutte(checked) {
             const righe = _righeSelezionate();
             if (righe.length === 0) return;
             const nCarte = righe.filter(r => r.tabella === 'carte').length;
+            const nascoste = _scelteNonInVista();
             const nelCestino = nCarte > 0 && typeof cestinoAttivo === 'function' && await cestinoAttivo();
             const sicuro = await chiediConferma({
                 titolo: `Eliminare ${righe.length} cart${righe.length === 1 ? 'a' : 'e'}?`,
-                testo: nCarte === righe.length ? cestinoTestoConferma(nelCestino)
-                    : (nCarte ? cestinoTestoConferma(nelCestino) + '\nLe righe della wishlist invece no.' : 'Questa azione non si può annullare.'),
+                testo: (nascoste ? `${nascoste === 1 ? 'Una non si vede' : `${nascoste} non si vedono`} con i filtri di adesso.\n` : '')
+                    + (nCarte === righe.length ? cestinoTestoConferma(nelCestino)
+                        : (nCarte ? cestinoTestoConferma(nelCestino) + '\nLe righe della wishlist invece no.' : 'Questa azione non si può annullare.')),
                 conferma: 'Elimina',
                 pericolo: true,
             });
@@ -302,10 +328,7 @@ function _scaricaListaTxt(cards) {
 }
 
 function esportaListaSelezionate() {
-    const scelte = new Set(_righeSelezionate().map(r => `${r.tabella}:${r.id}`));
-    const dati = typeof _collUltimiDati !== 'undefined' && Array.isArray(_collUltimiDati) ? _collUltimiDati : [];
-    const ordinati = typeof _collOrdina === 'function' ? _collOrdina(dati) : dati;
-    _scaricaListaTxt(ordinati.filter(c => scelte.has(`${c.tabella}:${c.id}`)));
+    _scaricaListaTxt(_collOrdina(carteReali.filter(c => _righeScelte.has(String(c.id)))));
 }
 
 function esportaListaVisibili() {
