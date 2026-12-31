@@ -7,6 +7,9 @@ function creaAmbiente(opts = {}) {
   let nextTab = 100;
   const tabs = new Map();
   const sveglie = new Map(opts.sveglie ? opts.sveglie.map(a => [a.name, a]) : []);
+  // jsdom si carica subito: la prima volta ci mette un po' (secondi, su un computer carico) e quel tempo
+  // finirebbe dentro i limiti di lettura della prima scheda, che nelle prove sono accorciati.
+  if (opts.pagine) require('jsdom');
   const ev = (arr) => ({ addListener: (f) => arr.push(f), removeListener: (f) => { const i = arr.indexOf(f); if (i >= 0) arr.splice(i, 1); } });
   const cbOrPromise = (val, cb) => { if (typeof cb === 'function') { setTimeout(() => cb(val), 0); return undefined; } return Promise.resolve(val); };
   const sessione_ = opts.storeSessione || {};

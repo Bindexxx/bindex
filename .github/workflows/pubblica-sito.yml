@@ -29,8 +29,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Prima di pubblicare si lanciano le prove del sito: se una fallisce non si pubblica niente e
-  # resta online la versione di prima. Non serve per il giro a orario, che non cambia il codice.
+  # Prima di pubblicare si lanciano le prove del sito e quelle dell'estensione (lo zip che i PC
+  # scaricano è dentro il sito): se una fallisce non si pubblica niente e resta online la versione di
+  # prima. Non serve per il giro a orario, che non cambia il codice.
   prove:
     if: github.event_name != 'schedule'
     uses: ./.github/workflows/prove.yml

@@ -117,7 +117,8 @@ globale**.
   ogni PR e prima di pubblicare (`.github/workflows/prove.yml`): se una
   fallisce il sito resta alla versione di prima.
 - Prima di ogni PR dell'estensione: `cd tools/test-estensione && npm install
-  && npm test` (di default sullo zip pubblicato; vedi il suo README).
+  && npm test` (di default sullo zip pubblicato; vedi il suo README). Anche
+  queste partono da sole sulle PR e prima di pubblicare.
 - Copia di sicurezza del database: `tools/copia-database/` (il file va montato
   in un repository privato, vedi il suo LEGGIMI).
 

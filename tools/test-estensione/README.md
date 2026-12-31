@@ -12,13 +12,20 @@ una cartella temporanea, serve il comando `unzip`). Per provare una copia di lav
 ```
 cd tools/test-estensione
 npm install
-npm test          # service worker + scelta della carta + avvio di tutte le pagine
+npm test          # tutte le prove, più di una alla volta (circa quattro minuti)
+npm test -- coda  # solo prova-coda.js (anche più di una: npm test -- coda sealed)
+node prova-coda.js # una prova sola, con tutte le righe
 npm run morti     # elenco di funzioni e costanti mai usate
 npm run schermate # schermate delle pagine (serve Playwright e un Chrome, vedi sotto)
 ```
 
-`npm test` stampa una riga OK / FALLITO per ogni controllo ed esce con errore se anche uno solo
-fallisce.
+`npm test` (`tutte.js`) lancia tutti i file `prova-*.js` di questa cartella: un file nuovo entra da
+solo. Stampa una riga per prova, in fondo le righe FALLITO di quelle andate male, ed esce con errore
+se anche una sola fallisce o si ferma prima del suo conto finale. `PROVE_INSIEME=2 npm test` ne lancia
+due alla volta (di serie una per processore, al massimo quattro).
+
+Le stesse prove partono da sole su ogni PR e prima di pubblicare il sito
+(`.github/workflows/prove.yml`, lavoro `estensione`).
 
 ## Cosa c'è
 
@@ -52,6 +59,8 @@ fallisce.
 | `prova-link-ricerca.js` | Ricerca più leggera (dalla 5.80): controllo prezzi di una carta con link di ricerca → il link della carta trovato si salva e non viene più riscritto con quello di ricerca (bug visto nei log del 19/11, riprodotto sulla 5.79); carte col link senza filtri riscritte coi filtri come prima; lettura diretta respinta → per mezz'ora ricerca carte e sealed dritte alla scheda; 429 resta un rallentamento. |
 | `prova-foto-e-home.js` | Meno lavoro inutile (dalla 5.82): foto della carta già nello storage (HEAD sul file `sha256(indirizzo).jpg`) → si usa quella senza download né upload, anche dal messaggio `CONVERTI_IMMAGINE`; foto nuova o HEAD che non risponde → come prima; `data:` senza HEAD. Home dell'app (`coda_pendente.js`): con la finestra nascosta i numeri non si leggono, appena torna visibile sì. Sulla 5.81 fallisce. |
 | `prova-accesso-unico.js` | Un solo accesso con il sito (dalla 5.83): service worker con `CARDSYNC_STATO_ACCESSO`, `CARDSYNC_ACCEDI_CON_BIGLIETTO`, `CARDSYNC_DAMMI_BIGLIETTO`, `CARDSYNC_ESCI` solo dalle pagine di `/bindex/` (altri siti, altre cartelle, Cardmarket e mittenti senza indirizzo respinti); con il biglietto si entra solo da fuori (mai sopra un account, neanche lo stesso: niente `verifyOtp`), sessione propria con `token_hash`, ora dell'accesso salvata, vecchia uscita tolta, pagine avvisate; biglietto storto, scaduto o di un altro account respinto; due schede insieme = un accesso; biglietto per il sito solo da dentro, dalla funzione `biglietto-accesso` e solo per l'account di qui; "Esci" dal sito solo per lo stesso account; interruttore spento = niente; ultimo account entrato ricordato (`cardsyncUltimoUtente`, per i PC usati da più persone); `auth_ui.js`: "Esci" ricordato (non con l'interruttore spento), accesso a mano ricordato, pagina ricaricata dall'avviso del background (un iframe no); interruttore "Un solo accesso con il sito" nel menu, acceso di serie. Sulla 5.82 fallisce. `lib/chrome-finto.js` accetta `opts.auth` (metodi di auth con stato) e `opts.functions`. |
+| `prova-rilascio.js` | Quello che i PC scaricano dal sito, `releases/`: stesso numero di versione in `latest-version.txt`, nel manifest, in `VERSIONE_MOTORE` e nella prima voce di `CHANGELOG.md`; zip senza cartelle e con tutti i file scritti nel manifest; indirizzo dello zip in `aggiorna_cardsync.bat` e del sito in `externally_connectable`. Guarda sempre lo zip del repository, anche con `CARDSYNC_EXT`. |
+| `tutte.js` | Lancia tutte le prove (`npm test`). |
 | `codice-morto.js` | Dichiarazioni di primo livello mai usate (analisi della sintassi, i commenti non contano). |
 | `schermate.js` | Schermate di app, popup, Aggiungi carte e changelog con dati finti; dalla 5.46 a 1.440, 1.180 e 1.024 px, in scuro (`?scuro`) e con il menu utente aperto. `PLAYWRIGHT_MODULE` = percorso di Playwright se non è installato qui; `CHROME_PATH` = percorso di Chrome. |
 | `lib/chrome-finto.js` | `chrome.*` e Supabase finti per Node: registrano sveglie, messaggi, schede, RPC e tabelle toccate. `opts.dati` = righe per tabella (anche con getter, letto una volta per query), `opts.conta` = conteggio per tabella, `opts.inoltraA` = gestori al posto del service worker; `opts.rpc` = risposta per RPC (valore o funzione degli argomenti, letta una volta per chiamata); `log.chiamate` = tabelle/RPC con argomenti e caricamenti nello storage. |
