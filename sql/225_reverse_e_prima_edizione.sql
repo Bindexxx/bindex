@@ -46,8 +46,10 @@ revoke all on function public._link_con_versione(text, boolean, boolean) from pu
 
 do $do$
 declare
-  v_def text := pg_get_functiondef('public.completa_riga_coda_carte(bigint,text,text,text,integer,text,text,text,numeric,text,text,text,text,numeric,boolean)'::regprocedure);
+  -- Copiato da Windows questo file ha gli a capo in due caratteri (CR LF), la funzione sul DB in uno: si confronta senza i CR.
+  v_def text := replace(pg_get_functiondef('public.completa_riga_coda_carte(bigint,text,text,text,integer,text,text,text,numeric,text,text,text,text,numeric,boolean)'::regprocedure), chr(13), '');
   v_cambio text[];
+  v_da text;
 begin
   foreach v_cambio slice 1 in array array[
     [$a$    v_loc2     text;
@@ -78,10 +80,11 @@ $a$, $b$           and regexp_replace(coalesce(c.note, ''), v_sigle, '') = regex
                   c.created_at, c.id
 $b$]
   ] loop
-    if (length(v_def) - length(replace(v_def, v_cambio[1], ''))) / length(v_cambio[1]) <> 1 then
-      raise exception '225: in completa_riga_coda_carte una parte da cambiare non è quella che conosco: %', left(btrim(v_cambio[1]), 60);
+    v_da := replace(v_cambio[1], chr(13), '');
+    if (length(v_def) - length(replace(v_def, v_da, ''))) / length(v_da) <> 1 then
+      raise exception '225: in completa_riga_coda_carte una parte da cambiare non è quella che conosco: %', left(btrim(v_da), 60);
     end if;
-    v_def := replace(v_def, v_cambio[1], v_cambio[2]);
+    v_def := replace(v_def, v_da, replace(v_cambio[2], chr(13), ''));
   end loop;
   execute v_def;
 end
