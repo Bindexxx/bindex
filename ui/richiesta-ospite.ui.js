@@ -35,6 +35,12 @@ function _ospiteDispositivo() {
     }
 }
 function _ospiteUltimoCodice() { try { return localStorage.getItem('bindexOspiteUltimoCodice') || ''; } catch (_) { return ''; } }
+// "rq7f3k9qxt", "7F3K 9QXT"… → RQ-7F3K-9QXT (i codici di prima della sql/216 hanno 4 lettere: RQ-7F3K).
+function _ospiteCodiceIntero(scritto) {
+    const lettere = String(scritto).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const codice = lettere.startsWith('RQ') && (lettere.length === 6 || lettere.length === 10) ? lettere.slice(2) : lettere;
+    return 'RQ-' + (codice.match(/.{1,4}/g) || []).join('-');
+}
 function _ospiteSalvaCodice(c) { try { localStorage.setItem('bindexOspiteUltimoCodice', c); } catch (_) {   } }
 
 function _ospiteSelezione() {
@@ -236,7 +242,7 @@ function apriControlloRichiestaOspite() {
     _ospiteFoglio(`
         ${_ospiteTesta('Controlla la tua richiesta')}
         <label class="og-etichetta" for="ogCodice">Codice richiesta</label>
-        <div class="og-campo"><i class="fa-solid fa-hashtag"></i><input type="text" id="ogCodice" maxlength="8" autocomplete="off" placeholder="RQ-XXXX" value="${escapeHtml(_ospiteUltimoCodice())}" onkeydown="if(event.key==='Enter') _ospiteControlla()"></div>
+        <div class="og-campo"><i class="fa-solid fa-hashtag"></i><input type="text" id="ogCodice" maxlength="16" autocomplete="off" placeholder="RQ-XXXX-XXXX" value="${escapeHtml(_ospiteUltimoCodice())}" onkeydown="if(event.key==='Enter') _ospiteControlla()"></div>
         <p class="og-errore" id="ogErrore" style="display:none;"></p>
         <button type="button" class="og-invia" id="ogControllaBtn" onclick="_ospiteControlla()"><i class="fa-solid fa-magnifying-glass"></i> Controlla</button>
         <div id="ogStato"></div>`);
@@ -255,8 +261,8 @@ async function _ospiteControlla() {
     try { esito = await pubblicoLeggiRichiestaOspite(codice); } catch (e) { esito = { error: { message: e.message } }; }
     if (esito.error) { out.innerHTML = ''; if (errEl) { errEl.textContent = '❌ ' + esito.error.message; errEl.style.display = ''; } return; }
     const righe = esito.data || [];
-    if (!righe.length) { out.innerHTML = '<p class="og-nota">Nessuna richiesta con questo codice. Controlla di averlo scritto bene (es. RQ-7F3K).</p>'; return; }
-    _ospiteSalvaCodice(codice.startsWith('RQ-') ? codice : 'RQ-' + codice.replace(/^RQ/, ''));
+    if (!righe.length) { out.innerHTML = '<p class="og-nota">Nessuna richiesta con questo codice. Controlla di averlo scritto bene (es. RQ-7F3K-9QXT).</p>'; return; }
+    _ospiteSalvaCodice(_ospiteCodiceIntero(codice));
     const chi = righe[0].proprietario_nickname ? escapeHtml(righe[0].proprietario_nickname) : 'il proprietario';
     const data = new Date(righe[0].creato_il);
     out.innerHTML = `

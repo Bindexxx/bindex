@@ -1,6 +1,7 @@
 // Link delle pagine pubbliche (31/12/2026): l'identificativo nell'indirizzo si controlla prima di usarlo e un
 // messaggio d'errore si vede sempre come testo. binder-pubblico.html, scaffali-pubblico.html e wishlist.html veri
-// in Chromium con Supabase finto. In più le foto reali (sql/206): si aprono anche con un apostrofo nel percorso.
+// in Chromium con Supabase finto. In più le foto reali (sql/206): si aprono anche con un apostrofo nel percorso,
+// e il codice delle richieste degli ospiti (sql/216): lungo, e si può scrivere come capita.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const fs = require('fs');
 const path = require('path');
@@ -67,13 +68,54 @@ async function provaFoto(browser) {
   uguale('foto reale: nessun errore JavaScript', errori, []);
 }
 
+// Un ospite chiede una carta, riceve il codice e poi controlla la richiesta scrivendolo in modi diversi.
+async function provaOspite(browser) {
+  const RIGA = [{ nome: 'Pikachu', immagine: null, quantita: 1, prezzo: 5, stato_riga: 'in_attesa', motivo_chiusura: null, creato_il: '2026-12-31T10:00:00Z', proprietario_nickname: 'Uno' }];
+  const { pg, contesto, chiamate, errori } = await pagina(browser, 'binder-pubblico.html?binder=' + BUONO, {
+    leggi_binder_pubblico_info: [{ ...INFO[0], tipo: 'scambio' }], leggi_binder_pubblico: [CARTA], leggi_foto_carte: [],
+    invia_richiesta_ospite: 'RQ-7F3K-9QXT', leggi_richiesta_ospite: RIGA });
+  await pg.setViewportSize({ width: 320, height: 640 });
+  await pg.waitForFunction(() => typeof carte !== 'undefined' && carte.length === 1, null, { timeout: 10000 });
+  await pg.evaluate((id) => { selezioni[carte[0].id] = 1; apriSceltaRichiesta(id); _ospiteApriModulo(); }, BUONO);
+  await pg.fill('#ogNome', 'Ada');
+  await pg.click('.og-chip[data-tipo="persona"]');
+  await pg.check('#ogConsenso');
+  await pg.click('#ogInvia');
+  await pg.locator('.og-codice').waitFor({ timeout: 10000 });
+  const inviata = await pg.evaluate(() => {
+    const b = document.querySelector('.og-codice');
+    const r = document.createRange(); r.selectNodeContents(b.firstChild);
+    return { testo: b.textContent.trim(), righe: r.getClientRects().length, esce: b.scrollWidth > b.clientWidth };
+  });
+  if (process.env.SCATTI) await pg.screenshot({ path: path.join(process.env.SCATTI, 'ospite-codice.png') });
+  const scritti = [];
+  await pg.evaluate(() => { const vera = pubblicoLeggiRichiestaOspite; window.__chiesti = []; pubblicoLeggiRichiestaOspite = (c) => { window.__chiesti.push(c); return vera(c); }; });
+  for (const t of ['RQ-7F3K-9QXT', 'rq-7f3k-9qxt', '7f3k 9qxt', 'rq7f3k9qxt', 'RQ-7F3K', '7f3k']) {
+    await pg.evaluate(() => { chiudiFoglioOspite(); apriControlloRichiestaOspite(); });
+    const proposto = await pg.inputValue('#ogCodice');
+    await pg.fill('#ogCodice', '');
+    await pg.locator('#ogCodice').pressSequentially(t);
+    await pg.click('#ogControllaBtn');
+    await pg.locator('.og-stato-riga').waitFor({ timeout: 10000 });
+    scritti.push([t, proposto, await pg.evaluate(() => _ospiteUltimoCodice())]);
+  }
+  const chiesti = await pg.evaluate(() => window.__chiesti);
+  if (process.env.SCATTI) await pg.screenshot({ path: path.join(process.env.SCATTI, 'ospite-controllo.png') });
+  await contesto.close();
+  uguale('ospite: dopo l\'invio vede il codice intero, su una riga anche su un telefono piccolo', inviata, { testo: 'RQ-7F3K-9QXT', righe: 1, esce: false });
+  uguale('ospite: il campo accetta tutto il codice, comunque sia scritto', chiesti.map(x => x.replace(/[^A-Z0-9]/gi, '').toUpperCase().replace(/^RQ/, '')), ['7F3K9QXT', '7F3K9QXT', '7F3K9QXT', '7F3K9QXT', '7F3K', '7F3K']);
+  uguale('ospite: la volta dopo ritrova il codice scritto per bene', scritti.map(x => x[2]), ['RQ-7F3K-9QXT', 'RQ-7F3K-9QXT', 'RQ-7F3K-9QXT', 'RQ-7F3K-9QXT', 'RQ-7F3K', 'RQ-7F3K']);
+  controlla('ospite: la richiesta è partita una volta sola', chiamate.filter(x => x === 'invia_richiesta_ospite').length === 1, chiamate);
+  uguale('ospite: nessun errore JavaScript', errori, []);
+}
+
 (async () => {
   const c = vm.createContext({});
   vm.runInContext(fs.readFileSync(path.join(RADICE, 'utils/comuni.js'), 'utf8'), c);
   uguale('eUuid: solo identificativi interi', [BUONO, BUONO.toLowerCase(), BUONO.slice(1), BUONO + 'a', ' ' + BUONO, TESTO, '', null].map(x => c.eUuid(x)), [true, true, false, false, false, false, false, false]);
 
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-  await Promise.all([provaFoto(browser), ...PAGINE.map(async ([nome, parametro]) => {
+  await Promise.all([provaFoto(browser), provaOspite(browser), ...PAGINE.map(async ([nome, parametro]) => {
     const [storpio, corto, errore] = await Promise.all([TESTO, BUONO.slice(0, 20), BUONO].map(v => apri(browser, nome, parametro, v)));
     uguale(`${nome}: indirizzo storpiato, "Link non valido" e nessuna lettura dal DB`, [/^Link non valido/.test(storpio.testo), storpio.intruso, storpio.chiamate], [true, false, []]);
     uguale(`${nome}: indirizzo tagliato, idem`, [/^Link non valido/.test(corto.testo), corto.chiamate], [true, []]);

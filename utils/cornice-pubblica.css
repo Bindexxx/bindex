@@ -186,7 +186,7 @@ body > .og-velo { position: fixed; }
 .og-ok p { color: var(--text-muted); font-size: 0.88rem; line-height: 1.45; margin: 0 0 0.8rem; }
 .og-ok p b { color: var(--text-dark); }
 .og-ok-etichetta { font-weight: 700; margin-bottom: 0.4rem !important; }
-.og-codice { width: 100%; border: 2px dashed var(--primary); background: none; color: var(--primary); border-radius: 16px; padding: 0.8rem; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.18em; cursor: pointer; margin-bottom: 0.6rem; }
+.og-codice { width: 100%; border: 2px dashed var(--primary); background: none; color: var(--primary); border-radius: 16px; padding: 0.8rem 0.4rem; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: clamp(1.15rem, 6vw, 1.5rem); font-weight: 800; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; margin-bottom: 0.6rem; }
 .og-codice.copiato { background: var(--primary-light); }
 .og-nota { font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; margin: 0.6rem 0; }
 .og-stato-lista { display: flex; flex-direction: column; gap: 0.5rem; }
