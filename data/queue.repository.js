@@ -45,6 +45,14 @@ async function correzioniManualiLista(userId) {
         .order('creato_il', { ascending: false });
 }
 
+async function correzioniManualiNomi(userId) {
+    return supabaseClient
+        .from('correzioni_manuali_carte')
+        .select('id, nome')
+        .eq('owner_id', userId)
+        .order('creato_il', { ascending: false });
+}
+
 async function correzioniManualiLeggiRiga(id) {
     return supabaseClient.from('correzioni_manuali_carte').select('*').eq('id', id).single();
 }

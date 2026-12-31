@@ -3,6 +3,7 @@
 let _numNuoviMatchScambio = 0;
         let _numNuoviMatchWishlist = 0;
         let _matchLetturaFallita = false;
+        let _matchLettiIl = 0;
 
         function _chiaveMatch(m, tipo) {
             if (m.categoria === 'sealed') {
@@ -63,6 +64,7 @@ let _numNuoviMatchScambio = 0;
                 console.error('aggiornaBadgeMatch:', errMatchScambio.message, '|', errMatchWishlist.message);
                 return;
             }
+            _matchLettiIl = Date.now();
 
             const visti = _matchVisti();
             const nuoviScambio = (dataScambio || []).filter(m => !visti.has(_chiaveMatch(m, 'scambio')));

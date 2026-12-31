@@ -4,7 +4,7 @@ const PRIMO_PIANO_MAX_TILE = 16;
 const PRIMO_PIANO_MAX_PAGINA = 80;
 const PRIMO_PIANO_CATEGORIE_SENZA_SCROLL = ['valore', 'su', 'giu', 'box'];
 const PRIMO_PIANO_PAUSA_VISITA_ORE = 4;
-const PRIMO_PIANO_RINFRESCO_VARIAZIONI_MS = 60000;
+const PRIMO_PIANO_RINFRESCO_VARIAZIONI_MS = 300000;
 
 const _PP_ORIGINE = { valore: 'top_valore', su: 'oscillazione_su', giu: 'oscillazione_giu' };
 
@@ -69,7 +69,7 @@ async function primoPianoCaricaBaseline() {
         _ppBaselineAvviata = false;
     } finally {
         if (typeof renderWidgetHome === 'function' && !document.body.classList.contains('phone-detail-open') && !(typeof _editModeWidget !== 'undefined' && _editModeWidget)) {
-            renderWidgetHome();
+            renderWidgetHome({ daSola: true });
         }
     }
 }

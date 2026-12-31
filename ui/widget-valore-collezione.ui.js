@@ -10,7 +10,8 @@ async function _storicoValoreConCache() {
         const userId = await authGetUserId();
         if (!userId) return [];
         const { data } = await storicoValoreUltimiGiorni(userId, 30);
-        if (data && data.length) _cacheStoricoValore = { quando: Date.now(), righe: data };
+        // Nessun giorno salvato (chi è appena arrivato): si richiede dopo 5 minuti, non a ogni giro della home.
+        if (data) _cacheStoricoValore = { quando: Date.now() - (data.length ? 0 : TTL_STORICO_VALORE_MS - 5 * 60000), righe: data };
         return data || [];
     } catch (e) {
         console.error('[widget variazione_valore]', e);

@@ -71,6 +71,7 @@ const MOTORE_MISSIONI = {
 
 async function _missioniNotificaCompletamenti(nuoveMissioni, nuoviTraguardi) {
     if (!(nuoveMissioni && nuoveMissioni.length) && !(nuoviTraguardi && nuoviTraguardi.length)) return;
+    if (typeof homeRileggi === 'function') homeRileggi();   // le tessere Missioni, Achievement e Polvere
 
     if (typeof CSBar !== 'undefined') {
         const elenco = (voci) => {

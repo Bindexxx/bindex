@@ -452,7 +452,7 @@ async function prezziRiepilogo() {
         const userId = await authGetUserId();
         const [{ data }, presenza] = await Promise.all([
             userId ? ordiniUltimoCompletato(userId) : Promise.resolve({ data: [] }),
-            typeof _dispositiviAttiviOra === 'function' ? _dispositiviAttiviOra() : Promise.resolve(false),
+            _dispositiviAlLavoro(),
         ]);
         attivi = !!presenza;
         const quando = data && data[0] ? data[0].completato_il : null;

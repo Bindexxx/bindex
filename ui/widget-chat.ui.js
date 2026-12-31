@@ -1,6 +1,7 @@
 // Widget Chat: tessera e messaggi.
 
 let _chatUtenteVietato = false;
+let _chatAccessoLettoIl = 0;
 
 async function _chatVerificaAccessoConsentito() {
     try {
@@ -9,6 +10,7 @@ async function _chatVerificaAccessoConsentito() {
         const { data, error } = await chatRestrizioneUtente(userId);
         if (error) throw error;
         _chatUtenteVietato = !!(data && data.minorenne);
+        _chatAccessoLettoIl = Date.now();
     } catch (e) {
         console.error('_chatVerificaAccessoConsentito: errore lettura restrizione:', e);
         _chatUtenteVietato = false;
@@ -626,95 +628,69 @@ let _numChatNonLetti = 0;
 let _chatUltimeConversazioni = [];
 let _chatLetturaFallita = false;
 const _chatGiaNotificati = new Set();
+const _CHAT_RICONTROLLA_MS = 10 * 60 * 1000;   // nomi e permesso di usare la chat: cambiano di rado
+const _chatNomiLetti = new Map();              // persona → { nome, quando }
+
+// I nomi da scrivere negli avvisi: si chiedono solo quelli che mancano.
+async function _chatNomi(ids) {
+    const adesso = Date.now();
+    const mancanti = ids.filter(id => !(_chatNomiLetti.has(id) && adesso - _chatNomiLetti.get(id).quando < _CHAT_RICONTROLLA_MS));
+    if (mancanti.length) {
+        try {
+            const { data, error } = await chatOttieniNicknames(mancanti);
+            if (error) throw error;
+            const trovati = new Map((data || []).map(n => [n.owner_id, n.nickname]));
+            mancanti.forEach(id => _chatNomiLetti.set(id, { nome: trovati.get(id) || 'Utente', quando: adesso }));
+        } catch (e) { console.error('[chat] nomi:', e.message || e); }
+    }
+    return (id) => (_chatNomiLetti.get(id) || {}).nome || 'Utente';
+}
 
 async function _aggiornaBadgeChat() {
     const userId = await authGetUserId();
     if (!userId) return;
 
-    if (await _chatVerificaAccessoConsentito()) { _numChatNonLetti = 0; _chatUltimeConversazioni = []; return; }
+    if (Date.now() - _chatAccessoLettoIl >= _CHAT_RICONTROLLA_MS) await _chatVerificaAccessoConsentito();
+    if (_chatUtenteVietato) { _numChatNonLetti = 0; _chatUltimeConversazioni = []; return; }
 
-    const { data: conversazioni, error: errC } = await chatConversazioniList(userId);
-    if (errC) { _chatLetturaFallita = true; console.error('_aggiornaBadgeChat: errore conversazioni:', errC.message); return; }
-    if (!conversazioni || conversazioni.length === 0) { _chatLetturaFallita = false; _numChatNonLetti = 0; _chatUltimeConversazioni = []; return; }
-
-    const ids = conversazioni.map(c => c.id);
-    const { data: nonLetti, error: errM } = await chatMessaggiNonLettiList(ids, userId);
-    if (errM) { _chatLetturaFallita = true; console.error('_aggiornaBadgeChat: errore messaggi:', errM.message); return; }
+    const { data, error } = await chatNonLettiMiei(userId);
+    if (error) { _chatLetturaFallita = true; console.error('_aggiornaBadgeChat: errore messaggi:', error.message); return; }
+    const nonLetti = data || [];
 
     _chatLetturaFallita = false;
-    _numChatNonLetti = (nonLetti || []).length;
+    _numChatNonLetti = nonLetti.length;
 
-    const perConversazione = {};
-    (nonLetti || []).forEach(m => {
-        const voce = (perConversazione[m.conversazione_id] ||= { count: 0, ultimo: '' });
-        voce.count++;
-        if (m.creato_il > voce.ultimo) voce.ultimo = m.creato_il;
-    });
-    const conversazioniOrdinate = Object.entries(perConversazione)
-        .sort((a, b) => String(b[1].ultimo).localeCompare(String(a[1].ultimo)))
-        .slice(0, 3);
-
-    if (conversazioniOrdinate.length === 0) {
-        _chatUltimeConversazioni = [];
-    } else {
-        const proprietarioPerConv = {};
-        const idsDaMostrare = new Set(conversazioniOrdinate.map(([id]) => id));
-        conversazioni.forEach(c => {
-            if (idsDaMostrare.has(String(c.id))) proprietarioPerConv[c.id] = (c.owner_a === userId) ? c.owner_b : c.owner_a;
+    // Si parla sempre in due: chi ha scritto un messaggio che non è mio è l'altra persona.
+    const raggruppa = (messaggi) => {
+        const gruppi = new Map();
+        messaggi.forEach(m => {
+            if (!gruppi.has(m.conversazione_id)) gruppi.set(m.conversazione_id, { convId: m.conversazione_id, ownerAltro: m.mittente_id, quanti: 0, ultimo: '' });
+            const g = gruppi.get(m.conversazione_id);
+            g.quanti++;
+            if (m.creato_il > g.ultimo) g.ultimo = m.creato_il;
         });
-        const ownerIdsDistinti = [...new Set(Object.values(proprietarioPerConv).filter(Boolean))];
-        const nicknameMap = {};
-        if (ownerIdsDistinti.length > 0) {
-            try {
-                const { data: nicknamesData, error: errN } = await chatOttieniNicknames(ownerIdsDistinti);
-                if (errN) console.error('_aggiornaBadgeChat: errore nickname:', errN.message);
-                else (nicknamesData || []).forEach(n => { if (n.nickname) nicknameMap[n.owner_id] = n.nickname; });
-            } catch (e) {
-                console.error('_aggiornaBadgeChat: errore nickname:', e);
-            }
-        }
-        _chatUltimeConversazioni = conversazioniOrdinate.map(([convId, voce]) => {
-            const ownerAltro = proprietarioPerConv[convId];
-            return { ownerAltro, label: nicknameMap[ownerAltro] || 'Utente', count: voce.count };
-        });
-    }
+        return [...gruppi.values()].sort((a, b) => String(b.ultimo).localeCompare(String(a.ultimo)));
+    };
+    const conversazioni = raggruppa(nonLetti);
+    const nome = await _chatNomi([...new Set(conversazioni.map(c => c.ownerAltro))]);
+    _chatUltimeConversazioni = conversazioni.slice(0, 3).map(c => ({ ownerAltro: c.ownerAltro, label: nome(c.ownerAltro), count: c.quanti }));
 
-    if (typeof CSBar === 'undefined' || !nonLetti) return;
+    if (typeof CSBar === 'undefined') return;
     const nuovi = nonLetti.filter(m => !_chatGiaNotificati.has(m.id));
     if (nuovi.length === 0) return;
     nuovi.forEach(m => _chatGiaNotificati.add(m.id));
 
-    const perConvNuovi = {};
-    nuovi.forEach(m => { (perConvNuovi[m.conversazione_id] ||= []).push(m); });
-
-    const convIdsNuovi = Object.keys(perConvNuovi);
-    const proprietarioPerConvNuovi = {};
-    conversazioni.forEach(c => { if (convIdsNuovi.includes(String(c.id))) proprietarioPerConvNuovi[c.id] = (c.owner_a === userId) ? c.owner_b : c.owner_a; });
-    const ownerIdsNuovi = [...new Set(Object.values(proprietarioPerConvNuovi).filter(Boolean))];
-    const nicknameMapNuovi = {};
-    if (ownerIdsNuovi.length > 0) {
-        try {
-            const { data: nicknamesData2, error: errN2 } = await chatOttieniNicknames(ownerIdsNuovi);
-            if (errN2) console.error('_aggiornaBadgeChat: errore nickname (notifiche):', errN2.message);
-            else (nicknamesData2 || []).forEach(n => { if (n.nickname) nicknameMapNuovi[n.owner_id] = n.nickname; });
-        } catch (e) {
-            console.error('_aggiornaBadgeChat: errore nickname (notifiche):', e);
-        }
-    }
-
-    if (convIdsNuovi.length >= 3) {
-        const nomi = [...new Set(convIdsNuovi.map(id => nicknameMapNuovi[proprietarioPerConvNuovi[id]] || 'Utente'))];
+    const daAvvisare = raggruppa(nuovi);
+    if (daAvvisare.length >= 3) {
+        const nomi = [...new Set(daAvvisare.map(c => nome(c.ownerAltro)))];
         const chi = nomi.length <= 2 ? nomi.join(' e ') : nomi.slice(0, 2).join(', ') + ` e ${nomi.length - 2 === 1 ? 'un altro' : 'altri ' + (nomi.length - 2)}`;
-        const totale = convIdsNuovi.reduce((somma, id) => somma + perConvNuovi[id].length, 0);
-        CSBar.avvisa('chat-messaggio', { text: `${totale} nuovi messaggi da ${chi}`, group: 'chat-msg-riepilogo' });
+        CSBar.avvisa('chat-messaggio', { text: `${nuovi.length} nuovi messaggi da ${chi}`, group: 'chat-msg-riepilogo' });
         return;
     }
-    convIdsNuovi.forEach(convId => {
-        const ownerAltro = proprietarioPerConvNuovi[convId];
-        const label = nicknameMapNuovi[ownerAltro] || 'Utente';
-        const numero = perConvNuovi[convId].length;
+    daAvvisare.forEach(({ convId, ownerAltro, quanti }) => {
+        const label = nome(ownerAltro);
         CSBar.avvisa('chat-messaggio', {
-            text: numero === 1 ? `${label}: nuovo messaggio` : `${label}: ${numero} nuovi messaggi`,
+            text: quanti === 1 ? `${label}: nuovo messaggio` : `${label}: ${quanti} nuovi messaggi`,
             group: 'chat-msg-' + convId,
             data: { conversazioneId: convId, ownerAltro, label },
         });

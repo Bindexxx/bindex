@@ -82,6 +82,7 @@ async function supabase(r) {
   await pg.goto('http://prova.local/index.html', { waitUntil: 'load' });
   await pg.waitForFunction(() => typeof _layoutServerLetto !== 'undefined' && _layoutWidget && _layoutWidgetUserId, null, { timeout: 20000 });
   const quiete = async () => { let n; do { n = finto.chiamate.length; await attesa(500); } while (finto.chiamate.length !== n); };
+  for (let i = 0; i < 40 && !finto.chiamate.some(c => /user_media/.test(c)); i++) await attesa(250);   // la foto del profilo arriva 1,5 secondi dopo l'ingresso
   await quiete();
   await pg.evaluate(() => { window._annunci = []; CSBar.avvisa = (tipo, extra) => { _annunci.push(`${tipo}: ${extra.text}`); }; });
   const titolo = (id) => [...s.missioni, ...s.traguardi].find(v => v.id === id).titolo;

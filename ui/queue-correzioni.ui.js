@@ -14,6 +14,7 @@ function _togliAvvisoCarteDaSistemare() {
 }
 
 function avvisaCarteDaSistemare(userId, righe) {
+    _contaCodaErroriLetti(righe.length);
     if (!userId || typeof CSBar === 'undefined' || !CSBar || typeof CSBar.avvisa !== 'function') return;
     if (!righe.length) { _togliAvvisoCarteDaSistemare(); prefProblemiAvvisatiSet(userId, []); return; }
     const avvisate = prefProblemiAvvisatiGet(userId);
@@ -36,7 +37,7 @@ async function _controllaCarteDaSistemare() {
     if (document.hidden) return;
     const userId = await authGetUserId();
     if (!userId) return;
-    const { data, error } = await correzioniManualiLista(userId);
+    const { data, error } = await correzioniManualiNomi(userId);
     if (error) return;
     avvisaCarteDaSistemare(userId, data || []);
 }

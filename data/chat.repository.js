@@ -12,15 +12,7 @@ async function chatMessaggiList(conversazioneId, quanti, prima = null) {
     return { data: data.slice(0, quanti).reverse(), altri: data.length > quanti };
 }
 
-async function chatConversazioniList(userId) {
-    return supabaseClient
-        .from('conversazioni')
-        .select('*')
-        .or(`owner_a.eq.${userId},owner_b.eq.${userId}`)
-        .order('creato_il', { ascending: false });
-}
-
-// Come sopra, con l'ultimo messaggio di ognuna in messaggi[0].
+// Le mie conversazioni, con l'ultimo messaggio di ognuna in messaggi[0].
 async function chatConversazioniConUltimoList(userId) {
     return supabaseClient
         .from('conversazioni')
@@ -43,6 +35,17 @@ async function chatMessaggiNonLettiList(conversazioneIds, userId) {
         .from('messaggi')
         .select('id, conversazione_id, mittente_id, creato_il')
         .in('conversazione_id', conversazioneIds)
+        .neq('mittente_id', userId)
+        .is('letto_il', null);
+}
+
+// I messaggi non letti di tutte le mie conversazioni, con una lettura sola. Il filtro su chi partecipa serve anche
+// con le regole del database: un admin può leggere pure le conversazioni segnalate degli altri.
+async function chatNonLettiMiei(userId) {
+    return supabaseClient
+        .from('messaggi')
+        .select('id, conversazione_id, mittente_id, creato_il, conversazioni!inner(id)')
+        .or(`owner_a.eq.${userId},owner_b.eq.${userId}`, { referencedTable: 'conversazioni' })
         .neq('mittente_id', userId)
         .is('letto_il', null);
 }
