@@ -42,6 +42,7 @@ function _indLivelloInCima() {
 
 function _indSincronizza() {
     _indControlloInCoda = false;
+    if (paginaInPartenza) return;
     const aperto = !!_indLivelloInCima();
     if (aperto && !_indPassoMesso) {
         history.pushState({ bindexIndietro: true }, '');

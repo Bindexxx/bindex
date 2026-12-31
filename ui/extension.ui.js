@@ -375,7 +375,7 @@ function _piattaformaNonWindows() {
             const prima = await authGetSession();
             if (!prima && !_moduloAccessoInVista()) return;
             const dopo = await _accessoUnico(prima);
-            if (prima && !dopo) { location.reload(); return; }
+            if (prima && !dopo) { ricaricaPagina(); return; }
             if (!prima && dopo) await _mostraStatoLoginOControllo();
         }
 
