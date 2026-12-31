@@ -3,8 +3,10 @@ begin;
 
 do $do$
 declare
-  v_def text := pg_get_functiondef('public.completa_riga_coda_carte(bigint,text,text,text,integer,text,text,text,numeric,text,text,text,text,numeric,boolean)'::regprocedure);
+  -- senza i CR degli a capo di Windows, come nella 225
+  v_def text := replace(pg_get_functiondef('public.completa_riga_coda_carte(bigint,text,text,text,integer,text,text,text,numeric,text,text,text,text,numeric,boolean)'::regprocedure), chr(13), '');
   v_cambio text[];
+  v_da text;
 begin
   foreach v_cambio slice 1 in array array[
     [$b$    v_loc2     text;
@@ -35,10 +37,11 @@ $b$, $a$           and coalesce(c.note, '') = coalesce(p_note, '')
          order by c.created_at, c.id
 $a$]
   ] loop
-    if (length(v_def) - length(replace(v_def, v_cambio[1], ''))) / length(v_cambio[1]) <> 1 then
+    v_da := replace(v_cambio[1], chr(13), '');
+    if (length(v_def) - length(replace(v_def, v_da, ''))) / length(v_da) <> 1 then
       raise exception 'ROLLBACK 225: completa_riga_coda_carte non è quella della 225';
     end if;
-    v_def := replace(v_def, v_cambio[1], v_cambio[2]);
+    v_def := replace(v_def, v_da, replace(v_cambio[2], chr(13), ''));
   end loop;
   execute v_def;
 end
