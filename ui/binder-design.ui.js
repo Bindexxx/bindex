@@ -16,8 +16,7 @@ function _avvisaNomeNonVisto(oggetto, tipo) {
 
 async function caricaDesignBinderAttivo() {
     await caricaNomeBinderAttivoStato();
-    await caricaCopertinaBinderAttivoStato();
-    await caricaSleeveBinderAttivoStato();
+    await Promise.all([caricaCopertinaBinderAttivoStato(), caricaSleeveBinderAttivoStato()]);
 }
 
 async function caricaNomeBinderAttivoStato() {
@@ -104,18 +103,18 @@ async function caricaCopertinaBinderAttivoStato() {
     const errEl = document.getElementById('binderCoverError');
     if (!statoEl || !previewEl) return;
     errEl.style.display = 'none';
+    statoEl.textContent = 'Caricamento…';
+    previewEl.innerHTML = '<i class="fa-solid fa-image" style="color:var(--text-muted);"></i>';
+    const binderId = _binderAttivo;
 
     const userId = await authGetUserId();
-    if (!userId || !_binderAttivo) { statoEl.textContent = 'Apri un binder per gestirne la copertina.'; return; }
+    if (!userId || !binderId) { statoEl.textContent = 'Apri un binder per gestirne la copertina.'; return; }
 
-    const { data: media, error } = await userMediaGet(userId, _binderAttivo, 'binder_cover');
+    const { data: media, error } = await userMediaGet(userId, binderId, 'binder_cover');
+    if (_binderAttivo !== binderId) return;
     if (error) { statoEl.textContent = 'Errore nel controllare lo stato: ' + error.message; return; }
 
-    if (!media) {
-        statoEl.textContent = 'Nessuna copertina caricata ancora per questo binder.';
-        previewEl.innerHTML = '<i class="fa-solid fa-image" style="color:var(--text-muted);"></i>';
-        return;
-    }
+    if (!media) { statoEl.textContent = 'Nessuna copertina caricata ancora per questo binder.'; return; }
 
     let previewUrl = null;
     if (media.source === 'default') {
@@ -123,6 +122,7 @@ async function caricaCopertinaBinderAttivoStato() {
         previewUrl = pub?.publicUrl || null;
     } else {
         const { data: signed } = await storageSignedUrlUserMedia(media.storage_path);
+        if (_binderAttivo !== binderId) return;
         previewUrl = signed?.signedUrl || null;
     }
     if (previewUrl) previewEl.innerHTML = `<img src="${previewUrl}" style="width:100%; height:100%; object-fit:cover;">`;
@@ -143,9 +143,9 @@ async function gestisciUploadCopertinaBinderAttivo(event) {
     if (!file) return;
     const errEl = document.getElementById('binderCoverError');
     errEl.style.display = 'none';
+    const binderId = _binderAttivo;   // durante il caricamento se ne può aprire un altro
 
-    const userId = await authGetUserId();
-    if (!userId || !_binderAttivo) { errEl.textContent = 'Apri un binder prima di caricare una copertina.'; errEl.style.display = 'block'; return; }
+    if (!binderId) { errEl.textContent = 'Apri un binder prima di caricare una copertina.'; errEl.style.display = 'block'; return; }
 
     let pngBlob;
     try {
@@ -159,7 +159,7 @@ async function gestisciUploadCopertinaBinderAttivo(event) {
         return;
     }
 
-    const { error } = await _salvaCopertinaBinderAttivo(pngBlob);
+    const { error } = await _salvaCopertinaBinder(binderId, pngBlob);
     if (error) { errEl.textContent = '❌ ' + error.message; errEl.style.display = 'block'; event.target.value = ''; return; }
 
     event.target.value = '';
@@ -167,17 +167,17 @@ async function gestisciUploadCopertinaBinderAttivo(event) {
     await renderGrigliaBinders();
 }
 
-async function _salvaCopertinaBinderAttivo(pngBlob) {
+async function _salvaCopertinaBinder(binderId, pngBlob) {
     const userId = await authGetUserId();
-    if (!userId || !_binderAttivo) return { error: new Error('Nessun binder aperto') };
+    if (!userId) return { error: new Error('Sessione non valida.') };
 
-    const path = `${userId}/${_binderAttivo}/binder_cover`;
+    const path = `${userId}/${binderId}/binder_cover`;
     const { error: errUpload } = await storageUploadUserMedia(path, pngBlob);
     if (errUpload) return { error: errUpload };
 
     const { data: mediaRow, error: errUpsert } = await userMediaUpsertELeggi({
         user_id: userId,
-        binder_id: _binderAttivo,
+        binder_id: binderId,
         slot: 'binder_cover',
         storage_path: path,
         source: 'upload',
@@ -191,7 +191,7 @@ async function _salvaCopertinaBinderAttivo(pngBlob) {
     const { error: errRichiesta } = await creaRichiestaPendente(userId, 'photo_upload', { media_id: mediaRow.id });
     if (errRichiesta) console.error('Copertina registrata ma richiesta non collegata:', errRichiesta.message);
 
-    _coperturaBinderCache.delete(_binderAttivo);
+    _coperturaBinderCache.delete(binderId);
     return { error: null };
 }
 
@@ -205,13 +205,14 @@ function toggleGalleriaDefaultCopertinaBinderAttivo() {
 async function selezionaDefaultCopertinaBinderAttivo(filename) {
     const errEl = document.getElementById('binderCoverError');
     errEl.style.display = 'none';
+    const binderId = _binderAttivo;
 
     const userId = await authGetUserId();
-    if (!userId || !_binderAttivo) { errEl.textContent = 'Apri un binder prima.'; errEl.style.display = 'block'; return; }
+    if (!userId || !binderId) { errEl.textContent = 'Apri un binder prima.'; errEl.style.display = 'block'; return; }
 
     const { error } = await userMediaUpsert({
         user_id: userId,
-        binder_id: _binderAttivo,
+        binder_id: binderId,
         slot: 'binder_cover',
         storage_path: `binder_cover/${filename}`,
         source: 'default',
@@ -223,7 +224,7 @@ async function selezionaDefaultCopertinaBinderAttivo(filename) {
     if (error) { errEl.textContent = '❌ Errore: ' + error.message; errEl.style.display = 'block'; return; }
 
     document.getElementById('binderCoverGalleriaWrap').style.display = 'none';
-    _coperturaBinderCache.delete(_binderAttivo);
+    _coperturaBinderCache.delete(binderId);
     await caricaCopertinaBinderAttivoStato();
     await renderGrigliaBinders();
 }

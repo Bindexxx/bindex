@@ -291,13 +291,18 @@ async function caricaListaLocationCheckbox() {
             return _chartJsPromise;
         }
 
+        let _graficoPrezzoGiro = 0;   // cambia a ogni apertura e chiusura: una risposta in ritardo non si disegna
+
         async function apriGraficoPrezzo(id, tabella, nome) {
+            chiudiGraficoPrezzo();
+            const giro = _graficoPrezzoGiro;
+            const container = document.getElementById('graficoPrezzoContainer');
+            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.85rem;">Caricamento…</p>';
             document.getElementById('graficoPrezzoNome').textContent = nome;
             document.getElementById('graficoModal').style.display = 'flex';
 
             const { data, error } = await storicoPrezziGrafico(id, tabella);
-
-            const container = document.getElementById('graficoPrezzoContainer');
+            if (giro !== _graficoPrezzoGiro) return;
             if (error) {
                 container.innerHTML = `<p style="color:var(--danger); font-size:0.85rem;">Errore: ${escapeHtml(error.message)}</p>`;
                 return;
@@ -310,15 +315,15 @@ async function caricaListaLocationCheckbox() {
                 await _caricaChartJs();
             } catch (e) {
                 console.error('[grafico prezzo]', e);
-                container.innerHTML = `<p style="color:var(--danger); font-size:0.85rem;">${escapeHtml(e.message)} Controlla la connessione e riprova.</p>`;
+                if (giro === _graficoPrezzoGiro) container.innerHTML = `<p style="color:var(--danger); font-size:0.85rem;">${escapeHtml(e.message)} Controlla la connessione e riprova.</p>`;
                 return;
             }
+            if (giro !== _graficoPrezzoGiro) return;
             container.innerHTML = '<canvas id="graficoPrezzoCanvas"></canvas>';
 
             const etichette = data.map(r => new Date(r.registrato_il).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }));
             const valori = data.map(r => Number(r.prezzo));
 
-            if (_graficoPrezzoChart) _graficoPrezzoChart.destroy();
             _graficoPrezzoChart = new Chart(document.getElementById('graficoPrezzoCanvas'), {
                 type: 'line',
                 data: {
@@ -342,6 +347,7 @@ async function caricaListaLocationCheckbox() {
         }
 
         function chiudiGraficoPrezzo() {
+            _graficoPrezzoGiro++;
             document.getElementById('graficoModal').style.display = 'none';
             if (_graficoPrezzoChart) { _graficoPrezzoChart.destroy(); _graficoPrezzoChart = null; }
         }

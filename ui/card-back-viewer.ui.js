@@ -14,12 +14,14 @@ function toggleFlipCard() {
 
 async function renderRetroCartaViewer(card) {
     const wrap = document.getElementById('cbdWrap');
+    wrap.style.display = 'none';
     try {
         let sleeveUrl = null;
         let fieldState = DEFAULT_STATE_CARD_BACK;
 
         if (_ownerUserId && _ownerBinderId) {
             const media = await cardBackViewerLeggiApprovata(_ownerUserId, _ownerBinderId);
+            if (_flipCardIdAperta !== card.id) return;   // intanto se n'è aperta un'altra
 
             if (media) {
                 if (media.source === 'default') {

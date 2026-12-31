@@ -73,11 +73,14 @@ function apriImmagineIngrandita(id) {
             if (wrap && wrap.style.display !== 'none') _cbdAdattaScala();
         });
 
+        let _retroCartaDi = null;   // la carta girata adesso: la sleeve di quella di prima può arrivare in ritardo
+
         async function renderRetroCartaOwner(card, binderId) {
             const wrap = document.getElementById('cbdWrap');
             const infoWrap = document.getElementById('flipCardInfoWrap');
             if (!wrap || !card) return;
 
+            _retroCartaDi = card.id;
             wrap.style.display = 'none';
             if (infoWrap) infoWrap.style.display = 'flex';
 
@@ -88,7 +91,7 @@ function apriImmagineIngrandita(id) {
             if (!userId) return;
 
             const sleeve = await _sleeveDelBinder(userId, idBinder);
-            if (!sleeve.url) return;
+            if (!sleeve.url || _retroCartaDi !== card.id) return;
 
             document.getElementById('cbdBgImg').src = sleeve.url;
 

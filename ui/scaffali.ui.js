@@ -174,7 +174,18 @@ async function apriScaffaleDettaglio(scaffaleId) {
     const notaScambio = document.getElementById('scaffaleScambioNota');
     if (notaScambio) notaScambio.style.display = eScambio ? '' : 'none';
 
-    await _caricaProdottiScaffaleAttivo(scaffale);
+    // finché non arrivano i suoi prodotti non restano in vista quelli dello scaffale di prima
+    _scaRighe = [];
+    _scaffaleAttivoProdottiIds = [];
+    const sotto = document.getElementById('scaffaleDettaglioSotto'), griglia = document.getElementById('scaffaleContenutoGrid');
+    if (sotto) sotto.textContent = 'Caricamento…';
+    if (griglia) griglia.innerHTML = '';
+
+    await _scaRileggi(scaffale);
+}
+
+async function _scaRileggi(scaffale) {
+    if (!await _caricaProdottiScaffaleAttivo(scaffale)) return;
     _scaAggiornaTesta();
     renderScaffaleContenuto();
 }
@@ -244,19 +255,22 @@ function tornaAllaGrigliaScaffali() {
     renderGrigliaScaffali();
 }
 
+// false: mentre si leggevano i prodotti è stato aperto un altro scaffale, e non c'è niente da disegnare.
 async function _caricaProdottiScaffaleAttivo(scaffale) {
     const userId = await authGetUserId();
     const eScambio = scaffale.tipo === 'scambio';
     const { data, error } = eScambio
         ? await scaffaleProdottiQueryConQuantita(userId, scaffale.id)
         : await scaffaleProdottiList(userId, scaffale.id);
-    if (error) { console.error('_caricaProdottiScaffaleAttivo:', error.message); _scaffaleAttivoProdottiIds = []; _scaRighe = []; return; }
-    if (eScambio) {
+    if (error) console.error('_caricaProdottiScaffaleAttivo:', error.message);
+    if (eScambio && !error) {
         _quantitaOfferteScambioSealed = {};
         (data || []).forEach(r => { _quantitaOfferteScambioSealed[String(r.prodotto_id)] = r.quantita_offerta; });
     }
+    if (String(_scaffaleAttivo) !== String(scaffale.id)) return false;
     _scaRighe = data || [];
-    _scaffaleAttivoProdottiIds = (data || []).map(r => r.prodotto_id);
+    _scaffaleAttivoProdottiIds = _scaRighe.map(r => r.prodotto_id);
+    return true;
 }
 
 function _scaProdottiOrdinati() {
@@ -326,7 +340,8 @@ async function scaffaleApriDettagliProdotto(id) {
 }
 
 async function scaffaleSposta(prodottoId, delta) {
-    if (!_scaffaleAttivo) return;
+    const scaffaleId = _scaffaleAttivo;
+    if (!scaffaleId) return;
     const elenco = _scaProdottiOrdinati();
     const idx = elenco.findIndex(x => String(x.p.id) === String(prodottoId));
     const j = idx + delta;
@@ -338,15 +353,21 @@ async function scaffaleSposta(prodottoId, delta) {
     ids.forEach((id, k) => { if (mappaRiga[String(id)]) mappaRiga[String(id)].ordine = k + 1; });
     renderScaffaleContenuto();
     const userId = await authGetUserId();
-    const { error } = await scaffaleProdottiImpostaOrdine(userId, _scaffaleAttivo, ids);
-    if (error) { mostraAvviso('Errore nel salvare l\'ordine: ' + error.message); await _caricaProdottiScaffaleAttivo(_scaffaliElenco.find(s => String(s.id) === String(_scaffaleAttivo))); renderScaffaleContenuto(); }
+    const { error } = await scaffaleProdottiImpostaOrdine(userId, scaffaleId, ids);
+    if (error) {
+        mostraAvviso('Errore nel salvare l\'ordine: ' + error.message);
+        const scaffale = _scaffaliElenco.find(s => String(s.id) === String(_scaffaleAttivo));
+        if (scaffale) await _scaRileggi(scaffale);
+    }
 }
 
 async function rimuoviProdottoDaScaffaleAttivo(prodottoId) {
-    if (!_scaffaleAttivo) return;
+    const scaffaleId = _scaffaleAttivo;
+    if (!scaffaleId) return;
     const userId = await authGetUserId();
-    const { error } = await scaffaleProdottoRimuovi(userId, _scaffaleAttivo, prodottoId);
+    const { error } = await scaffaleProdottoRimuovi(userId, scaffaleId, prodottoId);
     if (error) { mostraAvviso('Errore: ' + error.message); return; }
+    if (_scaffaleAttivo !== scaffaleId) return;
 
     _scaffaleAttivoProdottiIds = _scaffaleAttivoProdottiIds.filter(id => String(id) !== String(prodottoId));
     _scaRighe = _scaRighe.filter(r => String(r.prodotto_id) !== String(prodottoId));
@@ -381,21 +402,20 @@ async function chiudiModaleAssegnaProdotti() {
     const modal = document.getElementById('scaffaleAssegnaProdottiModal');
     if (modal) modal.style.display = 'none';
     const scaffale = _scaffaliElenco.find(s => String(s.id) === String(_scaffaleAttivo));
-    if (scaffale) await _caricaProdottiScaffaleAttivo(scaffale);
-    _scaAggiornaTesta();
-    renderScaffaleContenuto();
+    if (scaffale) await _scaRileggi(scaffale);
 }
 
 async function _toggleAssegnazioneProdottoModale(prodottoId, spuntato) {
-    if (!_scaffaleAttivo) return;
+    const scaffaleId = _scaffaleAttivo;
+    if (!scaffaleId) return;
     const userId = await authGetUserId();
 
     if (spuntato) {
-        const { error } = await scaffaleProdottoAggiungi(userId, _scaffaleAttivo, prodottoId);
+        const { error } = await scaffaleProdottoAggiungi(userId, scaffaleId, prodottoId);
         if (error) { mostraAvviso('Errore: ' + error.message); return; }
         if (!_scaffaleAttivoProdottiIds.includes(prodottoId)) _scaffaleAttivoProdottiIds.push(prodottoId);
     } else {
-        const { error } = await scaffaleProdottoRimuovi(userId, _scaffaleAttivo, prodottoId);
+        const { error } = await scaffaleProdottoRimuovi(userId, scaffaleId, prodottoId);
         if (error) { mostraAvviso('Errore: ' + error.message); return; }
         _scaffaleAttivoProdottiIds = _scaffaleAttivoProdottiIds.filter(id => String(id) !== String(prodottoId));
     }
@@ -529,7 +549,7 @@ async function _salvaQuantitaScambioSealed(prodottoId, quantita) {
 
     if (_scaffaleAttivo && String(_scaffaleAttivo) === String(_scaffaleScambioId)) {
         const scaffale = _scaffaliElenco.find(s => String(s.id) === String(_scaffaleAttivo));
-        if (scaffale) { await _caricaProdottiScaffaleAttivo(scaffale); renderScaffaleContenuto(); }
+        if (scaffale) await _scaRileggi(scaffale);
     }
 }
 

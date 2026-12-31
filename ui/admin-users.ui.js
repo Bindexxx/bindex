@@ -140,46 +140,40 @@ async function apriModaleUtente(userId) {
   document.getElementById('modal-username').textContent = u.username || '(senza nome)';
   renderModaleBody(u);
   modalBackdrop.style.display = 'flex';
+  // Presi prima di aspettare: se intanto si apre un altro utente, questi non sono più nella pagina.
+  const logCont = document.getElementById('modal-activity-log');
+  const chatCheck = document.getElementById('chat-minorenne-check');
 
   const { data: log } = await adminActivityLog(userId, 30);
-  const logCont = document.getElementById('modal-activity-log');
-  if (logCont) {
-    if (!log || log.length === 0) {
-      logCont.innerHTML = '<div class="empty-state">Nessuna attività registrata.</div>';
-    } else {
-      logCont.innerHTML = log.map(l => `<div class="log-line">${escAttr(l.action)} <span class="lmeta">— ${escAttr(l.source)} · ${fmtData(l.created_at)}</span></div>`).join('');
-    }
+  if (!log || log.length === 0) {
+    logCont.innerHTML = '<div class="empty-state">Nessuna attività registrata.</div>';
+  } else {
+    logCont.innerHTML = log.map(l => `<div class="log-line">${escAttr(l.action)} <span class="lmeta">— ${escAttr(l.source)} · ${fmtData(l.created_at)}</span></div>`).join('');
   }
 
-  const chatCheck = document.getElementById('chat-minorenne-check');
-  if (chatCheck) {
-    const { data: restrizione, error: errR } = await adminChatRestrizioneGet(userId);
-    if (errR) {
-      console.error('apriModaleUtente: errore lettura restrizione chat:', errR.message);
-    } else {
-      chatCheck.checked = !!(restrizione && restrizione.minorenne);
+  const { data: restrizione, error: errR } = await adminChatRestrizioneGet(userId);
+  if (errR) { console.error('apriModaleUtente: errore lettura restrizione chat:', errR.message); return; }
+  chatCheck.checked = !!(restrizione && restrizione.minorenne);
+  chatCheck.disabled = false;
+  chatCheck.addEventListener('change', async () => {
+    chatCheck.disabled = true;
+    const nuovoValore = chatCheck.checked;
+    const azione = nuovoValore ? 'marcare' : 'togliere il segno da';
+    if (!await adminDialog({ titolo: 'Utente minorenne', testo: `Confermi di voler ${azione} "${u.username}" come minorenne? ${nuovoValore ? 'La chat diventerà non disponibile per questo account (sia in invio che in ricezione).' : 'La chat torna disponibile per questo account.'}`, conferma: 'Conferma' })) {
+      chatCheck.checked = !nuovoValore;
       chatCheck.disabled = false;
-      chatCheck.addEventListener('change', async () => {
-        chatCheck.disabled = true;
-        const nuovoValore = chatCheck.checked;
-        const azione = nuovoValore ? 'marcare' : 'togliere il segno da';
-        if (!await adminDialog({ titolo: 'Utente minorenne', testo: `Confermi di voler ${azione} "${u.username}" come minorenne? ${nuovoValore ? 'La chat diventerà non disponibile per questo account (sia in invio che in ricezione).' : 'La chat torna disponibile per questo account.'}`, conferma: 'Conferma' })) {
-          chatCheck.checked = !nuovoValore;
-          chatCheck.disabled = false;
-          return;
-        }
-        const { error } = await adminChatImpostaMinorenne(userId, nuovoValore);
-        if (error) {
-          mostraStatus('Errore: ' + error.message, false);
-          chatCheck.checked = !nuovoValore;
-        } else {
-          await adminRegistraAzione('chat_minorenne_change', userId, { minorenne: nuovoValore });
-          mostraStatus(nuovoValore ? 'Utente marcato come minorenne — chat bloccata.' : 'Segno di minorenne rimosso — chat riabilitata.', true);
-        }
-        chatCheck.disabled = false;
-      });
+      return;
     }
-  }
+    const { error } = await adminChatImpostaMinorenne(userId, nuovoValore);
+    if (error) {
+      mostraStatus('Errore: ' + error.message, false);
+      chatCheck.checked = !nuovoValore;
+    } else {
+      await adminRegistraAzione('chat_minorenne_change', userId, { minorenne: nuovoValore });
+      mostraStatus(nuovoValore ? 'Utente marcato come minorenne — chat bloccata.' : 'Segno di minorenne rimosso — chat riabilitata.', true);
+    }
+    chatCheck.disabled = false;
+  });
 }
 
 function renderModaleBody(u) {

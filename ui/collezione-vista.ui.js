@@ -6,7 +6,6 @@ let _collSelId = null;
 let _collAzioniId = null;
 let _collOrdine = 'prezzo_giu';
 let _collUltimiDati = [];
-const _collSelTel = new Map();
 let _collPressioneLunga = false;
 
 const _COLL_ORDINI = {
@@ -282,7 +281,7 @@ function _collPillVarianti(link) {
 function _collRigaTelefonoHtml(card) {
     const id = _collAttr(card.id);
     const aperta = String(_collAzioniId) === String(card.id) && !_collInSelezione();
-    return `${_collTestaGruppo(card, 'tel')}<div class="coll-riga${aperta ? ' aperta' : ''}${card.tabella === 'wishlist' ? ' e-wish' : ''}${_collSelTel.has(String(card.id)) ? ' scelta' : ''}" data-coll-id="${escapeHtml(String(card.id))}" onclick="collToccaRiga('${id}')">
+    return `${_collTestaGruppo(card, 'tel')}<div class="coll-riga${aperta ? ' aperta' : ''}${card.tabella === 'wishlist' ? ' e-wish' : ''}${_righeScelte.has(String(card.id)) ? ' scelta' : ''}" data-coll-id="${escapeHtml(String(card.id))}" onclick="collToccaRiga('${id}')">
             ${_collCheckTel(card)}
             <div class="coll-riga-top">
                 ${_collMiniatura(card, 'coll-mini')}
@@ -339,12 +338,11 @@ function _collAggiornaSelezionePC(corpo, primaSel) {
 
 function _collCheckTel(card) {
     if (_collEdSealed(card)) return '';
-    const sc = _collSelTel.has(String(card.id));
-    return `<input type="checkbox" class="riga-checkbox coll-check-tel" tabindex="-1" aria-hidden="true" data-id="${escapeHtml(String(card.id))}" data-tabella="${card.tabella}"${sc ? ' checked' : ''}><span class="coll-sel-segno" aria-hidden="true"><i class="fa-solid fa-check"></i></span>`;
+    return `<input type="checkbox" class="riga-checkbox coll-check-tel" tabindex="-1" aria-hidden="true" data-id="${escapeHtml(String(card.id))}" data-tabella="${card.tabella}"${_righeScelte.has(String(card.id)) ? ' checked' : ''}><span class="coll-sel-segno" aria-hidden="true"><i class="fa-solid fa-check"></i></span>`;
 }
 
 function _collInSelezione() {
-    return _collSelTel.size > 0 && !_collEPC();
+    return _righeScelte.size > 0 && !_collEPC();
 }
 
 function _collToccoSelezione(id) {
@@ -358,8 +356,9 @@ function collCambiaSelezioneTel(id) {
     const chiave = String(id);
     const card = (_collUltimiDati || []).find(c => String(c.id) === chiave);
     if (!card || _collEdSealed(card)) return;
-    if (_collSelTel.has(chiave)) _collSelTel.delete(chiave); else _collSelTel.set(chiave, card.tabella);
-    if (_collSelTel.size && _collAzioniId != null) {
+    const scelta = !_righeScelte.has(chiave);
+    _segnaScelta(chiave, card.tabella, scelta);
+    if (scelta && _collAzioniId != null) {
         const corpo = document.getElementById('collCorpo');
         const prima = _collAzioniId;
         _collAzioniId = null;
@@ -367,19 +366,11 @@ function collCambiaSelezioneTel(id) {
     }
     const sel = '[data-coll-id="' + (window.CSS && CSS.escape ? CSS.escape(chiave) : chiave.replace(/"/g, '\\"')) + '"]';
     document.querySelectorAll('#collCorpo ' + sel).forEach(el => {
-        el.classList.toggle('scelta', _collSelTel.has(chiave));
+        el.classList.toggle('scelta', scelta);
         const cb = el.querySelector('.coll-check-tel');
-        if (cb) cb.checked = _collSelTel.has(chiave);
+        if (cb) cb.checked = scelta;
     });
-    document.body.classList.toggle('coll-selezione', _collSelTel.size > 0);
     _aggiornaBarraSelezioneMultipla();
-}
-
-function collSvuotaSelezioneTel() {
-    _collSelTel.clear();
-    document.body.classList.remove('coll-selezione');
-    document.querySelectorAll('#collCorpo .scelta').forEach(el => el.classList.remove('scelta'));
-    document.querySelectorAll('#collCorpo .coll-check-tel').forEach(cb => { cb.checked = false; });
 }
 
 (function () {
@@ -433,7 +424,7 @@ function collVaiACarta(id) {
 function _collTesseraHtml(card) {
     const id = _collAttr(card.id);
     const src = _urlImmagineVisualizzabile(card.immagine);
-    return `${_collTestaGruppo(card, 'griglia')}<button type="button" class="coll-tessera${card.tipo === 'sealed' ? ' e-sealed' : ''}${card.tabella === 'wishlist' ? ' e-wish' : ''}${_collSelTel.has(String(card.id)) ? ' scelta' : ''}" data-coll-id="${escapeHtml(String(card.id))}" onclick="if (_collToccoSelezione('${id}')) return; ${_collEdSealed(card) ? `apriModificaSealed('${id}')` : `apriImmagineIngrandita('${id}')`}">
+    return `${_collTestaGruppo(card, 'griglia')}<button type="button" class="coll-tessera${card.tipo === 'sealed' ? ' e-sealed' : ''}${card.tabella === 'wishlist' ? ' e-wish' : ''}${_righeScelte.has(String(card.id)) ? ' scelta' : ''}" data-coll-id="${escapeHtml(String(card.id))}" onclick="if (_collToccoSelezione('${id}')) return; ${_collEdSealed(card) ? `apriModificaSealed('${id}')` : `apriImmagineIngrandita('${id}')`}">
             ${_collCheckTel(card)}
             <span class="coll-tessera-img">${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove()">` : ''}<i class="fa-solid ${card.tipo === 'sealed' ? 'fa-box' : 'fa-clone'} coll-segnaposto"></i></span>
             <span class="coll-tessera-nome">${escapeHtml(card.name || '(senza nome)')}${_collPillVarianti(card.link)}</span>
@@ -484,7 +475,7 @@ function _collTabellaPC(data) {
         const sel = String(_collSelId) === String(card.id);
         const wish = card.tabella === 'wishlist';
         return `${_collTestaGruppo(card, 'pc')}<tr class="${sel ? 'sel' : ''}${wish ? ' e-wish' : ''}" data-coll-id="${escapeHtml(String(card.id))}" onclick="collToccaRiga('${id}')">
-            <td class="coll-td-check">${_collEdSealed(card) ? '' : `<input type="checkbox" class="riga-checkbox" aria-label="Seleziona ${escapeHtml(card.name || 'la carta')}" data-id="${escapeHtml(String(card.id))}" data-tabella="${card.tabella}" onclick="event.stopPropagation(); aggiornaSelezioneMultipla();">`}</td>
+            <td class="coll-td-check">${_collEdSealed(card) ? '' : `<input type="checkbox" class="riga-checkbox" aria-label="Seleziona ${escapeHtml(card.name || 'la carta')}" data-id="${escapeHtml(String(card.id))}" data-tabella="${card.tabella}"${_righeScelte.has(String(card.id)) ? ' checked' : ''} onclick="event.stopPropagation(); aggiornaSelezioneMultipla(this);">`}</td>
             <td><div class="coll-td-carta">${_collMiniatura(card, 'coll-mini piccola')}<div><div class="coll-nome" role="button" tabindex="0" data-apre-riga>${escapeHtml(card.name || '(senza nome)')}${_collPillVarianti(card.link)}</div><div class="coll-meta">${escapeHtml([card.code, card.tipo === 'sealed' ? 'Sealed' : null].filter(Boolean).join(' · '))}</div></div></div></td>
             <td>${_collChip(card)}</td>
             <td>${escapeHtml(card.lang || '—')}</td>
@@ -499,7 +490,7 @@ function _collTabellaPC(data) {
     return `<div class="coll-pc">
         <div class="coll-tabella-box"><table class="coll-tabella">
             <thead><tr>
-                <th class="coll-td-check"><input type="checkbox" onchange="toggleSelezionaTutte(this.checked)" title="Seleziona tutte (quelle filtrate)"></th>
+                <th class="coll-td-check"><input type="checkbox" id="collSceglieTutte" onchange="toggleSelezionaTutte(this.checked)" title="Seleziona tutte (quelle filtrate)"></th>
                 ${_collTh('Carta', 'nome')}${_collTh('Location', 'location')}${_collTh('Lingua')}${_collTh('Cond.')}
                 ${_collTh('Q.tà', 'qty', 'num')}${_collTh('Prezzo', 'prezzo', 'num')}${_collTh('Var.', 'variazione', 'num')}${_collTh('Note')}<th></th>
             </tr></thead>
@@ -601,7 +592,7 @@ function _collFirma(data, pc) {
     const statoRiga = id => id == null ? null
         : [_idsNelBinder.has(String(id)), _idsInScambio.has(String(id)), _quantitaOfferteScambio[String(id)] ?? null];
     try {
-        return JSON.stringify([_collVista, pc, _collOrdine, _collSelId, _collAzioniId, statoRiga(_collSelId), statoRiga(_collAzioniId), [..._collSelTel.keys()], data]);
+        return JSON.stringify([_collVista, pc, _collOrdine, _collSelId, _collAzioniId, statoRiga(_collSelId), statoRiga(_collAzioniId), data]);
     } catch (_) { return null; }
 }
 function collezioneRender(data) {
@@ -617,8 +608,6 @@ function collezioneRender(data) {
     if (tbody) tbody.innerHTML = '';
 
     const pc = _collEPC();
-    if (pc && _collSelTel.size) collSvuotaSelezioneTel();
-    document.body.classList.toggle('coll-selezione', _collSelTel.size > 0);
     _collUltimoPC = pc;
     const corpo = document.getElementById('collCorpo');
     const firma = _collFirma(data, pc);

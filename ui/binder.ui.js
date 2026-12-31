@@ -102,7 +102,7 @@ function bindersTessera(binderId, evt) {
 }
 
 function bindersImpostazioniDa(binderId) {
-    apriBinderDettaglio(binderId).then(() => { if (typeof apriImpostazioniBinderAttivo === 'function') apriImpostazioniBinderAttivo(); });
+    apriBinderDettaglio(binderId).then(() => { if (String(_binderAttivo) === String(binderId)) apriImpostazioniBinderAttivo(); });
 }
 
 async function renderGrigliaBinders() {
@@ -210,10 +210,17 @@ async function apriBinderDettaglio(binderId) {
 
     _aggiornaControlliRinominaPubblicazioneCondivisione(binder);
 
-    await _caricaCarteBinderAttivo(binder);
+    // finché non arrivano le sue carte non restano in vista quelle del binder di prima
+    _carteBinderAttivoCache = [];
+    _libroSmonta();
+    const elenco = document.getElementById('binderElencoBody'), sotto = document.getElementById('binderDettaglioSotto');
+    if (elenco) elenco.style.display = 'none';
+    if (sotto) sotto.textContent = 'Caricamento…';
+
+    caricaDesignBinderAttivo().catch(e => console.error('[binder] copertina e sleeve:', e));   // per le impostazioni
+    if (!await _caricaCarteBinderAttivo(binder)) return;
     renderBinderContenuto();
     _binderSincronizzaTesta();
-    await caricaDesignBinderAttivo();
 }
 
 function _aggiornaControlliRinominaPubblicazioneCondivisione(binder) {
@@ -396,34 +403,32 @@ function _binderSleeveChiudiEditor() {
 
 let _carteBinderAttivoCache = [];
 
+// false: mentre si leggevano le carte è stato aperto un altro binder, e non c'è niente da disegnare.
 async function _caricaCarteBinderAttivo(binder) {
-    const userId = await authGetUserId();
+    const carte = await _leggiCarteBinder(binder);
+    if (String(_binderAttivo) !== String(binder.id)) return false;
+    _carteBinderAttivoCache = carte;
+    return true;
+}
 
-    if (binder.tipo === 'location') {
-        _carteBinderAttivoCache = carteReali
-            .filter(c => c.tabella === 'carte' && c.stato === 'collezione' && c.location === binder.location_valore)
-            .map(c => ({ id: c.id, name: c.name || c.nome, immagine: c.immagine, qty: c.qty, createdAt: c.createdAt, code: c.code, lang: c.lang, cond: c.cond, price: c.price }));
-        return;
-    }
+async function _leggiCarteBinder(binder) {
+    const userId = await authGetUserId();
+    const usaQuantita = binder.tipo === 'scambio';
+    const voce = (c) => ({ id: c.id, name: c.name || c.nome, immagine: c.immagine, qty: c.qty, createdAt: c.createdAt, code: c.code, lang: c.lang, cond: c.cond, price: c.price });
+    const mie = (scelta) => carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione' && scelta(c));
+
+    if (binder.tipo === 'location') return mie(c => c.location === binder.location_valore).map(voce);
 
     if (binder.tipo === 'wishlist') {
         const { data, error } = await _selectTuttePagine(wishlistQueryTutte(userId));
-        if (error) { console.error('_caricaCarteBinderAttivo (wishlist):', error.message); _carteBinderAttivoCache = []; return; }
-        _carteBinderAttivoCache = (data || []).map(r => ({ id: r.id, name: r.nome, immagine: r.immagine, qty: r.qty, createdAt: r.created_at, code: r.codice || '', lang: r.lingua || '', cond: r.condizione || '', price: r.prezzo != null ? Number(r.prezzo) : 0 }));
-        return;
+        if (error) { console.error('_leggiCarteBinder (wishlist):', error.message); return []; }
+        return (data || []).map(r => ({ id: r.id, name: r.nome, immagine: r.immagine, qty: r.qty, createdAt: r.created_at, code: r.codice || '', lang: r.lingua || '', cond: r.condizione || '', price: r.prezzo != null ? Number(r.prezzo) : 0 }));
     }
 
-    const usaQuantita = binder.tipo === 'scambio';
-    const { data: righe, error } = usaQuantita
-        ? await _selectTuttePagine(binderCarteQueryConQuantita(userId, binder.id))
-        : await _selectTuttePagine(binderCarteQuery(userId, binder.id));
-    if (error) { console.error('_caricaCarteBinderAttivo:', error.message); _carteBinderAttivoCache = []; return; }
-    const mappaQuantita = {};
-    if (usaQuantita) (righe || []).forEach(r => { mappaQuantita[String(r.carta_id)] = r.quantita_offerta; });
-    const idsNelBinder = new Set((righe || []).map(r => String(r.carta_id)));
-    _carteBinderAttivoCache = carteReali
-        .filter(c => c.tabella === 'carte' && c.stato === 'collezione' && idsNelBinder.has(String(c.id)))
-        .map(c => ({ id: c.id, name: c.name || c.nome, immagine: c.immagine, qty: c.qty, createdAt: c.createdAt, code: c.code, lang: c.lang, cond: c.cond, price: c.price, quantitaOfferta: usaQuantita ? mappaQuantita[String(c.id)] : undefined }));
+    const { data: righe, error } = await _selectTuttePagine((usaQuantita ? binderCarteQueryConQuantita : binderCarteQuery)(userId, binder.id));
+    if (error) { console.error('_leggiCarteBinder:', error.message); return []; }
+    const nelBinder = new Map((righe || []).map(r => [String(r.carta_id), usaQuantita ? r.quantita_offerta : undefined]));
+    return mie(c => nelBinder.has(String(c.id))).map(c => ({ ...voce(c), quantitaOfferta: nelBinder.get(String(c.id)) }));
 }
 
 function renderBinderContenuto() {
@@ -507,8 +512,7 @@ async function toggleBinderMembership(id) {
 
     const binderAperto = _bindersElenco.find(b => String(b.id) === String(_binderAttivo));
     if (binderAperto && binderAperto.tipo === 'extra') {
-        await _caricaCarteBinderAttivo(binderAperto);
-        renderBinderContenuto();
+        if (await _caricaCarteBinderAttivo(binderAperto)) renderBinderContenuto();
     }
 }
 
@@ -617,8 +621,7 @@ async function _salvaQuantitaScambio(cartaId, quantita) {
 
     const binderAperto = _bindersElenco.find(b => String(b.id) === String(_binderAttivo));
     if (binderAperto && binderAperto.tipo === 'scambio') {
-        await _caricaCarteBinderAttivo(binderAperto);
-        renderBinderContenuto();
+        if (await _caricaCarteBinderAttivo(binderAperto)) renderBinderContenuto();
     }
 }
 
@@ -704,11 +707,12 @@ function binderPaginaIndietro() {
 }
 async function cambiaLayoutBinder(layout) {
     if (!BINDER_LAYOUTS[layout]) return;
+    const binderId = _binderAttivo;
     _binderLayout = layout;
     renderBinderContenuto();
     const userId = await authGetUserId();
     if (!userId) return;
-    const { error } = await binderAggiornaLayout(userId, _binderAttivo, layout);
+    const { error } = await binderAggiornaLayout(userId, binderId, layout);
     if (error) console.error('Errore nel salvare il layout del binder:', error.message);
 }
 

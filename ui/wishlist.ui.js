@@ -22,11 +22,10 @@ function apriFlipCard(id) {
         <div style="font-size:0.85rem;">Vuole: <strong>${card.qtyDisponibile}</strong></div>
         ${card.varianti ? `<div style="font-size:0.78rem; opacity:0.85; margin-top:0.4rem;">✨ ${escapeHtml(card.varianti)}</div>` : ''}
     `;
-    renderRetroCartaViewer(card);
-
     document.getElementById('immagineModal').style.display = 'flex';
     _flipCardIdAperta = card.id;
     _flipCardAggiornaAggiungi();
+    renderRetroCartaViewer(card);
 
     if (_flipCardTimeout) clearTimeout(_flipCardTimeout);
     _flipCardTimeout = setTimeout(() => inner.classList.add('flipped'), 500);
