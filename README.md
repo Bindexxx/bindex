@@ -94,6 +94,8 @@ globale**.
 6. **Librerie a versione esatta, servite da `vendor/`.** Oggi
    `supabase-js-2.117.1.js`, uguale in tutte le pagine: si aggiorna
    sostituendo il file in tutte insieme (vedi `vendor/LEGGIMI.txt`).
+   Le due funzioni server (`supabase/functions/`) usano la stessa versione
+   esatta; unire una PR non le pubblica, si fa dalla dashboard di Supabase.
    Chart.js 4.5.1 viene caricato solo all'apertura del grafico prezzi
    (`ui/prices.ui.js`).
    I file dell'Inserimento, segnati `type="dopo/inserimento"` in

@@ -7,7 +7,7 @@
 // verifyOtp({ token_hash, type }).
 // Solo per l'account di chi chiama e solo se l'account è attivo (gli stessi controlli di auth_ui.js).
 // verify_jwt acceso: senza una sessione valida la richiesta non arriva qui.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.117.1";   // versione esatta, la stessa del sito (vendor/)
 
 const ORIGINE_SITO = "https://bindexxx.github.io";
 const URL_PROGETTO = Deno.env.get("SUPABASE_URL")!;

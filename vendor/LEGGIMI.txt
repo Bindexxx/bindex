@@ -13,6 +13,9 @@ nuova versione ufficiale (e si aggiorna questo elenco e i <script>/<link>).
            serviva: campo "jsdelivr" del package.json)
    sha256: dff1e545f4f35bd42895cd6f46431e56137dd13031e46a9759c446447c11a567
    licenza: MIT (vendor/LICENSE-supabase-js.txt)
+   anche nelle funzioni server (supabase/functions/*/index.ts, riga "import"):
+   cambiando versione qui si cambia anche li' e si ripubblicano le due funzioni
+   dalla dashboard di Supabase (lo controlla tools/test-sito/prova-statica.js)
 
 2) qrcodejs 1.0.0 (davidshimjs)
    file:   vendor/qrcode-1.0.0.min.js

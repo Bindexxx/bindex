@@ -192,6 +192,22 @@ for (const pagina of [...PAGINE, 'akinator/index.html']) {
   }
   uguale(`admin.html: le ${usate.size} azioni usate sono quelle registrate`, [...usate].sort(), [...registrate].sort());
 }
+{
+  // Le funzioni server (supabase/functions) scaricano le librerie quando si pubblicano: versione esatta, supabase-js come quella del sito
+  const delSito = fs.readdirSync(path.join(RADICE, 'vendor')).map(f => /^supabase-js-(.+)\.js$/.exec(f)).filter(Boolean).map(m => m[1]);
+  const vaghe = [], diverse = [];
+  for (const cartella of fs.readdirSync(path.join(RADICE, 'supabase/functions'))) {
+    const testo = fs.readFileSync(path.join(RADICE, 'supabase/functions', cartella, 'index.ts'), 'utf8');
+    for (const [, da] of testo.matchAll(/^\s*(?:import|export)\b[^'"]*['"]([^'"]+)['"]/gm)) {
+      if (/^\.{1,2}\//.test(da)) continue;
+      const versione = /^(?:npm|jsr):(?:@[^/@]+\/)?[^/@]+@(\d+\.\d+\.\d+)(?:\/|$)/.exec(da);
+      if (!versione) vaghe.push(`${cartella}: ${da}`);
+      else if (da.includes('@supabase/supabase-js@') && !delSito.includes(versione[1])) diverse.push(`${cartella}: ${da}`);
+    }
+  }
+  uguale('funzioni server: librerie a versione esatta', vaghe, []);
+  uguale(`funzioni server: supabase-js uguale a quella del sito (${delSito})`, diverse, []);
+}
 for (const foglio of ['vendor/font/sito.css', 'vendor/font/ricerca.css']) {
   const css = fs.readFileSync(path.join(RADICE, foglio), 'utf8');
   const file = [...css.matchAll(/url\('([^']+)'\)/g)].map(m => m[1]);
