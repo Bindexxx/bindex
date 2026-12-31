@@ -4,12 +4,8 @@ async function scaffaliList(userId) {
     return supabaseClient.from('scaffali').select('*').eq('owner_id', userId).order('created_at');
 }
 
-async function scaffaleGarantisciVetrina(userId) {
-    const { data: esistente, error: errSelect } = await supabaseClient
-        .from('scaffali').select('*').eq('owner_id', userId).eq('tipo', 'vetrina').maybeSingle();
-    if (errSelect) return { data: null, error: errSelect };
-    if (esistente) return { data: esistente, error: null };
-    return supabaseClient.from('scaffali').insert({ owner_id: userId, tipo: 'vetrina', nome: 'Vetrina' }).select().single();
+function scaffaleGarantisciVetrina(userId) {
+    return _garantisciUnoPerTipo('scaffali', userId, { tipo: 'vetrina', nome: 'Vetrina' });
 }
 
 async function scaffaleInsert(userId, nome) {
@@ -55,17 +51,8 @@ async function scaffaleProdottiConteggiTutti(userId) {
     return supabaseClient.from('scaffale_prodotti').select('scaffale_id').eq('owner_id', userId);
 }
 
-async function scaffaleScambioGarantisci(userId) {
-    const { data: esistente, error: errSelect } = await supabaseClient
-        .from('scaffali').select('*').eq('owner_id', userId).eq('tipo', 'scambio').maybeSingle();
-    if (errSelect) return { data: null, error: errSelect };
-    if (esistente) return { data: esistente, error: null };
-
-    return supabaseClient
-        .from('scaffali')
-        .insert({ owner_id: userId, tipo: 'scambio', nome: 'Scambio', stato_pubblicazione: 'pubblico', condivisibile: true })
-        .select()
-        .single();
+function scaffaleScambioGarantisci(userId) {
+    return _garantisciUnoPerTipo('scaffali', userId, { tipo: 'scambio', nome: 'Scambio', stato_pubblicazione: 'pubblico', condivisibile: true });
 }
 
 async function scaffaleProdottiQueryConQuantita(userId, scaffaleId) {

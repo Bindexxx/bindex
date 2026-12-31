@@ -24,43 +24,26 @@ async function binderLocationMaterializzaBatch(userId, nomiLocation) {
         .select();
 }
 
-async function binderWishlistGarantisci(userId) {
-    const { data: esistente, error: errSelect } = await supabaseClient
-        .from('binders').select('*').eq('owner_id', userId).eq('tipo', 'wishlist').maybeSingle();
-    if (errSelect) return { data: null, error: errSelect };
-    if (esistente) return { data: esistente, error: null };
-
-    return supabaseClient
-        .from('binders')
-        .insert({ owner_id: userId, tipo: 'wishlist', nome: 'Wishlist' })
-        .select()
-        .single();
+// La riga di quel tipo, creata se manca. Il DB ne accetta una per persona (sql/214): se due dispositivi la creano
+// insieme, chi arriva secondo rilegge quella dell'altro.
+async function _garantisciUnoPerTipo(tabella, userId, riga) {
+    const leggi = () => supabaseClient.from(tabella).select('*').eq('owner_id', userId).eq('tipo', riga.tipo).order('created_at').limit(1).maybeSingle();
+    const esistente = await leggi();
+    if (esistente.error || esistente.data) return esistente;
+    const creata = await supabaseClient.from(tabella).insert({ owner_id: userId, ...riga }).select().single();
+    return creata.error && creata.error.code === '23505' ? leggi() : creata;
 }
 
-async function binderExtraGarantisci(userId, nomeDefault) {
-    const { data: esistente, error: errSelect } = await supabaseClient
-        .from('binders').select('*').eq('owner_id', userId).eq('tipo', 'extra').limit(1).maybeSingle();
-    if (errSelect) return { data: null, error: errSelect };
-    if (esistente) return { data: esistente, error: null };
-
-    return supabaseClient
-        .from('binders')
-        .insert({ owner_id: userId, tipo: 'extra', nome: nomeDefault || 'Il mio binder' })
-        .select()
-        .single();
+function binderWishlistGarantisci(userId) {
+    return _garantisciUnoPerTipo('binders', userId, { tipo: 'wishlist', nome: 'Wishlist' });
 }
 
-async function binderScambioGarantisci(userId) {
-    const { data: esistente, error: errSelect } = await supabaseClient
-        .from('binders').select('*').eq('owner_id', userId).eq('tipo', 'scambio').maybeSingle();
-    if (errSelect) return { data: null, error: errSelect };
-    if (esistente) return { data: esistente, error: null };
+function binderExtraGarantisci(userId, nomeDefault) {
+    return _garantisciUnoPerTipo('binders', userId, { tipo: 'extra', nome: nomeDefault || 'Il mio binder' });
+}
 
-    return supabaseClient
-        .from('binders')
-        .insert({ owner_id: userId, tipo: 'scambio', nome: 'Scambio' })
-        .select()
-        .single();
+function binderScambioGarantisci(userId) {
+    return _garantisciUnoPerTipo('binders', userId, { tipo: 'scambio', nome: 'Scambio' });
 }
 
 async function binderCarteImpostaQuantitaScambio(userId, binderId, cartaId, quantita) {
