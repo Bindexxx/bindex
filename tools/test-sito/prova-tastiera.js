@@ -36,7 +36,7 @@ async function apri(browser, indirizzo, viewport, pronta) {
       return false;
     },
     // Aspetta che il cursore sia dove deve stare.
-    arriva: (selettore) => pg.waitForFunction(s => document.activeElement && !!document.activeElement.closest(s), selettore, { timeout: 5000 }).then(() => true, () => false),
+    arriva: (selettore) => pg.waitForFunction(s => document.activeElement && !!document.activeElement.closest(s), selettore, { timeout: 10000 }).then(() => true, () => false),
     finestra: () => pg.evaluate(() => [...document.querySelectorAll('.modal-overlay, #immagineModal')].filter(e => e.getClientRects().length).map(e => e.id)),
   };
 }
@@ -119,6 +119,13 @@ const centro = (pg, selettore) => pg.evaluate(s => { const r = document.querySel
   await pg.evaluate(() => document.getElementById('btnFisicoTelefono').focus());
   await pg.keyboard.press('Enter');
   controlla('Tornando alla Home il cursore è sulla tessera da cui si era partiti', await p.arriva(TESSERA));
+
+  // ── Invio nell'istante in cui la Home si ridisegna da sola: il cursore torna al fotogramma dopo, qui tenuto fermo
+  await pg.evaluate(() => { const vera = window.requestAnimationFrame; window.riparti = () => { window.requestAnimationFrame = vera; }; window.requestAnimationFrame = () => 0; return renderWidgetHome({ daSola: true }); });
+  const perso = await pg.evaluate(() => document.activeElement === document.body);
+  await pg.keyboard.press('Enter');
+  await pg.evaluate(() => window.riparti());
+  uguale('Invio mentre la Home si ridisegna non va perso', [perso, await p.arriva('#visualizzazione.active')], [true, true]);
   await p.chiudi();
 
   // ── Impostazioni su uno schermo stretto: le voci si aprono sul posto

@@ -90,11 +90,30 @@
         if (retro) retro.closest('.flip-card-inner').classList.add('flipped');
     });
 
+    function premi(el) {
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    }
+    // Tasto premuto nell'istante in cui l'elenco si è ridisegnato da solo e il cursore non è ancora tornato: arriva
+    // alla pagina e si perderebbe, invece vale per la voce su cui si era.
+    function premiQuellaDiPrima(e) {
+        tornaA(voce);
+        const el = document.activeElement;
+        if (!el || !el.matches(PREMIBILI + ', button, a[href]')) return false;
+        e.preventDefault();
+        partenza = voce;
+        premi(el);
+        return true;
+    }
+
     // In cattura: la finestra in cima si guarda prima che qualcun altro la chiuda.
     window.addEventListener('keydown', (e) => {
         if (!e.isTrusted) return;
         if (['Tab', 'Enter', ' ', 'Escape'].includes(e.key)) daTastiera = true;
-        if (e.key === 'Enter' || e.key === ' ') voce = partenza = ricorda(e.target);
+        if (e.key === 'Enter' || e.key === ' ') {
+            if (voce && !voce.el.isConnected && e.target === document.body && !e.repeat && premiQuellaDiPrima(e)) return;
+            voce = partenza = ricorda(e.target);
+        }
         if ((e.key !== 'Tab' && e.key !== 'Escape') || document.querySelector(SI_ARRANGIANO)) return;
         const finestra = inCima();
         if (!finestra) return;
@@ -116,8 +135,6 @@
         if ((e.key !== 'Enter' && e.key !== ' ') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
         if (!el.matches || !el.matches(PREMIBILI) || el.matches(NATIVI)) return;
         e.preventDefault();
-        if (e.repeat) return;
-        const r = el.getBoundingClientRect();
-        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+        if (!e.repeat) premi(el);
     });
 })();
