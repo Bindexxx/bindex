@@ -17,8 +17,6 @@ async function setEspansioniLeggiTutte() {
     return _setEspansioniCache;
 }
 
-function setEspansioniSvuotaCache() { _setEspansioniCache = null; }
-
 async function _setLeggiPaginato(costruisci) {
     const PAGINA = 1000;
     const tutte = [];

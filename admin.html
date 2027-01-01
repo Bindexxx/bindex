@@ -123,7 +123,7 @@
   .search-bar select { padding: 10px 12px; border-radius: 9px; border: 1.5px solid var(--border-color); font-family: inherit; font-size: 13px; }
 
   .empty-state { padding: 30px 18px; text-align: center; color: var(--text-muted); font-size: 13px; }
-  .status-msg { font-size: 12.5px; padding: 9px 14px; border-radius: 9px; margin-bottom: 14px; display: none; }
+  .status-msg { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 300; width: max-content; max-width: calc(100vw - 28px); box-shadow: 0 6px 24px rgba(42,36,56,.28); font-size: 12.5px; padding: 9px 14px; border-radius: 9px; display: none; }
   .status-msg.ok { display: block; background: var(--success-bg); color: var(--success); }
   .status-msg.err { display: block; background: var(--danger-bg); color: var(--danger); }
 
@@ -143,8 +143,6 @@
   .log-line .lmeta { color: var(--text-muted); font-size: 11px; }
   .danger-box { background: var(--danger-bg); border-radius: 10px; padding: 12px 14px; margin-top: 8px; }
   .danger-box p { font-size: 12px; color: var(--danger); margin: 0 0 8px; font-weight: 600; }
-  .pw-reveal { background: var(--primary-light); border-radius: 10px; padding: 12px 14px; margin-top: 10px; font-size: 13px; }
-  .pw-reveal .pw-value { font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 700; margin: 6px 0; letter-spacing: .5px; }
 
   .btn-main { background: var(--primary); color: #fff; padding: 9px 16px; font-size: 13px; font-weight: 700; border-radius: 9px; }
   .btn-secondary { background: var(--border-color); color: var(--text-dark); padding: 8px 14px; font-size: 12.5px; font-weight: 600; border-radius: 9px; }
@@ -198,6 +196,8 @@
   #adm-dialog { background: var(--card-bg); border-radius: 16px; width: min(420px, 100%); padding: 20px; box-shadow: var(--shadow-soft); }
   #adm-dialog h3 { margin: 0 0 8px; font-size: 16px; }
   #adm-dialog p { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); line-height: 1.45; white-space: pre-line; }
+  #adm-dialog-codice { display: block; margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: var(--primary-light); font-size: 18px; font-weight: 700; letter-spacing: .5px; user-select: all; }
+  #adm-dialog-codice:empty { display: none; }
   #adm-dialog .adm-motivi { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
   #adm-dialog .adm-motivi label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; color: var(--text-dark); cursor: pointer; }
   #adm-dialog .adm-motivi input { width: auto; }
@@ -325,18 +325,18 @@
 
   <div class="panel active" id="panel-richieste">
     <div class="search-bar" style="flex-wrap:wrap;">
-      <select id="filtroTipoRichieste" aria-label="Tipo di richiesta">
+      <select id="filtroTipoRichieste" aria-label="Tipo di richiesta" data-cambia="richiesteFiltra">
         <option value="all">Tutti i tipi</option>
         <option value="password_reset">Reset password</option>
         <option value="username_change">Cambio username</option>
-        <option value="photo_upload">Foto (copertina / retro carta)</option>
+        <option value="photo_upload">Foto (profilo, copertina, retro carta)</option>
         <option value="binder_nome">Nome Binder</option>
         <option value="scaffale_nome">Nome Scaffale</option>
       </select>
-      <select id="filtroUtenteRichieste" aria-label="Utente">
+      <select id="filtroUtenteRichieste" aria-label="Utente" data-cambia="richiesteFiltra">
         <option value="all">Tutti gli utenti</option>
       </select>
-      <select id="filtroStatoRichieste" aria-label="Stato">
+      <select id="filtroStatoRichieste" aria-label="Stato" data-cambia="richiesteFiltra">
         <option value="all">Tutti gli stati</option>
         <option value="pending">Da approvare</option>
         <option value="approved">Approvate</option>
@@ -345,20 +345,19 @@
     </div>
     <div class="search-bar" style="flex-wrap:wrap; align-items:center;">
       <label style="margin:0; font-size:12px; font-weight:600; color:var(--text-muted); white-space:nowrap;" for="filtroDataDaRichieste">Dal</label>
-      <input type="date" id="filtroDataDaRichieste" style="flex:0 0 auto;">
+      <input type="date" id="filtroDataDaRichieste" data-cambia="richiesteFiltra" style="flex:0 0 auto;">
       <label style="margin:0; font-size:12px; font-weight:600; color:var(--text-muted); white-space:nowrap;" for="filtroDataARichieste">al</label>
-      <input type="date" id="filtroDataARichieste" style="flex:0 0 auto;">
-      <button class="btn-small btn-ghost" data-preset="oggi">Oggi</button>
-      <button class="btn-small btn-ghost" data-preset="7g">Ultimi 7gg</button>
-      <button class="btn-small btn-ghost" data-preset="mese">Questo mese</button>
-      <button class="btn-small btn-ghost" id="btn-reset-filtri-richieste">🔄 Reset filtri</button>
+      <input type="date" id="filtroDataARichieste" data-cambia="richiesteFiltra" style="flex:0 0 auto;">
+      <button class="btn-small btn-ghost" data-clic="richiestePeriodo" data-arg="oggi">Oggi</button>
+      <button class="btn-small btn-ghost" data-clic="richiestePeriodo" data-arg="7g">Ultimi 7gg</button>
+      <button class="btn-small btn-ghost" data-clic="richiestePeriodo" data-arg="mese">Questo mese</button>
+      <button class="btn-small btn-ghost" data-clic="richiesteSenzaFiltri">🔄 Reset filtri</button>
     </div>
     <div class="search-bar" style="flex-wrap:wrap;">
-      <button class="btn-small btn-ghost" id="btn-nascondi-gestite">🙈 Nascondi già gestite</button>
-      <button class="btn-small btn-ghost" id="btn-esporta-richieste">⬇️ Esporta richieste (CSV)</button>
-      <button class="btn-small btn-ghost" id="btn-esporta-log-admin">⬇️ Esporta log admin (CSV)</button>
-      <button class="btn-small btn-danger" id="btn-archivia-gestite">📦 Archivia gestite</button>
-      <button class="btn-small btn-ghost" id="btn-sincronizza-pubbliche" title="Ricrea le copie pubbliche (bucket immaginivisibili) per tutte le foto già approvate — utile una tantum dopo aver attivato questa funzione, o se una copia manca">🔁 Sincronizza copie pubbliche</button>
+      <button class="btn-small btn-ghost" data-clic="richiesteNascondiGestite">🙈 Nascondi già gestite</button>
+      <button class="btn-small btn-ghost" data-clic="esportaRichieste">⬇️ Esporta richieste (CSV)</button>
+      <button class="btn-small btn-danger" data-clic="archiviaRichieste">📦 Archivia gestite</button>
+      <button class="btn-small btn-ghost" data-clic="sincronizzaCopiePubbliche" title="Ricrea le copie pubbliche (bucket immaginivisibili) per tutte le foto già approvate — utile una tantum dopo aver attivato questa funzione, o se una copia manca">🔁 Sincronizza copie pubbliche</button>
     </div>
     <div class="card" id="richieste-list"><div class="empty-state">Caricamento…</div></div>
   </div>
@@ -392,8 +391,8 @@
 
   <div class="panel" id="panel-logadmin">
     <div class="search-bar">
-      <select id="logadmin-filtro" aria-label="Tipo di azione"><option value="all">Tutte le azioni</option></select>
-      <button class="btn-small btn-ghost" id="logadmin-csv">⬇️ Esporta (CSV)</button>
+      <select id="logadmin-filtro" aria-label="Tipo di azione" data-cambia="renderLogAdmin"><option value="all">Tutte le azioni</option></select>
+      <button class="btn-small btn-ghost" data-clic="esportaLogAdmin">⬇️ Esporta (CSV)</button>
     </div>
     <div class="card" id="logadmin-list"><div class="empty-state">Caricamento…</div></div>
   </div>
@@ -438,6 +437,7 @@
 <div id="adm-dialog-bg"><div id="adm-dialog" role="dialog" aria-modal="true">
   <h3 id="adm-dialog-titolo"></h3>
   <p id="adm-dialog-testo"></p>
+  <code id="adm-dialog-codice"></code>
   <div class="adm-motivi" id="adm-dialog-motivi"></div>
   <textarea id="adm-dialog-nota" rows="2" style="display:none;" placeholder="Nota per l'utente (facoltativa)"></textarea>
   <input type="text" id="adm-dialog-conferma-testo" style="display:none;" autocomplete="off">
@@ -458,6 +458,7 @@
   </div>
 </div>
 
+<script src="utils/comuni.js"></script>
 <script src="utils/pagination.utils.js"></script>
 <script src="utils/scarica.js"></script>
 <script src="data/admin.repository.js"></script>
@@ -467,7 +468,6 @@
 <script src="utils/azioni.js"></script>
 <script src="ui/admin-shell.ui.js"></script>
 <script src="ui/admin-requests.ui.js"></script>
-    <script src="ui/admin-requests-utility.ui.js"></script>
 <script src="ui/admin-users.ui.js"></script>
 <script src="ui/admin-log.ui.js"></script>
 <script src="ui/admin-wip.ui.js"></script>

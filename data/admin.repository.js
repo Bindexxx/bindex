@@ -31,10 +31,6 @@ async function adminProfiloRuolo(userId) {
     return supabaseClient.from('profiles').select('role, username, banned_until, deleted_at').eq('id', userId).single();
 }
 
-async function adminListaUtentiPerFiltro() {
-    return _selectTuttePagine(supabaseClient.from('profiles').select('id, username').order('username').order('id'));
-}
-
 async function adminContaRichiestePendenti() {
     return supabaseClient.from('pending_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending').is('deleted_at', null);
 }
@@ -43,16 +39,12 @@ function adminQueryRichieste() {
     return supabaseClient.from('pending_requests').select('*').is('deleted_at', null).order('created_at', { ascending: false }).order('id');
 }
 
-async function adminProfiliPerIds(ids) {
-    return _aBlocchi(ids, blocco => supabaseClient.from('profiles').select('id, username').in('id', blocco));
-}
-
 async function adminContestoRichiesta(requestId) {
     return supabaseClient.rpc('admin_contesto_richiesta', { p_request_id: requestId });
 }
 
 async function adminUserMediaPerIds(ids) {
-    return _aBlocchi(ids, blocco => supabaseClient.from('user_media').select('id, storage_path, slot').in('id', blocco));
+    return _aBlocchi(ids, blocco => supabaseClient.from('user_media').select('id, slot, storage_path, user_id, binder_id').in('id', blocco));
 }
 
 async function adminProcessaRichiesta(requestId, decisione, payload) {
@@ -67,15 +59,11 @@ async function adminArchiviaRichieste(ids) {
     return _aBlocchi(ids, blocco => supabaseClient.from('pending_requests').update({ deleted_at: new Date().toISOString() }).in('id', blocco));
 }
 
-function adminQueryLogAdminEsportazione() {
-    return supabaseClient.from('admin_audit_log').select('*').order('created_at', { ascending: false }).order('id');
-}
-
-async function adminMediaStoragePath(mediaId) {
-    return supabaseClient.from('user_media').select('storage_path, binder_id').eq('id', mediaId).single();
-}
 async function adminSignedUrlUserMedia(storagePath, scadenzaSecondi) {
     return supabaseClient.storage.from('user-media').createSignedUrl(storagePath, scadenzaSecondi);
+}
+async function adminScaricaUserMedia(storagePath) {
+    return supabaseClient.storage.from('user-media').download(storagePath);
 }
 async function adminUploadImmaginiVisibili(path, blob) {
     return supabaseClient.storage.from('immaginivisibili').upload(path, blob, { upsert: true, contentType: 'image/png' });
@@ -83,7 +71,7 @@ async function adminUploadImmaginiVisibili(path, blob) {
 async function adminMediaApprovatiDaSincronizzare() {
     return _selectTuttePagine(supabaseClient
         .from('user_media')
-        .select('id, user_id, slot, binder_id')
+        .select('id, slot, storage_path, user_id, binder_id')
         .eq('status', 'approved')
         .eq('source', 'upload')
         .in('slot', ['card_back', 'binder_cover'])
@@ -112,8 +100,12 @@ async function adminAggiornaAnagrafica(userId, payload) {
     return supabaseClient.from('profiles').update(payload).eq('id', userId);
 }
 
+const _logAudit = () => supabaseClient.from('admin_audit_log').select('*').order('created_at', { ascending: false }).order('id');
 async function adminLogAudit(limite) {
-    return supabaseClient.from('admin_audit_log').select('*').order('created_at', { ascending: false }).limit(limite);
+    return _logAudit().limit(limite);
+}
+async function adminLogAuditTutto() {
+    return _selectTuttePagine(_logAudit());
 }
 async function adminRegistraAzione(action, target, details) {
     return supabaseClient.rpc('log_admin_action', { p_action: action, p_target: target, p_details: details });

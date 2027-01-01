@@ -40,7 +40,7 @@ function euroDaTesto(testo) {
     return /^\d*\.?\d*$/.test(s) && /\d/.test(s) ? Number(s) : null;
 }
 
-// Perché un accesso è stato rifiutato (app e pagine pubbliche; admin.html ha la sua copia in ui/admin-shell.ui.js).
+// Perché un accesso è stato rifiutato.
 function messaggioErroreAccesso(error) {
     if (error.message === 'Invalid login credentials') return 'Nome utente o password errati.';
     if (error.code === 'user_banned') return 'Il tuo account è sospeso o disattivato: scrivi a chi gestisce Bindex.';

@@ -14,7 +14,6 @@ function _catOraIt(d) {
 
 function _catContatore(n) {
     const el = document.getElementById('count-catalogo');
-    if (!el) return;
     el.textContent = String(n);
     el.classList.toggle('zero', !n);
 }
@@ -34,52 +33,36 @@ function _catEsitoGiro(g) {
 }
 
 async function caricaCatalogoAdmin() {
-    const box = document.getElementById('catalogo-da-confermare');
-    const boxAgg = document.getElementById('catalogo-aggiornamenti');
-    const boxGiri = document.getElementById('catalogo-giri');
-    if (!box) return;
-    box.innerHTML = '<div class="empty-state">Caricamento…</div>';
-
-    const [{ data: nuovi, error }, { data: agg }, { data: giri }] = await Promise.all([
-        catalogoAdminSetDaConfermare(), catalogoAdminAggiornamenti(), catalogoAdminGiri(),
-    ]);
-    if (error) {
-        box.innerHTML = `<div class="empty-state">Errore: ${escAttr(error.message)}</div>`;
-        _catContatore(0);
-        return;
-    }
-    _catContatore((nuovi || []).length);
-    box.innerHTML = (nuovi || []).length ? nuovi.map(s => `
+    const [nuovi, aggiornamenti, giri] = await Promise.all([catalogoAdminSetDaConfermare(), catalogoAdminAggiornamenti(), catalogoAdminGiri()]);
+    const elenco = (id, { data, error }, riga, vuoto) => {
+        document.getElementById(id).innerHTML = error ? `<div class="empty-state">Errore: ${escapeHtml(error.message)}</div>`
+            : data.map(riga).join('') || `<div class="empty-state">${vuoto}</div>`;
+    };
+    if (!nuovi.error) _catContatore(nuovi.data.length);
+    elenco('catalogo-da-confermare', nuovi, s => `
         <div class="row" style="flex-wrap:wrap;">
             <div class="main" style="min-width:220px;">
-                <div class="name">${escAttr(s.nome_en || s.tcgdex_id)}</div>
-                <div class="meta">TCGdex <code>${escAttr(s.tcgdex_id)}</code> · uscita ${_catDataIt(s.data_uscita)} · ${s.carte_totali ?? '?'} carte${s.carte_base ? ' (' + s.carte_base + ' base)' : ''}</div>
+                <div class="name">${escapeHtml(s.nome_en || s.tcgdex_id)}</div>
+                <div class="meta">TCGdex <code>${escapeHtml(s.tcgdex_id)}</code> · uscita ${_catDataIt(s.data_uscita)} · ${s.carte_totali ?? '?'} carte${s.carte_base ? ' (' + s.carte_base + ' base)' : ''}</div>
             </div>
-            <input type="text" id="cat-sigla-${escAttr(s.tcgdex_id)}" value="${escAttr(s.sigla_proposta || '')}" placeholder="Sigla (es. DLR)" maxlength="12" style="width:110px; text-transform:uppercase;">
-            <input type="text" id="cat-nome-${escAttr(s.tcgdex_id)}" value="${escAttr(s.nome_it || s.nome_en || '')}" placeholder="Nome italiano" maxlength="120" style="width:220px;">
-            <button class="btn-small btn-approve" data-clic="catalogoConfermaSet" data-arg="${escAttr(s.tcgdex_id)}">Conferma</button>
-            <button class="btn-small btn-reject" data-clic="catalogoIgnoraSet" data-arg="${escAttr(s.tcgdex_id)}">Ignora</button>
-        </div>`).join('')
-        : '<div class="empty-state">Nessun set nuovo da confermare.</div>';
-
-    if (boxAgg) {
-        boxAgg.innerHTML = (agg || []).length ? agg.map(a => {
-            let e = a.esito; try { e = _catEsitoGiro({ tipo: 'set', esito: JSON.parse(a.esito) }); } catch (_) { }
-            return `<div class="row"><div class="main">
-                <div class="name">${escAttr(a.sigla)}${a.cursore > 0 ? ' · a metà (dalla carta ' + (a.cursore + 1) + ')' : ''}</div>
-                <div class="meta">${a.controllato_il ? 'Ultimo controllo completo: ' + _catOraIt(a.controllato_il) : 'Mai controllato tutto'}${a.fino_al ? ' · ricontrollo fino al ' + _catDataIt(a.fino_al) : ''}</div>
-                <div class="meta">${escAttr(e || '')}</div>
-            </div></div>`;
-        }).join('') : '<div class="empty-state">Nessun set ricontrollato finora.</div>';
-    }
-    if (boxGiri) {
-        boxGiri.innerHTML = (giri || []).length ? giri.map(g => `
-            <div class="row"><div class="main">
-                <div class="name" style="font-weight:500;${g.tipo === 'errore' ? ' color:var(--danger);' : ''}">${escAttr(_catEsitoGiro(g))}</div>
-                <div class="meta">${_catOraIt(g.il)}</div>
-            </div></div>`).join('')
-            : '<div class="empty-state">Il primo giro è stanotte (dalle 2 alle 5).</div>';
-    }
+            <input type="text" id="cat-sigla-${escapeHtml(s.tcgdex_id)}" value="${escapeHtml(s.sigla_proposta || '')}" placeholder="Sigla (es. DLR)" maxlength="12" style="width:110px; text-transform:uppercase;">
+            <input type="text" id="cat-nome-${escapeHtml(s.tcgdex_id)}" value="${escapeHtml(s.nome_it || s.nome_en || '')}" placeholder="Nome italiano" maxlength="120" style="width:220px;">
+            <button class="btn-small btn-approve" data-clic="catalogoConfermaSet" data-arg="${escapeHtml(s.tcgdex_id)}">Conferma</button>
+            <button class="btn-small btn-reject" data-clic="catalogoIgnoraSet" data-arg="${escapeHtml(s.tcgdex_id)}">Ignora</button>
+        </div>`, 'Nessun set nuovo da confermare.');
+    elenco('catalogo-aggiornamenti', aggiornamenti, a => {
+        let e = a.esito; try { e = _catEsitoGiro({ tipo: 'set', esito: JSON.parse(a.esito) }); } catch (_) { }
+        return `<div class="row"><div class="main">
+            <div class="name">${escapeHtml(a.sigla)}${a.cursore > 0 ? ' · a metà (dalla carta ' + (a.cursore + 1) + ')' : ''}</div>
+            <div class="meta">${a.controllato_il ? 'Ultimo controllo completo: ' + _catOraIt(a.controllato_il) : 'Mai controllato tutto'}${a.fino_al ? ' · ricontrollo fino al ' + _catDataIt(a.fino_al) : ''}</div>
+            <div class="meta">${escapeHtml(e)}</div>
+        </div></div>`;
+    }, 'Nessun set ricontrollato finora.');
+    elenco('catalogo-giri', giri, g => `
+        <div class="row"><div class="main">
+            <div class="name" style="font-weight:500;${g.tipo === 'errore' ? ' color:var(--danger);' : ''}">${escapeHtml(_catEsitoGiro(g))}</div>
+            <div class="meta">${_catOraIt(g.il)}</div>
+        </div></div>`, 'Il primo giro è stanotte (dalle 2 alle 5).');
 }
 
 async function catalogoConfermaSet(tcgdexId) {
@@ -95,7 +78,6 @@ async function catalogoConfermaSet(tcgdexId) {
     if (!ok) return;
     const { error } = await catalogoAdminConferma(tcgdexId, sigla, nome);
     if (error) { mostraStatus('Errore: ' + error.message, false); return; }
-    if (typeof setEspansioniSvuotaCache === 'function') setEspansioniSvuotaCache();
     mostraStatus(`${sigla} aggiunto: le carte arrivano stanotte.`, true);
     caricaCatalogoAdmin();
 }

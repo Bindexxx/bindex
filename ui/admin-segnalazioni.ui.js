@@ -7,16 +7,12 @@ const SEGN_TABELLE = { bug: 'segnalazioni_bug', chat: 'segnalazioni_chat', error
 const SEGN_TITOLI = { bug: '🐛 Caterpie', chat: '💬 Conversazione segnalata', errore: '⚠️ Errore del sito' };
 const SEGN_MAX_MESSAGGI = 100;
 let _segnRighe = [];
-let _segnNomi = {};
 let _segnVista = 'aperte';
-
-function _segnNome(id) {
-    return _segnNomi[id] || (id ? String(id).slice(0, 8) + '…' : '—');
-}
 
 // il nome si tocca e apre la scheda dell'utente
 function _segnNomeHtml(id) {
-    return `<button class="sg-nome" data-azione="utente" data-utente="${escAttr(id)}" title="Apri la scheda di ${escAttr(_segnNome(id))}">${escAttr(_segnNome(id))}</button>`;
+    const nome = escapeHtml(nomeUtente(id));
+    return `<button class="sg-nome" data-clic="apriUtente" data-arg="${escapeHtml(id)}" title="Apri la scheda di ${nome}">${nome}</button>`;
 }
 
 // "Chrome su Windows" dal testo lungo del browser, che resta intero nel testo copiato
@@ -40,33 +36,28 @@ function _segnPagina(id) {
 function _segnContatore() {
     const n = _segnRighe.filter(r => !r.gestita_il).length;
     const el = document.getElementById('count-segnalazioni');
-    if (!el) return;
     el.textContent = String(n);
     el.classList.toggle('zero', !n);
 }
 
 async function caricaSegnalazioni() {
-    const cont = document.getElementById('segnalazioni-list');
-    if (!cont) return;
-    const [bug, chat, errori, utenti] = await Promise.all([
-        adminSegnalazioni(SEGN_TABELLE.bug), adminSegnalazioni(SEGN_TABELLE.chat), adminSegnalazioni(SEGN_TABELLE.errore), adminListaUtentiPerFiltro(),
-    ]);
+    const [bug, chat, errori] = await Promise.all([SEGN_TABELLE.bug, SEGN_TABELLE.chat, SEGN_TABELLE.errore].map(adminSegnalazioni));
     const errore = bug.error || chat.error;
     if (errore) {
-        cont.innerHTML = `<div class="empty-state">Errore: ${escAttr(errore.message)}</div>`;
+        document.getElementById('segnalazioni-list').innerHTML = `<div class="empty-state">Errore: ${escapeHtml(errore.message)}</div>`;
         return;
     }
+    if (errori.error) mostraStatus('Gli errori del sito non si leggono: ' + errori.error.message, false);
     // con chi parlava chi ha segnalato
-    const idConversazioni = [...new Set((chat.data || []).map(r => r.conversazione_id))];
+    const idConversazioni = [...new Set(chat.data.map(r => r.conversazione_id))];
     const { data: conversazioni } = idConversazioni.length ? await adminConversazioniSegnalate(idConversazioni) : { data: [] };
     const altro = (r) => {
         const c = (conversazioni || []).find(x => x.id === r.conversazione_id);
         return c ? (c.owner_a === r.segnalato_da ? c.owner_b : c.owner_a) : null;
     };
-    _segnNomi = Object.fromEntries((utenti.data || []).map(u => [u.id, u.username]));
     _segnRighe = [
-        ...(bug.data || []).map(r => ({ ...r, tipo: 'bug', chi: r.owner_id })),
-        ...(chat.data || []).map(r => ({ ...r, tipo: 'chat', chi: r.segnalato_da, con: altro(r) })),
+        ...bug.data.map(r => ({ ...r, tipo: 'bug', chi: r.owner_id })),
+        ...chat.data.map(r => ({ ...r, tipo: 'chat', chi: r.segnalato_da, con: altro(r) })),
         ...(errori.data || []).map(r => ({ ...r, tipo: 'errore' })),
     ].sort((a, b) => new Date(b.creato_il) - new Date(a.creato_il));
     renderSegnalazioni();
@@ -75,14 +66,14 @@ async function caricaSegnalazioni() {
 function _segnCorpoBug(r) {
     const dove = [_segnPagina(r.pagina) && 'pagina ' + _segnPagina(r.pagina), _segnDispositivo(r.browser), r.schermo && String(r.schermo).replace('x', '×')];
     return `
-        <div class="sg-testo">${escAttr(r.descrizione)}</div>
-        <div class="meta">${escAttr(dove.filter(Boolean).join(' · '))}</div>
-        ${r.log_diagnostico ? `<details class="sg-log"><summary>Log diagnostico</summary><pre>${escAttr(r.log_diagnostico)}</pre></details>` : ''}`;
+        <div class="sg-testo">${escapeHtml(r.descrizione)}</div>
+        <div class="meta">${escapeHtml(dove.filter(Boolean).join(' · '))}</div>
+        ${r.log_diagnostico ? `<details class="sg-log"><summary>Log diagnostico</summary><pre>${escapeHtml(r.log_diagnostico)}</pre></details>` : ''}`;
 }
 
 function _segnCorpoChat(r) {
     return `
-        ${r.motivo ? `<div class="sg-testo">${escAttr(r.motivo)}</div>` : '<div class="meta">Nessun motivo scritto.</div>'}
+        ${r.motivo ? `<div class="sg-testo">${escapeHtml(r.motivo)}</div>` : '<div class="meta">Nessun motivo scritto.</div>'}
         <button class="btn-small btn-ghost sg-apri" data-azione="messaggi">Leggi i messaggi</button>
         <div class="sg-messaggi" hidden></div>`;
 }
@@ -90,9 +81,9 @@ function _segnCorpoChat(r) {
 function _segnCorpoErrore(r) {
     const dove = [_segnPagina(r.pagina) && 'pagina ' + _segnPagina(r.pagina), _segnDispositivo(r.browser)];
     return `
-        <div class="sg-testo">${escAttr(r.messaggio)}</div>
-        <div class="meta">${escAttr(dove.filter(Boolean).join(' · '))}</div>
-        ${r.dove ? `<details class="sg-log"><summary>Punto del codice</summary><pre>${escAttr(r.dove)}</pre></details>` : ''}`;
+        <div class="sg-testo">${escapeHtml(r.messaggio)}</div>
+        <div class="meta">${escapeHtml(dove.filter(Boolean).join(' · '))}</div>
+        ${r.dove ? `<details class="sg-log"><summary>Punto del codice</summary><pre>${escapeHtml(r.dove)}</pre></details>` : ''}`;
 }
 
 const _segnChiEQuando = (r) => r.tipo === 'errore'
@@ -113,7 +104,7 @@ function renderSegnalazioni() {
         return;
     }
     cont.innerHTML = elenco.map(r => `
-        <div class="rq-card row" data-tipo="${r.tipo}" data-id="${escAttr(r.id)}">
+        <div class="rq-card row" data-tipo="${r.tipo}" data-id="${escapeHtml(r.id)}">
             <div class="main">
                 <div class="name">${SEGN_TITOLI[r.tipo]}</div>
                 <div class="meta mono">${_segnChiEQuando(r)}${r.gestita_il ? ' · gestita il ' + fmtData(r.gestita_il) : ''}</div>
@@ -135,10 +126,10 @@ function segnalazioniVista(vista) {
 
 function _segnTestoDaCopiare(r) {
     if (r.tipo === 'errore') {
-        return `Errore del sito, visto ${r.volte} volt${r.volte === 1 ? 'a' : 'e'}, l'ultima ${fmtData(r.ultima_volta)}\n${r.messaggio}\n`
+        return `Errore del sito, visto ${numeroDi(r.volte, 'volta', 'volte')}, l'ultima ${fmtData(r.ultima_volta)}\n${r.messaggio}\n`
             + `Pagina: ${r.pagina}\nBrowser: ${r.browser}\nVersione del sito: ${r.versione}\n\n${r.dove || ''}`;
     }
-    return `Caterpie di ${_segnNome(r.chi)}, ${fmtData(r.creato_il)}\n`
+    return `Caterpie di ${nomeUtente(r.chi)}, ${fmtData(r.creato_il)}\n`
         + `Pagina: ${r.pagina ? _segnPagina(r.pagina) + ' (' + r.pagina + ')' : 'non nota'}\n`
         + `Browser: ${r.browser || 'non noto'}\nSchermo: ${r.schermo || 'non noto'}\n\n`
         + `Descrizione:\n${r.descrizione}\n\nLog diagnostico:\n${r.log_diagnostico || '(vuoto)'}`;
@@ -157,8 +148,8 @@ async function _segnMostraMessaggi(r, scheda, bottone) {
         : (messaggi.length === SEGN_MAX_MESSAGGI ? `<div class="meta">Gli ultimi ${SEGN_MAX_MESSAGGI} messaggi.</div>` : '')
             + messaggi.map(m => `
                 <div class="sg-msg${m.mittente_id === r.chi ? ' di-chi-segnala' : ''}">
-                    <div class="meta"><b>${escAttr(_segnNome(m.mittente_id))}</b> · ${fmtData(m.creato_il)}${m.richiesta_etichetta ? ' · ' + escAttr(m.richiesta_etichetta) : ''}</div>
-                    <div class="sg-testo">${escAttr(m.testo)}</div>
+                    <div class="meta"><b>${escapeHtml(nomeUtente(m.mittente_id))}</b> · ${fmtData(m.creato_il)}${m.richiesta_etichetta ? ' · ' + escapeHtml(m.richiesta_etichetta) : ''}</div>
+                    <div class="sg-testo">${escapeHtml(m.testo)}</div>
                 </div>`).join('');
     box.hidden = false;
     bottone.textContent = 'Nascondi i messaggi';
@@ -187,7 +178,6 @@ document.getElementById('segnalazioni-list').addEventListener('click', async (ev
     const r = _segnRighe.find(x => x.tipo === scheda.dataset.tipo && String(x.id) === scheda.dataset.id);
     if (!r) return;
     const azione = bottone.dataset.azione;
-    if (azione === 'utente') apriModaleUtente(bottone.dataset.utente);
     if (azione === 'messaggi') await _segnMostraMessaggi(r, scheda, bottone);
     if (azione === 'gestita') await _segnSegna(r, true, bottone);
     if (azione === 'riapri') await _segnSegna(r, false, bottone);
