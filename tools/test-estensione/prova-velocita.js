@@ -12,9 +12,9 @@
 //       0 offerte; una scheda che non legge niente non salva la carta.
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
 const { caricaBackground, rispostaFinta } = require('./lib/carica-background');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -31,28 +31,6 @@ const riga = (lingua, prezzo) => `<div class="article-row"><div class="product-a
 const pagina = (h1, righe, img) => `<html><head><title>Carta | Cardmarket</title>
   ${img ? `<meta property="og:image" content="${img}">` : ''}</head><body><a id="account-dropdown">utente</a>
   <h1>${h1}</h1>${righe}</body></html>`;
-
-function caricaPagina(file, chromeFinto, supabaseFinto) {
-  const html = fs.readFileSync(path.join(EXT, file), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/' + file + '?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
-  w.chrome = chromeFinto; w.supabase = supabaseFinto;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
-  return { w, errori };
-}
 
 (async () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
@@ -115,7 +93,7 @@ function caricaPagina(file, chromeFinto, supabaseFinto) {
         return false;
       }],
     });
-    const { w, errori } = caricaPagina('aggiungi_carta_popup.html', pag.chrome, pag.supabase);
+    const { w, errori } = caricaPagina('aggiungi_carta_popup.html', pag);
     await attendi(800);
     const d = w.document;
     // fino alla 5.72 la pagina aveva il suo "Pausa lunga ogni"; dalla 5.73 c'è solo nel menu dell'app
@@ -151,7 +129,7 @@ function caricaPagina(file, chromeFinto, supabaseFinto) {
   // ── 6.1 popup.js: la micro-pausa si somma al turno ───────────────────────────
   {
     const { env } = caricaBackground({ version: manifest.version, store: { ...SLIDER } });
-    const { w, errori } = caricaPagina('popup.html', env.chrome, env.supabase);
+    const { w, errori } = caricaPagina('popup.html', env);
     await attendi(800);
     const ritmo = w.creaRitmoCardmarket(1, 1);
     await ritmo.attendi();      // prima carta: subito

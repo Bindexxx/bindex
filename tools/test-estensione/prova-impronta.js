@@ -11,8 +11,9 @@
 //   più: la pulizia degli ordini abbandonati parte anche con il PC occupato.
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
+const { JSDOM } = require('jsdom');
 const { caricaBackground } = require('./lib/carica-background');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -81,21 +82,7 @@ const PAGINA_CARTA_LOGGATO = PAGINA_CARTA.replace('<div id="login-signup"><div c
   {
     const URL_CARTA = B + 'Silver-Tempest/Zubat-SIT103?language=5&minCondition=2';
     const sw = caricaBackground({ version: manifest.version, pagine: { [URL_CARTA]: PAGINA_CARTA_LOGGATO } });
-    const html = fs.readFileSync(path.join(EXT, 'popup.html'), 'utf8');
-    const errori = [];
-    const vc = new VirtualConsole();
-    vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-    const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), { url: 'chrome-extension://fake/popup.html?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true });
-    const w = dom.window;
-    w.chrome = sw.env.chrome; w.supabase = sw.env.supabase;
-    w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-    w.confirm = () => false; w.alert = () => {};
-    for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-      if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-      const el = w.document.createElement('script');
-      el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8');
-      w.document.body.appendChild(el);
-    }
+    const { w, errori } = caricaPagina('popup.html', sw.env);
     await attendi(500);
     const prima = sw.env.log.script.length;
     const esito = await w.apriTabEAspettaPrezzo(URL_CARTA, 1);

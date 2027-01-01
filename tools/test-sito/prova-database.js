@@ -5,6 +5,7 @@
 // Senza browser e senza rete, meno di un secondo.
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const acorn = require('acorn');
 const walk = require('acorn-walk');
 const { execFileSync, execSync } = require('child_process');
@@ -86,20 +87,24 @@ function guardaColonna(dove, tabella, nome) {
 }
 const chiavi = (n) => (n.type === 'ObjectExpression' ? n.properties.filter(p => p.type === 'Property' && !p.computed).map(p => p.key.name || p.key.value) : []);
 
+// passati: i nomi dei parametri, o null se non si leggono; intero: sono tutti
+function guardaFunzione(dove, nome, passati, intero) {
+  viste.funzioni.add(nome);
+  const versioni = funzioni.get(nome);
+  if (!versioni) { errori.funzioni.push(`${nome} (${dove})`); return; }
+  if (!passati) return;
+  const va = versioni.some(v => passati.every(p => v.some(x => x.nome === p)) && (!intero || v.every(x => x.facoltativo || passati.includes(x.nome))));
+  if (!va) errori.parametri.push(`${nome}(${passati.join(', ')}) (${dove})`);
+}
+
 function guardaChiamata(dove, n) {
   const metodo = n.callee.type === 'MemberExpression' && !n.callee.computed && n.callee.property.name;
   if (!metodo) return;
   if (metodo === 'rpc') {
     const nome = testoDi(n.arguments[0]);
     if (!nome || NON_ATTIVI.has(nome)) return; // nome calcolato, o non ancora attivo
-    viste.funzioni.add(nome);
-    const versioni = funzioni.get(nome);
-    if (!versioni) { errori.funzioni.push(`${nome} (${dove})`); return; }
     const arg = n.arguments[1];
-    if (arg && arg.type !== 'ObjectExpression') return;
-    const passati = arg ? chiavi(arg) : [], intero = !arg || arg.properties.every(p => p.type === 'Property' && !p.computed);
-    const va = versioni.some(v => passati.every(p => v.some(x => x.nome === p)) && (!intero || v.every(x => x.facoltativo || passati.includes(x.nome))));
-    if (!va) errori.parametri.push(`${nome}(${passati.join(', ')}) (${dove})`);
+    guardaFunzione(dove, nome, !arg ? [] : arg.type === 'ObjectExpression' ? chiavi(arg) : null, !arg || (arg.properties || []).every(p => p.type === 'Property' && !p.computed));
     return;
   }
   // si risale la catena supabaseClient.from('x').select(…).eq(…) fino a from
@@ -136,23 +141,48 @@ console.log('Sito:', delSito.length, 'file,', conta());
 const zip = path.join(RADICE, 'releases/cardsync-extension.zip');
 const daZip = (...a) => execFileSync('unzip', a, { encoding: 'utf8', maxBuffer: 1 << 26 });
 daZip('-Z1', zip).split('\n').filter(f => f.endsWith('.js') && !f.includes('bundle')).forEach(f => guarda('estensione/' + f, daZip('-p', zip, f)));
-console.log('Con l\'estensione:', conta());
 
-// supabase/functions è in TypeScript: qui bastano i nomi
-for (const f of execSync('git ls-files "supabase/functions/*.ts"', { cwd: RADICE, encoding: 'utf8' }).split('\n').filter(Boolean)) {
-  for (const [, cosa, nome] of leggi(f).matchAll(/\.(rpc|from)\("([a-z0-9_]+)"/g)) {
-    if (cosa === 'rpc') { viste.funzioni.add(nome); if (!funzioni.has(nome)) errori.funzioni.push(`${nome} (${f})`); }
-    else { viste.tabelle.add(nome); if (!colonne.has(nome)) errori.tabelle.push(`${nome} (${f})`); }
-  }
+// supabase_adapter.js tiene le chiamate dei controlli prezzi in due tabelle, coi parametri calcolati: nel testo i nomi non si
+// vedono. Si fanno tutte, con un database finto che segna solo quale funzione è stata chiamata e con quali parametri.
+async function guardaTabelleEstensione() {
+  const fatte = [];
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'io' } } } }) },
+    rpc: async (nome, p) => { fatte.push([nome, Object.keys(p || {})]); return { data: nome.startsWith('reclama_') ? [{ id: 1 }] : 0, error: null }; },
+  };
+  const ctx = vm.createContext({
+    supabase: { createClient: () => client }, versioneMaggioreShared: () => false, fetch: async () => ({ ok: false }),
+    chrome: { runtime: { getManifest: () => ({ version: '0' }) }, storage: { local: {}, onChanged: { addListener() {} } } },
+  });
+  vm.runInContext(daZip('-p', zip, 'supabase_adapter.js'), ctx);
+  const [letture, scritture] = vm.runInContext('[Object.keys(LETTURE_SUPABASE), Object.keys(SCRITTURE_SUPABASE)]', ctx);
+  const dati = { riga: 1, ordineId: 1, nomeDispositivo: 'PC' };
+  for (const azione of letture) await ctx.chiamaSupabase(azione, { ...dati, soloConta: true });
+  for (const azione of [...letture, ...scritture]) await ctx.chiamaSupabase(azione, dati);
+  fatte.forEach(([nome, passati]) => guardaFunzione('estensione/supabase_adapter.js', nome, passati, true));
+  return fatte.length;
 }
-console.log('Con supabase/functions:', conta(), '\n');
 
-controlla('lo schema si legge (più di 150 funzioni e 80 tabelle)', contate[0] > 150 && contate[1] > 80, contate);
-controlla('il codice si legge (più di 100 funzioni chiamate e 50 tabelle)', viste.funzioni.size > 100 && viste.tabelle.size > 50, conta());
-controlla('le funzioni chiamate esistono', !errori.funzioni.length, errori.funzioni);
-controlla('coi parametri giusti', !errori.parametri.length, errori.parametri);
-controlla('le tabelle usate esistono', !errori.tabelle.length, errori.tabelle);
-controlla('le colonne usate esistono', !errori.colonne.length, errori.colonne);
-controlla('i bucket usati esistono', !errori.bucket.length, errori.bucket);
+(async () => {
+  const daTabelle = await guardaTabelleEstensione();
+  console.log('Con l\'estensione:', conta(), `(${daTabelle} chiamate dalle tabelle di supabase_adapter.js)`);
 
-chiudi();
+  // supabase/functions è in TypeScript: qui bastano i nomi
+  for (const f of execSync('git ls-files "supabase/functions/*.ts"', { cwd: RADICE, encoding: 'utf8' }).split('\n').filter(Boolean)) {
+    for (const [, cosa, nome] of leggi(f).matchAll(/\.(rpc|from)\("([a-z0-9_]+)"/g)) {
+      if (cosa === 'rpc') { viste.funzioni.add(nome); if (!funzioni.has(nome)) errori.funzioni.push(`${nome} (${f})`); }
+      else { viste.tabelle.add(nome); if (!colonne.has(nome)) errori.tabelle.push(`${nome} (${f})`); }
+    }
+  }
+  console.log('Con supabase/functions:', conta(), '\n');
+
+  controlla('lo schema si legge (più di 150 funzioni e 80 tabelle)', contate[0] > 150 && contate[1] > 80, contate);
+  controlla('il codice si legge (più di 100 funzioni chiamate e 50 tabelle)', viste.funzioni.size > 100 && viste.tabelle.size > 50, conta());
+  controlla('le funzioni chiamate esistono', !errori.funzioni.length, errori.funzioni);
+  controlla('coi parametri giusti', !errori.parametri.length, errori.parametri);
+  controlla('le tabelle usate esistono', !errori.tabelle.length, errori.tabelle);
+  controlla('le colonne usate esistono', !errori.colonne.length, errori.colonne);
+  controlla('i bucket usati esistono', !errori.bucket.length, errori.bucket);
+
+  chiudi();
+})();

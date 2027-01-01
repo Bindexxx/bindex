@@ -14,6 +14,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { creaAmbiente } = require('./lib/chrome-finto');
 const { caricaBackground } = require('./lib/carica-background');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -312,21 +313,7 @@ function authFinta(utenteIniziale) {
         if (msg && msg.type === 'CM_ACCESSO_CONTROLLA') { sendResponse({ stato: 'ok' }); return false; }
         return false;
       });
-      const html = fs.readFileSync(path.join(EXT, 'app.html'), 'utf8');
-      const vc = new VirtualConsole();
-      const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-        url: 'chrome-extension://fake/app.html?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-      });
-      const w = dom.window;
-      w.chrome = env.chrome; w.supabase = env.supabase;
-      w.fetch = async () => ({ ok: true, status: 200, text: async () => versione, json: async () => ({}), headers: { get: () => null } });
-      w.confirm = () => false; w.alert = () => {};
-      for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-        if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-        const el = w.document.createElement('script');
-        el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-        w.document.body.appendChild(el);
-      }
+      const { w } = caricaPagina('app.html', env, { fetch: async () => ({ ok: true, status: 200, text: async () => versione, json: async () => ({}), headers: { get: () => null } }) });
       return { w, env };
     };
     const a = carica({});

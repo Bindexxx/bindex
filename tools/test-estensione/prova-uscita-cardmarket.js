@@ -12,9 +12,10 @@
 // dalla 5.69: "Esci" premuto su Cardmarket in una scheda qualsiasi → fuori (webRequest, solo l'indirizzo).
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
+const { JSDOM } = require('jsdom');
 const { caricaBackground } = require('./lib/carica-background');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -35,27 +36,6 @@ const cartaCon = (testata) => `<html><head><title>Zubat | Cardmarket</title></he
 const CARTA_DENTRO = cartaCon('<a id="account-dropdown">utente</a>');
 const CARTA_FUORI = cartaCon('<div id="login-signup"><div class="cf-turnstile"></div></div>');
 
-function caricaPagina(file, env) {
-  const html = fs.readFileSync(path.join(EXT, file), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/' + file + '?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
-  w.chrome = env.chrome; w.supabase = env.supabase;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
-  return { w, errori: errori };
-}
 const senzaRumore = (errori) => errori.filter(e => !/Not implemented: (navigation|HTMLMediaElement)/.test(e));
 
 (async () => {
@@ -196,7 +176,7 @@ const senzaRumore = (errori) => errori.filter(e => !/Not implemented: (navigatio
       return { ok: true };
     };
     await sw.env.chrome.storage.local.set({ ordinePendenteAutorun: { id: 'o-1', tipo: 'controlla_prezzi', parametri: { locations: [] }, creatoDa: 'u-me', messoIl: Date.now() } });
-    await w._avviaAutorunSeRichiesto();
+    await w._eseguiOrdineDalSito();
     const ordini = sw.env.log.chiamate.filter(c => c.tabella === 'ordini' && c.metodo === 'update').map(c => c.args[0]);
     uguale('ordine, fuori alla seconda carta: si ferma (2 pagine), salvata solo la prima', [pagine.length, prezzi], [2, ['c1']]);
     uguale('ordine, fuori: torna in attesa per un altro PC, non completato', ordini.map(o => o.stato), ['pending']);

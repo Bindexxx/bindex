@@ -16,9 +16,9 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { JSDOM, VirtualConsole } = require('jsdom');
 const { caricaBackground, rispostaFinta } = require('./lib/carica-background');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -30,31 +30,6 @@ const motoreFinto = (v) => (msg, sender, sendResponse) => {
   if (msg && msg.type === 'CARDSYNC_VERSIONE_MOTORE') { sendResponse({ motore: v }); return false; }
   return false;
 };
-
-// Carica una pagina dell'estensione in jsdom con gli script locali, come prova-ritmo.js.
-function caricaPagina(file, env, { prima } = {}) {
-  const html = fs.readFileSync(path.join(EXT, file), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/' + file + '?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
-  w.chrome = env.chrome;
-  w.supabase = env.supabase;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  if (prima) prima(w);
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
-  return { w, errori };
-}
 
 (async () => {
   const versione = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version;
@@ -133,13 +108,16 @@ function caricaPagina(file, env, { prima } = {}) {
   await conApp.ctx._apriOFocalizzaAppSuSezione('prezzi', 'o-2');
   controlla('app aperta che non risponde: ricaricata con l\'ordine', conApp.env.log.tabs.some(t => t[0] === 'update' && t[1] === 5 && /\?ordine=o-2#prezzi$/.test(t[2])), conApp.env.log.tabs);
 
-  // 4.10 — conteggio delle carte della coda
-  await ctx._leggiNomeDaCardmarket(CM + '/it/Pokemon/Products/Search?searchMode=v2&searchString=ZUBAT+SIT+103', 'IT', 'NM');
-  await attendi(20);
-  uguale('coda: una carta cercata = +1', env.store.carteCodaDaUltimiPrezzi, 1);
-  await ctx._leggiNomeDaCardmarket(CM + '/it/Pokemon/Products/Search?searchMode=v2&searchString=NON+ESISTE', 'IT', 'NM');
-  await attendi(20);
-  uguale('coda: una carta non trovata conta una volta sola (nessun tentativo in più contato)', env.store.carteCodaDaUltimiPrezzi, 2);
+  // 4.10 — conteggio delle carte della coda (le schede finte non si aprono mai: il tempo massimo passa 100 volte più in fretta)
+  {
+    const coda = caricaBackground({ version: versione, accelera: 100, fetch: async (url) => (PAGINE[url] ? rispostaFinta(PAGINE[url]) : null) });
+    await coda.ctx._leggiNomeDaCardmarket(CM + '/it/Pokemon/Products/Search?searchMode=v2&searchString=ZUBAT+SIT+103', 'IT', 'NM');
+    await attendi(20);
+    uguale('coda: una carta cercata = +1', coda.env.store.carteCodaDaUltimiPrezzi, 1);
+    await coda.ctx._leggiNomeDaCardmarket(CM + '/it/Pokemon/Products/Search?searchMode=v2&searchString=NON+ESISTE', 'IT', 'NM');
+    await attendi(20);
+    uguale('coda: una carta non trovata conta una volta sola (nessun tentativo in più contato)', coda.env.store.carteCodaDaUltimiPrezzi, 2);
+  }
 
   // 4.11 — login ricordato
   env.store.statoLoginCardmarket = { loggato: true, quando: Date.now() };
@@ -245,7 +223,7 @@ function caricaPagina(file, env, { prima } = {}) {
 
   // 4.2
   await sw.env.chrome.storage.local.set({ ordinePendenteAutorun: { id: 'o-vuoto', tipo: 'controlla_prezzi', parametri: { locations: [] }, creatoDa: 'u-altro', messoIl: Date.now() } });
-  await w._avviaAutorunSeRichiesto();
+  await w._eseguiOrdineDalSito();
   const ultima = scrittureOrdini().pop() || {};
   uguale('nessuna carta da controllare: ordine completato con totale 0', [ultima.stato, ultima.risultato && ultima.risultato.totale], ['completato', 0]);
   controlla('nessuna carta da controllare: messaggio non di errore', !d.getElementById('status').className.includes('errore'), d.getElementById('status').textContent);

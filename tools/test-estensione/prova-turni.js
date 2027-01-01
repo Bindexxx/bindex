@@ -5,8 +5,8 @@
 //   torna in attesa coi conti fatti e l'ordine ripreso li somma; coda ferma → non la si aspetta per sempre; sealed uguale.
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
 const { caricaBackground } = require('./lib/carica-background');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -14,27 +14,6 @@ const EXT = cartellaEstensione();
 const versione = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version;
 const dentro = () => ({ loggato: true, quando: Date.now() });
 const SLIDER = { sliderDelayMinSec: 0, sliderDelayMaxSec: 0, sliderPausaOgni: 4 };
-
-function caricaPopup(env) {
-  const html = fs.readFileSync(path.join(EXT, 'popup.html'), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push(String(e.message || e).slice(0, 200)));
-  const w = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), { url: 'chrome-extension://fake/popup.html?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true }).window;
-  w.chrome = env.chrome; w.supabase = env.supabase;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  // il tempo delle pause passa dieci volte più in fretta
-  const vero = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms, ...a) => vero(f, (ms || 0) / 10, ...a);
-  w.eval('{ const ora = Date.now.bind(Date), inizio = ora(); Date.now = () => inizio + (ora() - inizio) * 10; }');
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8');
-    w.document.body.appendChild(el);
-  }
-  return { w, errori };
-}
 
 (async () => {
   // ── service worker: coda ──
@@ -88,7 +67,7 @@ function caricaPopup(env) {
       if (t === 'carta' && codaAlLavoro) env.store.sessioneCodaAttiva_carte = { scadenza: Date.now() + 10 * 60000 }; else delete env.store.sessioneCodaAttiva_carte;
       return [t === 'carta' ? { tipo: 'carta', id: '1' } : { tipo: 'ordine', id: t }];
     } } });
-    const { w, errori } = caricaPopup(env);
+    const { w, errori } = caricaPagina('popup.html', env, { accelera: 10 });
     await new Promise(r => setTimeout(r, 300));
     let pagine = 0;
     const riga = (i) => ({ rigaSheet: 'r' + i, urlBase: 'https://www.cardmarket.com/it/Pokemon/Products/' + (sealed ? 'Tins/P-' : 'Singles/T/C-') + i, prezzoPrecedente: 1, lingua: 'IT', condizione: 'NM', nome: 'Zubat', codice: 'SIT 103', ownerId: 'u-a' });
@@ -104,9 +83,8 @@ function caricaPopup(env) {
     };
     w.apriTabEAspettaPrezzo = w.apriTabELeggiPrezzoSealed = async () => { pagine++; return { prezzo: 2, nomePagina: 'Zubat', codicePagina: 'SIT 103', immagine: null }; };
     w.creaRitmoCardmarket = () => ({ attendi: async () => {}, fissa() {}, allunga() {} });
-    const chiave = sealed ? 'ordinePendenteAutorunSealed' : 'ordinePendenteAutorun';
-    env.store[chiave] = { id: 'mio', tipo: sealed ? 'controlla_prezzi_sealed' : 'controlla_prezzi', parametri: {}, creatoDa: 'u-a', parziale, messoIl: Date.now() };
-    await w[sealed ? '_avviaAutorunSealedSeRichiesto' : '_avviaAutorunSeRichiesto']();
+    env.store.ordinePendenteAutorun = { id: 'mio', tipo: sealed ? 'controlla_prezzi_sealed' : 'controlla_prezzi', parametri: {}, creatoDa: 'u-a', parziale, messoIl: Date.now() };
+    await w._eseguiOrdineDalSito();
     const scritti = env.log.chiamate.filter(c => c.tabella === 'ordini' && c.metodo === 'update').map(c => c.args[0]);
     uguale(`${nome}: nessun errore`, errori, []);
     controlla(`${nome}: ogni lettura con il suo ordine`, letture.length > 0 && letture.every(x => x === 'mio'), letture);
