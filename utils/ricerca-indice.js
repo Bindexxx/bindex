@@ -19,6 +19,7 @@ const _RI_STRANIERA = -0.6;      // parola che c'è solo in nomi di altre lingue
 const _RI_FORESTIERO = -0.3;     // nome mai stampato nella lingua della riga: "melo" trova anche Mélofée (Clefairy), ma dopo
 const _RI_SOLO_SPECIE = -0.5;    // "raichu alola": gli altri Raichu vengono dopo quello di Alola
 const _RI_SERIE = -0.4;          // scritto "10" e la carta è la TG10: possibile, ma prima le n. 10
+const _RI_IDENTICO = 0.2;        // a parità, prima chi si chiama proprio come hai scritto
 
 function _riPiega(s) {
     return String(s || '').normalize('NFKC').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');
@@ -507,8 +508,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     if (puntiNomi && !specie && !conSet && !puntiNomi.some(p => p !== null)) return [];
     const soloSpecie = scritte.length > 1 && puntiNomi.some(p => p === 0) ? _RI_SOLO_SPECIE : 0;
     const preferite = _riLinguePreferite(lingua).map(l => ind.posLingua.get(l)).filter(x => x != null);
-    // su una riga JP, KOR o CHN la lingua l'hai scelta tu (di partenza è IT): conta più di un totale ignoto
-    const pesoLingua = _RI_EUROPEE.has(_riLinguePreferite(lingua)[0]) ? 0.3 : 1.2;
+    const pesoLingua = _riPesoLingua(lingua);
     const punti = new Float32Array(ind.n);
     let migliore = -Infinity;
     for (let i = 0; i < ind.n; i++) {
@@ -526,7 +526,7 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
     }
     // restano le voci vicine alla migliore (come l'akinator): se il dato sbagliato è uno di quelli
     // scritti, la migliore lo ha già pagato e le altre carte con lo stesso errore restano
-    const soglia = migliore - 4.5, scritto = scritte.join(' ').replace(/-/g, ' ');
+    const soglia = migliore - 4.5, scritto = _riSenzaTrattini(scritte);
     // tra le parole il segno non c'è: con "nidoran♀" prima i suoi, poi quelli maschi
     const altroSegno = /♀/.test(q.nome) ? '♂' : /♂/.test(q.nome) ? '♀' : '';
     const scelte = [];
@@ -536,12 +536,25 @@ function ricercaIndiceCerca(ind, q, { lingua = 'IT', limite = 80 } = {}) {
         // a parità: prima la lingua della riga, poi il nome identico a quello scritto
         const pl = preferite.indexOf(ind.lang[i]);
         v += pl < 0 ? 0 : pesoLingua * (preferite.length - pl) / preferite.length;
-        if (scritto && ind.paroleNomi[ind.name[i]].join(' ').replace(/-/g, ' ') === scritto) v += 0.2;
+        if (scritto && _riSenzaTrattini(ind.paroleNomi[ind.name[i]]) === scritto) v += _RI_IDENTICO;
         if (altroSegno && ind.dict.name[ind.name[i]].includes(altroSegno)) v -= 1;
         scelte.push({ g: i, punti: v });
     }
     scelte.sort((a, b) => b.punti - a.punti || a.g - b.g);
     return scelte.slice(0, limite);
+}
+
+// Su una riga JP, KOR o CHN la lingua l'hai scelta tu (di partenza è IT): conta più di un totale ignoto.
+function _riPesoLingua(lingua) { return _RI_EUROPEE.has(_riLinguePreferite(lingua)[0]) ? 0.3 : 1.2; }
+function _riSenzaTrattini(parole) { return parole.join(' ').replace(/-/g, ' '); }
+
+// I punti che ricercaIndiceCerca darebbe a una carta che l'indice non ha ancora, se è della lingua della riga e hai scritto
+// solo il nome; null se non si chiama così. nomi = quello di Bindex e quello inglese. I set nuovi asiatici valgono come gli
+// altri; su una riga europea sono quasi tutte ristampe (PPS, WCD): dopo le carte italiane e inglesi che si chiamano uguale.
+function ricercaIndicePuntiNuova(nomi, scritto, lingua) {
+    const scritte = _riParole(scritto), sue = nomi.map(_riParole), peso = _riPesoLingua(lingua);
+    if (!scritte.every(t => sue.flat().some(x => _riComincia(x, t)))) return null;
+    return (peso > 1 ? peso : 0.12) + (sue.some(x => _riSenzaTrattini(x) === _riSenzaTrattini(scritte)) ? _RI_IDENTICO : 0);
 }
 
 // In Bindex una carta europea (inglese, italiano, francese...) è una riga sola per tutte le lingue:
