@@ -20,6 +20,7 @@ async function provaProprietario() {
     document: { getElementById: elemento, addEventListener() {}, querySelectorAll: () => [] },
     authGetUserId: async () => U, mostraAvviso: (t) => avvisi.push(t), avvisoBreve: (t) => avvisi.push(t),
     creaRichiestaPendente: async (u, tipo, dati) => { richieste.push([tipo, dati.nome_proposto]); return { error: null }; },
+    richiestePendentiConta: async (u, tipo, dati) => ({ count: richieste.filter(r => r[1] === dati.nome_proposto).length }),
     escapeHtml: (t) => String(t).replace(/</g, '&lt;'), escapeJsAttr: (t) => t, CATALOGO_WIDGET: {}, QRCode: function () {}, missioniQrGeneratoRegistra: async () => {},
     supabaseClient: { from: () => { let nuovo; const q = { update: (x) => { nuovo = x; scritture.push(x); return q; }, eq: () => q, select: () => q, then: (ok) => ok({ data: [nuovo], error: null }) }; return q; } },
   });
@@ -37,6 +38,7 @@ async function provaProprietario() {
   controlla('pubblico e mai approvato: gli altri leggono "Binder"', /attesa di un admin.*legge "Binder"/.test(await stato({ nome_da_approvare: true, stato_pubblicazione: 'pubblico' })));
   controlla('rinomina di un nome approvato: resta visibile quello di prima', /"Nuovo" in revisione.*resta visibile "Album &lt;1>"/.test(await stato({ nome_stato: 'pending', nome_proposto: 'Nuovo' })));
   controlla('rinomina di un nome mai approvato: gli altri leggono "Binder"', /"Nuovo" in revisione.*legge "Binder"/.test(await stato({ nome_da_approvare: true, nome_stato: 'pending', nome_proposto: 'Nuovo' })));
+  uguale('un nome in revisione di cui nessun admin sa niente: parte la richiesta, una volta sola', richieste.splice(0), [['binder_nome', 'Nuovo']]);
   controlla('rifiutato: motivo e cosa leggono gli altri', /rifiutata — Non consentito\. Chi apre il link legge "Binder"/.test(await stato({ nome_da_approvare: true, nome_stato: 'rejected', nome_admin_note: 'Non consentito' })));
 
   await stato({ nome_da_approvare: true });

@@ -1,30 +1,4 @@
-// Binder: retro carta (sleeve) e sfondi predefiniti.
-
-function _convertiImmagineCardBack(file) {
-    return new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = () => {
-            URL.revokeObjectURL(url);
-            const canvas = document.createElement('canvas');
-            canvas.width = CARD_BACK_W;
-            canvas.height = CARD_BACK_H;
-            const ctx = canvas.getContext('2d');
-            const scala = Math.max(CARD_BACK_W / img.width, CARD_BACK_H / img.height);
-            const wScalata = img.width * scala;
-            const hScalata = img.height * scala;
-            const dx = (CARD_BACK_W - wScalata) / 2;
-            const dy = (CARD_BACK_H - hScalata) / 2;
-            ctx.drawImage(img, dx, dy, wScalata, hScalata);
-            canvas.toBlob((blob) => {
-                if (!blob) { reject(new Error('Conversione non riuscita.')); return; }
-                resolve(blob);
-            }, 'image/png');
-        };
-        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('FORMATO_NON_LEGGIBILE')); };
-        img.src = url;
-    });
-}
+// Binder: l'editor della sleeve, cioè dove stanno le scritte sul retro delle carte. Caricarla o sceglierla è in ui/binder-design.ui.js.
 
 function applyCardBackFieldState(fieldKey) {
     const el = document.getElementById('cardBackField-' + fieldKey);
@@ -159,104 +133,16 @@ function _initCardBackDragHandlers() {
     });
 }
 
-async function caricaSleeveBinderAttivoStato() {
-    const statoEl = document.getElementById('cardBackStato');
-    const previewEl = document.getElementById('cardBackPreview');
-    const editorWrap = document.getElementById('cardBackEditorWrap');
-    if (!statoEl || !previewEl || !editorWrap) return;
-    document.getElementById('cardBackError').style.display = 'none';
-    statoEl.textContent = 'Caricamento…';
-    previewEl.innerHTML = '<i class="fa-solid fa-image" style="color:var(--text-muted);"></i>';
-    editorWrap.style.display = 'none';
-    _cardBackFieldState = null;
-    const binderId = _binderAttivo;
-
-    const userId = await authGetUserId();
-    if (!userId || !binderId) { statoEl.textContent = 'Apri un binder per gestirne la sleeve.'; return; }
-
-    const { data: media, error } = await userMediaGet(userId, binderId, 'card_back');
-    if (_binderAttivo !== binderId) return;
-    if (error) { statoEl.textContent = 'Errore nel controllare lo stato: ' + error.message; return; }
-
-    if (!media) { statoEl.textContent = 'Nessuna sleeve caricata ancora per questo binder — verrà mostrato il retro di sistema.'; return; }
-
-    let previewUrl = null;
-    if (media.source === 'default') {
-        const { data: pub } = storageDefaultAssetPublicUrl(media.storage_path);
-        previewUrl = pub?.publicUrl || null;
-    } else {
-        const { data: signed } = await storageSignedUrlUserMedia(media.storage_path);
-        if (_binderAttivo !== binderId) return;
-        previewUrl = signed?.signedUrl || null;
-    }
-    if (previewUrl) {
-        previewEl.innerHTML = `<img src="${previewUrl}" style="width:100%; height:100%; object-fit:cover;">`;
-        document.getElementById('cardBackBgImg').src = previewUrl;
-    }
-
-    if (media.source === 'default') {
-        statoEl.innerHTML = '<span style="color:var(--success); font-weight:600;">✅ Sfondo predefinito selezionato</span>';
-    } else if (media.status === 'pending') {
-        statoEl.innerHTML = '<span style="color:#b8860b; font-weight:600;">⏳ In revisione da un admin — la vedi solo tu, gli altri vedono il retro di sistema nel frattempo</span>';
-    } else if (media.status === 'approved') {
-        statoEl.innerHTML = '<span style="color:var(--success); font-weight:600;">✅ Approvata</span>';
-    } else if (media.status === 'rejected') {
-        statoEl.innerHTML = '<span style="color:var(--danger); font-weight:600;">❌ Rifiutata' + (media.admin_note ? ' — ' + escapeHtml(media.admin_note) : '') + '</span>';
-    }
-
-    _cardBackFieldState = media.metadata ? JSON.parse(JSON.stringify(media.metadata)) : JSON.parse(JSON.stringify(DEFAULT_STATE_CARD_BACK));
+// L'editor delle posizioni, con la sleeve di adesso; senza sleeve non si vede.
+function _sleeveEditorMostra(media, indirizzo) {
+    _cardBackFieldState = media ? JSON.parse(JSON.stringify(media.metadata || DEFAULT_STATE_CARD_BACK)) : null;
+    document.getElementById('cardBackEditorWrap').style.display = media ? 'block' : 'none';
+    if (!media) return;
+    if (indirizzo) document.getElementById('cardBackBgImg').src = indirizzo;
     Object.keys(DEFAULT_STATE_CARD_BACK).forEach(applyCardBackFieldState);
-    editorWrap.style.display = 'block';
     _initCardBackDragHandlers();
     _cardBackRescale();
     document.getElementById('cardBackPosStato').textContent = '';
-}
-
-async function gestisciUploadSleeveBinderAttivo(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const errEl = document.getElementById('cardBackError');
-    errEl.style.display = 'none';
-    const binderId = _binderAttivo;   // durante il caricamento se ne può aprire un altro
-
-    const userId = await authGetUserId();
-    if (!userId || !binderId) { errEl.textContent = 'Apri un binder prima di caricare una sleeve.'; errEl.style.display = 'block'; return; }
-
-    let pngBlob;
-    try {
-        pngBlob = await _convertiImmagineCardBack(file);
-    } catch (e) {
-        errEl.textContent = e.message === 'FORMATO_NON_LEGGIBILE'
-            ? '❌ Il tuo dispositivo ha salvato questa foto in un formato che il sito non riesce a leggere (capita spesso con le foto scattate su iPhone, formato HEIC). Su iPhone: Impostazioni → Foto → Formato foto → scegli "Più compatibile", oppure scegli "Più piccola" quando condividi/esporti la foto. Poi riprova.'
-            : '❌ Errore nella conversione dell\'immagine: ' + e.message;
-        errEl.style.display = 'block';
-        event.target.value = '';
-        return;
-    }
-
-    const path = `${userId}/${binderId}/card_back`;
-    const { error: errUpload } = await storageUploadUserMedia(path, pngBlob);
-    if (errUpload) { errEl.textContent = '❌ Errore nel caricamento: ' + errUpload.message; errEl.style.display = 'block'; event.target.value = ''; return; }
-
-    const { data: mediaRow, error: errUpsert } = await userMediaUpsertELeggi({
-        user_id: userId,
-        binder_id: binderId,
-        slot: 'card_back',
-        storage_path: path,
-        source: 'upload',
-        status: 'pending',
-        admin_note: null,
-        reviewed_at: null,
-        reviewed_by: null,
-        metadata: DEFAULT_STATE_CARD_BACK,
-    });
-    if (errUpsert) { errEl.textContent = '❌ Foto caricata ma non registrata: ' + errUpsert.message; errEl.style.display = 'block'; event.target.value = ''; return; }
-
-    const { error: errRichiesta } = await creaRichiestaPendente(userId, 'photo_upload', { media_id: mediaRow.id });
-    if (errRichiesta) console.error('Media registrato ma richiesta non collegata:', errRichiesta.message);
-
-    event.target.value = '';
-    await caricaSleeveBinderAttivoStato();
 }
 
 async function salvaPosizioniSleeveBinderAttivo() {
@@ -269,6 +155,7 @@ async function salvaPosizioniSleeveBinderAttivo() {
 
     statoEl.textContent = 'Salvataggio…';
     const { error } = await userMediaUpdateMetadata(userId, binderId, 'card_back', posizioni);
+    if (!error) _fotoBinder = null;
     statoEl.textContent = error ? ('❌ Errore: ' + error.message) : '✅ Posizioni salvate.';
 }
 
@@ -277,64 +164,4 @@ function ripristinaPosizioniSleeveBinderAttivoDefault() {
     _cardBackFieldState = JSON.parse(JSON.stringify(DEFAULT_STATE_CARD_BACK));
     Object.keys(DEFAULT_STATE_CARD_BACK).forEach(applyCardBackFieldState);
     document.getElementById('cardBackPosStato').textContent = 'Posizioni ripristinate ai valori di default. Ricordati di premere "Salva posizioni".';
-}
-
-function toggleGalleriaDefaultSleeveBinderAttivo() {
-    const wrap = document.getElementById('cardBackGalleriaWrap');
-    const show = wrap.style.display === 'none';
-    wrap.style.display = show ? 'block' : 'none';
-    if (show) _caricaGalleriaDefault('card_back', 'cardBackGalleriaGrid', selezionaDefaultSleeveBinderAttivo);
-}
-
-async function selezionaDefaultSleeveBinderAttivo(filename) {
-    const errEl = document.getElementById('cardBackError');
-    errEl.style.display = 'none';
-    const binderId = _binderAttivo;
-
-    const userId = await authGetUserId();
-    if (!userId || !binderId) { errEl.textContent = 'Apri un binder prima.'; errEl.style.display = 'block'; return; }
-
-    const { error } = await userMediaUpsert({
-        user_id: userId,
-        binder_id: binderId,
-        slot: 'card_back',
-        storage_path: `card_back/${filename}`,
-        source: 'default',
-        status: 'approved',
-        admin_note: null,
-        reviewed_at: null,
-        reviewed_by: null,
-        metadata: DEFAULT_STATE_CARD_BACK,
-    });
-    if (error) { errEl.textContent = '❌ Errore: ' + error.message; errEl.style.display = 'block'; return; }
-
-    document.getElementById('cardBackGalleriaWrap').style.display = 'none';
-    await caricaSleeveBinderAttivoStato();
-}
-
-async function _caricaGalleriaDefault(prefix, gridElId, onSelect) {
-    const gridEl = document.getElementById(gridElId);
-    gridEl.innerHTML = '<span style="font-size:0.75rem; color:var(--text-muted);">Caricamento…</span>';
-
-    const { data, error } = await storageListDefaultAssets(prefix);
-    if (error) { gridEl.innerHTML = '<span style="font-size:0.75rem; color:var(--danger);">Errore: ' + escapeHtml(error.message) + '</span>'; return; }
-
-    const files = (data || []).filter(f => f.name && !f.name.startsWith('.'));
-    if (!files.length) { gridEl.innerHTML = '<span style="font-size:0.75rem; color:var(--text-muted);">Nessun default disponibile ancora.</span>'; return; }
-
-    gridEl.innerHTML = '';
-    files.forEach(f => {
-        const { data: pub } = storageDefaultAssetPublicUrl(`${prefix}/${f.name}`);
-        const img = document.createElement('img');
-        img.src = pub.publicUrl;
-        img.title = f.name;
-        img.style.cssText = 'width:60px; height:84px; object-fit:cover; border-radius:6px; cursor:pointer; border:2px solid transparent;';
-        img.onmouseenter = () => { img.style.borderColor = 'var(--primary)'; };
-        img.onmouseleave = () => { img.style.borderColor = 'transparent'; };
-        img.onclick = () => onSelect(f.name);
-        img.tabIndex = 0;
-        img.setAttribute('role', 'button');
-        img.setAttribute('aria-label', 'Usa l\'immagine ' + f.name);
-        gridEl.appendChild(img);
-    });
 }

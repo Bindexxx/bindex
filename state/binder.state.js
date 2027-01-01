@@ -5,8 +5,6 @@ let _idsNelBinder = new Set();
         let _quantitaOfferteScambio = {};
         let _binderLayout = '3x3';
         let _binderPagina = 0;
-        const BINDER_COVER_W = 1024;
-        const BINDER_COVER_H = 1419;
         const CARD_BACK_W = 900;
         const CARD_BACK_H = 1260;
         const DEFAULT_STATE_CARD_BACK = {
@@ -23,8 +21,6 @@ let _idsNelBinder = new Set();
 
         let _binderModalita = 'immagini';
         const SOGLIA_BINDER_SOLO_ELENCO = 1088;
-
-        let _coperturaBinderCache = new Map();
 
         let _binderExtraId = null;
 

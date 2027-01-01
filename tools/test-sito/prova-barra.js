@@ -45,7 +45,7 @@ const MISSIONE = { title: 'Missione completata', text: 'Apri 3 widget', icon: 'â
     const { pg, cx, errori } = await apriSito(browser, 'index.html', { dentro: true, contesto: { viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' },
       risposte: { carte: [carta(1), carta(2)], polvere_saldo: 120, messaggi: () => { letture.push(1); return []; },
         user_media: [{ id: 'm1', user_id: IO.id, slot: 'profilo', storage_path: IO.id + '/profilo/foto', status: 'pending' }],
-        foto: { signedURL: '/object/sign/user-media/foto?token=x' } },
+        'user-media': [{ path: IO.id + '/profilo/foto', error: null, signedURL: '/object/sign/user-media/foto?token=x' }] },
       prepara: (cx) => cx.addInitScript((v) => {
         if (!sessionStorage.getItem('fatto')) { sessionStorage.setItem('fatto', '1'); localStorage.setItem('csbar.v1', v); }
         window.vibrate = []; navigator.vibrate = (ms) => { window.vibrate.push(ms); return true; };

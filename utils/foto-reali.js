@@ -63,28 +63,36 @@ registraAzioni({
     chiudiFotoGrande: () => chiudiFotoRealeGrande(),
 });
 
-async function fotoComprimi(sorgente, latoMax = 1600, qualita = 0.85) {
-    let disegnabile, w, h, daChiudere = null;
-    if (sorgente instanceof HTMLCanvasElement) {
-        disegnabile = sorgente; w = sorgente.width; h = sorgente.height;
-    } else {
-        if (window.createImageBitmap) {
-            try {
-                disegnabile = await createImageBitmap(sorgente, { imageOrientation: 'from-image' });
-            } catch (_) { disegnabile = null; }
-        }
-        if (!disegnabile) {
-            const url = URL.createObjectURL(sorgente);
-            disegnabile = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
-            daChiudere = url;
-        }
-        w = disegnabile.width || disegnabile.naturalWidth; h = disegnabile.height || disegnabile.naturalHeight;
-    }
-    const scala = Math.min(1, latoMax / Math.max(w, h));
+// Una foto scelta o scattata (File, Blob o canvas), pronta da disegnare e già dritta.
+async function _fotoApri(sorgente) {
+    if (sorgente instanceof HTMLCanvasElement) return sorgente;
+    try { return await createImageBitmap(sorgente, { imageOrientation: 'from-image' }); } catch (_) {   }
+    const indirizzo = URL.createObjectURL(sorgente), foto = new Image();
+    foto.src = indirizzo;
+    try { await foto.decode(); return foto; }
+    catch (_) { throw new Error('Questa foto ha un formato che il sito non riesce a leggere (capita con quelle HEIC degli iPhone). Su iPhone: Impostazioni → Fotocamera → Formati → "Più compatibile", poi riprova.'); }
+    finally { URL.revokeObjectURL(indirizzo); }
+}
+
+// Un pezzo della foto (x, y, w, h) in un file largo × alto.
+function _fotoDisegna(foto, [x, y, w, h], larga, alta, tipo, qualita) {
     const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(w * scala)); c.height = Math.max(1, Math.round(h * scala));
-    c.getContext('2d').drawImage(disegnabile, 0, 0, c.width, c.height);
-    if (daChiudere) URL.revokeObjectURL(daChiudere);
-    if (disegnabile.close) try { disegnabile.close(); } catch (_) {   }
-    return new Promise((ok, ko) => c.toBlob(b => b ? ok(b) : ko(new Error('Compressione non riuscita')), 'image/jpeg', qualita));
+    c.width = larga; c.height = alta;
+    c.getContext('2d').drawImage(foto, x, y, w, h, 0, 0, larga, alta);
+    if (foto.close) foto.close();
+    return new Promise((ok, ko) => c.toBlob(b => b ? ok(b) : ko(new Error('Conversione della foto non riuscita')), tipo, qualita));
+}
+
+// Intera, rimpicciolita se supera latoMax.
+async function fotoComprimi(sorgente, latoMax = 1600, qualita = 0.85) {
+    const foto = await _fotoApri(sorgente), { width: w, height: h } = foto;
+    const scala = Math.min(1, latoMax / Math.max(w, h));
+    return _fotoDisegna(foto, [0, 0, w, h], Math.max(1, Math.round(w * scala)), Math.max(1, Math.round(h * scala)), 'image/jpeg', qualita);
+}
+
+// Ritagliata al centro, per riempire larga × alta.
+async function fotoRitaglia(sorgente, larga, alta, tipo) {
+    const foto = await _fotoApri(sorgente), { width, height } = foto;
+    const scala = Math.max(larga / width, alta / height), w = larga / scala, h = alta / scala;
+    return _fotoDisegna(foto, [(width - w) / 2, (height - h) / 2, w, h], larga, alta, tipo, 0.85);
 }

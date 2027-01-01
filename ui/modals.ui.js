@@ -17,34 +17,6 @@ function apriImmagineIngrandita(id) {
             }
         }
 
-        const _cacheSleeveBinder = new Map();
-        const _TTL_SLEEVE_MS = 50 * 60 * 1000;
-
-        async function _sleeveDelBinder(userId, binderId) {
-            const inCache = _cacheSleeveBinder.get(binderId);
-            if (inCache && inCache.scadenza > Date.now()) return inCache;
-
-            const { data: media, error } = await userMediaGet(userId, binderId, 'card_back');
-            if (error || !media) {
-                const vuota = { url: null, metadata: null, scadenza: Date.now() + _TTL_SLEEVE_MS };
-                _cacheSleeveBinder.set(binderId, vuota);
-                return vuota;
-            }
-
-            let url = null;
-            if (media.source === 'default') {
-                const { data: pub } = storageDefaultAssetPublicUrl(media.storage_path);
-                url = pub?.publicUrl || null;
-            } else {
-                const { data: signed } = await storageSignedUrlUserMedia(media.storage_path);
-                url = signed?.signedUrl || null;
-            }
-
-            const risolta = { url, metadata: media.metadata || null, scadenza: Date.now() + _TTL_SLEEVE_MS };
-            _cacheSleeveBinder.set(binderId, risolta);
-            return risolta;
-        }
-
         function _binderDiAppartenenzaSeNoto(card) {
             if (!Array.isArray(_bindersElenco) || _bindersElenco.length === 0) return null;
             if (card.stato === 'wishlist') {
@@ -90,8 +62,8 @@ function apriImmagineIngrandita(id) {
             const userId = await authGetUserId();
             if (!userId) return;
 
-            const sleeve = await _sleeveDelBinder(userId, idBinder);
-            if (!sleeve.url || _retroCartaDi !== card.id) return;
+            const sleeve = await _fotoDelBinder(userId, idBinder, 'card_back');
+            if (!sleeve || !sleeve.url || _retroCartaDi !== card.id) return;
 
             document.getElementById('cbdBgImg').src = sleeve.url;
 
@@ -100,7 +72,7 @@ function apriImmagineIngrandita(id) {
             _cbdScriviTesto('variazione', card.variation || '—');
             _cbdScriviTesto('price', formattaEuro(card.price));
 
-            const posizioni = (sleeve.metadata && typeof sleeve.metadata === 'object') ? sleeve.metadata : DEFAULT_STATE_CARD_BACK;
+            const posizioni = sleeve.metadata || DEFAULT_STATE_CARD_BACK;
             Object.keys(DEFAULT_STATE_CARD_BACK).forEach(chiave => {
                 const campo = document.getElementById('cbdField-' + chiave);
                 if (!campo) return;

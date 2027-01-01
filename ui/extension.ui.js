@@ -635,19 +635,9 @@ function _piattaformaNonWindows() {
         }
 
         function _copiaChromeExtensions(el) {
-            navigator.clipboard.writeText('chrome://extensions').then(() => {
-                const originale = el.innerHTML;
-                el.innerHTML = 'Copiato! <i class="fa-solid fa-check"></i>';
-                setTimeout(() => { el.innerHTML = originale; }, 1500);
-            });
+            copiaDalPulsante('chrome://extensions', el);
         }
 
         function copiaComandoAggiorna() {
-            const testo = document.getElementById('comandoAggiornaEstensione').textContent;
-            navigator.clipboard.writeText(testo).then(() => {
-                const btn = document.getElementById('btnCopiaComando');
-                const originale = btn.innerHTML;
-                btn.innerHTML = '<i class="fa-solid fa-check"></i>';
-                setTimeout(() => { btn.innerHTML = originale; }, 1500);
-            });
+            copiaDalPulsante(document.getElementById('comandoAggiornaEstensione').textContent, document.getElementById('btnCopiaComando'), '<i class="fa-solid fa-check"></i>');
         }

@@ -21,14 +21,15 @@ const sessione = () => ({ access_token: 'at', token_type: 'bearer', expires_in: 
 const carta = (i, altro = {}) => ({ id: `${String(i).padStart(8, '0')}-0000-4000-8000-000000000000`, owner_id: IO.id, nome: `Carta ${i}`, codice: `OBF ${i}`, location: 'Album', location_secondaria: null,
   qty: 1, lingua: 'IT', condizione: 'NM', url: null, stato: 'collezione', prezzo: 100 - i, ultimo_controllo: new Date().toISOString(), created_at: new Date().toISOString(), immagine: null, riservato: 0, ...altro });
 
-// Una tabella tenuta in memoria (db[nome]), da mettere in risposte: filtri eq., neq. e in., inserire (anche sopra una riga uguale), cambiare, cancellare.
+// Una tabella tenuta in memoria (db[nome]), da mettere in risposte: filtri eq., neq., in. e cs. (contiene questi dati), inserire (anche sopra una riga uguale), cambiare, cancellare.
 // chiave = la chiave primaria, per gli upsert che non dicono su quale colonna.
 function tabella(db, nome, chiave = 'id') {
   return (url, req) => {
     const q = [...url.searchParams], righe = db[nome];
     const trovata = (r) => q.every(([k, v]) => {
-      const m = /^(eq|neq|in)\.(.*)$/.exec(v);
+      const m = /^(eq|neq|in|cs)\.(.*)$/.exec(v);
       if (!m) return true;
+      if (m[1] === 'cs') return Object.entries(JSON.parse(m[2])).every(([campo, valore]) => r[k] && r[k][campo] === valore);
       return m[1] === 'in' ? m[2].slice(1, -1).split(',').includes(String(r[k])) : (String(r[k]) === m[2]) === (m[1] === 'eq');
     });
     if (req.method() === 'POST') {

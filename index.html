@@ -424,12 +424,7 @@
                         <button type="button" class="binder-page-btn" id="binderNextBtn" onclick="binderPaginaAvanti()" aria-label="Pagina successiva"><i class="fa-solid fa-chevron-right"></i></button>
                     </div>
 
-                    <div class="binder-grid" id="binderGrid"></div>
                     <div id="binderElencoBody" class="binder-elenco-body" style="display:none;"></div>
-
-                    <p id="binderEmptyMsg" style="display:none; text-align:center; color: var(--text-muted); font-size: 0.85rem; margin-top: 1rem;">
-                        Nessuna carta in questo binder.
-                    </p>
 
                     <div class="binder-pagination" id="binderPagination">
                         <span id="binderPaginaLabel">Pagina 1 di 1</span>
@@ -1100,13 +1095,15 @@
                             <div style="flex:1; min-width:180px;">
                                 <div id="binderCoverStato" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.5rem;">Caricamento stato…</div>
 
+                                <div style="display:flex; flex-wrap:wrap; gap:0.4rem;">
                                 <label class="btn-secondary" id="binderCoverUploadLabel" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.55rem 0.9rem; font-size:0.8rem; cursor:pointer;">
                                     <i class="fa-solid fa-upload"></i> Carica foto
-                                    <input type="file" id="binderCoverInput" accept="image/*" style="display:none;" onchange="gestisciUploadCopertinaBinderAttivo(event)">
+                                    <input type="file" id="binderCoverInput" accept="image/*" style="display:none;" onchange="caricaFotoBinder('binder_cover', this)">
                                 </label>
-                                <button type="button" class="btn-secondary" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.55rem 0.9rem; font-size:0.8rem; margin-left:0.4rem;" onclick="toggleGalleriaDefaultCopertinaBinderAttivo()">
+                                <button type="button" class="btn-secondary" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.55rem 0.9rem; font-size:0.8rem;" onclick="fotoBinderGalleria('binder_cover')">
                                     <i class="fa-solid fa-images"></i> Scegli da galleria
                                 </button>
+                                </div>
                                 <div id="binderCoverError" style="display:none; color:var(--danger); font-size:0.78rem; margin-top:0.4rem;"></div>
                                 <div style="font-size:0.72rem; color:var(--text-muted); margin-top:0.4rem;">Qualsiasi foto, qualsiasi dimensione — convertita automaticamente. Visibile solo a te finché non è approvata.</div>
                                 <div id="binderCoverGalleriaWrap" style="display:none; margin-top:0.6rem;">
@@ -1227,9 +1224,9 @@
                         <div class="binder-sleeve-editor-controlli">
                             <label class="btn-secondary" id="cardBackUploadLabel" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.55rem 0.9rem; font-size:0.8rem; cursor:pointer; width:100%; box-sizing:border-box; justify-content:center;">
                                 <i class="fa-solid fa-upload"></i> Carica sleeve
-                                <input type="file" id="cardBackInput" accept="image/*" style="display:none;" onchange="gestisciUploadSleeveBinderAttivo(event)">
+                                <input type="file" id="cardBackInput" accept="image/*" style="display:none;" onchange="caricaFotoBinder('card_back', this)">
                             </label>
-                            <button type="button" class="btn-secondary" style="display:inline-flex; align-items:center; justify-content:center; gap:0.5rem; padding:0.55rem 0.9rem; font-size:0.8rem; width:100%; box-sizing:border-box; margin-top:0.5rem;" onclick="toggleGalleriaDefaultSleeveBinderAttivo()">
+                            <button type="button" class="btn-secondary" style="display:inline-flex; align-items:center; justify-content:center; gap:0.5rem; padding:0.55rem 0.9rem; font-size:0.8rem; width:100%; box-sizing:border-box; margin-top:0.5rem;" onclick="fotoBinderGalleria('card_back')">
                                 <i class="fa-solid fa-images"></i> Scegli da galleria
                             </button>
                             <div id="cardBackError" style="display:none; color:var(--danger); font-size:0.78rem; margin-top:0.6rem;"></div>

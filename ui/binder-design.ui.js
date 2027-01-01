@@ -1,4 +1,4 @@
-// Binder: nome, copertina, editor del retro carta.
+// Binder: nome, copertina e sleeve, con l'approvazione di un admin. L'editor della sleeve è in ui/binder-sleeve.ui.js.
 
 // Il nome scelto alla creazione gli altri lo leggono solo dopo l'approvazione (la richiesta la manda il DB, sql/213).
 function _nomeNonVisto(oggetto, tipo) {
@@ -14,33 +14,49 @@ function _avvisaNomeNonVisto(oggetto, tipo) {
     if (nota) avvisoBreve(`${nota.titolo}: ${nota.testo}.`, { durata: 7000 });
 }
 
+// Un nome o una foto «in revisione» aspetta la richiesta a un admin: parte qui, se non ce n'è già una. Chiamarla di
+// nuovo riprova. Restituisce perché non è partita, o '' se è a posto.
+async function _chiediApprovazione(userId, tipo, dati) {
+    const { count } = await richiestePendentiConta(userId, tipo, dati);
+    if (count) return '';
+    const { error } = await creaRichiestaPendente(userId, tipo, dati);
+    if (!error) return '';
+    console.error('[approvazione] richiesta non partita:', tipo, error.message);
+    return error.code ? error.message : 'controlla la connessione';
+}
+
+const _statoColorato = (colore, testo) => `<span style="color:${colore}; font-weight:600;">${testo}</span>`;
+const _statoAttesa = (testo) => _statoColorato('#b8860b', '⏳ ' + testo);
+const _statoNo = (testo, nota) => _statoColorato('var(--danger)', '❌ ' + testo + (nota ? ' — ' + escapeHtml(nota) : ''));
+const _statoSi = (testo) => _statoColorato('var(--success)', '✅ ' + testo);
+const _statoNonPartita = (motivo) => _statoNo('Un admin non è stato ancora avvisato', motivo) + ' <button type="button" class="btn-secondary" style="padding:0.2rem 0.6rem; font-size:0.75rem;" onclick="caricaDesignBinderAttivo()">Riprova</button>';
+
 async function caricaDesignBinderAttivo() {
-    await caricaNomeBinderAttivoStato();
-    await Promise.all([caricaCopertinaBinderAttivoStato(), caricaSleeveBinderAttivoStato()]);
+    await Promise.all([caricaNomeBinderAttivoStato(), _fotoBinderStato('binder_cover'), _fotoBinderStato('card_back')]);
 }
 
 async function caricaNomeBinderAttivoStato() {
     const statoEl = document.getElementById('binderNomeStato');
-    const inputEl = document.getElementById('binderNomeInput');
-    if (!statoEl || !inputEl) return;
-    document.getElementById('binderNomeError').style.display = 'none';
-
     const binder = _bindersElenco.find(b => String(b.id) === String(_binderAttivo));
+    document.getElementById('binderNomeError').style.display = 'none';
     if (!binder) { statoEl.textContent = 'Apri un binder per proporne il nome.'; return; }
 
-    inputEl.value = binder.nome_proposto && binder.nome_stato === 'pending' ? binder.nome_proposto : (binder.nome || '');
+    const inRevisione = binder.nome_stato === 'pending';
+    document.getElementById('binderNomeInput').value = inRevisione && binder.nome_proposto || binder.nome || '';
 
-    if (binder.nome_stato === 'pending') {
+    if (inRevisione) {
         const intanto = binder.nome_da_approvare ? 'per ora chi apre il link legge "Binder"' : `nel frattempo resta visibile "${escapeHtml(binder.nome || '')}"`;
-        statoEl.innerHTML = `<span style="color:#b8860b; font-weight:600;">⏳ "${escapeHtml(binder.nome_proposto || '')}" in revisione da un admin — ${intanto}</span>`;
+        statoEl.innerHTML = _statoAttesa(`"${escapeHtml(binder.nome_proposto || '')}" in revisione da un admin — ${intanto}`);
+        const motivo = await _chiediApprovazione(await authGetUserId(), 'binder_nome', { binder_id: binder.id, nome_proposto: binder.nome_proposto });
+        if (motivo && String(_binderAttivo) === String(binder.id)) statoEl.innerHTML = _statoNonPartita(motivo);
     } else if (binder.nome_stato === 'rejected') {
-        statoEl.innerHTML = '<span style="color:var(--danger); font-weight:600;">❌ Proposta rifiutata' + (binder.nome_admin_note ? ' — ' + escapeHtml(binder.nome_admin_note) : '') + (binder.nome_da_approvare ? '. Chi apre il link legge "Binder"' : '') + '</span>';
+        statoEl.innerHTML = _statoNo('Proposta rifiutata', binder.nome_admin_note) + (binder.nome_da_approvare ? _statoColorato('var(--danger)', '. Chi apre il link legge "Binder"') : '');
     } else if (binder.nome_da_approvare) {
         statoEl.innerHTML = binder.stato_pubblicazione === 'pubblico'
-            ? '<span style="color:#b8860b; font-weight:600;">⏳ In attesa di un admin — per ora chi apre il link legge "Binder"</span>'
+            ? _statoAttesa('In attesa di un admin — per ora chi apre il link legge "Binder"')
             : 'Questo nome lo vedi solo tu. Se rendi pubblico il binder, prima di mostrarlo lo approva un admin.';
     } else {
-        statoEl.innerHTML = '<span style="color:var(--success); font-weight:600;">✅ Nome attuale approvato</span>';
+        statoEl.innerHTML = _statoSi('Nome attuale approvato');
     }
 }
 
@@ -59,172 +75,137 @@ async function proponiNomeBinderAttivo() {
     const userId = await authGetUserId();
     if (!userId) return;
 
-    const { error: errProponi } = await binderProponiNome(userId, binder.id, nuovoNome);
-    if (errProponi) { errEl.textContent = '❌ ' + errProponi.message; errEl.style.display = 'block'; return; }
+    const { error } = await binderProponiNome(userId, binder.id, nuovoNome);
+    if (error) { errEl.textContent = '❌ ' + error.message; errEl.style.display = 'block'; return; }
 
     binder.nome_proposto = nuovoNome;
     binder.nome_stato = 'pending';
-
-    const { error: errRichiesta } = await creaRichiestaPendente(userId, 'binder_nome', { binder_id: binder.id, nome_proposto: nuovoNome });
-    if (errRichiesta) console.error('Nome proposto ma richiesta non collegata:', errRichiesta.message);
-
-    await caricaNomeBinderAttivoStato();
+    await caricaNomeBinderAttivoStato();        // manda anche la richiesta a un admin
 }
 
-function _convertiImmagineCopertina(file) {
-    return new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = () => {
-            URL.revokeObjectURL(url);
-            const canvas = document.createElement('canvas');
-            canvas.width = BINDER_COVER_W;
-            canvas.height = BINDER_COVER_H;
-            const ctx = canvas.getContext('2d');
-            const scala = Math.max(BINDER_COVER_W / img.width, BINDER_COVER_H / img.height);
-            const wScalata = img.width * scala;
-            const hScalata = img.height * scala;
-            const dx = (BINDER_COVER_W - wScalata) / 2;
-            const dy = (BINDER_COVER_H - hScalata) / 2;
-            ctx.drawImage(img, dx, dy, wScalata, hScalata);
-            canvas.toBlob((blob) => {
-                if (!blob) { reject(new Error('Conversione non riuscita.')); return; }
-                resolve(blob);
-            }, 'image/png');
-        };
-        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('FORMATO_NON_LEGGIBILE')); };
-        img.src = url;
-    });
+// ── Copertina e sleeve ──
+
+// Si caricano allo stesso modo: cambiano le misure, i testi e gli elementi della pagina (binderCover…, cardBack…).
+const _FOTO_BINDER = {
+    binder_cover: {
+        el: 'binderCover', larga: 1024, alta: 1419, altriDati: {},
+        manca: 'Nessuna copertina caricata ancora per questo binder.',
+        inRevisione: 'In revisione da un admin — nel frattempo la copertina resta quella di prima (o quella generica)',
+    },
+    card_back: {
+        el: 'cardBack', larga: CARD_BACK_W, alta: CARD_BACK_H, altriDati: { metadata: DEFAULT_STATE_CARD_BACK },
+        manca: 'Nessuna sleeve caricata ancora per questo binder — verrà mostrato il retro di sistema.',
+        inRevisione: 'In revisione da un admin — la vedi solo tu, gli altri vedono il retro di sistema nel frattempo',
+    },
+};
+
+// Le foto di tutti i binder si leggono una volta sola, e di nuovo quando ne cambia una o si riapre Binders.
+let _fotoBinder = null;
+
+async function _fotoDelBinder(userId, binderId, slot) {
+    const letta = _fotoBinder = _fotoBinder || userMediaDeiBinder(userId);
+    const { data, error } = await letta;
+    if (error) {
+        console.error('[binder] copertine e sleeve:', error.message);
+        if (_fotoBinder === letta) _fotoBinder = null;      // la prossima volta si riprova
+        return null;
+    }
+    const indirizzi = await userMediaIndirizzi(data);        // tutti insieme: una richiesta sola
+    const i = data.findIndex(m => m.slot === slot && String(m.binder_id) === String(binderId));
+    return i < 0 ? null : { url: indirizzi[i], metadata: data[i].metadata };
 }
 
-async function caricaCopertinaBinderAttivoStato() {
-    const statoEl = document.getElementById('binderCoverStato');
-    const previewEl = document.getElementById('binderCoverPreview');
-    const errEl = document.getElementById('binderCoverError');
-    if (!statoEl || !previewEl) return;
-    errEl.style.display = 'none';
+// Come sta la foto del binder aperto: anteprima e approvazione. salvata = la sua riga, se è appena cambiata.
+async function _fotoBinderStato(slot, salvata) {
+    const { el, manca, inRevisione } = _FOTO_BINDER[slot];
+    const statoEl = document.getElementById(el + 'Stato'), anteprimaEl = document.getElementById(el + 'Preview');
+    document.getElementById(el + 'Error').style.display = 'none';
     statoEl.textContent = 'Caricamento…';
-    previewEl.innerHTML = '<i class="fa-solid fa-image" style="color:var(--text-muted);"></i>';
+    anteprimaEl.innerHTML = '<i class="fa-solid fa-image" style="color:var(--text-muted);"></i>';
+    if (slot === 'card_back') _sleeveEditorMostra(null);
+
     const binderId = _binderAttivo;
-
     const userId = await authGetUserId();
-    if (!userId || !binderId) { statoEl.textContent = 'Apri un binder per gestirne la copertina.'; return; }
-
-    const { data: media, error } = await userMediaGet(userId, binderId, 'binder_cover');
+    if (!userId || !binderId) return;
+    const { data: media, error } = salvata ? { data: salvata } : await userMediaGet(userId, binderId, slot);
+    const [indirizzo] = media ? await userMediaIndirizzi([media]) : [];
+    const motivo = media && media.status === 'pending' ? await _chiediApprovazione(userId, 'photo_upload', { media_id: media.id }) : '';
     if (_binderAttivo !== binderId) return;
     if (error) { statoEl.textContent = 'Errore nel controllare lo stato: ' + error.message; return; }
+    if (!media) { statoEl.textContent = manca; return; }
 
-    if (!media) { statoEl.textContent = 'Nessuna copertina caricata ancora per questo binder.'; return; }
-
-    let previewUrl = null;
-    if (media.source === 'default') {
-        const { data: pub } = storageDefaultAssetPublicUrl(media.storage_path);
-        previewUrl = pub?.publicUrl || null;
-    } else {
-        const { data: signed } = await storageSignedUrlUserMedia(media.storage_path);
-        if (_binderAttivo !== binderId) return;
-        previewUrl = signed?.signedUrl || null;
-    }
-    if (previewUrl) previewEl.innerHTML = `<img src="${previewUrl}" style="width:100%; height:100%; object-fit:cover;">`;
-
-    if (media.source === 'default') {
-        statoEl.innerHTML = '<span style="color:var(--success); font-weight:600;">✅ Sfondo predefinito selezionato</span>';
-    } else if (media.status === 'pending') {
-        statoEl.innerHTML = '<span style="color:#b8860b; font-weight:600;">⏳ In revisione da un admin — nel frattempo la copertina resta quella di prima (o quella generica)</span>';
-    } else if (media.status === 'approved') {
-        statoEl.innerHTML = '<span style="color:var(--success); font-weight:600;">✅ Approvata</span>';
-    } else if (media.status === 'rejected') {
-        statoEl.innerHTML = '<span style="color:var(--danger); font-weight:600;">❌ Rifiutata' + (media.admin_note ? ' — ' + escapeHtml(media.admin_note) : '') + '</span>';
-    }
+    if (indirizzo) anteprimaEl.innerHTML = `<img src="${indirizzo}" alt="" style="width:100%; height:100%; object-fit:cover;">`;
+    statoEl.innerHTML = media.source === 'default' ? _statoSi('Sfondo predefinito selezionato')
+        : motivo ? _statoNonPartita(motivo)
+        : media.status === 'pending' ? _statoAttesa(inRevisione)
+        : media.status === 'approved' ? _statoSi('Approvata')
+        : _statoNo('Rifiutata', media.admin_note);
+    if (slot === 'card_back') _sleeveEditorMostra(media, indirizzo);
 }
 
-async function gestisciUploadCopertinaBinderAttivo(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const errEl = document.getElementById('binderCoverError');
-    errEl.style.display = 'none';
-    const binderId = _binderAttivo;   // durante il caricamento se ne può aprire un altro
+function _fotoBinderErrore(slot, testo) {
+    const errEl = document.getElementById(_FOTO_BINDER[slot].el + 'Error');
+    errEl.textContent = testo ? '❌ ' + testo : '';
+    errEl.style.display = testo ? 'block' : 'none';
+}
 
-    if (!binderId) { errEl.textContent = 'Apri un binder prima di caricare una copertina.'; errEl.style.display = 'block'; return; }
-
-    let pngBlob;
+// Salva la foto nuova del binder aperto. prepara(percorso) dà i dati della sua riga, dopo averla caricata se serve.
+async function _fotoBinderCambia(slot, prepara) {
+    const binderId = _binderAttivo;   // intanto se ne può aprire un altro
+    const userId = await authGetUserId();
+    if (!userId || !binderId) return false;
+    _fotoBinderErrore(slot, '');
     try {
-        pngBlob = await _convertiImmagineCopertina(file);
+        const { data: media, error } = await userMediaSalva({
+            user_id: userId, binder_id: binderId, slot, admin_note: null, reviewed_at: null, reviewed_by: null,
+            ..._FOTO_BINDER[slot].altriDati, ...await prepara(`${userId}/${binderId}/${slot}`),
+        });
+        if (error) throw error;
+        _fotoBinder = null;
+        if (_binderAttivo === binderId) {
+            await _fotoBinderStato(slot, media);           // manda anche la richiesta a un admin
+            if (slot === 'binder_cover') renderBinderContenuto();
+        } else if (media.status === 'pending') {
+            const motivo = await _chiediApprovazione(userId, 'photo_upload', { media_id: media.id });
+            if (motivo) mostraAvviso('❌ Foto salvata, ma un admin non è stato ancora avvisato: ' + motivo + '. Riapri le impostazioni del binder.');
+        }
+        return true;
     } catch (e) {
-        errEl.textContent = e.message === 'FORMATO_NON_LEGGIBILE'
-            ? '❌ Il tuo dispositivo ha salvato questa foto in un formato che il sito non riesce a leggere (capita spesso con le foto scattate su iPhone, formato HEIC). Su iPhone: Impostazioni → Foto → Formato foto → scegli "Più compatibile", oppure scegli "Più piccola" quando condividi/esporti la foto. Poi riprova.'
-            : '❌ Errore nella conversione dell\'immagine: ' + e.message;
-        errEl.style.display = 'block';
-        event.target.value = '';
-        return;
+        if (_binderAttivo === binderId) _fotoBinderErrore(slot, e.message);
+        else mostraAvviso('❌ Foto del binder non salvata: ' + e.message);
+        return false;
     }
-
-    const { error } = await _salvaCopertinaBinder(binderId, pngBlob);
-    if (error) { errEl.textContent = '❌ ' + error.message; errEl.style.display = 'block'; event.target.value = ''; return; }
-
-    event.target.value = '';
-    await caricaCopertinaBinderAttivoStato();
-    await renderGrigliaBinders();
 }
 
-async function _salvaCopertinaBinder(binderId, pngBlob) {
-    const userId = await authGetUserId();
-    if (!userId) return { error: new Error('Sessione non valida.') };
-
-    const path = `${userId}/${binderId}/binder_cover`;
-    const { error: errUpload } = await storageUploadUserMedia(path, pngBlob);
-    if (errUpload) return { error: errUpload };
-
-    const { data: mediaRow, error: errUpsert } = await userMediaUpsertELeggi({
-        user_id: userId,
-        binder_id: binderId,
-        slot: 'binder_cover',
-        storage_path: path,
-        source: 'upload',
-        status: 'pending',
-        admin_note: null,
-        reviewed_at: null,
-        reviewed_by: null,
+async function caricaFotoBinder(slot, input) {
+    const file = input.files && input.files[0];
+    input.value = '';                 // così si può riscegliere la stessa foto
+    if (!file) return;
+    const { larga, alta } = _FOTO_BINDER[slot];
+    await _fotoBinderCambia(slot, async (percorso) => {
+        const { error } = await storageUploadUserMedia(percorso, await fotoRitaglia(file, larga, alta, 'image/png'));
+        if (error) throw error;
+        return { storage_path: percorso, source: 'upload', status: 'pending' };
     });
-    if (errUpsert) return { error: errUpsert };
-
-    const { error: errRichiesta } = await creaRichiestaPendente(userId, 'photo_upload', { media_id: mediaRow.id });
-    if (errRichiesta) console.error('Copertina registrata ma richiesta non collegata:', errRichiesta.message);
-
-    _coperturaBinderCache.delete(binderId);
-    return { error: null };
 }
 
-function toggleGalleriaDefaultCopertinaBinderAttivo() {
-    const wrap = document.getElementById('binderCoverGalleriaWrap');
-    const show = wrap.style.display === 'none';
-    wrap.style.display = show ? 'block' : 'none';
-    if (show) _caricaGalleriaDefault('binder_cover', 'binderCoverGalleriaGrid', selezionaDefaultCopertinaBinderAttivo);
+async function _fotoBinderScegliPredefinita(slot, file) {
+    const fatto = await _fotoBinderCambia(slot, () => ({ storage_path: `${slot}/${file}`, source: 'default', status: 'approved' }));
+    if (fatto) document.getElementById(_FOTO_BINDER[slot].el + 'GalleriaWrap').style.display = 'none';
 }
 
-async function selezionaDefaultCopertinaBinderAttivo(filename) {
-    const errEl = document.getElementById('binderCoverError');
-    errEl.style.display = 'none';
-    const binderId = _binderAttivo;
+async function fotoBinderGalleria(slot) {
+    const { el } = _FOTO_BINDER[slot];
+    const riquadro = document.getElementById(el + 'GalleriaWrap'), griglia = document.getElementById(el + 'GalleriaGrid');
+    const apri = riquadro.style.display === 'none';
+    riquadro.style.display = apri ? 'block' : 'none';
+    if (!apri) return;
+    const nota = (testo, colore) => { griglia.innerHTML = `<span style="font-size:0.75rem; color:var(--${colore});">${escapeHtml(testo)}</span>`; };
+    nota('Caricamento…', 'text-muted');
 
-    const userId = await authGetUserId();
-    if (!userId || !binderId) { errEl.textContent = 'Apri un binder prima.'; errEl.style.display = 'block'; return; }
-
-    const { error } = await userMediaUpsert({
-        user_id: userId,
-        binder_id: binderId,
-        slot: 'binder_cover',
-        storage_path: `binder_cover/${filename}`,
-        source: 'default',
-        status: 'approved',
-        admin_note: null,
-        reviewed_at: null,
-        reviewed_by: null,
-    });
-    if (error) { errEl.textContent = '❌ Errore: ' + error.message; errEl.style.display = 'block'; return; }
-
-    document.getElementById('binderCoverGalleriaWrap').style.display = 'none';
-    _coperturaBinderCache.delete(binderId);
-    await caricaCopertinaBinderAttivoStato();
-    await renderGrigliaBinders();
+    const { data, error } = await storageListDefaultAssets(slot);
+    if (error) { nota('Errore: ' + error.message, 'danger'); return; }
+    const file = (data || []).filter(f => f.name && !f.name.startsWith('.'));
+    if (!file.length) { nota('Nessun default disponibile ancora.', 'text-muted'); return; }
+    griglia.innerHTML = file.map(f => `<img class="bn-predefinita" src="${escapeHtml(storageDefaultAssetPublicUrl(`${slot}/${f.name}`))}" title="${escapeHtml(f.name)}" alt="" tabindex="0" role="button" aria-label="Usa l'immagine ${escapeHtml(f.name)}" onclick="_fotoBinderScegliPredefinita('${slot}', this.title)">`).join('');
 }

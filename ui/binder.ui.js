@@ -1,17 +1,16 @@
 // Binder: griglia dei binder e vista a pagine.
 
 async function apriWidgetBinders() {
+    _chiudiBinderDettaglio();       // la pagina riparte dalla griglia, anche se c'era un binder aperto
     const userId = await authGetUserId();
     if (!userId) return;
 
-    await _caricaModalitaBinderUtente(userId);
-    await _garantisciTuttiIBinder(userId);
+    await Promise.all([_caricaModalitaBinderUtente(userId), _garantisciTuttiIBinder(userId)]);
 
     const { data, error } = await bindersQueryTutti(userId);
     if (error) { console.error('apriWidgetBinders:', error.message); return; }
     _bindersElenco = data || [];
-
-    _binderAttivo = null;
+    _fotoBinder = null;             // una copertina può essere cambiata su un altro dispositivo
     await renderGrigliaBinders();
 }
 
@@ -36,6 +35,7 @@ async function _garantisciTuttiIBinder(userId) {
     risultati.forEach(({ error }) => { if (error) console.error('_garantisciTuttiIBinder:', error.message); });
 }
 
+let _bindersRighe = null;       // { binder, stat, copertinaUrl } di ogni binder; null finché non sono letti
 let _bindersFiltroTesto = '';
 let _bindersSelezionato = null;
 
@@ -79,7 +79,7 @@ function _bindersCopertinaHtml(binder, copertinaUrl, grande) {
 
 function bindersImpostaFiltro(testo) {
     _bindersFiltroTesto = String(testo || '').trim().toLowerCase();
-    renderGrigliaBinders();
+    _disegnaGrigliaBinders();
 }
 
 function bindersToggleRicerca() {
@@ -95,7 +95,7 @@ function bindersTessera(binderId, evt) {
     if (evt && evt.detail === 2) return;
     if (_bindersPcLarghezza()) {
         _bindersSelezionato = binderId;
-        renderGrigliaBinders();
+        _disegnaGrigliaBinders();
     } else {
         apriBinderDettaglio(binderId);
     }
@@ -105,23 +105,23 @@ function bindersImpostazioniDa(binderId) {
     apriBinderDettaglio(binderId).then(() => { if (String(_binderAttivo) === String(binderId)) apriImpostazioniBinderAttivo(); });
 }
 
+// Rilegge quante carte ha e che copertina ha ogni binder, poi ridisegna. Per la ricerca e la scelta basta ridisegnare.
 async function renderGrigliaBinders() {
     const userId = await authGetUserId();
-    const griglia = document.getElementById('bindersContenitoriGrid');
-    if (!griglia) { console.error('renderGrigliaBinders: manca #bindersContenitoriGrid in index.html'); return; }
+    _bindersRighe = await Promise.all(_bindersElenco.map(async binder => {
+        const [stat, copertinaUrl] = await Promise.all([_calcolaStatBinder(userId, binder), _risolviCopertinaBinder(userId, binder)]);
+        return { binder, stat, copertinaUrl };
+    }));
+    _disegnaGrigliaBinders();
+}
 
-    if (_bindersElenco.length === 0) {
+function _disegnaGrigliaBinders() {
+    const righe = _bindersRighe, griglia = document.getElementById('bindersContenitoriGrid');
+    if (!righe) return;
+    if (righe.length === 0) {
         griglia.innerHTML = '<div class="stato-vuoto"><i class="fa-solid fa-layer-group"></i><br>Nessun binder ancora — aggiungi una carta con una Location per crearne uno in automatico.</div>';
         return;
     }
-
-    const righe = await Promise.all(_bindersElenco.map(async binder => {
-        const [stat, copertinaUrl] = await Promise.all([
-            _calcolaStatBinder(userId, binder),
-            _risolviCopertinaBinder(userId, binder),
-        ]);
-        return { binder, stat, copertinaUrl };
-    }));
 
     const riepilogo = document.getElementById('bindersRiepilogo');
     if (riepilogo) {
@@ -174,21 +174,8 @@ async function renderGrigliaBinders() {
 }
 
 async function _risolviCopertinaBinder(userId, binder) {
-    if (_coperturaBinderCache.has(binder.id)) return _coperturaBinderCache.get(binder.id);
-
-    const { data: media, error } = await userMediaGet(userId, binder.id, 'binder_cover');
-    let url = null;
-    if (!error && media) {
-        if (media.source === 'default') {
-            const { data: pub } = storageDefaultAssetPublicUrl(media.storage_path);
-            url = pub?.publicUrl || null;
-        } else {
-            const { data: signed } = await storageSignedUrlUserMedia(media.storage_path);
-            url = signed?.signedUrl || null;
-        }
-    }
-    _coperturaBinderCache.set(binder.id, url);
-    return url;
+    const foto = await _fotoDelBinder(userId, binder.id, 'binder_cover');
+    return foto && foto.url;
 }
 
 async function apriBinderDettaglio(binderId) {
@@ -210,17 +197,16 @@ async function apriBinderDettaglio(binderId) {
 
     _aggiornaControlliRinominaPubblicazioneCondivisione(binder);
 
-    // finché non arrivano le sue carte non restano in vista quelle del binder di prima
+    // finché non arrivano le sue carte non restano in vista quelle del binder di prima, né quello che ci si cercava
     _carteBinderAttivoCache = [];
+    _binderElencoFiltro = '';
     _libroSmonta();
     const elenco = document.getElementById('binderElencoBody'), sotto = document.getElementById('binderDettaglioSotto');
     if (elenco) elenco.style.display = 'none';
     if (sotto) sotto.textContent = 'Caricamento…';
 
-    caricaDesignBinderAttivo().catch(e => console.error('[binder] copertina e sleeve:', e));   // per le impostazioni
     if (!await _caricaCarteBinderAttivo(binder)) return;
     renderBinderContenuto();
-    _binderSincronizzaTesta();
 }
 
 function _aggiornaControlliRinominaPubblicazioneCondivisione(binder) {
@@ -260,8 +246,7 @@ async function impostaEscludiValoreBinderAttivo(escludi) {
         return;
     }
     binder.escludi_valore_collezione = !!escludi;
-    if (typeof _widgetBinderCache !== 'undefined') _widgetBinderCache = null;
-    if (typeof caricaCarteReali === 'function') await caricaCarteReali();
+    await caricaCarteReali();
 }
 
 async function impostaPubblicazioneBinderAttivo(pubblico) {
@@ -282,11 +267,18 @@ async function impostaPubblicazioneBinderAttivo(pubblico) {
     binder.stato_pubblicazione = pubblico ? 'pubblico' : 'privato';
     binder.condivisibile = pubblico;
     _aggiornaControlliRinominaPubblicazioneCondivisione(binder);
+    _binderSincronizzaTesta();
+    _widgetBinderCache = null;
     if (pubblico) _avvisaNomeNonVisto(binder, 'binder');
     await caricaNomeBinderAttivoStato();
 }
 
 function tornaAllaGrigliaBinders() {
+    _chiudiBinderDettaglio();
+    renderGrigliaBinders();         // dentro il binder possono essere cambiati carte, copertina, colore e pubblicazione
+}
+
+function _chiudiBinderDettaglio() {
     _binderAttivo = null;
     chiudiImpostazioniBinderAttivo();
     _libroSmonta();
@@ -323,6 +315,7 @@ function apriImpostazioniBinderAttivo() {
     _binderImpostazioniTab('generali');
     _binderColoreDisegnaScelte();
     _binderEscludiValoreSincronizza(_bindersElenco.find(b => String(b.id) === String(_binderAttivo)));
+    caricaDesignBinderAttivo().catch(e => console.error('[binder] nome, copertina e sleeve:', e));
 }
 
 function _binderColoreDisegnaScelte() {
@@ -351,8 +344,7 @@ async function binderSceltaColore(colore) {
     binder.colore = colore || null;
     if (msg) msg.textContent = '';
     _binderColoreDisegnaScelte();
-    if (typeof _widgetBinderCache !== 'undefined') _widgetBinderCache = null;
-    if (typeof renderGrigliaBinders === 'function') renderGrigliaBinders();
+    _widgetBinderCache = null;
 }
 
 function chiudiImpostazioniBinderAttivo() {
@@ -395,13 +387,13 @@ function _binderSleeveChiudiEditor() {
     if (tabs) tabs.style.display = '';
 }
 
-let _carteBinderAttivoCache = [];
+let _carteBinderAttivoCache = [];      // nell'ordine in cui sono arrivate, come nel libro
 
 // false: mentre si leggevano le carte è stato aperto un altro binder, e non c'è niente da disegnare.
 async function _caricaCarteBinderAttivo(binder) {
     const carte = await _leggiCarteBinder(binder);
     if (String(_binderAttivo) !== String(binder.id)) return false;
-    _carteBinderAttivoCache = carte;
+    _carteBinderAttivoCache = carte.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
     return true;
 }
 
@@ -451,6 +443,7 @@ function renderBinderContenuto() {
     } else {
         renderBinderLibro();
     }
+    _binderSincronizzaTesta();
 }
 
 function _binderSincronizzaTesta() {
@@ -475,7 +468,7 @@ async function impostaModalitaBinder(modalita) {
         const { error } = await userSettingsUpsertBinderModalita(userId, modalita);
         if (error) console.error('impostaModalitaBinder:', error.message);
     }
-    if (_binderAttivo) { renderBinderContenuto(); _binderSincronizzaTesta(); }
+    if (_binderAttivo) renderBinderContenuto();
 }
 
 async function toggleBinderMembership(id) {
@@ -646,9 +639,6 @@ function _binderElencoImpostaFiltro(testo) {
 
 function renderBinderElenco() {
     const contenitore = document.getElementById('binderElencoBody');
-    const binderGridEl = document.getElementById('binderGrid');
-    if (!contenitore) { console.error('renderBinderElenco: manca #binderElencoBody in index.html'); return; }
-    if (binderGridEl) binderGridEl.style.display = 'none';
     _libroSmonta();
     contenitore.style.display = '';
 
@@ -686,53 +676,39 @@ function renderBinderElenco() {
         <p class="bn-hint-el">Tocca una carta per vederla a tutto schermo</p>`;
 
     document.getElementById('binderPagination').style.display = 'none';
-    document.getElementById('binderEmptyMsg').style.display = 'none';
 }
 
 function binderPaginaAvanti() {
-    if (_libro) { _libroGira(1); return; }
-    _binderPagina++;
-    renderBinderContenuto();
+    if (_libro) _libroGira(1);
 }
 function binderPaginaIndietro() {
-    if (_libro) { _libroGira(-1); return; }
-    _binderPagina--;
-    renderBinderContenuto();
+    if (_libro) _libroGira(-1);
 }
 async function cambiaLayoutBinder(layout) {
-    if (!BINDER_LAYOUTS[layout]) return;
-    const binderId = _binderAttivo;
-    _binderLayout = layout;
+    const binder = _bindersElenco.find(b => String(b.id) === String(_binderAttivo));
+    if (!binder || !BINDER_LAYOUTS[layout]) return;
+    const prima = binder.layout;
+    binder.layout = _binderLayout = layout;
     renderBinderContenuto();
-    const userId = await authGetUserId();
-    if (!userId) return;
-    const { error } = await binderAggiornaLayout(userId, binderId, layout);
-    if (error) console.error('Errore nel salvare il layout del binder:', error.message);
+    const { error } = await binderAggiornaLayout(await authGetUserId(), binder.id, layout);
+    if (!error) return;
+    console.error('cambiaLayoutBinder:', error.message);
+    if (binder.layout === layout) binder.layout = prima;        // nel frattempo può averne scelto un altro
+    mostraAvviso('❌ Griglia non salvata: riaprendo il binder torna quella di prima.');
 }
 
 function renderBinderLibro() {
-    const wrap = document.getElementById('binderLibroWrap');
-    if (!wrap) { console.error('renderBinderLibro: manca #binderLibroWrap in index.html'); return; }
-
-    const griglia = document.getElementById('binderGrid');
-    const elenco = document.getElementById('binderElencoBody');
-    if (griglia) griglia.style.display = 'none';
-    if (elenco) elenco.style.display = 'none';
-    wrap.style.display = 'flex';
+    document.getElementById('binderElencoBody').style.display = 'none';
+    document.getElementById('binderLibroWrap').style.display = 'flex';
 
     const binder = _bindersElenco.find(b => String(b.id) === String(_binderAttivo));
     const layout = BINDER_LAYOUTS[_binderLayout] || BINDER_LAYOUTS['3x3'];
 
-    const carte = _carteBinderAttivoCache.slice().sort((a, b) => {
-        const da = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-        const db = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-        return da - db;
-    });
-
+    const carte = _carteBinderAttivoCache;
     const stessoBinder = !!(_libro && String(_libro.binderId) === String(_binderAttivo));
     const copertinaPrecedente = stessoBinder ? _libro.copertinaUrl : null;
 
-    _libro = {
+    const libro = _libro = {
         binderId: _binderAttivo,
         binder,
         permettiRimozione: !!(binder && binder.tipo === 'extra'),
@@ -764,18 +740,15 @@ function renderBinderLibro() {
     _libroInitGesti();
     _libroOsservaResize();
 
-    const vuoto = document.getElementById('binderEmptyMsg');
-    if (vuoto) vuoto.style.display = 'none';
-    const paginazione = document.getElementById('binderPagination');
-    if (paginazione) paginazione.style.display = 'flex';
+    document.getElementById('binderPagination').style.display = 'flex';
 
-    if (binder && !_libro.copertinaUrl) {
+    if (binder) {
         authGetUserId()
             .then(userId => userId ? _risolviCopertinaBinder(userId, binder) : null)
             .then(url => {
-                if (!url || !_libro || String(_libro.binderId) !== String(binder.id)) return;
-                _libro.copertinaUrl = url;
-                if (!_libro.animando) _libroDisegnaStatico();
+                if (_libro !== libro || libro.copertinaUrl === url) return;
+                libro.copertinaUrl = url;
+                if (!libro.animando) _libroDisegnaStatico();
             })
             .catch(e => console.error('renderBinderLibro (copertina):', e));
     }

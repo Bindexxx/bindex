@@ -382,12 +382,8 @@ async function _locRinomina(nome) {
 
         let notaRichiesta = '';
         if (data && data.proposta_nome && data.binder_id) {
-            const userId = await authGetUserId();
-            const { error: errRichiesta } = await creaRichiestaPendente(userId, 'binder_nome', { binder_id: data.binder_id, nome_proposto: nuovo });
-            if (errRichiesta) {
-                console.error('Nome binder in attesa ma richiesta non inviata:', errRichiesta.message);
-                notaRichiesta = `Location rinominata. Il nuovo nome del binder è in attesa, ma la richiesta all'admin non è partita (${errRichiesta.message}). Riproponilo dal pannello Design del binder.`;
-            }
+            const motivo = await _chiediApprovazione(await authGetUserId(), 'binder_nome', { binder_id: data.binder_id, nome_proposto: nuovo });
+            if (motivo) notaRichiesta = `Location rinominata. Per il nome del binder serve un admin, ma la richiesta non è partita (${motivo}): riparte quando apri le impostazioni di quel binder.`;
         }
         _locChiudiModale();
         await _locDopoModificaCarte();

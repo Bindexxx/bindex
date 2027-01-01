@@ -181,30 +181,7 @@ function renderLista() {
 }
 
 function copiaRiepilogo() {
-    const righe = [];
-    let totale = 0;
-    carte.forEach(c => {
-        const q = selezioni[c.id] || 0;
-        if (q > 0) {
-            righe.push(`${q}x ${c.name}${c.code ? ' (' + c.code + ')' : ''} — ${formattaEuro(c.price * q)}`);
-            totale += q * c.price;
-        }
-    });
-    if (righe.length === 0) return;
-
-    const intestazione = _nomeProprietarioWishlist
-        ? `Carte che potrei procurare a ${_nomeProprietarioWishlist}:`
-        : `Carte dalla wishlist che potrei procurargli/le:`;
-    const testo = `${intestazione}\n\n${righe.join('\n')}\n\nTotale: ${formattaEuro(totale)}`;
-
-    navigator.clipboard.writeText(testo).then(() => {
-        const btn = document.getElementById('btnCopiaRiepilogo');
-        const originale = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> Copiato!';
-        setTimeout(() => { btn.innerHTML = originale; }, 1800);
-    }).catch(() => {
-        alert(testo);
-    });
+    copiaScelta(_nomeProprietarioWishlist ? `Carte che potrei procurare a ${_nomeProprietarioWishlist}:` : 'Carte dalla wishlist che potrei procurargli/le:');
 }
 
 let _wishlistPubTabAttiva = 'carte';
@@ -339,16 +316,7 @@ function copiaRiepilogoSealed() {
     const intestazione = _nomeProprietarioWishlist
         ? `Prodotti sealed che potrei procurare a ${_nomeProprietarioWishlist}:`
         : `Prodotti sealed dalla wishlist che potrei procurargli/le:`;
-    const testo = `${intestazione}\n\n${righe.join('\n')}`;
-
-    navigator.clipboard.writeText(testo).then(() => {
-        const btn = document.getElementById('btnCopiaRiepilogo');
-        const originale = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> Copiato!';
-        setTimeout(() => { btn.innerHTML = originale; }, 1800);
-    }).catch(() => {
-        alert(testo);
-    });
+    copiaDalPulsante(`${intestazione}\n\n${righe.join('\n')}`, document.getElementById('btnCopiaRiepilogo'));
 }
 
 registraAzioni({

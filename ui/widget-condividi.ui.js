@@ -367,12 +367,8 @@ function _condividiScaricaQr() {
 
 async function _copiaLinkCondividiWidget() {
     if (!_condividiLinkCorrente) return;
-    try {
-        await navigator.clipboard.writeText(_condividiLinkCorrente);
-        mostraAvviso('Link copiato negli appunti!');
-    } catch (e) {
-        await chiediTesto({ titolo: 'Copia il link', testo: 'Selezionalo e copialo:', valore: _condividiLinkCorrente, conferma: 'Fatto', annulla: 'Chiudi' });
-    }
+    try { await navigator.clipboard.writeText(_condividiLinkCorrente); mostraAvviso('Link copiato negli appunti!'); }
+    catch (_) { copiaAMano(_condividiLinkCorrente, 'Copia il link'); }
 }
 
 function _condividiApriAnteprima() {
