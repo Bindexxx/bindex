@@ -21,7 +21,7 @@ const SET = [['LTR', 113, 'bw11', 'Legendary Treasures', '2013-11-06'], ['LTR-RC
   ['SV', 147, 'pl3', 'Supreme Victors', '2009-08-19'], ['SV-SH', null, null, 'Supreme Victors Cromatici', '2009-08-19'], ['SVI', 198, 'sv01', 'Scarlatto e Violetto', '2023-03-31'], ['SVP', null, 'svp', 'SVP Black Star Promos', '2023-03-31'],
   ['AR', 99, 'pl4', 'Arceus', '2009-11-04'], ['AR-AR', null, null, 'Arceus Serie AR', '2009-11-04'], ['PL', 127, 'pl1', 'Platino', '2009-02-11'], ['PL-SH', null, null, 'Platino Cromatici', '2009-02-11'], ['COL', 95, 'col1', 'Richiamo delle Leggende', '2011-02-09'], ['COL-SL', null, null, 'Richiamo delle Leggende Cromatici', '2011-02-09'],
   ['SF', 100, 'dp7', 'Fronte di Tempesta', '2008-11-01'], ['SF-SH', null, null, 'Fronte di Tempesta Cromatici', '2008-11-01'], ['GH', 132, 'gym1', 'Gym Heroes', '2000-08-14'], ['P6', 17, 'pop6', 'POP Serie 6', '2007-09-01'], ['P9', 17, 'pop9', 'POP Serie 9', '2009-03-01'], ['XYP', 211, 'xyp', 'XY Promo', '2013-10-12'], ['BWP', 101, 'bwp', 'NB Promo', '2011-04-26'],
-  ['SI', 18, 'si1', 'Southern Islands', '2001-07-31'], ['SIT', 195, 'swsh12', 'Tempesta Argentata', '2022-11-11'], ['BRS', 172, 'swsh9', 'Astri Lucenti', '2022-02-25'], ['BRS-TG', 30, 'swsh9tg', 'Astri Lucenti Galleria Allenatori', '2022-02-25'], ['30C-CC', 30, '30th-c', '30° Anniversario Collezione Classica', '2026-09-16'], ['SV5A@JP', null, null, 'Crimson Haze', '2024-03-22']]
+  ['SI', 18, 'si1', 'Southern Islands', '2001-07-31'], ['SIT', 195, 'swsh12', 'Tempesta Argentata', '2022-11-11'], ['BRS', 172, 'swsh9', 'Astri Lucenti', '2022-02-25'], ['BRS-TG', 30, 'swsh9tg', 'Astri Lucenti Galleria Allenatori', '2022-02-25'], ['30C', 128, '30th', '30° Anniversario', '2026-09-16'], ['30C-CC', 30, '30th-c', '30° Anniversario Collezione Classica', '2026-09-16'], ['RS', 109, 'ex1', 'Rubino e Zaffiro', '2003-06-18'], ['DS', 113, 'ex11', 'Delta Species', '2005-10-31'], ['SV5A@JP', null, null, 'Crimson Haze', '2024-03-22']]
   .map(([sigla, base, tcgdex_id, nome, data_uscita]) => ({ sigla, nome, tcgdex_id, carte_base: base, carte_totali: base || 9, lingua: sigla.split('@')[1] || 'INT', data_uscita }));
 const setDi = new Map(SET.map(s => [s.sigla, s]));
 const CARTE = [['LTR', 5, 'Carnivine'], ['LTR-RC', 1, 'Snivy'], ['LTR-RC', 2, 'Servine'], ['LTR-RC', 5, 'Torchic'], ['LTR-RC', 25, 'Meloetta-EX'], ['GEN', 5, 'Butterfree'], ['GEN-RC', 5, 'Charizard'], ['HIF', 5, 'Scyther'], ['HIF-SV', 5, 'Pheromosa'], ['HIF-SV', 49, 'Charizard GX'], ['SHF-SV', 49, 'Corsola di Galar'], ['SV', 5, 'Garchomp'], ['SV', 49, 'Altaria C'], ['SV', 56, 'Dragonite FB'],
@@ -59,7 +59,7 @@ const sandbox = {
   catalogoCarteDiSet: async sigla => ({ data: CARTE.filter(c => c.sigla === sigla), error: null }),
 };
 vm.createContext(sandbox);
-for (const f of ['utils/ricerca-indice.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['utils/collezioni-classiche.js', 'utils/ricerca-indice.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
 // catalogo_cerca (sql/132, sql/135), quanto basta: dal set più recente
 sandbox.catalogoCerca = async (p) => {
   const parole = String(p.nome || '').toLowerCase().split(/\s+/).filter(Boolean);

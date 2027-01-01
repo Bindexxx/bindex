@@ -54,7 +54,7 @@ const STUB = `
     <button id="btnSalvaCarte">Salva</button>
     <table><tbody id="entryTableBody"></tbody></table></body></html>`);
   await pg.addScriptTag({ content: STUB });
-  for (const f of ['ui/entry.ui.js', 'ui/selettore-carte.ui.js']) {
+  for (const f of ['utils/collezioni-classiche.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js']) {
     await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
   }
   const esito = await pg.evaluate(async (B) => {

@@ -58,7 +58,7 @@ const sandbox = {
   setEspansioniLeggiTutte: async () => SET,
 };
 vm.createContext(sandbox);
-for (const f of ['utils/ricerca-indice.js', 'ui/selettore-carte.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['utils/collezioni-classiche.js', 'utils/ricerca-indice.js', 'ui/selettore-carte.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), sandbox, { filename: f });
 vm.runInContext(`this._p = { ricercaIndiceApri, ricercaIndiceCerca, ricercaIndiceTerne, _selCaricaSigle, _selLeggiTesto, _selEsegui, _selUnicaPrecisa, _selRicPrepara, _selCodiceVisibile, _selTestoCoda,
   stato: () => _selRicStato, ric: () => _selRic, scegli: (s, opz) => { _selAk = { opz, pronta: true, timer: 0 }; return selRicercaScelta(s).then(() => (_selAk && _selAk.versioni ? _selAk.versioni.carte : null)); } };`, sandbox);
 const P = sandbox._p;

@@ -38,7 +38,7 @@ function apri(carte, memoria) {
   ctx.prefRaritaCacheSet = (v) => { ctx.memoria = JSON.parse(JSON.stringify(v)); };
   ctx.setRaritaLeggi = async (sigle) => { ctx.letti.push([...sigle]); return { data: RIGHE.filter(r => sigle.includes(r.sigla)), error: null }; };
   vm.createContext(ctx);
-  for (const f of ['ui/set-libreria-sigle.ui.js', 'ui/rarita.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctx, { filename: f });
+  for (const f of ['utils/collezioni-classiche.js', 'ui/set-libreria-sigle.ui.js', 'ui/rarita.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctx, { filename: f });
   vm.runInContext('_ballLIBRERIA_SET = { UNM: {}, PAL: {}, SVP: {} };', ctx);
   return { ctx, aggiorna: () => vm.runInContext('raritaAggiorna()', ctx), livello: (t) => vm.runInContext('raritaLivello', ctx)(t) };
 }

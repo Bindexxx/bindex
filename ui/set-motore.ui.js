@@ -253,7 +253,7 @@ function setMVociSet(sigla) {
             nome: r ? (r.nome || '') : '',
             rarita: r ? (r.rarita || '') : '',
             immagine: (r && r.immagine) || (carta && carta.immagine) || '',
-            codice: r ? (r.codice || '') : '',
+            codice: r ? (r.codice || classicaCodice(sigla, numero) || '') : '',
             posseduta: !!carta,
             ignorata: _setM.ignorate.has(setMChiaveIgnorata(sigla, numero, variante))
         });

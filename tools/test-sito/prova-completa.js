@@ -90,7 +90,7 @@ const STUB = `
     await pg.setContent(`<!doctype html><html><body><div id="inserimento"><select id="selectLocationComune"></select><select id="selectLocation2Comune"></select><table><tbody id="entryTableBody"></tbody></table><span id="autosaveLabel"></span><span id="insSelRiepilogo"></span></div></body></html>`);
     if (stile) { await pg.addStyleTag({ content: stile }); await pg.evaluate(() => { document.body.style.cssText = 'margin: 0; container-type: inline-size;'; }); }
     await pg.addScriptTag({ content: STUB + prima });
-    for (const f of ['utils/ricerca-indice.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) {
+    for (const f of ['utils/collezioni-classiche.js', 'utils/ricerca-indice.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) {
       await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
     }
     await pg.evaluate(() => { window.insAggiornaPagina = async () => {}; _insLocationNomi = []; _insContenitoriNomi = []; initEntryTable(); });

@@ -32,7 +32,7 @@ const STUB = `
   function prefEntryDraftClear() { __bozza = null; }
   function prefEntryDraftSet(x) { __bozza = x; }
   function prefEntryDraftGet() { return __bozza; }
-  const SET = [['MEZ@JP', null], ['BA24', null], ['PAL', 193], ['SVI', 198], ['PRE', 131], ['MEB@JP', null], ['MEB@KOR', null], ['TK5', null]].map(([sigla, n]) => ({ sigla, nome: 'Set ' + sigla, carte_base: n, lingua: sigla.split('@')[1] || 'INT', data_uscita: '2024-01-01' }));
+  const SET = [['MEZ@JP', null], ['BA24', null], ['PAL', 193], ['SVI', 198], ['PRE', 131], ['MEB@JP', null], ['MEB@KOR', null], ['TK5', null], ['CEL-CC', 25]].map(([sigla, n]) => ({ sigla, nome: 'Set ' + sigla, carte_base: n, lingua: sigla.split('@')[1] || 'INT', data_uscita: '2024-01-01' }));
   async function setEspansioniLeggiTutte() { return SET; }
   const CARTE = [];
   const carta = (sigla, numero, codice, variante = 'normale', id = null) => CARTE.push({ sigla, numero, variante, nome: 'Carta ' + sigla.split('@')[0] + ' ' + numero, codice, immagine: null, cardmarket_id: id || (sigla.length * 100000 + numero), cardmarket_url: variante === 'normale' && !id ? '${B}Prova/Carta-' + sigla.split('@')[0] + numero : null,
@@ -43,6 +43,7 @@ const STUB = `
   for (let i = 1; i <= 20; i++) { carta('PRE', i, null); carta('PRE', i, null, 'reverse-pokeball', 7000 + i); carta('PRE', i, null, 'reverse-masterball', 8000 + i); }
   for (let i = 1; i <= 5; i++) { carta('MEB@JP', i, 'MEB 00' + i); carta('MEB@KOR', i, 'MEB 00' + i); }
   for (let i = 1; i <= 30; i++) { carta('TK5', i, 'TK5 ' + i + 'E'); carta('TK5', 50 + i, 'TK5 ' + i + 'Z'); }
+  for (let i = 1; i <= 25; i++) carta('CEL-CC', i, null);
   async function catalogoCarteDiSet(sigla) { window.__letture.push(sigla); if (window.__rotto) return { data: null, error: { message: 'rete' } }; return { data: CARTE.filter(c => c.sigla === sigla), error: null }; }
   async function catalogoCartePerCodice(sigle, codice) { return { data: CARTE.filter(c => sigle.includes(c.sigla) && c.codice === codice), error: null }; }
   async function catalogoCartePerNumeri() { return { data: [], error: null }; }
@@ -63,7 +64,7 @@ const STUB = `
     <select id="selectLocationComune"><option value="">per riga</option></select><select id="selectLocation2Comune"><option value="">per riga</option></select>
     <table><tbody id="entryTableBody"></tbody></table><span id="autosaveLabel"></span><span id="insSelRiepilogo"></span><button id="btnSalvaCarte" onclick="salvaCarteReali()">Salva</button></div></body></html>`);
   await pg.addScriptTag({ content: STUB });
-  for (const f of ['utils/ricerca-indice.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js']) {
+  for (const f of ['utils/collezioni-classiche.js', 'utils/ricerca-indice.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js']) {
     await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
   }
   // funzioni di altre pagine che qui non servono
@@ -142,6 +143,8 @@ const STUB = `
   uguale('…e Salva non manda in coda "pal 1-150"', [await pg.evaluate(() => window.__coda.length), await pg.evaluate(() => /pal 1-150/.test(window.__avvisi[0]))], [0, true]);
   p = await cerca('TK5 9e-11e');
   uguale('kit con la lettera in fondo: solo il mazzo scritto', p.tessere, 3);
+  p = await cerca('cel-cc 1-25'); await pg.locator('.sel-compila').click(); await righeDopo(26);
+  uguale('Collezione Classica: "cel-cc 1-25" è tutta, nell\'ordine di Bindex, scritta coi codici di allora', [p.tessere, (await stato()).slice(0, 4).map(r => r.nome)], [25, ['Carta CEL-CC 1 CEL BS 2', 'Carta CEL-CC 2 CEL BS 4', 'Carta CEL-CC 3 CEL BS 15', 'Carta CEL-CC 4 CEL BS 73']]);
   await cerca('xpre 1-2'); await pg.locator('.sel-compila').click(); await righeDopo(3); await pg.waitForFunction(() => [...document.querySelectorAll('.ins-scelta')].filter(x => /possibili/.test(x.innerText)).length === 2, null, { timeout: 4000 }).catch(() => {});
   uguale('versioni speciali: le righe restano da scegliere, con le loro proposte', (await stato()).slice(0, 2).map(r => [r.nome, r.link, r.scelta]), [['XPRE 001', null, '2 carte possibili · scegli'], ['XPRE 002', null, '2 carte possibili · scegli']]);
   await pulisci(); await pg.evaluate(() => { const x = document.querySelector('#entryTableBody td:nth-child(2) select'); x.value = 'JP'; handleEntryInput(x); }); await scrivi(0, 'm7 2-5'); await pg.waitForSelector('.sel-fila .sel-carta');

@@ -9,7 +9,7 @@ const { uguale, chiudi } = require('./lib/verifica');
 
 const ctx = { console, Map, Set, Date, JSON, Math, String, Number, Array, Object, RegExp, parseInt, isNaN };
 vm.createContext(ctx);
-for (const f of ['ui/set-libreria-sigle.ui.js', 'ui/set-motore.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctx, { filename: f });
+for (const f of ['utils/collezioni-classiche.js', 'ui/set-libreria-sigle.ui.js', 'ui/set-motore.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctx, { filename: f });
 const CM = 'https://www.cardmarket.com/it/Pokemon/Products/Singles/';
 ctx.__righe = {
   'SV2A@JP': [['SV2A 001', 'Pokemon-Card-151/Bulbasaur-V1-sv2a001'], ['SV2A 001', 'Pokemon-Card-151/Bulbasaur-V2-sv2a001'], ['SV2A 009', 'Pokemon-Card-151/Blastoise-ex-V1-sv2a009']],

@@ -190,6 +190,12 @@ function ricercaIndiceCollega(ind, sigle) {
     gruppi.forEach(({ voci, stampe, diversa }, sigla) => {
         if (!diversa && [...stampe.values()].filter(s => s.collegata).length < stampe.size / 5) voci.forEach(g => ind.presunte.set(g, `${sigla}|${numeri[ind.num[g]][2]}|normale`));
     });
+    // le carte delle Collezioni Classiche registrate col numero di allora o in un altro ordine (utils/collezioni-classiche.js)
+    const feste = ind.dict.set.map(s => /^(?:CEL|30C)$/i.test(s));
+    for (let g = 0; g < ind.n; g++) {
+        const c = feste[ind.set[g]] ? classicaDelCatalogo(ind.dict.set[ind.set[g]], ind.numStampato[ind.num[g]], ind.chiaveTot[ind.den[g]], ind.dict.name[ind.name[g]]) : null;
+        if (c && note.has(c.sigla)) ind.presunte.set(g, `${c.sigla}|${c.numero}|normale`);
+    }
 }
 
 // Le tabelle che servono alla prima ricerca, da preparare una alla volta appena l'indice è aperto.
