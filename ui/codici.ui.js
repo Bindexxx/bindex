@@ -73,8 +73,7 @@ function _codiciAggiornaPolvere(ricompense) {
     if (typeof _widgetPolvereSaldo !== 'undefined' && _widgetPolvereSaldo) _widgetPolvereSaldo.quando = 0;
     if (typeof polvereSaldoLeggi !== 'function') return;
     polvereSaldoLeggi().then(({ data, error }) => {
-        if (error || typeof CSBar === 'undefined') return;
-        try { CSBar.setCurrency({ value: Number(data) || 0, glyph: '✧', label: 'Polvere' }); } catch (_) {   }
+        if (!error && typeof CSBar !== 'undefined') CSBar.setCurrency(data);
     }).catch(() => {   });
 }
 

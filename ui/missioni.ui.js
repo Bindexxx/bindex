@@ -100,10 +100,10 @@ async function _missioniNotificaCompletamenti(nuoveMissioni, nuoviTraguardi) {
 
     if (typeof _beep === 'function') _beep(1200, 90);
 
-    if (typeof CSBar !== 'undefined' && typeof CSBar.setCurrency === 'function' && typeof polvereSaldoLeggi === 'function') {
+    if (typeof CSBar !== 'undefined') {
         try {
             const { data: saldo, error } = await polvereSaldoLeggi();
-            if (!error) CSBar.setCurrency({ value: saldo || 0 });
+            if (!error) CSBar.setCurrency(saldo);
         } catch (e) { console.error('[missioni] aggiornamento saldo polvere:', e); }
     }
 
