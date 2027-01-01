@@ -851,6 +851,7 @@ function _selCodiceSenzaSigla(c) {
 }
 
 function _selCodiceVisibile(c) {
+    if (c.codiceLink != null) return c.codiceLink;      // dall'indirizzo della pagina (ui/selettore-link.ui.js)
     if (c.codice) return `${c.siglaVista} · ${_selCodiceSenzaSigla(c)}`;
     // serie speciali: come sulla carta ("BRS · TG10/TG30", "SHF · SV045/SV122", "HIF · SV5/SV94", "RR · RT2"), non "BRS-TG · 010/30"
     const piccola = _SEL_RE_PICCOLA.exec(c.siglaVista || ''), s = piccola || /^(.+)-(TG|GG|SV)$/.exec(c.siglaVista || '');
@@ -869,6 +870,7 @@ function _selCodiceCardmarket(c) {
 
 // Il testo che va in coda: nome + codice come lo scriveresti a mano (serve se il link manca).
 function _selTestoCoda(c) {
+    if (c.codiceLink != null) return `${c.nome} ${c.codiceLink}`.trim();
     // carta asiatica solo nel catalogo: il nome è in giapponese o coreano e Cardmarket non lo trova, il codice sì
     const nome = c.soloCatalogo && /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(c.nome) ? '' : c.nome;
     if (c.soloCatalogo && /^[A-Z]{3}$/.test(c.numeroTesto)) return c.siglaVista + c.numeroTesto;     // energie: "MCGRA"
@@ -1393,6 +1395,7 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
 // Codice preciso ("svi 054") e una sola carta di quel set con quel numero: è lei. Le versioni con
 // una pagina Cardmarket loro (Poké Ball, timbri) e le carte trovate "per nome" non contano.
 function _selUnicaPrecisa(esito) {
+    if (esito && esito.link) return esito.carte[0] || null;
     if (!esito || !esito.q || esito.errore || esito.daScegliere || esito.q.supplemento || esito.q.incerto) return null;
     if (!esito.q.preciso) return _selUnicaPossibile(esito);
     const cercate = esito.sigle || [];
@@ -1529,6 +1532,11 @@ function _selTestaAnteprima(esito, testo) {
     return `<span>${set} · aggiungi il numero (<b>${scritto} ${mazzo}54</b>) o più carte di fila (<b>${scritto} ${mazzo}1-${mazzo}20</b>)</span>`;
 }
 
+// Una carta che il catalogo non ha: dove cercarla, e cosa farne (il link lo legge ui/selettore-link.ui.js).
+function _selInvitoLink(testo) {
+    return `<a href="https://www.cardmarket.com/it/Pokemon/Products/Search?searchMode=v2&amp;searchString=${encodeURIComponent(testo)}" target="_blank" rel="noopener noreferrer">Cercala su Cardmarket</a>, apri quella giusta e incolla qui il suo link`;
+}
+
 function _selMostraPannello(tr, esito) {
     if (!tr || !tr.isConnected || tr.dataset.blocco) return;
     const testo = esito.testo || '';
@@ -1538,6 +1546,10 @@ function _selMostraPannello(tr, esito) {
     if (esito.fila) {
         if (esito.errore) { _selChiudiPannello(); return; }
         ({ testa, azione = '', corpo } = _selFilaPannelloHtml(esito));      // ui/selettore-fila.ui.js
+    } else if (esito.link) {
+        testa = _selLinkTesta(esito);      // ui/selettore-link.ui.js
+        azione = '';
+        corpo = esito.carte.length ? `<div class="sel-griglia">${_selTesseraHtml(esito.carte[0], 0)}</div>` : '';
     } else if (esito.fuoriCatalogo) {
         const f = _SEL_FAMIGLIE[esito.fuoriCatalogo];
         testa = `<span>Le carte <b>${escapeHtml(f ? f.lungo : esito.fuoriCatalogo)}</b> non sono ancora nel catalogo: salvala così e la cerca l'estensione.</span>`;
@@ -1546,12 +1558,12 @@ function _selMostraPannello(tr, esito) {
         if (_selRigaDelPannello() !== tr || !(tr._selProposte || []).length) { _selChiudiPannello(); return; }
     } else if (esito.q?.supplemento && !esito.carte.length) {
         const c = esito.supplementoDi;
-        testa = `<span>“${escapeHtml(testo)}” è una versione speciale ${c ? `di <b>${escapeHtml(c.nome)}</b> (${escapeHtml(_selCodiceVisibile(c))}) ` : ''}che Bindex non ha ancora: salvala così e la cerca l'estensione.</span>`;
+        testa = `<span>“${escapeHtml(testo)}” è una versione speciale ${c ? `di <b>${escapeHtml(c.nome)}</b> (${escapeHtml(_selCodiceVisibile(c))}) ` : ''}che Bindex non ha ancora. ${_selInvitoLink(c ? c.siglaVista + c.numeroTesto : testo)}.</span>`;
     } else if (esito.q?.anteprima) {
         testa = _selTestaAnteprima(esito, testo);
         corpo = esito.carte.length ? `<div class="sel-griglia">${esito.carte.map((c, i) => _selTesseraHtml(c, i, { prima: false })).join('')}</div>` : '';
     } else if (!esito.carte.length) {
-        testa = `<span>Nessuna carta nel catalogo per “${escapeHtml(testo)}”. Puoi salvarla lo stesso: la cerca l'estensione.</span>`;
+        testa = `<span>Nessuna carta nel catalogo per “${escapeHtml(testo)}”. ${_selInvitoLink(testo)}. Puoi anche salvarla così: la cerca l'estensione.</span>`;
     } else {
         const unica = !!_selUnicaPrecisa(esito), { da, quante } = esito.ristampe || { da: esito.carte.length, quante: 0 };
         const tessere = esito.carte.map((c, i) => _selTesseraHtml(c, i)), griglia = (l) => (l.length ? `<div class="sel-griglia">${l.join('')}</div>` : '');
@@ -1584,7 +1596,7 @@ function selApriSuggerimenti(btn) {
 // carte di fila, dove si tolgono quelle che non hai, né quelle fatte senza l'indice del catalogo.
 const _selUltime = new Map();
 function _selRicorda(chiave, esito) {
-    if (esito.fila || esito.errore || _selRicStato !== 'pronto') return;
+    if (esito.fila || esito.link || esito.errore || _selRicStato !== 'pronto') return;
     _selUltime.set(chiave, { esito, quando: Date.now() });
     if (_selUltime.size > 60) _selUltime.delete(_selUltime.keys().next().value);
 }
@@ -1618,12 +1630,13 @@ async function _selAggiornaRiga(tr, { mostra = true } = {}) {
     }
     const giro = (tr._selGiro = (tr._selGiro || 0) + 1);
     const indice = await _selCaricaSigle();
-    // "mez 1-19": tutte le carte della fila, una riga per carta (ui/selettore-fila.ui.js)
-    const fila = typeof _selFilaCerca === 'function' ? await _selFilaCerca(testo, indice, lingua) : null;
-    const q = fila ? fila.q : _selLeggiTesto(testo, indice, lingua);
+    // il link di Cardmarket di una carta (ui/selettore-link.ui.js), o "mez 1-19": tutte le carte della fila, una riga per
+    // carta (ui/selettore-fila.ui.js)
+    const pronto = (typeof _selLinkCerca === 'function' && await _selLinkCerca(testo, indice)) || (typeof _selFilaCerca === 'function' && await _selFilaCerca(testo, indice, lingua)) || null;
+    const q = pronto ? pronto.q : _selLeggiTesto(testo, indice, lingua);
     if (scelta) { q.nome = null; q.codici = [tr._selSiglaScelta]; q.anteprima = { codici: q.codici, esatta: true }; }
     const lettura = lingua + JSON.stringify(q);
-    const esito = fila || _selRicordata(lettura) || await _selEsegui(q, lingua, indice, { conIndice: true });
+    const esito = pronto || _selRicordata(lettura) || await _selEsegui(q, lingua, indice, { conIndice: true });
     if (tr._selGiro !== giro || !tr.isConnected || tr.dataset.blocco) return null;   // nel frattempo hai scritto altro
     esito.chiave = chiave; esito.testo = testo; esito.q = q;
     // quella che si sceglie da sola sta per prima
@@ -1692,7 +1705,7 @@ async function _selBloccoDaSolo(tr) {
     if (!esito || !tr.isConnected || tr.dataset.blocco || document.activeElement === input) return;
     const unica = _selUnicaPrecisa(esito);
     // con lo stesso codice ci sono anche delle ristampe: uscendo dal campo si sceglie a mano, con Invio è la prima
-    if (unica && (!esito.ristampe || invio)) _selBlocca(tr, unica, { daSolo: true, daNome: !esito.q.preciso, testo: esito.testo, ristampe: _selElencoRistampe(esito) });
+    if (unica && (!esito.ristampe || invio)) _selBlocca(tr, unica, { daSolo: !esito.link, daNome: !esito.q.preciso, testo: esito.testo, ristampe: _selElencoRistampe(esito) });
 }
 
 // Al salvataggio (19/11/2026): le righe ancora scollegate con il codice preciso di una sola carta del
@@ -1718,11 +1731,11 @@ async function selBloccaRigheDaCodice() {
         // con un codice preciso e delle ristampe vale la carta dell'espansione, che è quella che troverebbe l'estensione
         if (!unica || !unica.link || (esito.ristampe && !esito.q.preciso)) return;
         try {
-            _selBlocca(tr, unica, { daSolo: true, daNome: !esito.q.preciso, testo: esito.testo, ristampe: _selElencoRistampe(esito) });
+            _selBlocca(tr, unica, { daSolo: !esito.link, daNome: !esito.q.preciso, testo: esito.testo, ristampe: _selElencoRistampe(esito) });
         } catch (e) {
             console.warn('[selettore carte] collegamento al salvataggio:', e);
         }
-        if (tr.dataset.blocco) collegate++;
+        if (tr.dataset.blocco && !esito.link) collegate++;
     };
     // quattro righe alla volta: la ricerca nel catalogo è una chiamata al DB per riga
     for (let i = 0; i < daGuardare.length; i += 4) {
@@ -1740,7 +1753,7 @@ function _selBloccoHtml(b) {
             <div class="ins-blocco-nome"><i class="fa-solid fa-lock"></i><b>${escapeHtml(b.nome || '(senza nome)')}</b>${b.daSolo ? `<span class="ins-blocco-pill">trovata dal ${b.daNome ? 'nome' : 'codice'}</span>` : ''}</div>
             <div class="ins-blocco-cod"><span>${escapeHtml(b.codice)}</span><em>${escapeHtml(b.setNome || '')}${b.versione ? ' · versione ' + escapeHtml(b.versione) : ''}</em></div>
             ${b.daSolo ? `<div class="ins-blocco-nota">hai scritto “${escapeHtml(b.testo || '')}” · ${b.ristampe ? `lo stesso codice c'è anche in ${escapeHtml(b.ristampe)}: se ha un timbro o una firma non è questa` : 'unica carta possibile, controlla la miniatura'}</div>` : ''}
-            ${b.soloCatalogo ? '<div class="ins-blocco-nota">non ancora in Bindex: l\'estensione la apre col link del catalogo</div>' : b.link ? '' : '<div class="ins-blocco-nota">senza link nel catalogo: la cerca l\'estensione dal codice</div>'}
+            ${b.daLink ? '<div class="ins-blocco-nota">dal link che hai incollato</div>' : b.soloCatalogo ? '<div class="ins-blocco-nota">non ancora in Bindex: l\'estensione la apre col link del catalogo</div>' : b.link ? '' : '<div class="ins-blocco-nota">senza link nel catalogo: la cerca l\'estensione dal codice</div>'}
         </div>
         <button type="button" class="ins-blocco-cambia" onclick="selSblocca(this)">${b.daSolo ? 'Non è questa' : 'Cambia'}</button>`;
 }
@@ -1773,7 +1786,7 @@ function _selDatiBlocco(c, { daSolo = false, daNome = false, testo = '', ristamp
         sigla: c.sigla, numero: c.numero, variante: c.variante, nome: c.nome, immagine: c.immagine, link: c.link,
         setNome: c.setNome, codice: _selCodiceVisibile(c), versione: c.versione || '', lingua: c.lingua,
         testoCoda: _selTestoCoda(c), testo, daSolo: !!daSolo, ...(daNome ? { daNome: true } : {}), ...(ristampe ? { ristampe } : {}),
-        soloCatalogo: !!c.soloCatalogo,
+        soloCatalogo: !!c.soloCatalogo, ...(c.daLink ? { daLink: true } : {}),
     };
 }
 
@@ -1784,6 +1797,9 @@ function _selBlocca(tr, c, { daSolo = false, daNome = false, testo = '', ristamp
     if (_selRigaDelPannello() === tr) _selChiudiPannello();
     selMostraBlocco(tr, b);
     _selLinguaDellaCarta(tr, c);
+    // i filtri del link ("?isReverseHolo=Y") sono le spunte della riga, come nell'import CSV
+    if (c.reverse) tr.querySelector('td:nth-child(4) input').checked = true;
+    if (c.primaEdizione) tr.querySelector('td:nth-child(5) input').checked = true;
     if (typeof handleEntryInput === 'function') handleEntryInput(tr.querySelector('.qty-input') || input);
     selRiepilogo();
 }
@@ -1798,7 +1814,7 @@ function selSblocca(btn) {
     tr.classList.remove('ins-bloccata', 'ins-bloccata-sola');
     tr.querySelector('.ins-blocco')?.remove();
     input.value = (b && b.testo) || input.value;
-    tr.dataset.selManuale = input.value.trim();
+    if (!b?.daLink) tr.dataset.selManuale = input.value.trim();      // un link porta sempre alla sua carta
     tr._selEsito = null;
     if (typeof handleEntryInput === 'function') handleEntryInput(tr.querySelector('.qty-input') || input);
     input.focus();

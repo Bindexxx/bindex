@@ -13,7 +13,7 @@ const _SEL_COMPLETA_GIRO = 60;     // quante proposte si disegnano per volta: le
 // fa con la ricerca.
 function _selCompletaProposte(testo, lingua, indice, { conCarte = false } = {}) {
     const scritto = String(testo || '').trimStart(), parole = scritto.split(/\s+/).filter(Boolean), n = parole.length;
-    if (!indice) return [];
+    if (!indice || (typeof selLinkLeggi === 'function' && selLinkLeggi(scritto))) return [];      // un link incollato (ui/selettore-link.ui.js)
     const daScrivere = codice => (codice === 'SV' ? 'Supreme Victors' : codice);      // "SV" può essere anche l'inizio di SVI e SVP
     // "pa 1-20", "pa1-pa20": manca solo il set
     const fila = _selFilaTesti(scritto);
