@@ -4,10 +4,11 @@
 -- Battle hanno tutte «MFB», e le versioni V1 e V2 hanno lo stesso numero. Lo stesso aveva fatto sql/171 con le righe doppie.
 --  1. Di ogni riga si ricostruisce che cosa c'è dentro, dalle aggiunte registrate (ognuna con la richiesta da cui è partita) e
 --     dalla copia di sql/171.
---  2. Si divide solo quando torna tutto: ogni copia ha la sua pagina di Cardmarket, le pagine sono prodotti diversi del catalogo
---     e le copie aggiunte sono quante quelle di adesso. La riga di prima tiene le copie della carta che mostra; le altre vanno su
---     una riga nuova, con nome, link, foto e prezzo giusti e nello stesso posto. Chi ha già quella carta su una riga uguale se le
---     trova sommate lì. Le righe unite da sql/171 tornano con il loro id, le loro foto e il loro posto nel binder.
+--  2. Si divide solo quando torna tutto: ogni copia ha la sua pagina di Cardmarket (quella del catalogo o, se il catalogo non la
+--     conosce, quella del link scelto), le pagine sono di carte diverse e le copie aggiunte sono quante quelle di adesso. La riga
+--     di prima tiene le copie della carta che mostra; le altre vanno su una riga nuova, con nome, link, foto e prezzo giusti e
+--     nello stesso posto. Se la foto non si conosce la mette il primo controllo prezzi. Chi ha già quella carta su una riga uguale
+--     se le trova sommate lì. Le righe unite da sql/171 tornano con il loro id, le loro foto e il loro posto nel binder.
 --  3. Una riga offerta tutta in Scambio resta offerta tutta, anche dopo divisa.
 --  4. Le altre non si toccano: escono nell'elenco finale, da guardare a mano.
 --
@@ -36,18 +37,25 @@ create or replace function pg_temp.carte_unite()
 as $function$
 begin
   -- le pagine del catalogo: «pagina» come la dà _pagina_carta (sql/226), «scritta» con le maiuscole di Cardmarket.
-  -- Il numero della carta si legge in fondo all'indirizzo, senza la versione («Bulbasaur-V2-MFB» non ha numero)
+  -- Il numero della carta si legge in fondo all'indirizzo, senza la versione («Bulbasaur-V2-MFB» non ha numero).
+  -- Una carta è un numero di prodotto; senza, la sua pagina
   create temp table pagine_227 on commit drop as
   select p.*, lower(regexp_replace(p.nome, '[^[:alnum:]]', '', 'g')) as lettere
     from (select _pagina_carta(s.cardmarket_url) as pagina, min(s.cardmarket_id) as prodotto, min(s.nome) as nome, min(s.immagine) as immagine,
                  min(split_part(split_part(s.cardmarket_url, '?', 1), '/Products/Singles/', 2)) as scritta
-            from public.set_carte s where s.cardmarket_url is not null and s.cardmarket_id is not null group by 1) p
+            from public.set_carte s where s.cardmarket_url is not null group by 1) p
    where p.pagina is not null;
+  -- di Heatran Master Ball il catalogo ha il prodotto ma non la pagina: in quell'espansione la V2 (Master Ball) è sempre il numero
+  -- dopo la V1 (Poké Ball), e la V1 è il prodotto 806504
+  insert into pagine_227
+  select 'prismatic-evolutions-additionals/heatran-v2-xpre068', 806505, 'Heatran', (select min(s.immagine) from public.set_carte s where s.cardmarket_id = 806505),
+         'Prismatic-Evolutions-Additionals/Heatran-V2-xPRE068', 'heatran'
+   where not exists (select 1 from pagine_227 g where g.prodotto = 806505 or g.pagina = 'prismatic-evolutions-additionals/heatran-v2-xpre068');
   create index on pagine_227 (pagina);
   create index on pagine_227 (prodotto);
 
   create temp table mie_227 on commit drop as
-  select c.id, c.qty, c.nome, c.codice, c.lingua, c.variante, k.pagina, k.prodotto,
+  select c.id, c.qty, c.nome, c.codice, c.lingua, c.variante, k.pagina, k.prodotto, substring(c.url from '/Products/Singles/([^/?#]+/[^/?#]+)') as scritta,
          coalesce(c.reverse_holo, false) or coalesce(c.url, '') ~* '[?&]isReverseHolo=Y(&|$)' as reverse,
          coalesce(c.first_ed, false) or coalesce(c.url, '') ~* '[?&]isFirstEd=Y(&|$)' as prima
     from public.carte c
@@ -63,13 +71,13 @@ begin
   create index on aggiunte_227 (owner_id, avvenuto_il);
   create index on aggiunte_227 (carta);
 
-  create temp table pezzi_227 (carta uuid, vecchia uuid, pagina text, prodotto bigint, reverse boolean, prima boolean, copie integer, nome text, prezzo numeric,
+  create temp table pezzi_227 (carta uuid, vecchia uuid, pagina text, scritta text, prodotto bigint, reverse boolean, prima boolean, copie integer, nome text, prezzo numeric,
                                immagine text, dal timestamptz, fino_a timestamptz, movimenti bigint[]) on commit drop;
   if to_regclass('backup_171.gruppi') is not null then
     -- fino_a: le aggiunte registrate fino a lì sono già dentro queste righe
     execute $q$
       insert into pg_temp.pezzi_227
-      select g.tiene, b.id, public._pagina_carta(b.url), (select k.prodotto from pg_temp.pagine_227 k where k.pagina = public._pagina_carta(b.url)), coalesce(b.reverse_holo, false) or coalesce(b.url, '') ~* '[?&]isReverseHolo=Y(&|$)',
+      select g.tiene, b.id, public._pagina_carta(b.url), substring(b.url from '/Products/Singles/([^/?#]+/[^/?#]+)'), (select k.prodotto from pg_temp.pagine_227 k where k.pagina = public._pagina_carta(b.url)), coalesce(b.reverse_holo, false) or coalesce(b.url, '') ~* '[?&]isReverseHolo=Y(&|$)',
              coalesce(b.first_ed, false) or coalesce(b.url, '') ~* '[?&]isFirstEd=Y(&|$)', coalesce(b.qty, 1), b.nome, b.prezzo, b.immagine, b.created_at,
              max(greatest(b.created_at, b.updated_at)) over (partition by g.tiene), (select array_agg(v.id) from backup_171.movimenti v where v.oggetto_id = b.id)
         from (select tiene, id from backup_171.gruppi union select tiene, tiene from backup_171.gruppi) g
@@ -77,19 +85,19 @@ begin
     $q$;
   end if;
 
-  -- la carta chiesta: dalla pagina del link, o dal numero di prodotto (di certe carte il catalogo ha solo quello)
+  -- la carta chiesta: dalla pagina del link (anche se il catalogo non la conosce), o dal numero di prodotto
   create temp table richieste_227 on commit drop as
-  select q.richiesta, q.creato_da, q.completato_il, q.pc, q.lingua, q.copie, q.reverse, q.prima, coalesce(q.pagina, k.pagina) as pagina,
+  select q.richiesta, q.creato_da, q.completato_il, q.pc, q.lingua, q.copie, q.reverse, q.prima, coalesce(q.pagina, k.pagina) as pagina, q.scritta,
          coalesce((select g.prodotto from pagine_227 g where g.pagina = q.pagina), q.prodotto) as prodotto
     from (select l.id as richiesta, l.creato_da, l.completato_il, coalesce(l.dispositivo, '') as pc, coalesce(l.payload ->> 'lingua', 'IT') as lingua,
                  coalesce((l.payload ->> 'qty')::integer, 1) as copie, coalesce((l.payload ->> 'reverse')::boolean, false) or coalesce(l.payload ->> 'url_diretto', '') ~* '[?&]isReverseHolo=Y(&|$)' as reverse,
                  coalesce((l.payload ->> 'first_ed')::boolean, false) or coalesce(l.payload ->> 'url_diretto', '') ~* '[?&]isFirstEd=Y(&|$)' as prima,
-                 _pagina_carta(l.payload ->> 'url_diretto') as pagina,
+                 _pagina_carta(l.payload ->> 'url_diretto') as pagina, substring(l.payload ->> 'url_diretto' from '/Products/Singles/([^/?#]+/[^/?#]+)') as scritta,
                  substring(l.payload ->> 'url_diretto' from '[?&]idProduct=([0-9]{1,12})')::bigint as prodotto
             from public.coda_lavoro l
            where l.tipo = 'aggiungi_carta' and l.stato = 'completato' and l.completato_il is not null
              and coalesce(l.payload ->> 'tipo_prodotto', 'carta') <> 'sealed') q
-    left join pagine_227 k on k.prodotto = q.prodotto;
+    left join (select g.prodotto, min(g.pagina) as pagina from pagine_227 g group by 1) k on k.prodotto = q.prodotto;
 
   analyze pagine_227; analyze mie_227; analyze aggiunte_227; analyze richieste_227;
 
@@ -136,7 +144,7 @@ begin
   end loop;
 
   insert into pezzi_227
-  select a.carta, null, r.pagina, r.prodotto, coalesce(r.reverse, false), coalesce(r.prima, false), a.copie, a.nome, a.prezzo, null, a.avvenuto_il, null, array[a.id]
+  select a.carta, null, r.pagina, r.scritta, r.prodotto, coalesce(r.reverse, false), coalesce(r.prima, false), a.copie, a.nome, a.prezzo, null, a.avvenuto_il, null, array[a.id]
     from aggiunte_227 a
     left join scelte_227 s on s.movimento = a.id
     left join richieste_227 r on r.richiesta = s.richiesta
@@ -146,12 +154,12 @@ begin
   -- Col solo numero di prodotto: è la carta mostrata se il catalogo non conosce nemmeno la sua pagina e nessun'altra copia è di un
   -- prodotto diverso.
   update pezzi_227 p
-     set pagina = c.pagina, prodotto = c.prodotto
+     set pagina = c.pagina, scritta = c.scritta, prodotto = c.prodotto
     from mie_227 c
    where c.id = p.carta and p.pagina is null and lower(btrim(p.nome)) = lower(btrim(c.nome))
      and (p.prodotto is null or (c.prodotto is null and not exists (select 1 from pezzi_227 q where q.carta = p.carta and q.prodotto <> p.prodotto)));
   update pezzi_227 p
-     set pagina = k.pagina, prodotto = k.prodotto
+     set pagina = k.pagina, scritta = k.scritta, prodotto = k.prodotto
     from mie_227 c, pagine_227 k
    where c.id = p.carta and p.pagina is null and p.prodotto is null
      and split_part(k.pagina, '/', 1) = split_part(c.pagina, '/', 1) and k.lettere = lower(regexp_replace(p.nome, '[^[:alnum:]]', '', 'g'))
@@ -159,7 +167,8 @@ begin
 
   return query
   with viste as (
-    select p.*, coalesce(p.prodotto::text, p.pagina) as chiave, c.qty, c.variante, c.prodotto as prodotto_mio, k.scritta, k.immagine as foto,
+    select p.carta, p.vecchia, p.pagina, coalesce(k.scritta, p.scritta) as scritta, p.prodotto, p.reverse, p.prima, p.copie, p.nome, p.prezzo, p.immagine, p.dal,
+           coalesce(p.prodotto::text, p.pagina) as chiave, c.qty, c.variante, c.nome as nome_mio, c.prodotto as prodotto_mio, k.immagine as foto,
            p.reverse = c.reverse and p.prima = c.prima as stessa_versione,
            coalesce(p.prodotto = c.prodotto, p.pagina = c.pagina, false) as stessa_carta,
            coalesce(p.prodotto = c.prodotto, p.pagina = c.pagina, false) and p.reverse = c.reverse and p.prima = c.prima as e_la_mia,
@@ -171,8 +180,12 @@ begin
   ), diverse as ( -- le carte con dentro almeno una carta diversa da quella mostrata
     select v.carta, sum(v.copie)::integer as aggiunte,
            case when bool_or(v.chiave is null) then 'di una copia non si sa che carta era'
-                when bool_or(v.scritta is null) then 'una delle pagine non è nel catalogo'
+                when bool_or(v.scritta is null) then 'di una copia si sa solo il numero di prodotto'
                 when not bool_or(v.e_la_mia) then 'la carta mostrata non è tra quelle chieste'
+                -- «Snom-CBB4C26» e «Snom-V1-CBB4C26»: senza i numeri di prodotto può essere la stessa carta, col link di prima e quello di adesso
+                when exists (select 1 from viste a join viste b on b.carta = a.carta and b.chiave <> a.chiave
+                              where a.carta = v.carta and a.prodotto is null and b.pagina !~ '-v[0-9]+(-|$)' is distinct from (a.pagina !~ '-v[0-9]+(-|$)')
+                                and regexp_replace(a.pagina, '-v[0-9]+(-|$)', '\1') = regexp_replace(b.pagina, '-v[0-9]+(-|$)', '\1')) then 'due link che potrebbero essere della stessa carta'
                 when not bool_and(v.stessa_versione) then 'una copia è reverse o prima edizione e le altre no'
                 when not bool_and(v.stesso_numero) then 'chiesta una carta con un altro numero'
                 when sum(v.copie) <> max(v.qty) then 'le copie sono cambiate dopo: aggiunte ' || sum(v.copie) || ', ora ' || max(v.qty)
@@ -186,6 +199,8 @@ begin
        and not (max(v.prodotto_mio) is null and bool_and(v.pagina is null and v.prodotto is not null) and count(distinct v.prodotto) = 1)
        -- una carta sola, che dopo è stata segnata reverse o prima edizione (o il contrario): nemmeno qui
        and not (bool_and(v.stessa_carta) and count(distinct (v.reverse, v.prima)) = 1 and sum(v.copie) >= max(v.qty))
+       -- una carta sola, che dopo è stata corretta a mano in un'altra (il nome lo cambiano solo le persone): idem
+       and not (bool_and(not v.stessa_carta) and count(distinct coalesce(v.chiave, lower(btrim(v.nome)))) = 1 and bool_and(lower(btrim(v.nome)) <> lower(btrim(v.nome_mio))))
   )
   select v.carta, v.e_la_mia, array_agg(v.vecchia order by v.dal) filter (where v.vecchia is not null), coalesce(min(v.scritta), min(v.pagina), 'prodotto ' || v.chiave), v.reverse, v.prima,
          sum(v.copie)::integer, (array_agg(v.nome order by v.dal desc))[1], (array_agg(v.prezzo order by v.dal desc) filter (where v.prezzo is not null))[1],
@@ -338,10 +353,11 @@ select 'TOTALE' as esito, null as chi, (select count(distinct n.carta) from back
 union all
 (select case when u.motivo is null then 'divisa' else 'a mano' end as esito, coalesce(nullif(btrim(p.nickname), ''), left(a.email, 3) || '…') as chi,
        concat_ws(' ', c.codice, c.lingua) as carta, c.location,
-       string_agg(u.nome || coalesce(' V' || substring(u.pagina from '-V([0-9]+)(?:-|$)'), '')
+       string_agg(u.nome || coalesce(' V' || substring(u.pagina from '-[Vv]([0-9]+)(?:-|$)'), '')
                   || case when u.motivo like 'chiesta%' or u.motivo like 'la carta mostrata%' or u.pagina like 'prodotto %' then ' (' || substring(u.pagina from '[^-/]*$') || ')' else '' end
                   || ' x' || u.copie || case when u.aggiunte > 1 then ' (aggiunta ' || u.aggiunte || ' volte)' else '' end, ' + ' order by u.resta desc, u.dal) as dentro_c_erano,
-       coalesce(min(u.motivo), case count(*) when 2 then 'divisa in due' else 'divisa in ' || count(*) end) as nota
+       coalesce(min(u.motivo) || case when min(u.motivo) like 'la carta mostrata%' then ' (mostra ' || coalesce(substring(c.url from '/Products/Singles/[^/?#]+/([^/?#]+)'), 'una pagina senza carta') || ')' else '' end,
+                case count(*) when 2 then 'divisa in due' else 'divisa in ' || count(*) end) as nota
   from backup_227.unite u
   join public.carte c on c.id = u.carta
   join auth.users a on a.id = c.owner_id
