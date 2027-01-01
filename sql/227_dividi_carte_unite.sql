@@ -236,7 +236,8 @@ begin
 end
 $do$;
 
--- Dove vanno le copie delle altre carte: su una riga uguale che c'è già (sommata_a) o su una nuova
+-- Dove vanno le copie delle altre carte: su una riga uguale che c'è già (sommata_a), che può essere una di quelle che si dividono,
+-- o su una nuova. Le righe da guardare a mano non ricevono niente
 create table backup_227.nuove as
 select u.carta, u.pagina, u.copie, u.nome, u.prezzo, u.immagine, u.dal, u.movimenti, a.id as sommata_a,
        coalesce(a.id, (select v.id from unnest(u.vecchie) with ordinality as v(id, n) where not exists (select 1 from public.carte x where x.id = v.id) order by v.n limit 1),
@@ -254,9 +255,16 @@ select u.carta, u.pagina, u.copie, u.nome, u.prezzo, u.immagine, u.dal, u.movime
           and (coalesce(x.first_ed, false) or coalesce(x.url, '') ~* '[?&]isFirstEd=Y(&|$)') = u.prima
           and exists (select 1 from public.binder_carte k join public.binders b on b.id = k.binder_id where k.carta_id = x.id and b.tipo = 'scambio')
             = exists (select 1 from public.binder_carte k join public.binders b on b.id = k.binder_id where k.carta_id = c.id and b.tipo = 'scambio')
+          and not exists (select 1 from backup_227.unite h where h.carta = x.id and h.motivo is not null)
         order by x.created_at, x.id
         limit 1) a on true
  where u.motivo is null and not u.resta;
+
+do $do$
+begin
+  perform 1 from public.carte where id in (select n.sommata_a from backup_227.nuove n) order by id for update;
+end
+$do$;
 
 -- ── 2. Copia di sicurezza ─────────────────────────────────────────────────────
 
@@ -299,15 +307,17 @@ begin
 end
 $do$;
 
+-- Prima le copie delle altre carte escono da ogni riga (e le offerte che le superano si abbassano da sole), poi arrivano dove
+-- quella carta c'era già: può essere una riga che si è appena divisa anche lei
+update public.carte c
+   set qty = coalesce(c.qty, 1) - x.copie
+  from (select n.carta, sum(n.copie) as copie from backup_227.nuove n group by 1) x
+ where c.id = x.carta;
+
 update public.carte c
    set qty = coalesce(c.qty, 1) + x.copie
   from (select n.sommata_a, sum(n.copie) as copie from backup_227.nuove n where n.sommata_a is not null group by 1) x
  where c.id = x.sommata_a;
-
-update public.carte c
-   set qty = u.copie
-  from backup_227.unite u
- where u.carta = c.id and u.resta and u.motivo is null;
 
 -- Offerta tutta in Scambio prima, offerta tutta anche adesso (le location con lo scambio automatico lo hanno già fatto da sole)
 create temp table offerte_227 on commit drop as
@@ -321,25 +331,42 @@ insert into public.binder_carte (owner_id, binder_id, carta_id, quantita_offerta
 select o.owner_id, o.binder_id, o.id, o.copie from offerte_227 o where o.sommata_a is null
 on conflict (owner_id, binder_id, carta_id) do nothing;
 update public.binder_carte k
-   set quantita_offerta = greatest(k.quantita_offerta, z.quantita_offerta + o.copie)
+   set quantita_offerta = k.quantita_offerta + o.copie -- mai più delle copie: ci pensa il trigger della tabella
   from offerte_227 o
-  join backup_227.binder_carte z on z.carta_id = o.sommata_a and z.binder_id = o.binder_id
- where k.id = z.id;
+ where k.carta_id = o.sommata_a and k.binder_id = o.binder_id;
 
 update public.movimenti_collezione m
    set oggetto_id = n.id
   from backup_227.nuove n
  where m.id = any (n.movimenti);
 
+-- Per ogni persona, codice e pagina di Cardmarket: le copie che ci devono essere e quelle che ci sono
 do $do$
 declare
-  v_prima bigint;
-  v_dopo bigint;
+  v_diverse text;
 begin
-  select sum(coalesce(qty, 1)) into v_prima from backup_227.carte;
-  select sum(coalesce(qty, 1)) into v_dopo from public.carte where id in (select c.id from backup_227.carte c union select n.id from backup_227.nuove n);
-  if v_prima is distinct from v_dopo then
-    raise exception '227: le copie non tornano (prima %, dopo %): non è cambiato niente', v_prima, v_dopo;
+  with attese as (
+    select x.owner_id, x.codice, x.pagina, sum(x.copie) as copie
+      from (select c.owner_id, coalesce(c.codice, '') as codice, coalesce(case when u.resta then public._pagina_carta(c.url) else lower(u.pagina) end, '') as pagina, u.copie
+              from backup_227.unite u join backup_227.carte c on c.id = u.carta
+             where u.motivo is null
+            union all
+            select c.owner_id, coalesce(c.codice, ''), coalesce(public._pagina_carta(c.url), ''), coalesce(c.qty, 1)
+              from backup_227.carte c
+             where not exists (select 1 from backup_227.unite u where u.carta = c.id and u.motivo is null)) x
+     group by 1, 2, 3
+  ), trovate as (
+    select c.owner_id, coalesce(c.codice, '') as codice, coalesce(public._pagina_carta(c.url), '') as pagina, sum(coalesce(c.qty, 1)) as copie
+      from public.carte c
+     where c.id in (select k.id from backup_227.carte k union select n.id from backup_227.nuove n)
+     group by 1, 2, 3
+  )
+  select string_agg(codice || ' ' || split_part(pagina, '/', 2) || ' attese ' || coalesce(a.copie, 0) || ' e trovate ' || coalesce(t.copie, 0), ', ')
+    into v_diverse
+    from attese a full join trovate t using (owner_id, codice, pagina)
+   where a.copie is distinct from t.copie;
+  if v_diverse is not null then
+    raise exception '227: le copie non tornano (%). Non è cambiato niente', left(v_diverse, 900);
   end if;
 end
 $do$;
