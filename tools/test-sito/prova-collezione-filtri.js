@@ -1,8 +1,8 @@
 // Ricerca e filtri della Collezione (1/1/2027, tolte la vecchia tabella e la sua barra nascosta): index.html vero in
 // Chromium, database finto in memoria, su PC e telefono.
 //   - cerca, location, contenitore, lingua e tipi fanno vedere le carte giuste; i sealed non hanno location né contenitore;
-//   - riaprendo la pagina i filtri tornano com'erano; aperta da una location o da un contenitore, o dalla ricerca in alto,
-//     usa quelli chiesti solo per quella volta;
+//   - riaprendo la pagina i filtri tornano com'erano; aperta da una location, da un contenitore o dalla ricerca in alto
+//     fa vedere proprio quelle carte, e la volta dopo tornano i filtri di prima;
 //   - la tendina della scheda, lasciata com'era o col valore che non si salva, rimette quello di prima.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const { carta, lancia, apriSito, tabella, IO } = require('./lib/sito-finto');
@@ -71,21 +71,29 @@ async function prova(browser, telefono) {
   await home();
   await apri();
   await mostra('riaperta, i filtri sono quelli di prima', 'Zubat');
+  await pg.fill('#searchInput', 'zub');
+  await tipo('carte');
+  await mostra('spente anche le carte', '');
   await home();
-  await pg.evaluate(() => _contVediCarte('Scatola 1', 'Album'));
-  await mostra('aperta da un contenitore di una location', 'Pikachu');
-  uguale(`${dove}: …con quei due filtri`, await filtri(), ['Album', 'Scatola 1', 'IT']);
+  await pg.evaluate(() => _contVediCarte('', 'Album'));
+  await mostra('aperta dalle carte senza contenitore di una location: lingua, tipi e ricerca non le nascondono', 'Mew');
+  uguale(`${dove}: …con quei due filtri`, await filtri(), ['Album', '__senza__', '']);
   await home();
   await apri();
-  await mostra('la volta dopo tornano i suoi', 'Zubat');
-  uguale(`${dove}: …come li avevi lasciati`, await filtri(), ['Box', '', 'IT']);
+  uguale(`${dove}: la volta dopo tornano i suoi`, [await filtri(), await visti()], [['Box', '', 'IT'], '']);
+  await tipo('carte');
+  await mostra('…riaccese le carte', 'Zubat');
   await home();
-  await pg.evaluate(() => { _ricercaRisultati = [{ tipo: 'carta', id: carteReali.find(c => c.name === 'Mew').id, nome: 'Mew' }]; return vaiARisultatoRicerca(0); });
+  const cerca = (nome, t) => pg.evaluate(([nome, t]) => { _ricercaRisultati = [{ tipo: t, id: carteReali.find(c => c.name === nome).id, nome }]; return vaiARisultatoRicerca(0); }, [nome, t]);
+  await cerca('Mew', 'carta');
   await mostra('dalla ricerca in alto la carta si vede anche se i filtri la nascondono', 'Mew');
   await home();
-  await pg.evaluate(() => { document.getElementById('searchInput').value = ''; });
+  await cerca('Ho-Oh', 'wishlist');
+  await mostra('…e anche una della wishlist', 'Ho-Oh');
+  await home();
   await apri();
-  await mostra('…e poi torna la location di prima', 'Gengar Zubat');
+  await mostra('…poi tutto come prima', 'Zubat');
+  await pg.selectOption('#filterLang', '');
 
   // La pagina chiusa non si ridisegna: aprendola ha già le carte nuove.
   await home();

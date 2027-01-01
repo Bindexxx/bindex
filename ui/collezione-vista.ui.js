@@ -58,6 +58,7 @@ _collOrdine = prefFiltroPaginaScegli('collezione', 'ordine', Object.keys(_COLL_O
 
 // I filtri della barra: chiave con cui si salvano → tendina
 const _COLL_FILTRI = { location: 'filterLocation', contenitore: 'filterContenitore', lingua: 'filterLang' };
+const _COLL_TIPI_DI_SERIE = { ..._filtriTipo };
 
 // Un valore che nella tendina non c'è (più) vale «tutti».
 function _collScegli(filtro, valore) {
@@ -66,24 +67,24 @@ function _collScegli(filtro, valore) {
     if (tendina.selectedIndex < 0) tendina.value = '';
 }
 
-// Lingua e tipi tornano come l'ultima volta; location e contenitore aprendo la pagina.
-_collScegli('lingua', prefFiltroPaginaGet('collezione', 'lingua'));
-Object.keys(_filtriTipo).forEach(tipo => {
-    const v = prefFiltroPaginaGet('collezione', 'tipo_' + tipo);
-    if (typeof v === 'boolean') _filtriTipo[tipo] = v;
-});
-
 let _collFiltriChiesti = null;
+let _collTestoChiesto = false;      // il testo nella ricerca non l'ha scritto chi guarda: riaprendo la pagina si toglie
+
+// I filtri tornano com'erano; quelli di collApriCon valgono al loro posto.
 function apriPaginaCollezione() {
-    const chiesti = _collFiltriChiesti;
-    ['location', 'contenitore'].forEach(f => _collScegli(f, chiesti ? chiesti[f] : prefFiltroPaginaGet('collezione', f)));
+    const chiesti = _collFiltriChiesti, salvato = (chiave) => prefFiltroPaginaGet('collezione', chiave);
+    Object.keys(_COLL_FILTRI).forEach(f => _collScegli(f, chiesti ? chiesti[f] : salvato(f)));
+    Object.keys(_filtriTipo).forEach(t => { _filtriTipo[t] = chiesti?.tipo === t || (salvato('tipo_' + t) ?? _COLL_TIPI_DI_SERIE[t]); });
+    if (chiesti || _collTestoChiesto) document.getElementById('searchInput').value = chiesti ? chiesti.testo : '';
+    _collTestoChiesto = !!chiesti;
     filterTable();
     caricaProdottiSealedReali().then(filterTable).catch(() => {});
 }
 
-// Apre la Collezione su una location o un contenitore. Vale solo per questa volta: i filtri salvati non cambiano.
-async function collApriCon(filtri, evt) {
-    _collFiltriChiesti = filtri;
+// Apre la Collezione su una location, un contenitore o una carta cercata: gli altri filtri non la nascondono,
+// e la volta dopo tornano.
+async function collApriCon({ location, contenitore, testo = '', tipo = 'carte' }, evt) {
+    _collFiltriChiesti = { location, contenitore, testo, tipo };
     try { await apriDettaglioWidget('visualizzazione', evt); } finally { _collFiltriChiesti = null; }
 }
 

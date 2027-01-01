@@ -181,10 +181,7 @@ let _ricercaContenitori = { quando: 0, binder: [], scaffali: [] };
             if (v.tipo === 'carta' || v.tipo === 'wishlist') {
                 const card = carteReali.find(c => String(c.id) === String(v.id));
                 if (!card) return;
-                document.getElementById('searchInput').value = card.name || '';
-                document.getElementById('filterLang').value = '';
-                _filtriTipo[card.tabella === 'wishlist' ? 'wishlist' : 'carte'] = true;
-                await collApriCon({});      // tutte le location e tutti i contenitori
+                await collApriCon({ testo: card.name, tipo: v.tipo === 'wishlist' ? 'wishlist' : 'carte' });
                 setTimeout(() => collVaiACarta(card.id), 120);
                 return;
             }
