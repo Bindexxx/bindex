@@ -155,7 +155,8 @@ async function caricaSelectLocationComune() {
             }
 
             // "mez 1-19" non ancora compilato (ui/selettore-fila.ui.js): prima le righe, così le guardi; poi salvi
-            const daGuardare = typeof selFilaPrimaDiSalvare === 'function' ? await selFilaPrimaDiSalvare() : '';
+            const daGuardare = (typeof selFilaPrimaDiSalvare === 'function' && await selFilaPrimaDiSalvare())
+                || (typeof selLinkPrimaDiSalvare === 'function' && await selLinkPrimaDiSalvare());      // il link di un'altra pagina (ui/selettore-link.ui.js)
             if (daGuardare) { mostraAvviso(daGuardare); return; }
 
             // Righe scritte a codice e mai uscite dal campo: si collegano al catalogo come all'uscita,

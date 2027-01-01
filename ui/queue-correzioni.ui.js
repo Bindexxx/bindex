@@ -236,10 +236,14 @@ async function caricaCarteConProblemi() {
         }
 
         async function modificaERiprovaCartaFallita(id, nomeAttuale) {
-            const nuovo = await chiediTesto({ titolo: 'Correggi la carta', testo: 'Nome della carta:', valore: nomeAttuale, conferma: 'Riprova con questo nome' });
+            const diCarta = _correzioniRighe.get(id)?.tipo !== 'sealed' && typeof selLinkLeggi === 'function';
+            const nuovo = await chiediTesto({ titolo: 'Correggi la carta', testo: diCarta ? 'Nome della carta, o il link della sua pagina su Cardmarket:' : 'Nome della carta:', valore: nomeAttuale, conferma: 'Riprova con questo nome' });
             if (nuovo === null || !nuovo.trim()) return;
+            const link = diCarta && selLinkLeggi(nuovo);
+            if (link && !link.url) { mostraAvviso(_SEL_LINK_NON_VA); return; }
+            const carta = link && await selLinkCarta(link);
             // con un nome nuovo il link di prima aprirebbe la carta sbagliata
-            await _correzioneRiparte(id, nuovo.trim() === nomeAttuale ? {} : { nome: nuovo.trim(), url_diretto: null });
+            await _correzioneRiparte(id, carta ? { nome: _selTestoCoda(carta), url_diretto: carta.link } : nuovo.trim() === nomeAttuale ? {} : { nome: nuovo.trim(), url_diretto: null });
         }
 
         async function eliminaCartaFallita(id) {

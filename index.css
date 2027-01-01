@@ -6509,6 +6509,7 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
 #inserimento .sel-prop span { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-muted); }
 #inserimento .ins-sugg-testa { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-muted); }
 #inserimento .ins-sugg-testa b { color: var(--text-dark); }
+#inserimento .ins-sugg-testa a { color: var(--primary-text, var(--primary)); font-weight: 700; }
 #inserimento .ins-sugg-azioni { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 #inserimento .sel-aiuto { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--primary-light); color: var(--primary-text, var(--primary)); font-family: inherit; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
 #inserimento .sel-compila { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--primary); color: #fff; font-family: inherit; font-size: 0.82rem; font-weight: 800; cursor: pointer; }
