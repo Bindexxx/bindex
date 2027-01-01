@@ -33,37 +33,43 @@ let _numNuoviMatchScambio = 0;
             return unici.slice(0, 2).join(', ') + ` e ${unici.length - 2 === 1 ? 'un altro' : 'altri ' + (unici.length - 2)}`;
         }
 
+        // Le ricerche dei match, da che parte sto io e che cosa dice l'avviso: di uno solo, o di tanti insieme.
+        const _MATCH_RICERCHE = [
+            { ricerca: 'trova_match_scambio_wishlist', lato: 'scambio', che: 'scambio',
+                uno: chi => `Hai una carta che interessa a ${chi}.`, tanti: (n, chi) => `${n} tue carte interessano a ${chi}.` },
+            { ricerca: 'trova_match_wishlist_scambio', lato: 'wishlist', che: 'wishlist',
+                uno: chi => `${chi} ha una carta della tua Wishlist.`, tanti: (n, chi) => `${n} carte della tua Wishlist sono nel gruppo (${chi}).` },
+            { ricerca: 'trova_match_scambio_wishlist_sealed', lato: 'scambio', che: 'scambio-sealed',
+                uno: chi => `Hai un sealed che interessa a ${chi}.`, tanti: (n, chi) => `${n} tuoi sealed interessano a ${chi}.` },
+            { ricerca: 'trova_match_wishlist_scambio_sealed', lato: 'wishlist', che: 'wishlist-sealed',
+                uno: chi => `${chi} ha un sealed della tua Wishlist.`, tanti: (n, chi) => `${n} sealed della tua Wishlist sono nel gruppo (${chi}).` },
+        ];
+
         async function aggiornaBadgeMatch() {
             const userId = await authGetUserId();
             if (!userId) return;
 
-            const [{ data: dataScambio, error: errMatchScambio }, { data: dataWishlist, error: errMatchWishlist }] = await Promise.all([
-                trovaMatch('trova_match_scambio_wishlist', userId),
-                trovaMatch('trova_match_wishlist_scambio', userId),
-            ]);
-            _matchLetturaFallita = !!(errMatchScambio || errMatchWishlist);
-            if (errMatchScambio && errMatchWishlist) {
-                console.error('aggiornaBadgeMatch:', errMatchScambio.message, '|', errMatchWishlist.message);
-                return;
-            }
+            const [nascosti, ...letti] = await Promise.all([_matchNascostiLeggi(userId), ..._MATCH_RICERCHE.map(r => trovaMatch(r.ricerca, userId))]);
+            letti.forEach(({ error }) => { if (error) console.error('aggiornaBadgeMatch:', error.message); });
+            _matchLetturaFallita = !nascosti || letti.some(l => l.error);
+            if (!nascosti || letti.every(l => l.error)) return;
             _matchLettiIl = Date.now();
 
             const visti = _matchVisti();
-            const chiaveScambio = m => `${m.mia_carta_id}_${m.altra_wishlist_id}`;
-            const chiaveWishlist = m => `${m.mia_wishlist_id}_${m.altra_carta_id}`;
-            const nuoviScambio = (dataScambio || []).filter(m => !visti.has(chiaveScambio(m)));
-            const nuoviWishlist = (dataWishlist || []).filter(m => !visti.has(chiaveWishlist(m)));
-            _numNuoviMatchScambio = nuoviScambio.length;
-            _numNuoviMatchWishlist = nuoviWishlist.length;
+            const nuovi = _MATCH_RICERCHE.map(({ ricerca }, i) => (letti[i].data || [])
+                .map(m => ({ chiave: matchChiave(ricerca, m), chi: (m.altro_nickname || '').trim() || 'qualcuno del gruppo' }))
+                .filter(({ chiave }) => !visti.has(chiave) && !nascosti.has(chiave)));
+            const quanti = (lato) => nuovi.reduce((n, trovati, i) => n + (_MATCH_RICERCHE[i].lato === lato ? trovati.length : 0), 0);
+            _numNuoviMatchScambio = quanti('scambio');
+            _numNuoviMatchWishlist = quanti('wishlist');
             if (typeof CSBar === 'undefined') return;
 
-            const persona = m => (m.altro_nickname || '').trim() || 'qualcuno del gruppo';
-            if (!errMatchScambio) _avvisaNuovi(userId, 'scambio', nuoviScambio, chiaveScambio,
-                m => ['match-trovato', { text: `Hai una carta che interessa a ${persona(m)}.` }],
-                nuovi => ['match-trovato', { text: `${nuovi.length} tue carte interessano a ${_elencoNomiAvviso(nuovi.map(persona))}.` }]);
-            if (!errMatchWishlist) _avvisaNuovi(userId, 'wishlist', nuoviWishlist, chiaveWishlist,
-                m => ['match-trovato', { text: `${persona(m)} ha una carta della tua Wishlist.` }],
-                nuovi => ['match-trovato', { text: `${nuovi.length} carte della tua Wishlist sono nel gruppo (${_elencoNomiAvviso(nuovi.map(persona))}).` }]);
+            _MATCH_RICERCHE.forEach(({ che, uno, tanti }, i) => {
+                if (letti[i].error) return;
+                _avvisaNuovi(userId, che, nuovi[i], m => m.chiave,
+                    m => ['match-trovato', { text: uno(m.chi) }],
+                    tutti => ['match-trovato', { text: tanti(tutti.length, _elencoNomiAvviso(tutti.map(m => m.chi))) }]);
+            });
             // con la collezione non letta (o quella salvata nel browser) i prezzi non sono quelli di adesso
             if (!_carteUltimoErrore && !_carteDaCache) _avvisaNuovi(userId, 'prezzo', _cardeConAllertaPrezzo(), c => String(c.id),
                 c => ['prezzo-obiettivo', { text: `${c.name || 'Una carta della tua Wishlist'} ha raggiunto il tuo prezzo obiettivo.` }],

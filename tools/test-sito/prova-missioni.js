@@ -4,7 +4,8 @@
 //   - lo stesso giorno non escono due missioni che chiedono la stessa cosa, né una che ne chiede più di quante ne escono,
 //     e le frasi chiamano i widget col nome che hanno;
 //   - index.html vero in Chromium, Supabase finto: la pagina Missioni e il giro ogni 3 minuti fanno una chiamata sola,
-//     le missioni uscite e fatte sono quelle che dice il database, i premi nuovi si annunciano una volta;
+//     le missioni uscite e fatte sono quelle che dice il database, i premi nuovi si annunciano una volta; toccando una
+//     missione si apre il suo premio, anche nelle colonne del PC;
 //   - il sito scrive solo eventi, senza data e senza match; la home cambiata si segna una volta al giorno.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const fs = require('fs');
@@ -132,6 +133,12 @@ async function supabase(r) {
   const premioDi = (id) => s.missioni.find(m => m.id === id).ricompensa.quantita;
   uguale('completate di recente: anche una missione che non esce più', await pg.evaluate(() => [...document.querySelectorAll('#msnRecenti .msn-recente')].map(r => [...r.children].map(x => x.textContent))),
     [['ieri', '3 su 4', `+${premioDi('m01_primo_accesso') + premioDi('m03_fai_scorta')} ✧`]]);
+  const premi = () => pg.evaluate(() => [...document.querySelectorAll('#missioni .msn-riga')].filter(r => r.nextElementSibling.checkVisibility()).map(r => [!!r.closest('.msn-colonna'), r.getAttribute('aria-expanded'), r.nextElementSibling.textContent]));
+  await pg.click('.msn-colonna .msn-riga');
+  uguale('toccando una missione si apre il suo premio', await premi(), [[true, 'true', `Ricompensa: ${premioDi(MIE[0])} polvere`]]);
+  await pg.click('.msn-colonna .msn-riga');
+  uguale('…e ritoccandola si chiude', await premi(), []);
+  uguale('i premi al plurale', await pg.evaluate(() => [1, 2].map(quantita => _ricompensaTestoBreve({ tipo: 'bustina', quantita }))), ['1 bustina', '2 bustine']);
   uguale('il premio nuovo si annuncia', await annunci(), [`missione-completata: ${titolo(MIE[2])}`, `traguardo-sbloccato: ${titolo('t_carte_2')}`]);
 
   finto.errore = true;

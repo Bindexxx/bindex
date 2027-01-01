@@ -12,14 +12,6 @@ function _gestisciResizeCorniceDebounced() {
     _resizeCorniceTimeout = setTimeout(_gestisciResizeCornice, 100);
 }
 
-function _impostaSyncAttivo(attivo) {
-    const dot = document.getElementById('phoneSyncDot');
-    if (dot) dot.classList.toggle('attivo', attivo);
-    if (typeof CSBar !== 'undefined' && CSBar.getConnection) {
-        CSBar.setConnection(attivo ? 'connecting' : 'online');
-    }
-}
-
 async function _aggiornaPokeballStatoEstensione() {
     let versione = null;
     try {
@@ -50,8 +42,6 @@ function _beep(frequenza, durataMs) {
 function toggleSuoniWidgetHome() {
     const nuovoStato = !prefSuoniWidgetGet();
     prefSuoniWidgetSet(nuovoStato);
-    const icona = document.getElementById('iconaSuoniWidgetHome');
-    if (icona) icona.className = nuovoStato ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark';
     const checkbox = document.getElementById('suoniAppToggle');
     if (checkbox) checkbox.checked = nuovoStato;
     if (nuovoStato) _beep(660, 60);

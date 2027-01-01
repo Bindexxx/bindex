@@ -19,6 +19,8 @@
 //     un nome per chi usa un lettore di schermo (31/12/2026). Come si comporta lo prova prova-tastiera.js.
 // 11) admin.html e le pagine che si aprono con un link non hanno codice nell'HTML: la CSP esegue solo i file del sito
 //     (31/12/2026). Al suo posto data-clic, data-cambia e data-scrivi (utils/azioni.js), con un nome che esiste.
+// 12) ogni var(--nome) usata in una pagina è definita in quella pagina: se manca non c'è nessun errore, il colore
+//     non si vede e basta (1/1/2027).
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -91,6 +93,13 @@ function messaggiNudi(ast) {
 
 const SENZA_CODICE = ['admin.html', 'binder-pubblico.html', 'scaffali-pubblico.html', 'wishlist.html', 'sealed.html'];
 const azioniUsate = new Set(), azioniRegistrate = new Set();     // in tutto il sito
+
+// Le var(--nome) usate in questi testi e mai definite: né nello stile né da uno script con setProperty.
+function variabiliIgnote(testi) {
+  const nomi = (segno) => testi.flatMap(t => [...t.matchAll(segno)].map(m => m[1]));
+  const definite = new Set([...nomi(/(--[\w-]+)['"`]?\s*:/g), ...nomi(/setProperty\(\s*['"`](--[\w-]+)/g)]);
+  return [...new Set(nomi(/var\(\s*(--[\w-]+)/g))].filter(v => !definite.has(v));
+}
 
 // Argomenti tra apici protetti solo con escapeHtml(): on…="f('${escapeHtml(x)}')".
 const APICI_NUDI = /\son[a-z]+="[^"\n]*'\$\{\s*escapeHtml\(/;
@@ -192,6 +201,8 @@ for (const pagina of [...PAGINE, 'akinator/index.html']) {
   uguale(`${pagina}: script, stili e font solo dal sito`, [...html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="(https?:[^"]+)"/g)].map(m => m[1]), []);
   const regole = (html.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
   controlla(`${pagina}: la CSP non consente stili o font da altri siti`, !/(?:style|font|script)-src[^;]*https:/.test(regole));
+  const fogli = [...html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map(m => m[1]).filter(f => !/vendor\//.test(f)).map(f => fs.readFileSync(path.join(RADICE, path.dirname(pagina), f), 'utf8'));
+  uguale(`${pagina}: i colori e le misure con un nome sono definiti`, variabiliIgnote([html, ...fogli, ...scriptDi(pagina).filter(s => s.tipo === 'file' && !s.vendor).map(s => s.testo)]), []);
 }
 {
   // Le funzioni server (supabase/functions) scaricano le librerie quando si pubblicano: versione esatta, supabase-js come quella del sito

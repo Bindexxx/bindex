@@ -223,9 +223,7 @@ function _nomeDaEmail(email) {
             aggiornaBadgeMatch();
             caricaCarteConProblemi();
 
-            if (typeof _caricaSaldoEEffettiStatusBar === 'function' && !_saldoEEffettiStatusBarCaricati) {
-                _caricaSaldoEEffettiStatusBar();
-            }
+            _avviaBarraAccount();
 
             (async () => {
                 try {

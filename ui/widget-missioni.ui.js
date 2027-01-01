@@ -282,7 +282,6 @@ function _missioniCambiaTab(chiave) {
 
 function _righeMissioneHtml(m, dati, soddisfatta, appenaCompletata) {
     const badgeNuova = appenaCompletata ? `<span class="msn-nuova">Nuovo!</span>` : '';
-    const idBase = 'missioneDettaglio-' + m.id;
     const avanzamento = soddisfatta ? null : _missioniAvanzamento(m, dati);
     const premio = _missioniPremioBreve(m.ricompensa);
     const destra = soddisfatta
@@ -290,7 +289,7 @@ function _righeMissioneHtml(m, dati, soddisfatta, appenaCompletata) {
         : `<div class="msn-destra">${avanzamento ? `<span>${avanzamento}</span>` : ''}<b>${escapeHtml(premio)}</b></div>`;
     return `
         <div class="msn-riga-blocco">
-            <div class="pg-riga msn-riga" role="button" tabindex="0" onclick="_toggleDettaglioMissione('${m.id}')">
+            <div class="pg-riga msn-riga" role="button" tabindex="0" aria-expanded="false" onclick="_toggleDettaglioMissione(this)">
                 <div class="msn-check${soddisfatta ? ' fatta' : ''}">${soddisfatta ? '<i class="fa-solid fa-check"></i>' : ''}</div>
                 <div style="flex:1; min-width:0;">
                     <div class="msn-riga-testo-riga1${soddisfatta ? ' fatta' : ''}">${escapeHtml(m.titolo)}${badgeNuova}</div>
@@ -298,39 +297,25 @@ function _righeMissioneHtml(m, dati, soddisfatta, appenaCompletata) {
                 </div>
                 ${destra}
             </div>
-            <div id="${idBase}" class="msn-riga-dettaglio" style="display:none;">
-                ${escapeHtml(_testoRicompensa(m.ricompensa))}
-            </div>
+            <div class="msn-riga-dettaglio" hidden>Ricompensa: ${escapeHtml(_ricompensaTestoBreve(m.ricompensa))}</div>
         </div>`;
 }
 
-function _toggleDettaglioMissione(id) {
-    const dettaglio = document.getElementById('missioneDettaglio-' + id);
-    if (!dettaglio) return;
-    const aperto = dettaglio.style.display !== 'none';
-    dettaglio.style.display = aperto ? 'none' : 'block';
+// La stessa missione può stare due volte nella pagina (telefono e PC): si apre la riga sotto a quella toccata.
+function _toggleDettaglioMissione(riga) {
+    const dettaglio = riga.nextElementSibling;
+    dettaglio.hidden = !dettaglio.hidden;
+    riga.setAttribute('aria-expanded', !dettaglio.hidden);
 }
 
 function _ricompensaTestoBreve(ricompensa) {
     const q = ricompensa.quantita || 1;
     let base;
     if (ricompensa.tipo === 'polvere') base = `${q} polvere`;
-    else if (ricompensa.tipo === 'bustina') base = `${q} bustina${q === 1 ? '' : 'e'}`;
+    else if (ricompensa.tipo === 'bustina') base = q === 1 ? '1 bustina' : `${q} bustine`;
     else if (ricompensa.tipo === 'stampino') base = `uno stampino${ricompensa.riferimento ? ` (${ricompensa.riferimento.replace(/_/g, ' ')})` : ''}`;
     else if (ricompensa.tipo === 'skip_missione') base = `salta una missione`;
     else base = `${q} ${ricompensa.tipo}`;
     const bonus = ricompensa.bonus ? ` — più una possibilità di ${ricompensa.bonus.replace('possibilita_', '').replace('_', ' ')} extra` : '';
     return `${base}${bonus}`;
-}
-
-function _testoRicompensa(ricompensa) {
-    const q = ricompensa.quantita || 1;
-    let base;
-    if (ricompensa.tipo === 'polvere') base = `${q} polvere`;
-    else if (ricompensa.tipo === 'bustina') base = `${q} bustina${q === 1 ? '' : 'e'}`;
-    else if (ricompensa.tipo === 'stampino') base = `uno stampino${ricompensa.riferimento ? ` (${ricompensa.riferimento.replace(/_/g, ' ')})` : ''}`;
-    else if (ricompensa.tipo === 'skip_missione') base = `salta una missione`;
-    else base = `${q} ${ricompensa.tipo}`;
-    const bonus = ricompensa.bonus ? ` — più una possibilità di ${ricompensa.bonus.replace('possibilita_', '').replace('_', ' ')} extra` : '';
-    return `Ricompensa: ${base}${bonus}`;
 }

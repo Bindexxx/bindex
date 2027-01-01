@@ -69,6 +69,11 @@ const _MATCH_CHIAVI = {
     trova_match_scambio_wishlist_sealed: ['mio_prodotto_id', 'altra_wishlist_sealed_id'],
     trova_match_wishlist_scambio_sealed: ['mia_wishlist_sealed_id', 'altro_prodotto_id'],
 };
+// Il nome con cui un match si ricorda come già visto, avvisato o nascosto.
+function matchChiave(nomeFunzioneRpc, m) {
+    const [mia, altra] = _MATCH_CHIAVI[nomeFunzioneRpc];
+    return `${nomeFunzioneRpc.endsWith('_sealed') ? 's_' : ''}${m[mia]}_${m[altra]}`;
+}
 async function trovaMatch(nomeFunzioneRpc, userId) {
     const [mia, altra] = _MATCH_CHIAVI[nomeFunzioneRpc];
     return _selectTuttePagine(supabaseClient.rpc(nomeFunzioneRpc, { p_owner_id: userId }).order('mio_nome').order(mia).order(altra));

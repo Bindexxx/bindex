@@ -178,13 +178,15 @@ function _onWidgetPointerMove(e) {
         const visibili = _layoutWidget.filter(w => w.visibile);
         const idxA = _layoutWidget.indexOf(visibili.find(w => w.instanceId === idA));
         const idxB = _layoutWidget.indexOf(visibili.find(w => w.instanceId === idB));
-        if (idxA >= 0 && idxB >= 0) _riordinaConAnimazione(idxA, idxB);
+        if (idxA < 0 || idxB < 0) return;
+        _riordinoInCorso = true;
+        _riordinaConAnimazione(idxA, idxB)
+            .catch(e => console.error('[home] spostamento:', e))
+            .finally(() => { _riordinoInCorso = false; });
     }
 }
 
 async function _riordinaConAnimazione(idxA, idxB) {
-    _riordinoInCorso = true;
-
     const primaRect = {};
     document.querySelectorAll('.widget-tile[data-widget-id]').forEach(t => {
         primaRect[t.dataset.widgetId] = t.getBoundingClientRect();
@@ -212,8 +214,6 @@ async function _riordinaConAnimazione(idxA, idxB) {
             });
         }
     });
-
-    _riordinoInCorso = false;
 }
 
 function _onWidgetPointerUp() {
