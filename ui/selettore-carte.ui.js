@@ -282,7 +282,7 @@ function _selDueNumeri(testo, indice, linguaRiga) {
 // Il nome intero di un set nel testo diventa la sua sigla, anche se contiene altre sigle o un numero: "ex smeraldo 7" →
 // "EM 7", "xy promo" → XYP, "pop serie 5 12" → "P5 12", "151" → MEW. { testo, solo }, solo = la sigla se non hai scritto
 // altro; null se non c'è, se una carta si chiama così o se il numero può essere quello della carta ("base set 2").
-const _SEL_PAROLINE = new Set(['a', 'd', 'e', 'i', 'l', 's', 'di', 'il', 'la', 'le', 'lo', 'dei', 'del', 'gli', 'della', 'and', 'of', 'the']);
+const _SEL_PAROLINE = new Set(['a', 'd', 'e', 'i', 'l', 's', 'di', 'il', 'la', 'le', 'lo', 'dei', 'del', 'gli', 'della', 'and', 'of', 'the', 'vol']);
 function _selStampato(codice, numero, indice) { return (indice.codici.get(codice) || []).some(v => v.stampato === parseInt(numero, 10)); }
 function _selChiaveNomeSet(nome) { return _selParoleDelSet(nome).map(p => p.w).filter(w => !_SEL_PAROLINE.has(w)).join(' '); }
 function _selNomiInteri(linguaSet, indice) {
@@ -352,15 +352,32 @@ function _selTestoChiaro(testo, indice, linguaRiga) {
     return { testo: due.testo, incerto: due.incerto || !!conNome?.incerto, solo: conNome?.solo || null, conNome: !!conNome };
 }
 
+// Gem Pack cinesi (1/1/2027): sulla carta c'è "CBB4 C 04 07/07", la n. 4 nella versione 7 delle 7 che ha (V7 su Cardmarket), non la
+// n. 7. Vale anche "cbb4c 0407/07" e "cbb4c 04 v7"; su una riga cinese la sigla può mancare ("eevee 04 07/07"), perché gli altri set
+// non scrivono due numeri. { testo, versione, versioni, codici }: nel testo la versione non c'è più, la sceglie _selEsegui; codici =
+// i Gem Pack in cui cercare se non hai scritto quale.
+const _SEL_RE_GEM_PACK = /^CBB\d+C$/;
+function _selGemPack(testo, indice, linguaRiga) {
+    const t = testo.replace(/\bCBB(\d)(?:\s+C)?(?=\s)/i, 'CBB$1C'), senzaSigla = !/\bCBB\d+C/i.test(t);
+    const m = /(\D\d\d?)(?:\s+|(?=\d\d\/|v))(?:(\d\d?)\/(\d{0,2})|v(\d\d?))(?=\s)/i.exec(t), versioni = (m && parseInt(m[3], 10)) || null;
+    const altroSet = x => { const c = _selSigla(x.toUpperCase(), indice, linguaRiga); return !!c && !_SEL_SUFFISSI.has(c) && !_selEPokemon(c); };
+    if (!m || (senzaSigla && (linguaRiga !== 'CHN' || !versioni || versioni > 15 || t.split(/\s+/).some(altroSet)))) return { testo: t, versione: null, versioni: null, codici: [] };
+    return {
+        testo: t.slice(0, m.index) + m[1] + ' ' + t.slice(m.index + m[0].length), versione: parseInt(m[2] || m[4], 10), versioni,
+        codici: senzaSigla ? [...indice.codici.keys()].filter(c => _SEL_RE_GEM_PACK.test(c)) : [],
+    };
+}
+
 // "jigglypuff 8", "svi 054", "PAL054", "zubat tk 11", "8/12", "TG10/TG30", "013/XY-P", "ba24 p13", "TK5 10e"
 // → cosa cercare nel catalogo. linguaRiga serve per le sigle: "m2a 198" su una riga JP è un'espansione giapponese.
 function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
-    const chiaro = _selTestoChiaro(testo, indice, linguaRiga);
-    let t = chiaro.testo.replace(/\b[a-z0-9]{2,6}\s(?:gra|fir|wat|lig|psy|fig|dar|met)\b/gi, x => (_selEnergia(x.toUpperCase(), indice, linguaRiga) ? x.replace(/\s/, '') : x));   // "mc gra" = "mcgra"
+    const chiaro = _selTestoChiaro(testo, indice, linguaRiga), gemPack = _selGemPack(chiaro.testo, indice, linguaRiga);
+    let t = gemPack.testo.replace(/\b[a-z0-9]{2,6}\s(?:gra|fir|wat|lig|psy|fig|dar|met)\b/gi, x => (_selEnergia(x.toUpperCase(), indice, linguaRiga) ? x.replace(/\s/, '') : x));   // "mc gra" = "mcgra"
     // "xy p 13" = "xy-p 13": le promo asiatiche col trattino
     t = t.replace(/\b([a-z0-9]{1,5})\s+p(?=\s|$)/gi, (x, s) => (indice.codici.has(s.toUpperCase() + '-P') || _selLinguaSoloCatalogo(s.toUpperCase() + '-P', linguaRiga) ? s + '-p' : x));
-    const q = { nome: null, numero: null, totale: null, codici: [], famiglia: null, icona: null, alternativa: null, alternativaSempre: false, preciso: false, serieStampata: null,
+    const q = { nome: null, numero: null, totale: null, codici: gemPack.codici, famiglia: null, icona: null, alternativa: null, alternativaSempre: false, preciso: false, serieStampata: null,
         codiceCarta: null, energia: null, supplemento: null, linguaSigla: null, siglaCardmarket: null, aMeta: null, dalNome: false, setDiRiserva: [], altriSet: [], anteprima: null, setForse: null, conSigle: null,
+        versione: gemPack.versione, versioni: gemPack.versioni,
         lettera: null, ancheCatalogo: false,        // ancheCatalogo = può essere una carta che ha solo il catalogo: si guarda sempre anche lì
         incerto: chiaro.incerto };      // incerto = la carta non si sceglie mai da sola
     if (chiaro.solo) return { ...q, codici: [chiaro.solo], famiglia: Object.keys(indice.famiglie).find(f => indice.famiglie[f].includes(chiaro.solo)) || null, anteprima: { codici: [chiaro.solo], esatta: true } };
@@ -1095,7 +1112,9 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
     const parametri = {
         nome: q.nome || null, numero: q.numero, sigle,
         // "iono 185": con dodici carte le ristampe più recenti lasciavano fuori quella dell'espansione
-        lingue: sigle ? null : [linguaSet], totale: q.totale, limite: conIndice && q.numero != null && haNome ? 40 : limite, serie,
+        lingue: sigle ? null : [linguaSet], totale: q.totale,
+        // le carte dei Gem Pack hanno fino a 15 versioni: con dodici non si vedevano quelle V, VMAX e speciali
+        limite: q.codici.some(c => _SEL_RE_GEM_PACK.test(c)) ? 60 : conIndice && q.numero != null && haNome ? 40 : limite, serie,
     };
     // Al DB non si chiedono le sigle che Bindex non ha ("RC5", "BW-P", "M2A": le conosce solo l'indice del catalogo), né
     // le prime due o tre lettere di un nome: lì cerca anche in mezzo alle parole ("pa" → Nosepass), l'indice solo all'inizio.
@@ -1125,6 +1144,10 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
     // "energia holon fl wcd06": FL è nel nome, non il set RossoFuoco e VerdeFoglia
     if (!primo.errore && !primo.carte.length && serie && q.numero == null && q.nome) primo = await _selChiama({ ...parametri, nome: q.conSigle, serie: null });
     esito.carte = primo.carte; esito.trovate = primo.trovate; esito.errore = primo.errore; esito.sigle = sigle;
+    // "cbb4c 04 07/07": di quella carta resta solo la V7. Se non c'è, o se le sue versioni non sono 7, si sceglie a mano
+    const stampata = q.versione ? esito.carte.filter(c => c.versione === 'V' + q.versione) : [];
+    if (q.versione) esito.daScegliere = !stampata.length || !q.preciso || (!!q.versioni && !q.nome && new Set(esito.carte.map(c => c.pagina)).size !== q.versioni);
+    if (stampata.length) { esito.carte = stampata; esito.trovate = stampata.length; }
     // "sole e luna 5": prima il set che si chiama proprio così, poi i Trainer Kit. "sv 56": prima Supreme Victors
     if (q.dalNome || (linguaSet === 'INT' && (q.serieStampata === 'SV' || /^sv\d*$/i.test(q.aMeta || '')))) esito.carte.sort((a, b) => sigle.indexOf(a.sigla) - sigle.indexOf(b.sigla));
     // Battle Academy: "a42" è lettera del mazzo + numero; il DB cerca il numero, qui si tiene la lettera giusta
@@ -1156,7 +1179,7 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
     // Se il DB ha trovato solo carte che si chiamano così ("mew bw98": Mewtwo), il codice si cerca anche nel catalogo e si sceglie a mano.
     const soloAlternative = !!esito.alternative && esito.alternative === esito.carte.length && !q.dalNome && q.codici.some(c => !_SEL_SUFFISSI.has(c));
     if (soloAlternative) esito.daScegliere = true;
-    if (conIndice && !soloAnteprima && (q.ancheCatalogo || soloAlternative || !((q.preciso || q.famiglia) && esito.carte.length))) {
+    if (conIndice && !soloAnteprima && !stampata.length && (q.ancheCatalogo || soloAlternative || !((q.preciso || q.famiglia) && esito.carte.length))) {
         try {
             await _selAggiungiDaIndice(q, q.linguaSigla || linguaRiga, esito);
             if (nomiInCoda && q.alternativa) await _selAggiungiDaIndice({ ...q, nome: q.alternativa, codici: [], inCoda: true }, linguaRiga, esito);
