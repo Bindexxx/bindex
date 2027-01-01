@@ -521,7 +521,28 @@
         </div>
 
         <div id="doppioni" class="view-section">
-            <div id="doppioniContenuto"></div>
+            <div class="dp-pagina">
+                <div class="page-header"><span class="page-title">Doppioni</span></div>
+                <p class="pg-sotto" id="doppioniRiepilogo"></p>
+                <div class="dp-seg" id="doppioniToggleModalita">
+                    <span class="dp-seg-voce" data-mod="carte" role="button" tabindex="0" onclick="_doppioniCambiaModalita('carte')">Carte</span>
+                    <span class="dp-seg-voce" data-mod="box" role="button" tabindex="0" onclick="_doppioniCambiaModalita('box')">Box</span>
+                </div>
+                <div id="doppioniVuoto"></div>
+                <div id="doppioniCorpo" hidden>
+                    <div class="dp-cerca"><i class="fa-solid fa-magnifying-glass"></i><input type="text" id="doppioniCerca" placeholder="Cerca tra i doppioni…" oninput="_doppioniCercaInput(this.value)"></div>
+                    <div class="dp-chips" id="doppioniChips">
+                        <span class="dp-chip" data-ord="quantita" role="button" tabindex="0" onclick="_doppioniImpostaOrdinamento('quantita')">Quantità</span>
+                        <span class="dp-chip" data-ord="valore" role="button" tabindex="0" onclick="_doppioniImpostaOrdinamento('valore')">Valore</span>
+                        <span class="dp-chip" data-ord="alfabetico" role="button" tabindex="0" onclick="_doppioniImpostaOrdinamento('alfabetico')">A → Z</span>
+                    </div>
+                    <p class="dp-suggerimento">Apri una riga per vedere dove sono le copie e spostarle.</p>
+                    <div class="dp-layout">
+                        <div class="dp-sx" id="doppioniGriglia"></div>
+                        <div class="dp-pannello-pc" id="doppioniPannelloPc"></div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div id="primopiano" class="view-section">
@@ -586,8 +607,8 @@
                     </div>
 
                     <div id="scaffaleAzioniModifica" class="sc-azioni" style="display:none;">
-                        <button type="button" class="sc-btn" id="btnRinominaScaffaleAttivo" onclick="proponiRinominaScaffaleAttivo()" title="La rinomina richiede approvazione admin"><i class="fa-solid fa-pen"></i> Rinomina</button>
-                        <button type="button" class="sc-btn sc-btn-pericolo" id="btnEliminaScaffaleAttivo" onclick="eliminaScaffaleAttivo()"><i class="fa-solid fa-trash"></i> Elimina</button>
+                        <button type="button" class="sc-btn" onclick="proponiRinominaScaffaleAttivo()" title="La rinomina richiede approvazione admin"><i class="fa-solid fa-pen"></i> Rinomina</button>
+                        <button type="button" class="sc-btn sc-btn-pericolo" onclick="eliminaScaffaleAttivo()"><i class="fa-solid fa-trash"></i> Elimina</button>
                     </div>
                 </div>
             </div>
@@ -1447,6 +1468,13 @@
         </div>
     </div>
 
+    <div id="doppioniModal" class="modal-overlay" onclick="_doppioniChiudi()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <button class="close-modal-btn" onclick="_doppioniChiudi()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
+            <div id="doppioniModalCorpo"></div>
+        </div>
+    </div>
+
     <div id="immagineModal" class="modal-overlay" onclick="chiudiImmagineIngrandita()">
         <div class="modal-content" id="immagineModalContent" onclick="event.stopPropagation()">
             <button class="close-modal-btn" onclick="chiudiImmagineIngrandita()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
@@ -1512,18 +1540,13 @@
                             </div>
                             <div class="pg-bottoni">
                                 <button class="primario" id="flipCardBinderBtn"><i class="fa-solid fa-layer-group"></i> Vai al binder</button>
-                                <button id="flipCardGestisciDoppioneBtn" style="display:none;"><i class="fa-solid fa-clone"></i> Gestisci doppione</button>
                             </div>
-                            <div class="pg-bottoni" id="flipCardDoppioneScelta" style="display:none;"></div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-
-    <div id="doppioniBoxVisualContainer"></div>
-    <div id="doppioniControlliContainer"></div>
 
     <div id="graficoModal" class="modal-overlay">
         <div class="modal-content" style="max-width: 480px;" onclick="event.stopPropagation()">

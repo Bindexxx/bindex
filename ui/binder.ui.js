@@ -2,20 +2,26 @@
 
 async function apriWidgetBinders() {
     _chiudiBinderDettaglio();       // la pagina riparte dalla griglia, anche se c'era un binder aperto
-    const userId = await authGetUserId();
-    if (!userId) return;
-
-    await Promise.all([_caricaModalitaBinderUtente(userId), _garantisciTuttiIBinder(userId)]);
-
-    const { data, error } = await bindersQueryTutti(userId);
-    if (error) { console.error('apriWidgetBinders:', error.message); return; }
-    _bindersElenco = data || [];
-    _fotoBinder = null;             // una copertina può essere cambiata su un altro dispositivo
-    await renderGrigliaBinders();
+    const [letti] = await Promise.all([_bindersLeggi(), _caricaModalitaBinderUtente()]);
+    if (letti) { await renderGrigliaBinders(); return; }
+    document.getElementById('bindersRiepilogo').textContent = '';
+    document.getElementById('bindersContenitoriGrid').innerHTML = nonLetto('i binder', 'apriWidgetBinders()');
 }
 
-async function _caricaModalitaBinderUtente(userId) {
-    const { data, error } = await userSettingsGet(userId);
+// I binder, creando quelli che mancano. false: non si sono potuti leggere.
+async function _bindersLeggi() {
+    const userId = await authGetUserId();
+    if (!userId) return false;
+    await _garantisciTuttiIBinder(userId);
+    const { data, error } = await bindersQueryTutti(userId);
+    if (error) { console.error('[binder] elenco:', error.message); return false; }
+    _bindersElenco = data || [];
+    _fotoBinder = null;             // una copertina può essere cambiata su un altro dispositivo
+    return true;
+}
+
+async function _caricaModalitaBinderUtente() {
+    const { data, error } = await userSettingsGet(await authGetUserId());
     if (!error && data && data.binder_modalita_visualizzazione) {
         _binderModalita = data.binder_modalita_visualizzazione;
     }

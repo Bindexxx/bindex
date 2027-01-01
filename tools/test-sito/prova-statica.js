@@ -303,7 +303,7 @@ for (const pagina of ['binder-pubblico.html', 'scaffali-pubblico.html', 'wishlis
   const finestre = testi.get('utils/tastiera.js').match(/FINESTRE = '([^']+)'/)[1].split(', ');
   const sfondo = (tag) => finestre.some(f => (f[0] === '#' ? tag.includes(`id="${f.slice(1)}"`) : new RegExp(`class="[^"]*${f.slice(1)}[" ]`).test(tag)));
   // Il pulsante è dentro il riquadro (data-apre-riga, o uno vero): il clic arriva al riquadro.
-  const PULSANTE_DENTRO = ['collToccaRiga', 'collOrdinaColonna', '_wishlistSeleziona', '_wishlistOrdinaPer', '_doppioniSelezionaSorgente'];
+  const PULSANTE_DENTRO = ['collToccaRiga', 'collOrdinaColonna', '_wishlistSeleziona', '_wishlistOrdinaPer', '_doppioniSpostaDa'];
   // Ruolo e tabindex li mette _impostazioniVociPremibili(), solo quando la voce si apre davvero.
   const MESSI_DOPO = ['_impostazioniEspandi'];
   // C'è ancora ma non si vede mai.

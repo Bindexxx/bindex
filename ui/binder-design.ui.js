@@ -22,7 +22,7 @@ async function _chiediApprovazione(userId, tipo, dati) {
     const { error } = await creaRichiestaPendente(userId, tipo, dati);
     if (!error) return '';
     console.error('[approvazione] richiesta non partita:', tipo, error.message);
-    return error.code ? error.message : 'controlla la connessione';
+    return motivoErrore(error);
 }
 
 const _statoColorato = (colore, testo) => `<span style="color:${colore}; font-weight:600;">${testo}</span>`;

@@ -53,6 +53,11 @@ function escapeJsAttr(str) {
         .replace(/>/g, '&gt;');
 }
 
+// Perché una lettura o un salvataggio non è riuscito, detto a chi usa il sito: senza un codice è la rete che manca.
+function motivoErrore(error) {
+    return error.code ? error.message : 'controlla la connessione';
+}
+
 // Finché un lavoro non è finito, un altro con la stessa chiave non parte: due tocchi veloci non salvano due volte.
 const _lavoriInCorso = new Set();
 function eInCorso(chiave) {

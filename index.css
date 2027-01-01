@@ -2402,86 +2402,6 @@
         }
 
         .binder-layout-btn.active { border-color: var(--primary); background-color: var(--primary); color: var(--on-primary, #fff); }
-        .doppioni-cover-vuota i { font-size: 1.6rem; color: var(--text-muted); }
-
-        #doppioniBoxVisualContainer {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.6);
-            z-index: 1000;
-            -webkit-backdrop-filter: blur(4px);
-            backdrop-filter: blur(4px);
-            align-items: center;
-            justify-content: center;
-            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-        }
-        .doppioni-box-visual {
-            width: min(560px, 92vw);
-            max-height: calc(100vh - 3rem);
-            overflow-y: auto;
-            padding: 1.5rem;
-            position: relative;
-        }
-        .doppioni-box-visual img { width: 100%; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
-
-        #doppioniControlliContainer {
-            display: none;
-            position: fixed;
-            inset: 0;
-            z-index: 1001;
-            pointer-events: none;
-        }
-        .doppioni-pannello-corpo {
-            pointer-events: auto;
-            background: var(--card-bg);
-            color: var(--text-dark);
-            border: 1px solid var(--border-color);
-            border-radius: 18px;
-            box-shadow: 0 12px 40px rgba(0,0,0,0.4);
-            overflow-y: auto;
-            padding: 1.2rem;
-            position: relative;
-        }
-        :root {
-            --doppioni-pannello-landscape: min(380px, 92vw);
-            --doppioni-pannello-portrait: min(62vh, 600px);
-        }
-        @media (orientation: landscape) {
-            #doppioniControlliContainer {
-                align-items: center;
-                justify-content: flex-end;
-                padding: 1.5rem;
-                padding-right: max(1.5rem, env(safe-area-inset-right));
-            }
-            .doppioni-pannello-corpo { width: var(--doppioni-pannello-landscape); max-height: min(82vh, 660px); }
-            #immagineModal.doppioni-spazio-riservato,
-            #doppioniBoxVisualContainer {
-                padding-right: calc(var(--doppioni-pannello-landscape) + 1.5rem + env(safe-area-inset-right));
-            }
-        }
-        @media (orientation: portrait) {
-            #doppioniControlliContainer {
-                align-items: flex-end;
-                justify-content: center;
-                padding: 1rem;
-                padding-bottom: max(1rem, env(safe-area-inset-bottom));
-            }
-            .doppioni-pannello-corpo { width: min(480px, 94vw); max-height: var(--doppioni-pannello-portrait); border-radius: 20px 20px 18px 18px; }
-            #immagineModal.doppioni-spazio-riservato,
-            #doppioniBoxVisualContainer {
-                padding-bottom: calc(var(--doppioni-pannello-portrait) + 1rem + env(safe-area-inset-bottom));
-            }
-        }
-        .doppioni-controlli-loading {
-            pointer-events: auto;
-            background: var(--card-bg);
-            color: var(--text-muted);
-            border-radius: 18px;
-            padding: 1.2rem 1.6rem;
-            text-align: center;
-            box-shadow: 0 12px 40px rgba(0,0,0,0.4);
-        }
 
         .card-row {
             background-color: var(--card-bg); border: 1px solid var(--border-color);
@@ -2617,6 +2537,7 @@
         #sealed .sl-azioni .sl-btn { flex: 1; border-radius: 14px; padding: 13px 10px; }
 
         #doppioni .dp-pagina { max-width: 760px; padding-bottom: 4.5rem; }
+        #doppioniRiepilogo { margin: -6px 0 12px; }
         #doppioni .dp-seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--primary-light); margin-bottom: 14px; }
         #doppioni .dp-seg-voce { flex: 1; text-align: center; padding: 10px 6px; border-radius: 11px; font-weight: 800; font-size: 0.88rem; color: var(--text-muted); cursor: pointer; }
         #doppioni .dp-seg-voce.attivo { background: var(--card-bg); color: var(--text-dark); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
@@ -3487,6 +3408,9 @@
             color: var(--text-dark);
         }
         .pg-sotto { font-size: 0.82rem; color: var(--text-muted); }
+        .stato-vuoto { text-align: center; color: var(--text-muted); font-size: 0.85rem; line-height: 1.5; padding: 1.6rem 1rem; }
+        .stato-vuoto > i { font-size: 1.5rem; margin-bottom: 0.5rem; opacity: 0.7; }
+        .stato-vuoto .btn-secondary { margin-top: 0.8rem; }
         .pg-titoletto { font-size: 0.82rem; font-weight: 700; margin: 4px 0 -4px; color: var(--text-dark); }
 
         .pg-stat { display: flex; gap: 8px; }
@@ -5638,33 +5562,38 @@
         }
 
         #doppioni { container-type: inline-size; }
-        #doppioni .dp-solo-pc, #doppioni .dp-pannello-pc { display: none; }
-        #doppioni .dp-p-testa { display: flex; gap: 16px; align-items: flex-start; }
-        #doppioni .dp-p-fig { width: 130px; height: 182px; border-radius: 10px; flex: 0 0 auto; overflow: hidden; background: var(--primary-light); color: var(--primary-text, var(--primary)); display: flex; align-items: center; justify-content: center; font-size: 2rem; cursor: zoom-in; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
-        #doppioni .dp-p-fig.dp-fig-box { height: 130px; cursor: default; }
-        #doppioni .dp-p-fig img { width: 100%; height: 100%; object-fit: cover; }
-        #doppioni .dp-p-testo { flex: 1; min-width: 0; }
-        #doppioni .dp-p-nome { font-size: 1.35rem; font-weight: 800; color: var(--text-dark); line-height: 1.15; }
-        #doppioni .dp-p-sotto { font-size: 0.82rem; color: var(--text-muted); margin: 3px 0 10px; }
-        #doppioni .dp-p-stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-        #doppioni .dp-p-stat div { background: var(--primary-light); border-radius: 10px; padding: 7px 9px; display: flex; flex-direction: column; min-width: 0; }
-        #doppioni .dp-p-stat b { font-size: 0.85rem; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        #doppioni .dp-p-stat span { font-size: 0.7rem; color: var(--text-muted); }
-        #doppioni .dp-p-btn { margin-top: 10px; font: inherit; font-weight: 700; font-size: 0.82rem; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); cursor: pointer; }
-        #doppioni .dp-p-nota { font-size: 0.74rem; color: var(--text-muted); margin-top: 8px; }
-        #doppioni .dp-p-titolo { font-weight: 800; color: var(--text-dark); margin: 18px 0 8px; }
-        #doppioni .dp-p-pos { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--border-color); border-radius: 12px; margin-bottom: 8px; cursor: pointer; }
-        #doppioni .dp-p-pos span { flex: 1; font-weight: 700; color: var(--text-dark); font-size: 0.88rem; }
-        #doppioni .dp-p-pos span i { color: var(--primary-text, var(--primary)); margin-right: 4px; }
-        #doppioni .dp-p-pos b { font-size: 0.85rem; color: var(--text-muted); }
-        #doppioni .dp-p-pos button { font: inherit; font-size: 0.76rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--primary-text, var(--primary)); cursor: pointer; }
-        #doppioni #doppioniPannelloPc #doppioniSpostaFlusso .pg-pagina { background: var(--primary-light); border-radius: 12px; padding: 12px !important; }
-        #doppioni #doppioniPannelloPc .pg-filtro { font: inherit; font-size: 0.8rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); cursor: pointer; }
-        #doppioni #doppioniPannelloPc .primario { font: inherit; font-weight: 800; padding: 10px; border-radius: 10px; border: 0; background: var(--primary); color: var(--on-primary, #fff); cursor: pointer; }
+        #doppioni .dp-pannello-pc { display: none; }
+        .dp-p-testa { display: flex; gap: 16px; align-items: flex-start; }
+        .dp-p-fig { width: 130px; height: 182px; border-radius: 10px; flex: 0 0 auto; overflow: hidden; background: var(--primary-light); color: var(--primary-text, var(--primary)); display: flex; align-items: center; justify-content: center; font-size: 2rem; cursor: zoom-in; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+        .dp-p-fig.dp-p-box { height: 130px; cursor: default; }
+        .dp-p-fig img { width: 100%; height: 100%; object-fit: cover; }
+        .dp-p-fig.dp-p-box img { object-fit: contain; }
+        .dp-p-testo { flex: 1; min-width: 0; }
+        .dp-p-nome { font-size: 1.35rem; font-weight: 800; color: var(--text-dark); line-height: 1.15; }
+        .dp-p-sotto { font-size: 0.82rem; color: var(--text-muted); margin-top: 3px; }
+        .dp-p-stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; }
+        .dp-p-stat div { background: var(--primary-light); border-radius: 10px; padding: 7px 9px; display: flex; flex-direction: column; min-width: 0; }
+        .dp-p-stat b { font-size: 0.85rem; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dp-p-stat span { font-size: 0.7rem; color: var(--text-muted); }
+        .dp-p-btn { margin-top: 10px; font: inherit; font-weight: 700; font-size: 0.82rem; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); cursor: pointer; }
+        .dp-p-nota { font-size: 0.74rem; color: var(--text-muted); margin-top: 8px; }
+        .dp-p-titolo { font-weight: 800; color: var(--text-dark); margin: 18px 0 8px; }
+        .dp-p-pos { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--border-color); border-radius: 12px; margin-bottom: 8px; cursor: pointer; }
+        .dp-p-pos span { flex: 1; font-weight: 700; color: var(--text-dark); font-size: 0.88rem; }
+        .dp-p-pos span i { color: var(--primary-text, var(--primary)); margin-right: 4px; }
+        .dp-p-pos b { font-size: 0.85rem; color: var(--text-muted); white-space: nowrap; }
+        .dp-p-pos button { font: inherit; font-size: 0.76rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--primary-text, var(--primary)); white-space: nowrap; cursor: pointer; }
+        .dp-p-sposta { background: var(--primary-light); border-radius: 12px; padding: 12px; font-size: 0.85rem; color: var(--text-dark); }
+        .dp-p-sposta input { width: 100%; margin: 8px 0; padding: 0.6rem 0.8rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); font: inherit; font-weight: 700; }
+        .dp-p-sposta .btn-main { width: 100%; justify-content: center; }
+        .dp-p-dove { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .dp-p-dove button { font: inherit; font-size: 0.8rem; font-weight: 700; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); cursor: pointer; }
+        #doppioniModal .modal-content { text-align: left; max-width: 480px; }
+        #doppioniModal .dp-p-testa { padding-right: 1.6rem; }
+        #doppioniModal .dp-p-fig { width: 96px; height: 134px; }
+        #doppioniModal .dp-p-fig.dp-p-box { height: 96px; }
         @container (min-width: 780px) {
             #doppioni .dp-pagina { max-width: 1240px; }
-            #doppioni .dp-solo-tel { display: none; }
-            #doppioni .dp-solo-pc { display: block; margin-top: 10px; }
             #doppioni .dp-seg { max-width: 260px; }
             #doppioni .dp-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
             #doppioni .dp-sx { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 18px; padding: 10px 14px; }

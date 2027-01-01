@@ -339,8 +339,8 @@ let _wishlistSealedCaricato = false;
 
 async function _wishlistSealedApri() {
     if (!_wishlistSealedCaricato) {
+        document.getElementById('wishlistSealedElenco').innerHTML = '<p class="pg-sotto">Caricamento…</p>';
         await caricaWishlistSealedReali();
-        _wishlistSealedCaricato = true;
     }
     _wishlistSealedRenderElenco();
 }
@@ -350,6 +350,7 @@ async function caricaWishlistSealedReali() {
     if (!userId) return;
 
     const { data, error } = await wishlistSealedListMie(userId);
+    _wishlistSealedCaricato = !error;
     if (error) {
         console.error('Errore caricamento wishlist sealed:', error.message);
         return;
@@ -377,8 +378,10 @@ function _wishlistSealedCercaInput(valore) {
 function _wishlistSealedRenderElenco() {
     const elenco = document.getElementById('wishlistSealedElenco');
     if (!elenco) return;
-
-    const eur = (v) => v != null ? formattaEuro(v) : '—';
+    if (!_wishlistSealedCaricato) {
+        elenco.innerHTML = nonLetto('i sealed della wishlist', '_wishlistSealedApri()');
+        return;
+    }
 
     let righe = wishlistSealedReali;
     if (_wishlistSealedRicercaTesto) righe = righe.filter(r => r.name.toLowerCase().includes(_wishlistSealedRicercaTesto));
@@ -397,7 +400,7 @@ function _wishlistSealedRenderElenco() {
             <div class="pg-riga" data-tocca role="button" tabindex="0" onclick="apriModificaWishlistSealed('${r.id}')">
                 ${fig}
                 <div class="pg-testo"><b>${escapeHtml(r.name)}</b><span>×${r.qty} · ${r.lingua ? escapeHtml(r.lingua) : 'Qualsiasi lingua'}</span></div>
-                <div class="pg-destra"><b>${eur(r.prezzoObiettivo)}</b>obiettivo</div>
+                <div class="pg-destra"><b>${r.prezzoObiettivo != null ? formattaEuro(r.prezzoObiettivo) : '—'}</b>obiettivo</div>
             </div>`;
     }).join('');
 }
@@ -436,8 +439,8 @@ function chiudiModificaWishlistSealed() {
 }
 
 async function salvaModificaWishlistSealed() {
-    if (!_wishlistSealedInModifica) return;
-    const id = _wishlistSealedInModifica.id;
+    const prima = _wishlistSealedInModifica;        // mentre salva la finestra si può chiudere, o aprire su un altro prodotto
+    if (!prima) return;
 
     const num = (elId) => {
         const v = document.getElementById(elId).value;
@@ -454,12 +457,13 @@ async function salvaModificaWishlistSealed() {
         prezzo_obiettivo: num('editWsPrezzoObiettivo'),
         note: document.getElementById('editWsNote').value.trim() || null,
     };
+    if (!aggiornamento.nome) { mostraAvviso('Scrivi il nome del prodotto.'); return; }
 
     const btn = document.getElementById('btnSalvaModificaWishlistSealed');
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvataggio...';
 
-    const { error } = await wishlistSealedUpdate(id, aggiornamento);
+    const { error } = await wishlistSealedUpdate(prima.id, aggiornamento);
 
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-check"></i> Salva Modifiche';
@@ -469,7 +473,7 @@ async function salvaModificaWishlistSealed() {
         return;
     }
 
-    chiudiModificaWishlistSealed();
+    if (_wishlistSealedInModifica === prima) chiudiModificaWishlistSealed();
     await caricaWishlistSealedReali();
     _wishlistSealedRenderElenco();
 }

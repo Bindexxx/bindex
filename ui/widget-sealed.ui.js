@@ -58,46 +58,12 @@ CATALOGO_WIDGET.sealed = {
 let _sealedProdottiComputati = [];
 let _sealedOrdinamento = 'valore';
 let _sealedRicercaTesto = '';
-let _sealedAssoc = [];
 let _sealedDettaglioId = null;
 
-async function _sealedCaricaContesto(userId) {
-    const [rs, ra] = await Promise.all([scaffaliList(userId), scaffaleProdottiTuttiUtente(userId)]);
-    if (rs.error) console.error('[sealed] scaffali:', rs.error.message);
-    if (ra.error) console.error('[sealed] associazioni:', ra.error.message);
-    _scaffaliElenco = rs.data || [];
-    _sealedAssoc = ra.data || [];
-    const scambio = _scaffaliElenco.find(x => x.tipo === 'scambio');
-    _scaffaleScambioId = scambio ? scambio.id : null;
-    _quantitaOfferteScambioSealed = {};
-    if (scambio) _sealedAssoc.filter(r => String(r.scaffale_id) === String(scambio.id))
-        .forEach(r => { _quantitaOfferteScambioSealed[String(r.prodotto_id)] = r.quantita_offerta; });
-    _prodottiSealedCache = prodottiSealedReali.map(p => ({ id: p.id, nome: p.name, codice: p.codice, qty: p.qty, prezzo: p.price, immagine: p.immagine }));
-}
-
+// Gli scaffali su cui sta un prodotto, senza lo Scambio (per quello c'è _offertiInScambio).
 function _sealedScaffaliDi(prodottoId) {
-    return _sealedAssoc.filter(r => String(r.prodotto_id) === String(prodottoId))
-        .map(r => _scaffaliElenco.find(x => String(x.id) === String(r.scaffale_id))).filter(Boolean);
-}
-
-function _sealedCalcola() {
-    const righe = prodottiSealedReali.map(p => {
-        const qty = Number(p.qty) || 1;
-        const prezzoUnitario = Number(p.price) || 0;
-        const scaffali = _sealedScaffaliDi(p.id);
-        const normali = scaffali.filter(x => x.tipo !== 'scambio');
-        return {
-            id: p.id, nome: p.name || '—', codice: p.codice || '', immagine: p.immagine || null, qty, prezzoUnitario,
-            valoreTotale: prezzoUnitario * qty,
-            inScambio: Number(_quantitaOfferteScambioSealed[String(p.id)]) || 0,
-            scaffale: normali.length ? normali.map(x => _scaNomeScaffale(x)).join(', ') : '',
-        };
-    });
-    _sealedProdottiComputati = righe;
-    return {
-        totale: righe.length,
-        valore: righe.reduce((t, r) => t + r.valoreTotale, 0),
-    };
+    const suoi = new Set(_scaffaliRighe.filter(r => r.prodotto_id === prodottoId).map(r => r.scaffale_id));
+    return _scaffaliElenco.filter(s => s.tipo !== 'scambio' && suoi.has(s.id));
 }
 
 async function _sealedApriInserimento() {
@@ -106,60 +72,71 @@ async function _sealedApriInserimento() {
     impostaTipoInserimento('sealed');
 }
 
-async function renderPaginaSealed() {
-    const container = document.getElementById('sealedContenuto');
-    if (!container) return;
-    _sealedDettaglioId = null;
-
-    await caricaProdottiSealedReali();
-    const userId = await authGetUserId();
-    if (userId) await _sealedCaricaContesto(userId);
-
-    _sealedOrdinamento = prefFiltroPaginaScegli('sealed', 'ordine', ['valore', 'quantita', 'alfabetico'], 'valore');
-    _sealedRicercaTesto = '';
-    const { totale, valore } = _sealedCalcola();
-    const eur = (v) => formattaEuro(v);
-    const testa = `
+const _SEALED_TESTA = `
         <div class="page-header sl-testa">
             <span class="page-title">Sealed</span>
             <button type="button" class="sl-btn sl-btn-pieno" onclick="_sealedApriInserimento()"><i class="fa-solid fa-plus"></i> Aggiungi</button>
         </div>`;
 
-    if (totale === 0) {
-        container.innerHTML = `${testa}
-            <div class="stato-vuoto"><i class="fa-solid fa-box"></i><br>Nessun prodotto sealed al momento.</div>`;
+async function renderPaginaSealed() {
+    const container = document.getElementById('sealedContenuto');
+    _sealedDettaglioId = null;
+    _sealedRicercaTesto = '';
+    _sealedOrdinamento = prefFiltroPaginaScegli('sealed', 'ordine', ['valore', 'quantita', 'alfabetico'], 'valore');
+    if (!container.innerHTML.trim()) container.innerHTML = _SEALED_TESTA + '<p class="pg-sotto">Caricamento…</p>';
+
+    const [, scaffaliLetti] = await Promise.all([caricaProdottiSealedReali(), _scaffaliPronti()]);
+    if (!scaffaliLetti || _sealedLetturaFallita) {
+        container.innerHTML = _SEALED_TESTA + nonLetto('i prodotti sealed', 'renderPaginaSealed()');
         return;
     }
-
-    const nScaffali = new Set(_sealedAssoc.filter(r => { const x = _scaffaliElenco.find(y => String(y.id) === String(r.scaffale_id)); return x && x.tipo !== 'scambio'; }).map(r => r.scaffale_id)).size;
-    container.innerHTML = `
-        <div class="sl-layout">
-        <div class="sl-pagina" id="sealedVistaElenco">
-            ${testa}
-            <div class="sl-stat">
-                <div><i class="fa-solid fa-box"></i><b>${totale}</b><span>prodott${totale === 1 ? 'o' : 'i'}</span></div>
-                <div><i class="fa-solid fa-coins"></i><b>${eur(valore)}</b><span>valore</span></div>
-                <div><i class="fa-solid fa-box-archive"></i><b>${nScaffali}</b><span>scaffal${nScaffali === 1 ? 'e' : 'i'}</span></div>
-            </div>
-            <div class="sl-cerca"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Cerca tra i sealed…" oninput="_sealedCercaInput(this.value)"></div>
-            <div class="sl-chips">
-                <span class="sl-chip${_sealedOrdinamento === 'valore' ? ' attivo' : ''}" data-ord="valore" role="button" tabindex="0" aria-pressed="${_sealedOrdinamento === 'valore'}" onclick="_sealedImpostaOrdinamento('valore')">Valore</span>
-                <span class="sl-chip${_sealedOrdinamento === 'quantita' ? ' attivo' : ''}" data-ord="quantita" role="button" tabindex="0" aria-pressed="${_sealedOrdinamento === 'quantita'}" onclick="_sealedImpostaOrdinamento('quantita')">Quantità</span>
-                <span class="sl-chip${_sealedOrdinamento === 'alfabetico' ? ' attivo' : ''}" data-ord="alfabetico" role="button" tabindex="0" aria-pressed="${_sealedOrdinamento === 'alfabetico'}" onclick="_sealedImpostaOrdinamento('alfabetico')">A → Z</span>
-            </div>
-            <div id="sealedElenco"></div>
-        </div>
-        <div class="sl-pagina" id="sealedVistaDettaglio" style="display:none;"></div>
-        </div>
-    `;
-    _sealedRenderElenco();
-    if (_sealedEPC() && _sealedProdottiComputati.length) {
-        const primo = [..._sealedProdottiComputati].sort((a, b) => b.valoreTotale - a.valoreTotale)[0];
-        _sealedApriDettaglio(primo.id);
+    _sealedDisegna();
+    // su PC la scheda di fianco non resta vuota: il prodotto che vale di più, se intanto non ne è stato scelto uno
+    if (_sealedEPC() && !_sealedDettaglioId && _sealedProdottiComputati.length) {
+        _sealedApriDettaglio(_sealedProdottiComputati.reduce((a, b) => (b.valoreTotale > a.valoreTotale ? b : a)).id);
     }
 }
 
-function _sealedEPC() { const s = document.getElementById('sealed'); return !!s && s.clientWidth >= 780; }
+// Tutta la pagina, com'è adesso: anche dopo una modifica, perché cambiano i conteggi in testata.
+function _sealedDisegna() {
+    if (!paginaAperta('sealed')) return;
+    const container = document.getElementById('sealedContenuto');
+    _sealedProdottiComputati = prodottiSealedReali.map(p => ({
+        id: p.id, nome: p.name || '—', codice: p.codice, immagine: p.immagine, qty: p.qty,
+        valoreTotale: p.price * p.qty,
+        inScambio: _offertiInScambio(p.id),
+        scaffale: _sealedScaffaliDi(p.id).map(_scaNomeScaffale).join(', '),
+    }));
+    const totale = _sealedProdottiComputati.length;
+    if (!totale) {
+        container.innerHTML = _SEALED_TESTA + '<div class="stato-vuoto"><i class="fa-solid fa-box"></i><br>Nessun prodotto sealed al momento.</div>';
+        return;
+    }
+
+    const valore = _sealedProdottiComputati.reduce((t, r) => t + r.valoreTotale, 0);
+    const nScaffali = _scaffaliElenco.filter(s => s.tipo !== 'scambio' && _scaffaliRighe.some(r => r.scaffale_id === s.id)).length;
+    const chip = (ord, testo) => `<span class="sl-chip${_sealedOrdinamento === ord ? ' attivo' : ''}" data-ord="${ord}" role="button" tabindex="0" aria-pressed="${_sealedOrdinamento === ord}" onclick="_sealedImpostaOrdinamento('${ord}')">${testo}</span>`;
+    container.innerHTML = `
+        <div class="sl-layout">
+        <div class="sl-pagina" id="sealedVistaElenco">
+            ${_SEALED_TESTA}
+            <div class="sl-stat">
+                <div><i class="fa-solid fa-box"></i><b>${totale}</b><span>prodott${totale === 1 ? 'o' : 'i'}</span></div>
+                <div><i class="fa-solid fa-coins"></i><b>${formattaEuro(valore)}</b><span>valore</span></div>
+                <div><i class="fa-solid fa-box-archive"></i><b>${nScaffali}</b><span>scaffal${nScaffali === 1 ? 'e' : 'i'}</span></div>
+            </div>
+            <div class="sl-cerca"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Cerca tra i sealed…" value="${escapeHtml(_sealedRicercaTesto)}" oninput="_sealedCercaInput(this.value)"></div>
+            <div class="sl-chips">${chip('valore', 'Valore')}${chip('quantita', 'Quantità')}${chip('alfabetico', 'A → Z')}</div>
+            <div id="sealedElenco"></div>
+        </div>
+        <div class="sl-pagina" id="sealedVistaDettaglio"></div>
+        </div>
+    `;
+    _sealedRenderElenco();
+    _sealedMostraDettaglio();
+}
+
+function _sealedEPC() { return document.getElementById('sealed').clientWidth >= 780; }
 
 function _sealedImpostaOrdinamento(ordine) {
     _sealedOrdinamento = ordine;
@@ -172,7 +149,7 @@ function _sealedImpostaOrdinamento(ordine) {
 }
 
 function _sealedCercaInput(valore) {
-    _sealedRicercaTesto = (valore || '').toLowerCase();
+    _sealedRicercaTesto = valore;
     _sealedRenderElenco();
 }
 
@@ -182,33 +159,22 @@ function _sealedFigHtml(immagine, grande) {
 }
 
 function _sealedRenderElenco() {
-    const elenco = document.getElementById('sealedElenco');
-    if (!elenco) return;
-
-    const eur = (v) => formattaEuro(v);
-
-    let righe = [..._sealedProdottiComputati];
-    if (_sealedRicercaTesto) righe = righe.filter(r => r.nome.toLowerCase().includes(_sealedRicercaTesto));
-
+    const cercato = _sealedRicercaTesto.toLowerCase();
+    const righe = _sealedProdottiComputati.filter(r => r.nome.toLowerCase().includes(cercato));
     if (_sealedOrdinamento === 'valore') righe.sort((a, b) => b.valoreTotale - a.valoreTotale);
     else if (_sealedOrdinamento === 'quantita') righe.sort((a, b) => b.qty - a.qty);
     else righe.sort((a, b) => a.nome.localeCompare(b.nome));
 
-    if (righe.length === 0) {
-        elenco.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.82rem; padding:1.2rem 0;">Nessun prodotto corrisponde alla ricerca.</p>';
-        return;
-    }
-
-    elenco.innerHTML = righe.map(r => {
+    document.getElementById('sealedElenco').innerHTML = righe.map(r => {
         const sotto = [r.codice || null, `×${r.qty}`, r.inScambio > 0 ? 'in Scambio' : null].filter(Boolean).join(' · ');
         return `
-            <div class="sl-riga${String(r.id) === String(_sealedDettaglioId) ? ' sel' : ''}" data-id="${escapeHtml(String(r.id))}" role="button" tabindex="0" onclick="_sealedApriDettaglio('${escapeJsAttr(String(r.id))}')">
+            <div class="sl-riga${r.id === _sealedDettaglioId ? ' sel' : ''}" data-id="${escapeHtml(r.id)}" role="button" tabindex="0" onclick="_sealedApriDettaglio('${escapeJsAttr(r.id)}')">
                 ${_sealedFigHtml(r.immagine)}
                 <div class="sl-riga-testo"><b>${escapeHtml(r.nome)}</b><span>${escapeHtml(sotto)}</span></div>
-                <div class="sl-riga-destra"><b>${eur(r.valoreTotale)}</b><span>${r.scaffale ? escapeHtml(r.scaffale) : 'nessuno scaffale'}</span></div>
+                <div class="sl-riga-destra"><b>${formattaEuro(r.valoreTotale)}</b><span>${r.scaffale ? escapeHtml(r.scaffale) : 'nessuno scaffale'}</span></div>
                 <i class="fa-solid fa-chevron-right sl-freccia"></i>
             </div>`;
-    }).join('');
+    }).join('') || '<p style="text-align:center; color:var(--text-muted); font-size:0.82rem; padding:1.2rem 0;">Nessun prodotto corrisponde alla ricerca.</p>';
 }
 
 function _sealedDataLunga(iso) {
@@ -219,48 +185,37 @@ function _sealedDataLunga(iso) {
 }
 
 function _sealedApriDettaglio(id) {
-    const p = prodottiSealedReali.find(x => String(x.id) === String(id));
-    if (!p) return;
     _sealedDettaglioId = id;
-    const el = document.getElementById('sealedVistaElenco');
-    const det = document.getElementById('sealedVistaDettaglio');
-    if (!el || !det) return;
-    const pc = _sealedEPC();
-    el.style.display = pc ? '' : 'none';
-    det.style.display = '';
-    document.querySelectorAll('#sealedElenco .sl-riga').forEach(r => r.classList.toggle('sel', r.dataset.id === String(id)));
-    _sealedRenderDettaglio();
-    if (pc) return;
-    const scroller = document.getElementById('sealed');
-    if (scroller) scroller.scrollTop = 0;
+    document.querySelectorAll('#sealedElenco .sl-riga').forEach(r => r.classList.toggle('sel', r.dataset.id === id));
+    _sealedMostraDettaglio();
+    if (!_sealedEPC()) document.getElementById('sealed').scrollTop = 0;
 }
 
 function _sealedChiudiDettaglio() {
     _sealedDettaglioId = null;
-    const el = document.getElementById('sealedVistaElenco');
-    const det = document.getElementById('sealedVistaDettaglio');
-    if (det) det.style.display = 'none';
-    if (el) el.style.display = '';
+    _sealedMostraDettaglio();
 }
 
-function _sealedRenderDettaglio() {
+// La scheda del prodotto scelto: di fianco all'elenco su PC, al suo posto sul telefono. Senza prodotto resta l'elenco.
+function _sealedMostraDettaglio() {
+    const p = prodottiSealedReali.find(x => x.id === _sealedDettaglioId);
     const det = document.getElementById('sealedVistaDettaglio');
-    const p = prodottiSealedReali.find(x => String(x.id) === String(_sealedDettaglioId));
-    if (!det || !p) return;
-    const eur = (v) => formattaEuro(v);
-    const qty = Number(p.qty) || 1;
+    document.getElementById('sealedVistaElenco').style.display = p && !_sealedEPC() ? 'none' : '';
+    det.style.display = p ? '' : 'none';
+    if (!p) return;
+    const eur = formattaEuro, id = escapeJsAttr(p.id);
     const integrita = { sigillato_integro: 'Sigillato integro', sigillato: 'Sigillato', aperto: 'Aperto' }[p.integrita] || String(p.integrita || '').replace(/_/g, ' ');
     const lingue = { IT: 'Italiano', EN: 'Inglese', JP: 'Giapponese', DE: 'Tedesco', FR: 'Francese', ES: 'Spagnolo' };
     const sopra = [p.setEspansione || p.codice, lingue[p.lingua] || p.lingua, integrita].filter(Boolean).join(' · ');
 
     let guadagno = '';
     if (p.prezzoAcquisto != null && p.prezzoAcquisto > 0 && p.price) {
-        const diff = (p.price - p.prezzoAcquisto) * qty;
+        const diff = (p.price - p.prezzoAcquisto) * p.qty;
         const perc = Math.round(((p.price - p.prezzoAcquisto) / p.prezzoAcquisto) * 100);
         const su = diff >= 0;
         guadagno = `<div class="sl-guadagno ${su ? 'su' : 'giu'}">${su ? '+' : '−'}${eur(Math.abs(diff))} sull’acquisto (${su ? '+' : '−'}${Math.abs(perc)}%)</div>`;
     }
-    const origine = p.prezzoCardmarket != null && Number(p.prezzoCardmarket) === Number(p.price)
+    const origine = p.prezzoCardmarket != null && p.prezzoCardmarket === p.price
         ? 'calcolato su Cardmarket' : 'prezzo impostato da te';
 
     const righeInfo = [
@@ -268,15 +223,13 @@ function _sealedRenderDettaglio() {
         ['Minimo Cardmarket', p.prezzoMinimoCm != null ? eur(p.prezzoMinimoCm) : null],
         ['Acquisto', p.prezzoAcquisto != null ? eur(p.prezzoAcquisto) : null],
         ['Acquisito il', _sealedDataLunga(p.dataAcquisizione)],
-        ['Quantità', qty > 1 ? `×${qty} (totale ${eur((p.price || 0) * qty)})` : null],
+        ['Quantità', p.qty > 1 ? `×${p.qty} (totale ${eur(p.price * p.qty)})` : null],
         ['Note', p.note ? escapeHtml(p.note) : null],
     ].filter(r => r[1]).map(r => `<div class="sl-info-riga"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
 
-    const scaffali = _sealedScaffaliDi(p.id);
-    const normali = scaffali.filter(x => x.tipo !== 'scambio');
-    const offerte = Number(_quantitaOfferteScambioSealed[String(p.id)]) || 0;
-    const dove = normali.map(x => `
-        <div class="sl-dove" role="button" tabindex="0" onclick="_sealedVaiAScaffale('${escapeJsAttr(String(x.id))}')">
+    const offerte = _offertiInScambio(p.id);
+    const dove = _sealedScaffaliDi(p.id).map(x => `
+        <div class="sl-dove" role="button" tabindex="0" onclick="_sealedVaiAScaffale('${escapeJsAttr(x.id)}')">
             <div class="sl-dove-icona"><i class="fa-solid ${x.tipo === 'vetrina' ? 'fa-star' : 'fa-box-archive'}"></i></div>
             <b>${escapeHtml(_scaNomeScaffale(x))}</b>
         </div>`).join('') + `
@@ -294,7 +247,7 @@ function _sealedRenderDettaglio() {
             ${_sealedFigHtml(p.immagine, true)}
             <div class="sl-det-prezzi">
                 <div class="sl-det-sopra">${escapeHtml(sopra)}</div>
-                <div class="sl-det-prezzo">${eur(p.price || 0)}</div>
+                <div class="sl-det-prezzo">${eur(p.price)}</div>
                 ${guadagno}
                 <div class="sl-det-origine">${origine}</div>
             </div>
@@ -303,44 +256,24 @@ function _sealedRenderDettaglio() {
         <div class="sl-sezione">Dove si trova</div>
         ${dove}
         <div class="sl-azioni">
-            <button type="button" class="sl-btn sl-btn-pieno" onclick="apriModificaSealed('${escapeJsAttr(String(p.id))}')"><i class="fa-solid fa-pen"></i> Modifica</button>
-            <button type="button" class="sl-btn" onclick="_sealedOffriInScambio()"><i class="fa-solid fa-right-left"></i> ${offerte > 0 ? 'In Scambio: ' + offerte : 'Offri in Scambio'}</button>
+            <button type="button" class="sl-btn sl-btn-pieno" onclick="apriModificaSealed('${id}')"><i class="fa-solid fa-pen"></i> Modifica</button>
+            <button type="button" class="sl-btn" onclick="apriModaleQuantitaScambioSealed('${id}')"><i class="fa-solid fa-right-left"></i> ${offerte > 0 ? 'In Scambio: ' + offerte : 'Offri in Scambio'}</button>
         </div>`;
 }
 
-async function _sealedOffriInScambio() {
-    if (!_sealedDettaglioId) return;
-    if (!_scaffaleScambioId) {
-        const userId = await authGetUserId();
-        const { data, error } = await scaffaleScambioGarantisci(userId);
-        if (error || !data) { mostraAvviso('❌ Errore: impossibile preparare lo Scambio.'); return; }
-        _scaffaleScambioId = data.id;
-    }
-    apriModaleQuantitaScambioSealed(_sealedDettaglioId);
-}
-
 function _sealedVaiAScaffale(scaffaleId) {
-    if (typeof _scaffaleDaAprire !== 'undefined') _scaffaleDaAprire = scaffaleId;
+    _scaffaleDaAprire = scaffaleId;
     apriDettaglioWidget('scaffali', null);
 }
 
+// Un sealed è cambiato, sparito o tornato: si rileggono anche gli scaffali, perché con meno pezzi l'offerta in Scambio si
+// abbassa da sola (sql/224), e si ridisegna la pagina aperta.
 async function _sealedRinfrescaDopoModifica() {
-    if (!document.getElementById('sealedVistaElenco')) {
-        if (document.getElementById('sealedContenuto')) renderPaginaSealed();
-        else {
-            await caricaProdottiSealedReali();
-            if (typeof filterTable === 'function') filterTable();
-        }
-        return;
-    }
-    const aperto = _sealedDettaglioId;
-    await caricaProdottiSealedReali();
-    const userId = await authGetUserId();
-    if (userId) await _sealedCaricaContesto(userId);
-    _sealedCalcola();
-    _sealedRenderElenco();
-    if (aperto && prodottiSealedReali.some(x => String(x.id) === String(aperto))) _sealedRenderDettaglio();
-    else if (aperto) _sealedChiudiDettaglio();
+    await Promise.all([caricaProdottiSealedReali(), _scaffaliLeggi()]);
+    filterTable();
+    _scaDisegna();
+    _sealedDisegna();
+    _doppioniAggiorna();
 }
 
 let _sealedInModifica = null;
@@ -404,14 +337,8 @@ async function apriModificaSealed(id) {
     ).join('');
 
     document.getElementById('editSealedModal').style.display = 'flex';
-
-    const btnScambio = document.getElementById('btnOffriScambioSealed');
-    if (btnScambio) {
-        const quantita = (typeof _quantitaOfferteScambioSealed !== 'undefined') ? (_quantitaOfferteScambioSealed[String(id)] ?? 0) : 0;
-        btnScambio.innerHTML = quantita > 0
-            ? `<i class="fa-solid fa-right-left"></i> In Scambio: ${quantita}`
-            : `<i class="fa-solid fa-right-left"></i> Offri in Scambio`;
-    }
+    _aggiornaBottoneScambioSealed();
+    if (!_scaffaliElenco.length) _scaffaliLeggi().then(_aggiornaBottoneScambioSealed);     // dalla Collezione non sono ancora letti
 }
 
 function chiudiModificaSealed() {
@@ -421,8 +348,8 @@ function chiudiModificaSealed() {
 }
 
 async function salvaModificaSealed() {
-    if (!_sealedInModifica) return;
-    const idProdotto = _sealedInModifica.id;
+    const prima = _sealedInModifica;        // mentre salva la finestra si può chiudere, o aprire su un altro prodotto
+    if (!prima) return;
 
     const num = (elId) => {
         const v = document.getElementById(elId).value;
@@ -442,6 +369,7 @@ async function salvaModificaSealed() {
         data_acquisizione: document.getElementById('editSealedDataAcquisizione').value || null,
         note: document.getElementById('editSealedNote').value.trim() || null,
     };
+    if (!aggiornamento.nome) { mostraAvviso('Scrivi il nome del prodotto.'); return; }
     // prodotto scelto dal catalogo: il link (con la lingua, come lo salva l'estensione) e la foto
     if (_sealedProdottoScelto && _sealedProdottoScelto.url) {
         aggiornamento.url = typeof sealedUrlConLingua === 'function'
@@ -453,7 +381,7 @@ async function salvaModificaSealed() {
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvataggio...';
 
-    const { error } = await sealedUpdate(idProdotto, aggiornamento);
+    const { error } = await sealedUpdate(prima.id, aggiornamento);
 
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-check"></i> Salva Modifiche';
@@ -465,23 +393,20 @@ async function salvaModificaSealed() {
 
     (async () => {
         const movimenti = [];
-        const prezzoCambiato = Number(aggiornamento.prezzo) !== Number(_sealedInModifica.price || 0)
-            && aggiornamento.prezzo != null;
-        const qtyCambiata = Number(aggiornamento.qty) !== Number(_sealedInModifica.qty || 0);
-        if (prezzoCambiato) {
+        if (aggiornamento.prezzo != null && aggiornamento.prezzo !== prima.price) {
             movimenti.push({
                 tipo_evento: 'prezzo_manuale',
                 quantita_delta: null,
                 prezzo_unitario: aggiornamento.prezzo,
-                valore_delta: (Number(aggiornamento.prezzo) - Number(_sealedInModifica.price || 0)) * (Number(_sealedInModifica.qty) || 1),
+                valore_delta: (aggiornamento.prezzo - prima.price) * prima.qty,
             });
         }
-        if (qtyCambiata) {
+        if (aggiornamento.qty !== prima.qty) {
             movimenti.push({
                 tipo_evento: 'variazione_quantita',
-                quantita_delta: Number(aggiornamento.qty) - Number(_sealedInModifica.qty || 0),
+                quantita_delta: aggiornamento.qty - prima.qty,
                 prezzo_unitario: aggiornamento.prezzo,
-                valore_delta: (Number(aggiornamento.qty) - Number(_sealedInModifica.qty || 0)) * (Number(aggiornamento.prezzo) || 0),
+                valore_delta: (aggiornamento.qty - prima.qty) * (aggiornamento.prezzo || 0),
             });
         }
         if (movimenti.length === 0) return;
@@ -490,8 +415,8 @@ async function salvaModificaSealed() {
         const righe = movimenti.map(m => ({
             owner_id: userId,
             oggetto_tipo: 'sealed',
-            oggetto_id: idProdotto,
-            nome_snapshot: aggiornamento.nome || _sealedInModifica.name || '',
+            oggetto_id: prima.id,
+            nome_snapshot: aggiornamento.nome,
             fonte: 'sito',
             ...m,
         }));
@@ -499,7 +424,7 @@ async function salvaModificaSealed() {
         if (errMov) console.error('Log movimenti (modifica sealed):', errMov.message);
     })();
 
-    chiudiModificaSealed();
+    if (_sealedInModifica === prima) chiudiModificaSealed();
     await _sealedRinfrescaDopoModifica();
 }
 

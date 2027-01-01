@@ -46,13 +46,15 @@ const STUB = `
   // scambio: stato e salvataggio finti
   let carteReali = [];
   let _quantitaOfferteScambio = {};
-  let _prodottiSealedCache = [];
-  let _quantitaOfferteScambioSealed = {};
+  let prodottiSealedReali = [];
+  const _offertiSealed = {};
+  const _scaffaleScambio = () => ({ id: 'scambio', tipo: 'scambio' });
+  const _offertiInScambio = (id) => _offertiSealed[id] || 0;
   let _scambioModaleCartaId = null;
   let _scambioSealedModaleProdottoId = null;
   window.__scambi = [];
   async function _applicaQuantitaScambio(id, q) { window.__scambi.push(['carta', id, q]); _quantitaOfferteScambio[id] = q; }
-  async function _applicaQuantitaScambioSealed(id, q) { window.__scambi.push(['sealed', id, q]); _quantitaOfferteScambioSealed[id] = q; }
+  async function _applicaQuantitaScambioSealed(id, q) { window.__scambi.push(['sealed', id, q]); _offertiSealed[id] = q; }
   function confermaQuantitaScambio() {
     const q = parseInt(document.getElementById('scambioQuantitaInput').value) || 0;
     window.__scambi.push(['carta-finestra', _scambioModaleCartaId, q]);
@@ -98,7 +100,7 @@ function pezzo(file, nome, inizio = 'function ' + nome + '(') {
   }
   await pg.addScriptTag({ content: pezzo('utils/comuni.js', 'eInCorso', 'const _lavoriInCorso') });
   await pg.addScriptTag({ content: pezzo('ui/binder.ui.js', 'apriModaleQuantitaScambio') });
-  await pg.addScriptTag({ content: pezzo('ui/scaffali.ui.js', 'apriModaleQuantitaScambioSealed') });
+  await pg.addScriptTag({ content: pezzo('ui/scaffali.ui.js', 'apriModaleQuantitaScambioSealed', 'async function apriModaleQuantitaScambioSealed(') });
   // le funzioni del salvataggio si contano, senza mandare niente
   await pg.evaluate(() => { window.salvaCarteReali = async () => { window.__salvataggi++; }; });
 
@@ -218,7 +220,7 @@ function pezzo(file, nome, inizio = 'function ' + nome + '(') {
   // ── A5: Scambio
   const scambio = await pg.evaluate(async () => {
     carteReali = [{ id: 'c1', name: 'Una sola', qty: 1, tabella: 'carte' }, { id: 'c3', name: 'Tre copie', qty: 3, tabella: 'carte' }];
-    _prodottiSealedCache = [{ id: 's1', nome: 'Box', qty: 1 }];
+    prodottiSealedReali = [{ id: 's1', name: 'Box', qty: 1 }];
     const attesa = () => new Promise(r => setTimeout(r, 120));
     apriModaleQuantitaScambio('c1'); await attesa();
     const finestraUna = document.getElementById('scambioQuantitaModal').style.display;

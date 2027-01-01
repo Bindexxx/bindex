@@ -22,21 +22,11 @@ async function scaffaleImpostaPubblicazione(userId, scaffaleId, pubblico) {
         .eq('owner_id', userId).eq('id', scaffaleId);
 }
 
-async function scaffaleProdottiList(userId, scaffaleId) {
-    return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('prodotto_id, ordine, aggiunta_il').eq('owner_id', userId).eq('scaffale_id', scaffaleId).order('aggiunta_il').order('prodotto_id'));
-}
-
-async function scaffaleProdottiImpostaOrdine(userId, scaffaleId, prodottoIdsInOrdine) {
-    for (let i = 0; i < prodottoIdsInOrdine.length; i++) {
-        const { error } = await supabaseClient.from('scaffale_prodotti').update({ ordine: i + 1 })
-            .eq('owner_id', userId).eq('scaffale_id', scaffaleId).eq('prodotto_id', prodottoIdsInOrdine[i]);
-        if (error) return { error };
-    }
-    return { error: null };
-}
-
-async function scaffaleProdottoAggiungi(userId, scaffaleId, prodottoId) {
-    return supabaseClient.from('scaffale_prodotti').insert({ owner_id: userId, scaffale_id: scaffaleId, prodotto_id: prodottoId });
+// Mette dei prodotti su uno scaffale, in una richiesta sola. righe: { prodotto_id } e, se servono, ordine e
+// quantita_offerta (i pezzi offerti, solo in Scambio). Per i prodotti che ci sono già cambiano solo questi campi.
+async function scaffaleProdottiSalva(userId, scaffaleId, righe) {
+    return supabaseClient.from('scaffale_prodotti')
+        .upsert(righe.map(r => ({ owner_id: userId, scaffale_id: scaffaleId, ...r })), { onConflict: 'owner_id,scaffale_id,prodotto_id' });
 }
 
 async function scaffaleProdottoRimuovi(userId, scaffaleId, prodottoId) {
@@ -49,18 +39,9 @@ async function scaffaleProdottoSoloQui(userId, scaffaleId, prodottoId) {
 }
 
 async function scaffaleProdottiTuttiUtente(userId) {
-    return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('scaffale_id, prodotto_id, quantita_offerta').eq('owner_id', userId).order('scaffale_id').order('prodotto_id'));
+    return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('scaffale_id, prodotto_id, quantita_offerta, ordine, aggiunta_il').eq('owner_id', userId).order('scaffale_id').order('prodotto_id'));
 }
 
 function scaffaleScambioGarantisci(userId) {
     return _garantisciUnoPerTipo('scaffali', userId, { tipo: 'scambio', nome: 'Scambio', stato_pubblicazione: 'pubblico', condivisibile: true });
-}
-
-async function scaffaleProdottiQueryConQuantita(userId, scaffaleId) {
-    return _selectTuttePagine(supabaseClient.from('scaffale_prodotti').select('prodotto_id, quantita_offerta').eq('owner_id', userId).eq('scaffale_id', scaffaleId).order('prodotto_id'));
-}
-
-async function scaffaleProdottoImpostaQuantitaScambio(userId, scaffaleId, prodottoId, quantita) {
-    return supabaseClient.from('scaffale_prodotti')
-        .upsert({ owner_id: userId, scaffale_id: scaffaleId, prodotto_id: prodottoId, quantita_offerta: quantita }, { onConflict: 'owner_id,scaffale_id,prodotto_id' });
 }

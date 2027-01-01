@@ -89,8 +89,7 @@ const tutte = (r, n, chiave = 'id') => !r.error && r.data.length === n && new Se
   tabelle.scaffale_prodotti = Array.from({ length: 1300 }, (_, i) => ({ owner_id: 'u1', scaffale_id: 's1', prodotto_id: id('s', i), quantita_offerta: 1 }));
   controlla('collezione con nomi uguali: nessuna carta persa o doppia tra i blocchi', tutte(await contesto._selectTuttePagine(contesto.cardsQueryCollezione('u1')), 2100));
   controlla('sealed: tutti quelli in collezione', tutte(await contesto.sealedListMie('u1'), 1200));
-  controlla('scaffali: tutti i prodotti', tutte(await contesto.scaffaleProdottiTuttiUtente('u1'), 1300, 'prodotto_id')
-    && tutte(await contesto.scaffaleProdottiQueryConQuantita('u1', 's1'), 1300, 'prodotto_id'));
+  controlla('scaffali: tutti i prodotti', tutte(await contesto.scaffaleProdottiTuttiUtente('u1'), 1300, 'prodotto_id'));
 
   // Una riga ogni quattro è chiusa: la tessera della home chiede solo le aperte.
   const stati = ['in_attesa', 'accettata', 'conclusa', 'in_attesa'];
@@ -131,7 +130,6 @@ const tutte = (r, n, chiave = 'id') => !r.error && r.data.length === n && new Se
     ['carte da correggere', () => c.correzioniManualiLista('u1'), 1500],
     ['nomi delle carte da correggere', () => c.correzioniManualiNomi('u1'), 1500],
     ['prezzi del grafico', () => c.storicoPrezziGrafico('c1', 'carte'), 1500],
-    ['prodotti di uno scaffale', () => c.scaffaleProdottiList('u1', 's1'), 1300, 'prodotto_id'],
     ['bustine e altre ricompense', () => c.ricompenseAltreLeggi(), 2000],
     ['polvere guadagnata', () => c.polvereGuadagnataDa('2026-12-31'), 1500],
     ['admin, acquisti dello shop', () => c.shopAdminAcquistiLeggi(), 1500],
