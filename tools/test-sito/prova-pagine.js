@@ -71,17 +71,10 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
         return ['Space Grotesk', 'JetBrains Mono', 'Press Start 2P'].filter(f => ![...document.fonts].some(x => x.family.replace(/"/g, '') === f && x.status === 'loaded'));
       });
       controlla('font del sito caricati da vendor/font/', font.length === 0, font);
-      // Menu dalla tastiera: ogni voce si raggiunge con Tab e Invio la apre.
-      const menu = await pg.evaluate(() => {
-        const voci = [...document.querySelectorAll('.sidebar .nav-item')];
-        const aperte = [];
-        window.switchTab = (t) => aperte.push(t);
-        window.apriRicercaGlobale = () => aperte.push('cerca');
-        voci.forEach(v => { if (v.tabIndex >= 0 && v.tagName === 'BUTTON') v.click(); });
-        return { voci: voci.length, aperte };
-      });
-      controlla('menu: tutte le voci sono pulsanti e aprono la loro pagina', menu.voci === 10 && new Set(menu.aperte).size === 10, menu);
-      // Riepilogo di un controllo prezzi: carte, sealed e riga della home lo scrivono uguale.
+      // Le pagine dell'app: ogni sezione sa che cosa caricare aprendola (PAGINE, ui/navigation.ui.js) e niente resta senza sezione.
+      const [sezioni, voci] = await pg.evaluate(() => [[...document.querySelectorAll('.container > .view-section')].map(s => s.id).sort(), Object.keys(PAGINE).sort()]);
+      uguale(`le ${voci.length} pagine dell'app hanno la loro sezione`, voci, sezioni);
+      // Riepilogo di un controllo prezzi: carte e sealed lo scrivono uguale.
       const riepiloghi = await pg.evaluate(async () => {
         const risultato = { salite: 3, scese: '2', invariate: 'tante' };
         const vero = window.setInterval;
@@ -91,17 +84,14 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
         window.ordiniCreaControlloPrezzi = async () => ({ data: 'o1', error: null });
         window.ordiniInsert = async () => ({ data: { id: 'o2' }, error: null });
         window.ordiniLeggiStato = async () => ({ data: { stato: 'completato', risultato }, error: null });
-        window.ordiniUltimoCompletato = async () => ({ data: [{ completato_il: '2026-12-31T10:00:00Z', risultato }], error: null });
         await triggerExtensionPriceCheck();
         await triggerExtensionPriceCheckSealed();
-        await caricaUltimaSincronizzazioneHome();
         await new Promise(r => setTimeout(r, 300));
         window.setInterval = vero;
-        return ['prezziSubtext', 'prezziSealedSubtext', 'ultimaSincronizzazioneHome']
-          .map(id => document.getElementById(id).textContent.replace(/^[^▲]*/, ''));
+        return ['prezziSubtext', 'prezziSealedSubtext'].map(id => document.getElementById(id).textContent.replace(/^[^▲]*/, ''));
       });
       uguale('riepilogo dei controlli prezzi: sempre tre numeri, 0 se nel risultato non ce n\'è uno', riepiloghi,
-        ['▲ 3 · ▼ 2 · ➖ 0 invariate', '▲ 3 · ▼ 2 · ➖ 0 invariati', '▲ 3 · ▼ 2 · ➖ 0 invariate']);
+        ['▲ 3 · ▼ 2 · ➖ 0 invariate', '▲ 3 · ▼ 2 · ➖ 0 invariati']);
     }
     await pg.close();
   }

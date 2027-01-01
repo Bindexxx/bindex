@@ -1,37 +1,11 @@
-// Collezione: menu della riga, modifica ed eliminazione della carta, tendine nella riga.
+// Collezione: modifica ed eliminazione della carta, tendine nella scheda.
 
 const LINGUE_CARTE = ['IT', 'EN', 'DE', 'FR', 'ES', 'PT', 'JP', 'KOR', 'CHN', 'CHN-T', 'IND', 'THAI', 'RU'];
 const CONDIZIONI_CARTE = ['MT', 'NM+', 'NM', 'NM-', 'EX+', 'EX', 'EX-', 'GD+', 'GD', 'GD-', 'LP+', 'LP', 'LP-', 'PL+', 'PL', 'PL-', 'PO+', 'PO'];
 // Una carta vecchia può avere un valore fuori elenco: si tiene, in cima.
 const _conValore = (elenco, valore) => (valore && !elenco.includes(valore) ? [valore, ...elenco] : elenco);
 
-function toggleMenuCompatto(id) {
-            const menu = document.getElementById('menuCompatto-' + id);
-            if (menu) menu.style.display = menu.style.display === 'none' ? 'flex' : 'none';
-        }
-
-        function toggleMenuAzioniTabella(id) {
-            const menu = document.getElementById('menuAzioniTabella-' + id);
-            if (!menu) return;
-            const eraAperto = menu.style.display === 'flex';
-            document.querySelectorAll('.menu-azioni-tabella').forEach(m => { m.style.display = 'none'; });
-            menu.style.display = eraAperto ? 'none' : 'flex';
-        }
-
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.menu-azioni-tabella') && !e.target.closest('[onclick*="toggleMenuAzioniTabella"]')) {
-                document.querySelectorAll('.menu-azioni-tabella').forEach(m => { m.style.display = 'none'; });
-            }
-        });
-
-        window.addEventListener('resize', () => {
-            clearTimeout(_resizeTimeout);
-            _resizeTimeout = setTimeout(() => {
-                if (MODI_CON_VISTA_COMPATTA.includes(currentMode)) filterTable();
-            }, 200);
-        });
-
-        function apriModificaCarta(id) {
+function apriModificaCarta(id) {
             const card = carteReali.find(c => String(c.id) === String(id));
             if (!card) return;
             _cartaInModifica = card;
@@ -370,7 +344,7 @@ function toggleMenuCompatto(id) {
         // Scrive un campo scelto da una tendina della scheda; true se è andata.
         async function _salvaSelectInline(tabella, id, campo, valore) {
             const { error } = await cardsUpdateCampo(tabella, id, campo, valore);
-            if (error) { mostraAvviso(`❌ Errore nel salvare: ` + error.message); filterTable(); return false; }
+            if (error) { mostraAvviso(`❌ Errore nel salvare: ` + error.message); return false; }
             const carta = carteReali.find(c => String(c.id) === String(id));
             if (tabella === 'carte' && (campo === 'lingua' || campo === 'condizione') && carta && carta.esitoControllo) {
                 const { error: errEsito } = await cardsAzzeraEsitoControllo(id);
@@ -392,15 +366,18 @@ function toggleMenuCompatto(id) {
                 if (opt === valoreAttuale) o.selected = true;
                 select.appendChild(o);
             });
+            // Lasciata così, o se il valore nuovo non si salva, torna quello di prima.
+            let daScegliere = true;
+            const rimetti = () => { daScegliere = false; if (select.isConnected) select.replaceWith(elemento); };
             select.onclick = (e) => e.stopPropagation();
-            select.onblur = () => filterTable();
+            select.onblur = () => { if (daScegliere) rimetti(); };
             select.onchange = async () => {
                 const nuovo = select.value;
-                if (nuovo === valoreAttuale) { filterTable(); return; }
+                if (nuovo === valoreAttuale) { rimetti(); return; }
+                daScegliere = false;
                 // Si salva subito, senza "Salvare la modifica?": hai già scelto il valore (30/11/2026).
                 // L'avviso ha "Annulla" per rimettere quello di prima.
-                const ok = await _salvaSelectInline(tabella, id, campo, nuovo);
-                if (!ok) return;
+                if (!(await _salvaSelectInline(tabella, id, campo, nuovo))) { rimetti(); return; }
                 const nome = _ETICHETTE_CAMPI_INLINE[campo] || campo;
                 avvisoBreve(`${nome}: ${nuovo || etichettaVuota}`, { tipo: 'ok', azione: { etichetta: 'Annulla', fn: async () => {
                     if (await _salvaSelectInline(tabella, id, campo, valoreAttuale ?? '')) avvisoBreve(`${nome}: di nuovo ${valoreAttuale || etichettaVuota}`, { tipo: 'info' });

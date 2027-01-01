@@ -34,7 +34,6 @@ let _ricercaContenitori = { quando: 0, binder: [], scaffali: [] };
         }
 
         function apriRicercaGlobale() {
-            closeDrawer();
             document.getElementById('ricercaGlobaleModal').style.display = 'flex';
             document.getElementById('ricercaGlobaleInput').value = '';
             _ricercaMessaggio('Carte, wishlist, sealed, binder e scaffali: scrivi almeno 2 lettere.');
@@ -182,19 +181,8 @@ let _ricercaContenitori = { quando: 0, binder: [], scaffali: [] };
             if (v.tipo === 'carta' || v.tipo === 'wishlist') {
                 const card = carteReali.find(c => String(c.id) === String(v.id));
                 if (!card) return;
-                const cerca = document.getElementById('searchInput');
-                if (cerca) cerca.value = card.name || '';
-                const azzeraFiltri = () => ['filterLocation', 'filterLang', 'filterContenitore', 'collFiltroLoc', 'collFiltroLang', 'collFiltroCont'].forEach(id => { const s = document.getElementById(id); if (s) s.value = ''; });
-                azzeraFiltri();
-                const tipoRiga = card.tabella === 'wishlist' ? 'wishlist' : 'carte';
-                if (!_filtriTipo[tipoRiga]) {
-                    _filtriTipo[tipoRiga] = true;
-                    document.getElementById('toggleTipo' + tipoRiga.charAt(0).toUpperCase() + tipoRiga.slice(1))?.classList.add('active');
-                }
-                await apriDettaglioWidget('visualizzazione', null);
-                azzeraFiltri();
-                filterTable();
-                if (typeof collVaiACarta === 'function') setTimeout(() => collVaiACarta(card.id), 120);
+                await collApriCon({ testo: card.name, tipo: v.tipo === 'wishlist' ? 'wishlist' : 'carte' });
+                setTimeout(() => collVaiACarta(card.id), 120);
                 return;
             }
 

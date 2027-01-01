@@ -1,56 +1,88 @@
 // Wishlist privata finché non la pubblichi (sql/203, 30/12/2026).
-// In Node, coi file veri: il link si dà solo se è pubblica o se dici sì, il binder Wishlist ha
-// l'interruttore, e se il DB non cambia lo stato non si dice mai "privato". Poi wishlist.html vera
-// in Chromium con Supabase finto: privata e pubblica.
+// index.html vera in Chromium con un DB finto: in Condividi una wishlist privata non ha né link né QR, "Rendi
+// pubblico" li dà, il binder Wishlist ha l'interruttore e se il DB non cambia lo stato non si dice mai il
+// contrario. Il QR del binder e dello scaffale aperti è quello di Condividi, senza il tuo id. Poi
+// wishlist.html vera, privata e pubblica.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { RADICE } = require('./lib/pagine');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { IO, lancia, apriSito, tabella } = require('./lib/sito-finto');
 
 const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const U = '00000000-0000-0000-0000-00000000000a', B = '00000000-0000-0000-0000-0000000000b1';
 
-async function provaLink() {
-  const stato = { stato_pubblicazione: 'privato', bloccato: false, risposta: false, conferme: 0, avvisi: [] };
-  const elementi = {};
-  const elemento = (id) => (elementi[id] = elementi[id] || { style: {}, classList: { add() {}, remove() {}, toggle() {} } });
-  const c = vm.createContext({
-    console: { ...console, error() {} }, URL, currentMode: 'wishlist', window: { location: { href: 'https://prova.local/index.html' } },
-    document: { getElementById: elemento, addEventListener() {}, querySelectorAll: () => [] },
-    supabaseClient: { from: () => {
-      let nuovo = null;
-      const righe = () => { if (nuovo && !stato.bloccato) Object.assign(stato, nuovo); return { id: B, tipo: 'wishlist', nome: 'Wishlist', stato_pubblicazione: stato.stato_pubblicazione }; };
-      const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, update: (x) => { nuovo = x; return q; }, maybeSingle: async () => ({ data: righe(), error: null }), then: (ok) => ok({ data: [righe()], error: null }) };
-      return q;
-    } },
-    authGetSession: async () => ({ user: { id: U } }), authGetUserId: async () => U, userSettingsGet: async () => ({ data: null }),
-    prefSiteThemeGet: () => null, prefDarkModeGet: () => false,
-    mostraAvviso: (t) => stato.avvisi.push(t), chiediConferma: async () => { stato.conferme++; return stato.risposta; },
-  });
-  for (const f of ['data/binder.repository.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/binder-design.ui.js', 'ui/navigation-condivisione.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), c, { filename: f });
+async function provaCondividi(browser) {
+  const binder = (id, tipo, nome, stato) => ({ id, owner_id: IO.id, tipo, nome, location_valore: null, layout: '3x3', colore: null, stato_pubblicazione: stato, condivisibile: stato === 'pubblico' });
+  const db = {
+    binders: [binder('w', 'wishlist', 'Wishlist', 'privato'), binder('s', 'scambio', 'Scambio', 'pubblico'), binder('e', 'extra', 'Il mio binder', 'privato')],
+    scaffali: [{ id: 'sv', owner_id: IO.id, tipo: 'vetrina', nome: 'Vetrina', stato_pubblicazione: 'privato' }, { id: 'ss', owner_id: IO.id, tipo: 'scambio', nome: 'Scambio', stato_pubblicazione: 'pubblico' }],
+    preferenze_utente: [{ owner_id: IO.id, nickname: 'Ash' }],
+  };
+  const risposte = Object.fromEntries(Object.keys(db).map(t => [t, tabella(db, t)]));
+  const cambia = risposte.binders;
+  let bloccato = false;            // il DB accetta la richiesta ma lascia lo stato di prima
+  risposte.binders = (url, req) => (bloccato && req.method() === 'PATCH' ? db.binders.filter(b => 'eq.' + b.id === url.searchParams.get('id')) : cambia(url, req));
+  const { pg, errori, chiudi: chiudiPagina } = await apriSito(browser, 'index.html', { dentro: true, risposte });
+  const statoDb = (id) => db.binders.find(b => b.id === id).stato_pubblicazione;
+  const avvisi = () => pg.evaluate(() => window.avvisi.splice(0));
+  const vede = (s) => pg.evaluate((s) => [...document.querySelectorAll(s)].some(e => e.getClientRects().length > 0), s);
+  const testo = (s) => pg.evaluate((s) => (document.querySelector(s)?.textContent || '').replace(/\s+/g, ' ').trim(), s);
+  const indirizzo = (l) => { const u = new URL(l); return [u.pathname, Object.fromEntries(u.searchParams)]; };
 
-  uguale('privata e dici no: nessun link, resta privata', [await c._linkPubblicoCondivisione(), stato.conferme, stato.stato_pubblicazione], ['', 1, 'privato']);
-  stato.risposta = true; stato.bloccato = true;
-  controlla('il DB non la pubblica: nessun link e un avviso', (await c._linkPubblicoCondivisione()) === '' && stato.avvisi.length === 1, stato.avvisi);
-  stato.bloccato = false;
-  controlla('dici sì: pubblica e dà il link', /wishlist\.html\?u=/.test(await c._linkPubblicoCondivisione()) && stato.stato_pubblicazione === 'pubblico');
-  const prima = stato.conferme;
-  controlla('già pubblica: link senza chiedere', /wishlist\.html/.test(await c._linkPubblicoCondivisione()) && stato.conferme === prima);
+  await pg.waitForFunction(() => typeof apriDettaglioWidget === 'function' && document.getElementById('phonePagineWrap')?.children.length, null, { timeout: 15000 });
+  await pg.evaluate(() => { window.avvisi = []; window.mostraAvviso = (t) => window.avvisi.push(t); });
 
-  vm.runInContext(`_bindersElenco = [{ id: '${B}', tipo: 'wishlist', stato_pubblicazione: 'pubblico' }]; _binderAttivo = '${B}';`, c);
-  c._aggiornaControlliRinominaPubblicazioneCondivisione({ id: B, tipo: 'wishlist', stato_pubblicazione: 'pubblico' });
-  uguale('impostazioni del binder Wishlist: interruttore visibile e acceso', [elemento('binderPubblicazioneWrap').style.display, elemento('binderPubblicazioneCheckbox').checked], ['flex', true]);
-  c._aggiornaControlliRinominaPubblicazioneCondivisione({ id: 's', tipo: 'scambio', stato_pubblicazione: 'pubblico' });
-  uguale('Scambio: resta sempre pubblico, senza interruttore', elemento('binderPubblicazioneWrap').style.display, 'none');
-  stato.bloccato = true; stato.avvisi.length = 0;
-  await c.impostaPubblicazioneBinderAttivo(false);
-  uguale('il DB la tiene pubblica: l\'interruttore torna acceso e lo dice', [vm.runInContext('_bindersElenco[0].stato_pubblicazione', c), elemento('binderPubblicazioneCheckbox').checked, stato.avvisi.length], ['pubblico', true, 1]);
-  stato.bloccato = false;
-  await c.impostaPubblicazioneBinderAttivo(false);
-  uguale('spento l\'interruttore: privata', [stato.stato_pubblicazione, vm.runInContext('_bindersElenco[0].stato_pubblicazione', c)], ['privato', 'privato']);
+  // ── Condividi
+  await pg.evaluate(() => apriDettaglioWidget('condividi', null));
+  await pg.click('#condividi .cd-riga[data-key="b:w"]');
+  await pg.waitForFunction(() => /Wishlist è privato/.test(document.getElementById('condividiDettaglio').textContent));
+  uguale('wishlist privata: niente link né QR', [await vede('#condividiLinkInput'), await vede('#condividiDettaglio .cd-qr'), await pg.evaluate(() => _condividiLinkCorrente)], [false, false, null]);
+  bloccato = true;
+  await pg.click('#condividiDettaglio button:has-text("Rendi pubblico")');
+  await pg.waitForFunction(() => window.avvisi.length);
+  uguale('il DB non la pubblica: avviso e ancora nessun link', [(await avvisi()).length, statoDb('w'), await vede('#condividiLinkInput')], [1, 'privato', false]);
+  bloccato = false;
+  await pg.click('#condividiDettaglio button:has-text("Rendi pubblico")');
+  await pg.waitForSelector('#condividiLinkInput');
+  const link = await pg.inputValue('#condividiLinkInput');
+  uguale('"Rendi pubblico": pubblica, col link del binder, il tuo nickname e mai il tuo id', [statoDb('w'), ...indirizzo(link)], ['pubblico', '/binder-pubblico.html', { binder: 'w', nome: 'Ash' }]);
+
+  // ── Il binder aperto
+  await pg.evaluate(() => apriDettaglioWidget('binder', null));
+  await pg.waitForSelector('.bn-tessera');
+  await pg.evaluate(() => bindersImpostazioniDa('w'));
+  await pg.waitForFunction(() => document.getElementById('binderImpostazioniModal').style.display === 'flex');
+  uguale('impostazioni del binder Wishlist: interruttore acceso e Condividi', [await vede('#binderPubblicazioneWrap'), await pg.isChecked('#binderPubblicazioneCheckbox'), await vede('#binderCondivisioneWrap')], [true, true, true]);
+  await pg.evaluate(() => document.querySelector('#binderCondivisioneWrap button').click());
+  await pg.waitForSelector('#qrcodeContainer canvas, #qrcodeContainer img', { state: 'attached' });
+  uguale('il QR del binder aperto è lo stesso link di Condividi', [await vede('#qrModal .modal-content'), await pg.evaluate(() => _condividiLinkCorrente)], [true, link]);
+  await pg.evaluate(() => closeQrModal());
+  bloccato = true;
+  await pg.evaluate(() => document.getElementById('binderPubblicazioneCheckbox').click());
+  await pg.waitForFunction(() => window.avvisi.length);
+  uguale('il DB la tiene pubblica: l\'interruttore torna acceso e lo dice', [await avvisi(), await pg.isChecked('#binderPubblicazioneCheckbox'), await vede('#binderCondivisioneWrap')], [['❌ Non salvato: il binder è rimasto pubblico.'], true, true]);
+  bloccato = false;
+  await pg.evaluate(() => document.getElementById('binderPubblicazioneCheckbox').click());
+  await pg.waitForFunction(() => document.getElementById('binderCondivisioneWrap').style.display === 'none');
+  uguale('spento l\'interruttore: privata, senza Condividi', [statoDb('w'), await pg.isChecked('#binderPubblicazioneCheckbox'), await avvisi()], ['privato', false, []]);
+  await pg.evaluate(() => bindersImpostazioniDa('s'));
+  await pg.waitForFunction(() => document.getElementById('binderDettaglioTitolo').textContent === 'Scambio' && document.getElementById('binderPubblicazioneWrap').style.display === 'none');
+  controlla('Scambio: sempre pubblico, senza interruttore', await vede('#binderCondivisioneWrap'));
+
+  // ── Lo scaffale aperto
+  await pg.evaluate(() => apriDettaglioWidget('scaffali', null));
+  await pg.waitForFunction(() => document.getElementById('scaffaleDettaglioTitolo').textContent === 'Vetrina');      // apre il primo da sé
+  await pg.evaluate(() => apriScaffaleDettaglio('ss'));
+  await pg.evaluate(() => document.querySelector('#scaffaleCondivisioneWrap button').click());
+  await pg.waitForFunction(() => document.getElementById('qrModal').style.display === 'flex');
+  uguale('QR dello scaffale aperto', indirizzo(await pg.evaluate(() => _condividiLinkCorrente)), ['/scaffali-pubblico.html', { scaffale: 'ss' }]);
+  await pg.evaluate(() => closeQrModal());
+  controlla('chiusa la finestra del QR', !(await vede('#qrModal')), await testo('#qrModal'));
+  await chiudiPagina();
+  return errori;
 }
 
 // Due dispositivi al primo ingresso: il DB accetta una riga per tipo (sql/214), chi arriva secondo la rilegge.
@@ -108,13 +140,13 @@ async function provaPagina(browser, pubblica) {
 }
 
 (async () => {
-  await provaLink();
   await provaInsieme();
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  const browser = await lancia();
+  const errori = await provaCondividi(browser);
   const [privata, pubblica] = await Promise.all([provaPagina(browser, false), provaPagina(browser, true)]);
   controlla('wishlist.html privata: dice che è privata', /Questa wishlist è privata/.test(privata.testo), privata.testo.trim().slice(0, 150));
   controlla('wishlist.html pubblica: si vedono le carte', /Pikachu/.test(pubblica.testo) && !/privata/.test(pubblica.testo), pubblica.testo.trim().slice(0, 150));
-  uguale('nessun errore JavaScript', [...privata.errori, ...pubblica.errori], []);
+  uguale('nessun errore JavaScript', [...errori, ...privata.errori, ...pubblica.errori], []);
   await browser.close();
   chiudi();
 })().catch((e) => { console.log('CRASH', e.stack); process.exit(1); });

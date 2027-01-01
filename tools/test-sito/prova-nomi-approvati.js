@@ -52,7 +52,7 @@ async function provaProprietario() {
   await stato({}); elemento('binderNomeInput').value = 'Album <1>'; await c.proponiNomeBinderAttivo();
   uguale('se è già approvato no', richieste.length, 1);
 
-  c._linkCondivisioneWidget = async () => 'https://prova.local/x'; c._condividiCoverHtml = () => ''; c._condividiEPC = () => true;
+  c._linkCondivisioneWidget = () => 'https://prova.local/x'; c._condividiDisegnaQr = () => {}; c._condividiCoverHtml = () => ''; c._condividiEPC = () => true;
   const pannello = async (extra) => {
     const dest = { innerHTML: '', querySelector: () => ({}) };
     await c._condividiRenderDettaglio({ key: 'k', kind: 'scaffale', id: B, tipo: 'libero', nome: 'X', pubblico: true, nomeNonVisto: c._nomeNonVisto(extra, 'scaffale') }, dest, false, false);

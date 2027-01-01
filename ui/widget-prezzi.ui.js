@@ -1,24 +1,7 @@
 // Widget Prezzi e Prezzi aggiornati.
 
-function _alertPrezzoVisti() {
-    return prefAlertPrezzoVistiGet();
-}
-
-function _segnaAlertPrezzoVisti(chiavi) {
-    const visti = _alertPrezzoVisti();
-    chiavi.forEach(c => visti.add(c));
-    prefAlertPrezzoVistiSet(visti);
-}
-
 function _cardeConAllertaPrezzo() {
     return carteReali.filter(c => c.tabella === 'wishlist' && c.prezzoObiettivo != null && c.price > 0 && c.price <= c.prezzoObiettivo);
-}
-
-function _contaAlertPrezzoNonVisti() {
-    const visti = _alertPrezzoVisti();
-    const conCard = _cardeConAllertaPrezzo();
-    const nonVisti = conCard.filter(c => !visti.has(String(c.id)));
-    return { count: nonVisti.length, chiavi: conCard.map(c => String(c.id)), nonVistiCarte: nonVisti };
 }
 
 CATALOGO_WIDGET.prezzi = {

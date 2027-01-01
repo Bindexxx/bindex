@@ -115,7 +115,6 @@ const STUB = `
   function mostraAvviso(t) { window.__avvisi.push(String(t)); }
   async function codaCarteUltimoInvio() { return { data: [], error: null }; }
   async function codaCarteConta() { return { count: 0, error: null }; }
-  function _aggiornaPallinoMenu() {}
   function _contaCodaErroriLetti() {}
   async function correzioniManualiConta() { return { count: 0 }; }
   async function _billSpento() { return false; }

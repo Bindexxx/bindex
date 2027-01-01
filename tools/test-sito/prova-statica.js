@@ -295,9 +295,8 @@ for (const pagina of ['binder-pubblico.html', 'scaffali-pubblico.html', 'wishlis
   const PULSANTE_DENTRO = ['collToccaRiga', 'collOrdinaColonna', '_wishlistSeleziona', '_wishlistOrdinaPer', '_doppioniSelezionaSorgente'];
   // Ruolo e tabindex li mette _impostazioniVociPremibili(), solo quando la voce si apre davvero.
   const MESSI_DOPO = ['_impostazioniEspandi'];
-  // La tabella, la home e il menu di prima: ci sono ancora ma non si vedono mai.
-  const NON_SI_VEDONO = /^(ui\/cards\.ui\.js|ui\/home\.ui\.js)$/;
-  const NON_SI_VEDE = ['toggleAttivitaRecentiHome', 'closeDrawer', '_apriPickerAggiungiWidget'];
+  // C'è ancora ma non si vede mai.
+  const NON_SI_VEDE = ['_apriPickerAggiungiWidget'];
   // Lo sfondo del pannello nell'admin, che non carica utils/tastiera.js: si chiude con la sua X.
   const CON_LA_X = ['admShopSfondo'];
   const NATIVI = ['a', 'button', 'input', 'label', 'option', 'select', 'summary', 'textarea'];
@@ -307,7 +306,7 @@ for (const pagina of ['binder-pubblico.html', 'scaffali-pubblico.html', 'wishlis
     const dove = (i) => `${file}:${testo.slice(0, i).split('\n').length}`;
     for (const m of testo.matchAll(/<([a-zA-Z][\w-]*)(?=[\s$])/g)) {
       const tag = tagAperto(testo, m.index), nome = m[1].toLowerCase();
-      if (nome === 'button' && !/\s(?:aria-label|title)=/.test(tag) && !NON_SI_VEDONO.test(file)) {
+      if (nome === 'button' && !/\s(?:aria-label|title)=/.test(tag)) {
         const da = m.index + tag.length, dentro = testo.slice(da, testo.indexOf('</button>', da));
         if (/<(?:i|img|svg)\b/.test(dentro) && !dentro.replace(/<[^>]*>/g, '').trim()) senzaNome.push(dove(m.index));   // vuoto = lo scrive il codice
       }
@@ -317,7 +316,7 @@ for (const pagina of ['binder-pubblico.html', 'scaffali-pubblico.html', 'wishlis
       if (NATIVI.includes(nome) && !(nome === 'a' && !/\shref=/.test(tag))) continue;
       if (/\b(?:role|data-invio)\b/.test(tag) && /\btabindex=/.test(tag)) continue;
       const fa = (chiamate(azione) || []).concat((azione.match(/^\s*(\w+)/) || []).slice(1));
-      if (sfondo(tag) || NON_SI_VEDONO.test(file) || [...PULSANTE_DENTRO, ...MESSI_DOPO, ...NON_SI_VEDE, ...CON_LA_X].some(f => fa.includes(f))) continue;
+      if (sfondo(tag) || [...PULSANTE_DENTRO, ...MESSI_DOPO, ...NON_SI_VEDE, ...CON_LA_X].some(f => fa.includes(f))) continue;
       muti.push(`${dove(m.index)} ${tag.replace(/\s+/g, ' ').slice(0, 90)}`);
     }
   }

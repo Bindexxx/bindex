@@ -37,7 +37,7 @@ async function _giroPollingLento() {
     try {
         _impostaSyncAttivo(true);
         try {
-            await caricaAvvisiHome();
+            _aggiornaElencoPrezziScaduti();     // col tempo ne scadono altri
             if (Date.now() - _matchLettiIl >= INTERVALLO_MATCH_MS) await aggiornaBadgeMatch();
             await _aggiornaBadgeChat();
             await _controllaNotifichePush();

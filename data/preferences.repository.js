@@ -46,10 +46,6 @@ function prefDiametroWidgetSet(px) { localStorage.setItem('cardsyncDiametroWidge
 function prefDarkModeGet() { return localStorage.getItem('darkMode') === 'true'; }
 function prefDarkModeSet(isDark) { localStorage.setItem('darkMode', isDark); }
 
-function prefActiveTabGet() { return localStorage.getItem('activeTab'); }
-function prefActiveTabSet(tabId) { localStorage.setItem('activeTab', tabId); }
-function prefActiveTabClear() { localStorage.removeItem('activeTab'); }
-
 function prefEntryDraftGet() { return localStorage.getItem('cardsync_entry_draft'); }
 function prefEntryDraftSet(draftJson) { localStorage.setItem('cardsync_entry_draft', draftJson); }
 function prefEntryDraftClear() { localStorage.removeItem('cardsync_entry_draft'); }
@@ -58,11 +54,6 @@ function prefMatchVistiGet() {
     try { return new Set(JSON.parse(localStorage.getItem('matchVisti') || '[]')); } catch (_) { return new Set(); }
 }
 function prefMatchVistiSet(visti) { localStorage.setItem('matchVisti', JSON.stringify([...visti])); }
-
-function prefAlertPrezzoVistiGet() {
-    try { return new Set(JSON.parse(localStorage.getItem('alertPrezzoVisti') || '[]')); } catch (_) { return new Set(); }
-}
-function prefAlertPrezzoVistiSet(visti) { localStorage.setItem('alertPrezzoVisti', JSON.stringify([...visti])); }
 
 function prefAmbitoPrezziGet() { return localStorage.getItem('cardsyncAmbitoPrezzi') === 'gruppo' ? 'gruppo' : 'soloMie'; }
 function prefAmbitoPrezziSet(ambito) { localStorage.setItem('cardsyncAmbitoPrezzi', ambito === 'gruppo' ? 'gruppo' : 'soloMie'); }
@@ -81,9 +72,6 @@ function prefSogliaPrezziSet(soglia) {
 function prefApriSempreAppGet() { return localStorage.getItem(CHIAVE_APRI_SEMPRE_APP) === 'true'; }
 // dalla 5.74 dell'estensione la scelta sta nell'estensione: il sito la legge solo per passarla, poi la toglie
 function prefApriSempreAppTogli() { localStorage.removeItem(CHIAVE_APRI_SEMPRE_APP); }
-
-function prefSidebarCompressaGet() { return localStorage.getItem(CHIAVE_SIDEBAR_COMPRESSA) === 'true'; }
-function prefSidebarCompressaSet(compressa) { localStorage.setItem(CHIAVE_SIDEBAR_COMPRESSA, compressa ? 'true' : 'false'); }
 
 function prefRiduciAnimazioniGet() { return localStorage.getItem(CHIAVE_RIDUCI_ANIMAZIONI) === 'true'; }
 function prefRiduciAnimazioniSet(ridotte) { localStorage.setItem(CHIAVE_RIDUCI_ANIMAZIONI, ridotte ? 'true' : 'false'); }
@@ -163,13 +151,13 @@ function prefRaritaCacheSet(obj) {
     catch (_) {   }
 }
 
-// Carte da sistemare già avvisate nella tendina (30/11/2026): gli id delle correzioni ancora aperte,
-// per non avvisare due volte la stessa carta. Per utente, su questo browser.
-function prefProblemiAvvisatiGet(userId) {
-    try { return new Set(JSON.parse(localStorage.getItem('cardsyncProblemiAvvisati_' + userId) || '[]')); } catch (_) { return new Set(); }
+// Di che cosa la tendina ha già avvisato (carte da sistemare, match, prezzi all'obiettivo), per non ripeterlo:
+// gli id che valgono ancora. Per utente, su questo browser.
+function prefAvvisatiGet(userId, che) {
+    try { return new Set(JSON.parse(localStorage.getItem(`bindexAvvisati_${che}_${userId}`) || '[]')); } catch (_) { return new Set(); }
 }
-function prefProblemiAvvisatiSet(userId, ids) {
-    try { localStorage.setItem('cardsyncProblemiAvvisati_' + userId, JSON.stringify([...ids].slice(0, 500))); } catch (_) {}
+function prefAvvisatiSet(userId, che, ids) {
+    try { localStorage.setItem(`bindexAvvisati_${che}_${userId}`, JSON.stringify(ids.slice(0, 1000))); } catch (_) {}
 }
 
 // Quando è comparso l'ultimo errore del sito già detto all'admin nella tendina, su questo browser.

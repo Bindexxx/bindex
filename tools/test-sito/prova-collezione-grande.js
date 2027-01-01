@@ -101,7 +101,6 @@ async function supabase(r) {
   await pg.waitForFunction(() => carteReali.length === 1200, null, { timeout: 20000 });
 
   // 1. prezzi da aggiornare
-  await pg.evaluate(async () => { await caricaAvvisiHome(); caricaAttivitaRecentiHome(); });
   await attesa(500);
   const prezzi = await pg.evaluate(async () => {
     const home = _elencoPrezziScaduti.length;
