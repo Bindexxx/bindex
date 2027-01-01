@@ -48,7 +48,7 @@ async function menuTagliati(pg) {
   // ── i campi, sezione per sezione
   let p = await app(telefono(390, 844));
   controlla('Home: i pallini delle pagine si prendono anche 12 pixel sopra', await siTocca(p.pg, '.widget-puntino', 0, -12) !== false);
-  const sezioni = await p.pg.evaluate(() => [...document.querySelectorAll('.view-section')].map(e => e.id).filter(id => id !== 'home' && id !== 'bustina'));
+  const sezioni = await p.pg.evaluate(() => [...document.querySelectorAll('.view-section')].map(e => e.id).filter(id => id !== 'bustina'));
   const sotto = {};
   for (const sezione of sezioni) {
     await p.pg.evaluate((s) => apriDettaglioWidget(s, null), sezione);

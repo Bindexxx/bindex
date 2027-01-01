@@ -255,27 +255,6 @@ async function caricaListaLocationCheckbox() {
             document.getElementById('prezziScadutiModal').style.display = 'none';
         }
 
-        async function caricaUltimaSincronizzazioneHome() {
-            const el = document.getElementById('ultimaSincronizzazioneHome');
-            if (!el) return;
-
-            const userId = await authGetUserId();
-            if (!userId) return;
-
-            const { data, error } = await ordiniUltimoCompletato(userId);
-
-            if (error) { console.error('Errore lettura ultima sincronizzazione:', error.message); return; }
-
-            if (!data || data.length === 0) {
-                el.innerHTML = 'Nessun controllo prezzi completato finora.';
-                return;
-            }
-
-            const r = data[0];
-            const dataFmt = new Date(r.completato_il).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-            el.innerHTML = `Ultimo controllo prezzi completato il <strong>${dataFmt}</strong> — ${_esitoPrezziHtml(r.risultato, 'invariate')}`;
-        }
-
         const CHART_JS_URL = 'vendor/chart-js-4.5.1.umd.min.js';
         let _chartJsPromise = null;
         function _caricaChartJs() {

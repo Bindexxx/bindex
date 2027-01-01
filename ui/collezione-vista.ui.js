@@ -6,6 +6,8 @@ let _collSelId = null;
 let _collAzioniId = null;
 let _collOrdine = 'prezzo_giu';
 let _collUltimiDati = [];
+let _collUltimaFirma = null;
+let _collUltimoPC = null;      // com'è disegnata adesso: tabella (PC) o elenco
 let _collPressioneLunga = false;
 
 const _COLL_ORDINI = {
@@ -53,35 +55,41 @@ function _collTestaGruppo(card, tipo) {
     return `<div class="coll-gruppo${tipo === 'griglia' ? ' coll-gruppo-griglia' : ''}">${testo}</div>`;
 }
 _collOrdine = prefFiltroPaginaScegli('collezione', 'ordine', Object.keys(_COLL_ORDINI), _collOrdine);
-(function _collRipristinaFiltri() {
-    const lang = document.getElementById('filterLang');
-    const l = prefFiltroPaginaGet('collezione', 'lingua');
-    if (lang && l && [...lang.options].some(o => o.value === l)) lang.value = l;
-    ['carte', 'sealed', 'wishlist'].forEach(tipo => {
-        const v = prefFiltroPaginaGet('collezione', 'tipo_' + tipo);
-        if (typeof v !== 'boolean' || typeof _filtriTipo === 'undefined') return;
-        _filtriTipo[tipo] = v;
-        document.getElementById('toggleTipo' + tipo.charAt(0).toUpperCase() + tipo.slice(1))?.classList.toggle('active', v);
-    });
-})();
-function collRipristinaLocation() {
-    let cambiato = false;
-    // sql/162: anche il filtro Contenitore
-    [['filterLocation', 'location'], ['filterContenitore', 'contenitore']].forEach(([id, chiave]) => {
-        const s = document.getElementById(id);
-        const salvata = prefFiltroPaginaGet('collezione', chiave);
-        if (!s || !salvata || s.value || ![...s.options].some(o => o.value === salvata)) return;
-        s.value = salvata;
-        cambiato = true;
-    });
-    return cambiato;
+
+// I filtri della barra: chiave con cui si salvano → tendina
+const _COLL_FILTRI = { location: 'filterLocation', contenitore: 'filterContenitore', lingua: 'filterLang' };
+const _COLL_TIPI_DI_SERIE = { ..._filtriTipo };
+
+// Un valore che nella tendina non c'è (più) vale «tutti».
+function _collScegli(filtro, valore) {
+    const tendina = document.getElementById(_COLL_FILTRI[filtro]);
+    tendina.value = valore || '';
+    if (tendina.selectedIndex < 0) tendina.value = '';
 }
-function _collSalvaFiltri() {
-    const loc = document.getElementById('filterLocation'), lang = document.getElementById('filterLang');
-    const cont = document.getElementById('filterContenitore');
-    prefFiltroPaginaSet('collezione', 'location', loc ? loc.value : '');
-    prefFiltroPaginaSet('collezione', 'lingua', lang ? lang.value : '');
-    prefFiltroPaginaSet('collezione', 'contenitore', cont ? cont.value : '');
+
+let _collFiltriChiesti = null;
+let _collTestoChiesto = false;      // il testo nella ricerca non l'ha scritto chi guarda: riaprendo la pagina si toglie
+
+// I filtri tornano com'erano; quelli di collApriCon valgono al loro posto.
+function apriPaginaCollezione() {
+    const chiesti = _collFiltriChiesti, salvato = (chiave) => prefFiltroPaginaGet('collezione', chiave);
+    Object.keys(_COLL_FILTRI).forEach(f => _collScegli(f, chiesti ? chiesti[f] : salvato(f)));
+    Object.keys(_filtriTipo).forEach(t => { _filtriTipo[t] = chiesti?.tipo === t || (salvato('tipo_' + t) ?? _COLL_TIPI_DI_SERIE[t]); });
+    if (chiesti || _collTestoChiesto) document.getElementById('searchInput').value = chiesti ? chiesti.testo : '';
+    _collTestoChiesto = !!chiesti;
+    filterTable();
+    caricaProdottiSealedReali().then(filterTable).catch(() => {});
+}
+
+// Apre la Collezione su una location, un contenitore o una carta cercata: gli altri filtri non la nascondono,
+// e la volta dopo tornano.
+async function collApriCon({ location, contenitore, testo = '', tipo = 'carte' }, evt) {
+    _collFiltriChiesti = { location, contenitore, testo, tipo };
+    try { await apriDettaglioWidget('visualizzazione', evt); } finally { _collFiltriChiesti = null; }
+}
+
+function _collAperta() {
+    return document.getElementById('visualizzazione').classList.contains('active');
 }
 
 function _collEPC() {
@@ -120,43 +128,25 @@ function collImpostaVista(v) {
     filterTable();
 }
 
-function collCerca(valore) {
-    const vecchio = document.getElementById('searchInput');
-    if (vecchio) vecchio.value = valore;
-    filterTable();
-}
-
 function collToggleTipo(tipo) {
-    toggleFiltroTipo(tipo);
+    _filtriTipo[tipo] = !_filtriTipo[tipo];
+    prefFiltroPaginaSet('collezione', 'tipo_' + tipo, _filtriTipo[tipo]);
+    filterTable();
 }
 
 function collApriFiltri() {
     const box = document.getElementById('collFiltri');
-    if (!box) return;
-    const aperto = box.style.display !== 'none';
-    if (aperto) { box.style.display = 'none'; return; }
-    [['filterLocation', 'collFiltroLoc'], ['filterContenitore', 'collFiltroCont'], ['filterLang', 'collFiltroLang']].forEach(([da, a]) => {
-        const s1 = document.getElementById(da), s2 = document.getElementById(a);
-        if (!s1 || !s2) return;
-        s2.innerHTML = s1.innerHTML;
-        s2.value = s1.value;
-    });
-    box.style.display = '';
+    box.style.display = box.style.display === 'none' ? '' : 'none';
 }
 
-function collCambiaFiltro(idVecchio, valore) {
-    const s = document.getElementById(idVecchio);
-    if (s) s.value = valore;
-    _collSalvaFiltri();
+function collCambiaFiltro() {
+    Object.entries(_COLL_FILTRI).forEach(([filtro, id]) => prefFiltroPaginaSet('collezione', filtro, document.getElementById(id).value));
     filterTable();
 }
 
 function collAzzeraFiltri() {
-    ['filterLocation', 'filterLang', 'filterContenitore', 'collFiltroLoc', 'collFiltroLang', 'collFiltroCont'].forEach(id => {
-        const s = document.getElementById(id); if (s) s.value = '';
-    });
-    _collSalvaFiltri();
-    filterTable();
+    Object.keys(_COLL_FILTRI).forEach(filtro => _collScegli(filtro, ''));
+    collCambiaFiltro();
 }
 
 function _collAttr(v) { return escapeJsAttr(String(v == null ? '' : v)); }
@@ -400,7 +390,7 @@ function collCambiaSelezioneTel(id) {
 function collToccaRiga(id) {
     if (_collToccoSelezione(id)) return;
     const corpo = document.getElementById('collCorpo');
-    const parziale = corpo && _collVista !== 'griglia' && !_collRenderInSospeso;
+    const parziale = corpo && _collVista !== 'griglia';
     if (_collEPC()) {
         const prima = _collSelId;
         _collSelId = String(_collSelId) === String(id) ? null : id;
@@ -561,7 +551,6 @@ function _collAggiornaTesta(data) {
     set('collNumOggetti', oggetti.toLocaleString('it-IT'));
     set('collNumValore', formattaEuro(valore));
     set('collNumLocation', location.size);
-    set('stat-count', oggetti); set('stat-value', formattaEuro(valore)); set('stat-locations', location.size);
     const nota = document.getElementById('collNotaWishlist');
     if (nota) nota.style.display = _filtriTipo.wishlist ? '' : 'none';
     ['carte', 'sealed', 'wishlist'].forEach(t => {
@@ -570,13 +559,9 @@ function _collAggiornaTesta(data) {
     document.querySelectorAll('.coll-vista-btn').forEach(b => b.classList.toggle('attivo', b.dataset.vista === _collVista));
     const ord = document.getElementById('collOrdineTesto');
     if (ord) ord.textContent = (_COLL_ORDINI[_collOrdine] || _COLL_ORDINI.prezzo_giu).etichetta;
-    const loc = document.getElementById('filterLocation'), lang = document.getElementById('filterLang');
-    const cont = document.getElementById('filterContenitore');
-    const nFiltri = (loc && loc.value ? 1 : 0) + (lang && lang.value ? 1 : 0) + (cont && cont.value ? 1 : 0);
+    const nFiltri = Object.values(_COLL_FILTRI).filter(id => document.getElementById(id).value).length;
     const bf = document.getElementById('collNumFiltri');
     if (bf) { bf.textContent = nFiltri; bf.style.display = nFiltri ? '' : 'none'; }
-    const cerca = document.getElementById('collCercaInput'), vecchio = document.getElementById('searchInput');
-    if (cerca && vecchio && document.activeElement !== cerca && cerca.value !== vecchio.value) cerca.value = vecchio.value;
     document.querySelectorAll('#collTesta [data-specchio]').forEach(el => {
         const src = document.getElementById(el.dataset.specchio);
         if (!src) return;
@@ -586,8 +571,6 @@ function _collAggiornaTesta(data) {
     });
 }
 
-let _collRenderInSospeso = false;
-let _collUltimaFirma = null;
 function _collFirma(data, pc) {
     const statoRiga = id => id == null ? null
         : [_idsNelBinder.has(String(id)), _idsInScambio.has(String(id)), _quantitaOfferteScambio[String(id)] ?? null];
@@ -596,66 +579,29 @@ function _collFirma(data, pc) {
     } catch (_) { return null; }
 }
 function collezioneRender(data) {
-    _collUltimiDati = data;
-    if (!document.body.classList.contains('phone-detail-open')) { _collRenderInSospeso = true; return; }
-    _collRenderInSospeso = false;
-    document.body.classList.add('coll-attiva');
-    const pannelloTabella = document.getElementById('pannelloTabella');
-    const compatto = document.getElementById('viewCardsCompact');
-    if (pannelloTabella) pannelloTabella.style.display = 'none';
-    if (compatto) { compatto.style.display = 'none'; compatto.innerHTML = ''; }
-    const tbody = document.getElementById('viewTableBody');
-    if (tbody) tbody.innerHTML = '';
-
     const pc = _collEPC();
-    _collUltimoPC = pc;
     const corpo = document.getElementById('collCorpo');
     const firma = _collFirma(data, pc);
-    if (corpo && firma !== null && firma === _collUltimaFirma && corpo.firstChild) {
-        _collAggiornaTesta(data);
-        _aggiornaBarraSelezioneMultipla();
-        return;
-    }
-    _collUltimaFirma = firma;
-    const ordinati = _collOrdina(data);
-    _collCalcolaGruppi(ordinati);
-    if (corpo) {
+    _collUltimiDati = data;
+    _collUltimoPC = pc;
+    if (firma === null || firma !== _collUltimaFirma || !corpo.firstChild) {
+        _collUltimaFirma = firma;
+        const ordinati = _collOrdina(data);
+        _collCalcolaGruppi(ordinati);
         _collFermaBlocchi();
         if (_collVista === 'griglia') _collDisegnaABlocchi(corpo, ordinati, _collTesseraHtml, '<div class="coll-griglia">', '</div>', '.coll-griglia');
         else if (pc) corpo.innerHTML = _collTabellaPC(ordinati);
         else _collDisegnaABlocchi(corpo, ordinati, _collRigaTelefonoHtml, '', '', null);
+        document.body.classList.toggle('coll-griglia-attiva', _collVista === 'griglia');
     }
-    document.body.classList.toggle('coll-griglia-attiva', _collVista === 'griglia');
     _collAggiornaTesta(data);
     _aggiornaBarraSelezioneMultipla();
 }
 
-let _collUltimoPC = null;
-function collezioneRiallinea() {
-    if (_collRenderInSospeso) { collezioneRender(_collUltimiDati); return; }
-    if (!_collUltimiDati || !document.body.classList.contains('coll-attiva')) return;
-    if (_collEPC() !== _collUltimoPC) collezioneRender(_collUltimiDati);
-}
-
-function collezioneDisattiva() {
-    _collRenderInSospeso = false;
-    _collUltimaFirma = null;
-    _collFermaBlocchi();
-    document.body.classList.remove('coll-attiva', 'coll-griglia-attiva');
-    const corpo = document.getElementById('collCorpo');
-    if (corpo) corpo.innerHTML = '';
-}
-
 (function () {
-    let t = null, eraPC = null;
+    let t = null;
     window.addEventListener('resize', () => {
         clearTimeout(t);
-        t = setTimeout(() => {
-            if (typeof currentMode === 'undefined' || currentMode !== 'visualizzazione') return;
-            const s = document.getElementById('visualizzazione');
-            if (!s || !s.classList.contains('active')) return;
-            const ora = _collEPC();
-            if (ora !== eraPC) { eraPC = ora; filterTable(); }
-        }, 200);
+        t = setTimeout(() => { if (_collAperta() && _collEPC() !== _collUltimoPC) filterTable(); }, 200);
     });
 })();

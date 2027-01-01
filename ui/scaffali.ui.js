@@ -14,8 +14,6 @@ async function apriPaginaScaffali() {
     const userId = await authGetUserId();
     if (!userId) return;
 
-    currentMode = 'scaffali';
-
     const [{ error: errVetrina }, { data: scambio, error: errScambio }] = await Promise.all([
         scaffaleGarantisciVetrina(userId),
         scaffaleScambioGarantisci(userId),

@@ -964,17 +964,7 @@ function _locContenitoriDellaLocationHtml(nomeLocation) {
 // Collezione filtrata per contenitore (e location, se data). nome '' = senza contenitore.
 function _contVediCarte(nome, location) {
     _locChiudiModale();
-    apriDettaglioWidget('visualizzazione');
-    setTimeout(() => {
-        if (typeof _popolaFiltroContenitoreCarte === 'function') _popolaFiltroContenitoreCarte();
-        const selCont = document.getElementById('filterContenitore');
-        const selLoc = document.getElementById('filterLocation');
-        if (!selCont || typeof filterTable !== 'function') return;
-        const v = nome || FILTRO_SENZA_CONTENITORE;
-        if ([...selCont.options].some(o => o.value === v)) selCont.value = v;
-        if (selLoc) selLoc.value = location && [...selLoc.options].some(o => o.value === location) ? location : '';
-        filterTable();
-    }, 60);
+    collApriCon({ location, contenitore: nome || FILTRO_SENZA_CONTENITORE });
 }
 
 async function _contDopoModifica() {

@@ -16,11 +16,11 @@ function _togliAvvisoCarteDaSistemare() {
 function avvisaCarteDaSistemare(userId, righe) {
     _contaCodaErroriLetti(righe.length);
     if (!userId || typeof CSBar === 'undefined' || !CSBar || typeof CSBar.avvisa !== 'function') return;
-    if (!righe.length) { _togliAvvisoCarteDaSistemare(); prefProblemiAvvisatiSet(userId, []); return; }
-    const avvisate = prefProblemiAvvisatiGet(userId);
+    if (!righe.length) { _togliAvvisoCarteDaSistemare(); prefAvvisatiSet(userId, 'problemi', []); return; }
+    const avvisate = prefAvvisatiGet(userId, 'problemi');
     const aperte = righe.filter(r => r && r.id != null).map(r => String(r.id));
     const nuove = righe.filter(r => r && r.id != null && !avvisate.has(String(r.id)));
-    if (!nuove.length) { prefProblemiAvvisatiSet(userId, aperte); return; }   // si tengono solo quelle ancora aperte
+    if (!nuove.length) { prefAvvisatiSet(userId, 'problemi', aperte); return; }   // si tengono solo quelle ancora aperte
     const tot = righe.length;
     const testo = nuove.length === 1
         ? `${nuove[0].nome || 'Una carta'}: l'estensione non l'ha trovata su Cardmarket · tocca per sceglierla`
@@ -29,7 +29,7 @@ function avvisaCarteDaSistemare(userId, righe) {
         _togliAvvisoCarteDaSistemare();
         const id = CSBar.avvisa('carte-da-sistemare', { title: tot === 1 ? '1 carta da sistemare' : `${tot} carte da sistemare`, text: testo });
         // segnate come avvisate solo se la tendina c'era davvero (prima di init non mostra niente)
-        if (id) prefProblemiAvvisatiSet(userId, aperte);
+        if (id) prefAvvisatiSet(userId, 'problemi', aperte);
     } catch (e) { console.error('[carte da sistemare] avviso:', e); }
 }
 
@@ -67,7 +67,6 @@ async function caricaCarteConProblemi() {
 
             const conteggio = (data || []).length;
             avvisaCarteDaSistemare(userId, data || []);
-            _aggiornaPallinoMenu('inserimento', conteggio);
             if (typeof insAggiornaPagina === 'function') insAggiornaPagina();
             pannello.style.display = conteggio > 0 ? 'block' : 'none';
             _correzioniRighe.clear();
@@ -237,10 +236,14 @@ async function caricaCarteConProblemi() {
         }
 
         async function modificaERiprovaCartaFallita(id, nomeAttuale) {
-            const nuovo = await chiediTesto({ titolo: 'Correggi la carta', testo: 'Nome della carta:', valore: nomeAttuale, conferma: 'Riprova con questo nome' });
+            const diCarta = _correzioniRighe.get(id)?.tipo !== 'sealed' && typeof selLinkLeggi === 'function';
+            const nuovo = await chiediTesto({ titolo: 'Correggi la carta', testo: diCarta ? 'Nome della carta, o il link della sua pagina su Cardmarket:' : 'Nome della carta:', valore: nomeAttuale, conferma: 'Riprova con questo nome' });
             if (nuovo === null || !nuovo.trim()) return;
+            const link = diCarta && selLinkLeggi(nuovo);
+            if (link && !link.url) { mostraAvviso(_SEL_LINK_NON_VA); return; }
+            const carta = link && await selLinkCarta(link);
             // con un nome nuovo il link di prima aprirebbe la carta sbagliata
-            await _correzioneRiparte(id, nuovo.trim() === nomeAttuale ? {} : { nome: nuovo.trim(), url_diretto: null });
+            await _correzioneRiparte(id, carta ? { nome: _selTestoCoda(carta), url_diretto: carta.link } : nuovo.trim() === nomeAttuale ? {} : { nome: nuovo.trim(), url_diretto: null });
         }
 
         async function eliminaCartaFallita(id) {

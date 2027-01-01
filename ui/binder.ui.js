@@ -232,14 +232,8 @@ function _aggiornaControlliRinominaPubblicazioneCondivisione(binder) {
         if (checkbox) checkbox.checked = binder.stato_pubblicazione === 'pubblico';
     }
 
-    const haPaginaPubblica = true;
-    const ePubblico = binder.stato_pubblicazione === 'pubblico';
-
     const condivisioneWrap = document.getElementById('binderCondivisioneWrap');
-    if (condivisioneWrap) condivisioneWrap.style.display = (ePubblico && haPaginaPubblica) ? 'flex' : 'none';
-
-    const condivisioneNonDisponibileWrap = document.getElementById('binderCondivisioneNonDisponibileWrap');
-    if (condivisioneNonDisponibileWrap) condivisioneNonDisponibileWrap.style.display = 'none';
+    if (condivisioneWrap) condivisioneWrap.style.display = binder.stato_pubblicazione === 'pubblico' ? 'flex' : 'none';
 }
 
 function _binderEscludiValoreSincronizza(binder) {

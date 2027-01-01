@@ -1,16 +1,9 @@
-// Match automatico tra amici e relativo badge.
+// Match con il gruppo: quanti sono nuovi, e gli avvisi nella tendina (anche per il prezzo obiettivo).
 
 let _numNuoviMatchScambio = 0;
         let _numNuoviMatchWishlist = 0;
         let _matchLetturaFallita = false;
         let _matchLettiIl = 0;
-
-        function _chiaveMatch(m, tipo) {
-            if (m.categoria === 'sealed') {
-                return tipo === 'scambio' ? `s_${m.mio_prodotto_id}_${m.altra_wishlist_sealed_id}` : `s_${m.mia_wishlist_sealed_id}_${m.altro_prodotto_id}`;
-            }
-            return tipo === 'scambio' ? `${m.mia_carta_id}_${m.altra_wishlist_id}` : `${m.mia_wishlist_id}_${m.altra_carta_id}`;
-        }
 
         function _matchVisti() {
             return prefMatchVistiGet();
@@ -22,27 +15,16 @@ let _numNuoviMatchScambio = 0;
             prefMatchVistiSet(visti);
         }
 
-        const _giaNotificati = new Set();
-
+        // Di ogni cosa si avvisa una volta sola, anche riaprendo il sito. Si ricorda solo quello che vale ancora:
+        // un prezzo che risale e poi torna all'obiettivo si avvisa di nuovo.
         const _SOGLIA_RIEPILOGO_AVVISI = 3;
-        function _notificaUnaVolta(elementi, chiaveDi, avvisoDi, riepilogoDi) {
-            const nuovi = [];
-            (elementi || []).forEach(el => {
-                const chiave = chiaveDi(el);
-                if (!chiave || _giaNotificati.has(chiave)) return;
-                _giaNotificati.add(chiave);
-                nuovi.push(el);
-            });
-            if (!nuovi.length) return;
-            if (typeof riepilogoDi === 'function' && nuovi.length >= _SOGLIA_RIEPILOGO_AVVISI) {
-                const [tipo, extra] = riepilogoDi(nuovi);
-                CSBar.avvisa(tipo, extra);
-                return;
-            }
-            nuovi.forEach(el => {
-                const [tipo, extra] = avvisoDi(el);
-                CSBar.avvisa(tipo, extra);
-            });
+        function _avvisaNuovi(userId, che, elementi, chiaveDi, avvisoDi, riepilogoDi) {
+            const avvisati = prefAvvisatiGet(userId, che);
+            const nuovi = elementi.filter(el => !avvisati.has(chiaveDi(el)));
+            const avvisi = nuovi.length >= _SOGLIA_RIEPILOGO_AVVISI ? [riepilogoDi(nuovi)] : nuovi.map(avvisoDi);
+            // se la tendina non c'è ancora, avvisa() non dà un id: si riprova al prossimo giro
+            const dati = avvisi.map(([tipo, extra]) => CSBar.avvisa(tipo, extra));
+            if (dati.every(Boolean)) prefAvvisatiSet(userId, che, elementi.map(chiaveDi));
         }
 
         function _elencoNomiAvviso(nomi) {
@@ -67,111 +49,23 @@ let _numNuoviMatchScambio = 0;
             _matchLettiIl = Date.now();
 
             const visti = _matchVisti();
-            const nuoviScambio = (dataScambio || []).filter(m => !visti.has(_chiaveMatch(m, 'scambio')));
-            const nuoviWishlist = (dataWishlist || []).filter(m => !visti.has(_chiaveMatch(m, 'wishlist')));
-            const { count: alertPrezzoNonVisti, nonVistiCarte: carteAlertPrezzo } = _contaAlertPrezzoNonVisti();
-
-            if (typeof CSBar !== 'undefined') {
-                const _nomeUtenteMatch = (nick) => (nick || '').trim() || 'qualcuno del gruppo';
-                _notificaUnaVolta(nuoviScambio, m => _chiaveMatch(m, 'scambio'),
-                    m => ['match-trovato', { text: `Hai una carta che interessa a ${_nomeUtenteMatch(m.altro_nickname)}.` }],
-                    nuovi => ['match-trovato', { text: `${nuovi.length} tue carte interessano a ${_elencoNomiAvviso(nuovi.map(m => _nomeUtenteMatch(m.altro_nickname)))}.` }]);
-                _notificaUnaVolta(nuoviWishlist, m => _chiaveMatch(m, 'wishlist'),
-                    m => ['match-trovato', { text: `${_nomeUtenteMatch(m.altro_nickname)} ha una carta della tua Wishlist.` }],
-                    nuovi => ['match-trovato', { text: `${nuovi.length} carte della tua Wishlist sono nel gruppo (${_elencoNomiAvviso(nuovi.map(m => _nomeUtenteMatch(m.altro_nickname)))}).` }]);
-                _notificaUnaVolta(carteAlertPrezzo, c => 'prezzo-' + c.id,
-                    c => ['prezzo-obiettivo', { text: `${c.name || 'Una carta della tua Wishlist'} ha raggiunto il tuo prezzo obiettivo.` }],
-                    nuove => ['prezzo-obiettivo', { text: `${nuove.length} carte della tua Wishlist hanno raggiunto il prezzo obiettivo: ${_elencoNomiAvviso(nuove.map(c => c.name))}.` }]);
-            }
-
+            const chiaveScambio = m => `${m.mia_carta_id}_${m.altra_wishlist_id}`;
+            const chiaveWishlist = m => `${m.mia_wishlist_id}_${m.altra_carta_id}`;
+            const nuoviScambio = (dataScambio || []).filter(m => !visti.has(chiaveScambio(m)));
+            const nuoviWishlist = (dataWishlist || []).filter(m => !visti.has(chiaveWishlist(m)));
             _numNuoviMatchScambio = nuoviScambio.length;
             _numNuoviMatchWishlist = nuoviWishlist.length;
+            if (typeof CSBar === 'undefined') return;
 
-            _aggiornaPallinoMenu('scambio', nuoviScambio.length);
-            _aggiornaPallinoMenu('wishlist', nuoviWishlist.length + alertPrezzoNonVisti);
-        }
-
-        function _aggiornaPallinoMenu(tabId, conteggio) {
-            document.querySelectorAll(`[data-badge-tab="${tabId}"]`).forEach(el => {
-                el.textContent = conteggio > 9 ? '9+' : conteggio;
-                el.style.display = conteggio > 0 ? 'flex' : 'none';
-            });
-        }
-
-        async function caricaMatch(tabId) {
-            const userId = await authGetUserId();
-            const container = document.getElementById('pannelloMatch');
-            if (!userId) { container.innerHTML = ''; return; }
-
-            container.innerHTML = '<div class="card-panel" style="padding:1rem; text-align:center; color:var(--text-muted); font-size:0.85rem;"><i class="fa-solid fa-spinner fa-spin"></i> Cerco corrispondenze...</div>';
-
-            const funzioneCarte = tabId === 'scambio' ? 'trova_match_scambio_wishlist' : 'trova_match_wishlist_scambio';
-            const funzioneSealed = tabId === 'scambio' ? 'trova_match_scambio_wishlist_sealed' : 'trova_match_wishlist_scambio_sealed';
-            const [{ data: dataCarte, error: errCarte }, { data: dataSealed, error: errSealed }] = await Promise.all([
-                trovaMatch(funzioneCarte, userId),
-                trovaMatch(funzioneSealed, userId),
-            ]);
-
-            if (errCarte && errSealed) {
-                container.innerHTML = `<div class="card-panel" style="padding:1rem; color:var(--danger); font-size:0.85rem;">Errore nella ricerca match: ${escapeHtml(errCarte.message)}</div>`;
-                return;
-            }
-            if (errCarte) console.error('Errore match carte:', errCarte.message);
-            if (errSealed) console.error('Errore match sealed:', errSealed.message);
-
-            const data = [
-                ...(dataCarte || []).map(m => ({ ...m, categoria: 'carta' })),
-                ...(dataSealed || []).map(m => ({ ...m, categoria: 'sealed' })),
-            ];
-
-            if (data.length === 0) {
-                container.innerHTML = '';
-                if (tabId === 'wishlist') _segnaAlertPrezzoVisti(_contaAlertPrezzoNonVisti().chiavi);
-                _aggiornaPallinoMenu(tabId, 0);
-                return;
-            }
-
-            _segnaMatchVisti(data.map(m => _chiaveMatch(m, tabId)));
-            if (tabId === 'wishlist') _segnaAlertPrezzoVisti(_contaAlertPrezzoNonVisti().chiavi);
-            _aggiornaPallinoMenu(tabId, 0);
-
-            const righe = data.map(m => {
-                const persona = escapeHtml((m.altro_nickname || '').trim() || 'qualcuno del gruppo');
-                let bottone = '';
-                if (tabId === 'wishlist') {
-                    const oggettoId = m.categoria === 'sealed' ? m.altro_prodotto_id : m.altra_carta_id;
-                    const tipoRichiesta = m.categoria === 'sealed' ? 'sealed' : 'carta';
-                    const nomeAttr = escapeJsAttr(m.mio_nome || '');
-                    const personaAttr = escapeJsAttr((m.altro_nickname || '').trim() || 'qualcuno del gruppo');
-                    bottone = `<button class="btn-secondary" style="padding:0.35rem 0.7rem; font-size:0.78rem; white-space:nowrap;"
-                        onclick="apriRichiediMatch('${m.altro_owner_id}', '${oggettoId}', '${tipoRichiesta}', '${nomeAttr}', '${personaAttr}', ${Number(m.altro_prezzo) || 0})">
-                        <i class="fa-solid fa-right-left"></i> Proponi</button>`;
-                }
-
-                if (tabId === 'scambio') {
-                    return `<div style="display:flex; justify-content:space-between; align-items:center; padding:0.6rem 0; border-bottom:1px solid var(--border-color); gap:0.5rem;">
-                        <span style="font-size:0.85rem;"><strong>${escapeHtml(m.mio_nome)}</strong> (tuo${m.categoria === 'sealed' ? ' sealed' : ''}, ${formattaEuro(m.mio_prezzo || 0)}) — cercato da <strong>${persona}</strong>${m.altro_prezzo_obiettivo != null ? ` (fino a ${formattaEuro(m.altro_prezzo_obiettivo)})` : ''}</span>
-                    </div>`;
-                }
-                return `<div style="display:flex; justify-content:space-between; align-items:center; padding:0.6rem 0; border-bottom:1px solid var(--border-color); gap:0.5rem;">
-                    <span style="font-size:0.85rem;"><strong>${escapeHtml(m.mio_nome)}</strong> (in wishlist${m.categoria === 'sealed' ? ' sealed' : ''}${m.mio_prezzo_obiettivo != null ? `, fino a ${formattaEuro(m.mio_prezzo_obiettivo)}` : ''}) — in scambio da <strong>${persona}</strong> a ${formattaEuro(m.altro_prezzo || 0)}</span>
-                    ${bottone}
-                </div>`;
-            }).join('');
-
-            container.innerHTML = `
-                <div class="card-panel" style="padding:1rem;">
-                    <div style="font-weight:800; font-size:0.9rem; margin-bottom:0.5rem; color:var(--primary);">
-                        <i class="fa-solid fa-handshake"></i> ${data.length} corrispondenz${data.length === 1 ? 'a trovata' : 'e trovate'} nel gruppo!
-                    </div>
-                    ${righe}
-                </div>
-            `;
-        }
-
-        // Dal pannello dei match di Scambio/Wishlist: la proposta di scambio (ui/proposta-scambio.ui.js),
-        // già con quell'oggetto tra quelli che ricevi.
-        function apriRichiediMatch(ownerId, oggettoId, tipo, nomeOggetto, nomeAltro, prezzo) {
-            if (!ownerId || !oggettoId) return;
-            apriPropostaScambio({ altroId: ownerId, nomeAltro, ricevi: [{ tipo: tipo || 'carta', oggettoId, quantita: 1 }] });
+            const persona = m => (m.altro_nickname || '').trim() || 'qualcuno del gruppo';
+            if (!errMatchScambio) _avvisaNuovi(userId, 'scambio', nuoviScambio, chiaveScambio,
+                m => ['match-trovato', { text: `Hai una carta che interessa a ${persona(m)}.` }],
+                nuovi => ['match-trovato', { text: `${nuovi.length} tue carte interessano a ${_elencoNomiAvviso(nuovi.map(persona))}.` }]);
+            if (!errMatchWishlist) _avvisaNuovi(userId, 'wishlist', nuoviWishlist, chiaveWishlist,
+                m => ['match-trovato', { text: `${persona(m)} ha una carta della tua Wishlist.` }],
+                nuovi => ['match-trovato', { text: `${nuovi.length} carte della tua Wishlist sono nel gruppo (${_elencoNomiAvviso(nuovi.map(persona))}).` }]);
+            // con la collezione non letta (o quella salvata nel browser) i prezzi non sono quelli di adesso
+            if (!_carteUltimoErrore && !_carteDaCache) _avvisaNuovi(userId, 'prezzo', _cardeConAllertaPrezzo(), c => String(c.id),
+                c => ['prezzo-obiettivo', { text: `${c.name || 'Una carta della tua Wishlist'} ha raggiunto il tuo prezzo obiettivo.` }],
+                nuove => ['prezzo-obiettivo', { text: `${nuove.length} carte della tua Wishlist hanno raggiunto il prezzo obiettivo: ${_elencoNomiAvviso(nuove.map(c => c.name))}.` }]);
         }

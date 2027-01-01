@@ -18,9 +18,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const STUB = `
   let _tipoInserimento = 'carta';
   let _destinazioneInserimento = 'collezione';
-  var currentMode = 'visualizzazione', highlightedRowId = null, _filtriTipo = { carte: true, sealed: true, wishlist: true };
+  var _filtriTipo = { carte: true, sealed: true, wishlist: true };
   var carteReali = [], _idsInScambio = new Set();
-  const FILTRO_SENZA_CONTENITORE = '__senza__';
   var CATALOGO_WIDGET = {};
   function escapeJsAttr(s) { return String(s == null ? '' : s).split("'").join('&#39;'); }
   function formattaEuro(v) { return (Number(v) || 0).toFixed(2).replace('.', ',') + ' €'; }
@@ -37,7 +36,9 @@ const STUB = `
   function prefEntryDraftSet(v) { window.__bozza = v; }
   function prefEntryDraftGet() { return window.__bozza; }
   function insAggiornaPagina() {}
-  function renderViewTable(righe) { window.__visti = righe.map(c => c.name); }
+  function _collAperta() { return true; }
+  function _collRigheSealed() { return []; }
+  function collezioneRender(righe) { window.__visti = righe.map(c => c.name); }
   async function cardsUpdateLocationSecondariaBatch(ids, valore) {
     window.__aggiornamenti.push({ ids: ids.map(String), valore: valore || null });
     carteReali.forEach(c => { if (c.tabella === 'carte' && ids.map(String).includes(String(c.id))) c.locationSecondaria = valore || ''; });
@@ -59,9 +60,8 @@ const STUB = `
     <select id="selectLocation2Comune"><option value="">per riga</option></select>
     <button id="btnSalvaCarte">Salva</button><button id="btnDestCollezione"></button><button id="btnDestWishlist"></button>
     <table><tbody id="entryTableBody"></tbody></table>
-    <input id="searchInput" value=""><select id="filterLocation"><option value="">Tutte</option><option>Binder 1</option><option>Scatola</option></select>
+    <input id="searchInput" value=""><select id="filterLocation"></select><select id="filterContenitore"></select>
     <select id="filterLang"><option value="">Tutte</option></select>
-    <select id="filterContenitore"><option value="">Tutti</option><option value="__senza__">Senza</option><option>Toploader</option></select>
     <div id="importCsvVista"></div>
     <div id="barraSelezioneMultipla"></div><span id="conteggioSelezioneMultipla"></span>
     </body></html>`);
@@ -139,15 +139,35 @@ const STUB = `
       { id: 5, tabella: 'carte', stato: 'collezione', name: 'Cinque', code: '', lang: 'IT', location: 'Binder 1', locationSecondaria: 'Toploader', price: 2, qty: 1 },
       { id: 4, tabella: 'wishlist', stato: 'wishlist', name: 'Quattro', code: '', lang: 'IT', location: '' },
     ];
-    const per = (v, modo, c = '') => { currentMode = modo; document.getElementById('filterLocation').value = v; document.getElementById('filterContenitore').value = c; filterTable(); return window.__visti.slice(); };
-    return { loc: per('Binder 1', 'visualizzazione'), cont: per('', 'visualizzazione', 'Toploader'), entrambi: per('Binder 1', 'collezione', 'Toploader'),
-      senza: per('', 'visualizzazione', '__senza__'), tutte: per('', 'collezione') };
+    _popolaFiltriCollezione();
+    const loc = document.getElementById('filterLocation'), cont = document.getElementById('filterContenitore');
+    const voci = [loc, cont].map(s => [...s.options].map(o => `${o.value}: ${o.textContent}`));
+    const per = (l, c = '') => { loc.value = l; cont.value = c; filterTable(); return window.__visti.slice(); };
+    const out = { voci, loc: per('Binder 1'), cont: per('', 'Toploader'), entrambi: per('Binder 1', 'Toploader'), senza: per('', '__senza__'), tutte: per('') };
+    _filtriTipo.wishlist = false;
+    out.senzaWishlist = per('');
+    _filtriTipo.wishlist = true;
+
+    // La carta cambia posto: le voci si riscrivono solo se l'elenco è cambiato, e una scelta sparita torna a «tutti».
+    per('Scatola', 'Toploader');
+    const prima = loc.options[1];
+    _popolaFiltriCollezione();
+    out.ferme = loc.options[1] === prima && loc.value === 'Scatola';
+    const tutte = carteReali;
+    carteReali = tutte.filter(c => c.location !== 'Scatola');
+    _popolaFiltriCollezione();
+    out.sparita = [loc.value, cont.value, loc.options.length];
+    carteReali = tutte;
+    return out;
   });
+  uguale('le voci dei due filtri', filtro.voci, [[': Tutte le Location', 'Binder 1: Binder 1', 'Scatola: Scatola'], [': Tutti i contenitori', '__senza__: Senza contenitore', 'Toploader: 📦 Toploader']]);
+  controlla('se l\'elenco non cambia la tendina non si tocca', filtro.ferme);
+  uguale('una location che non c\'è più: il filtro torna a tutte', filtro.sparita, ['', 'Toploader', 2]);
   uguale('filtro Location "Binder 1": solo la location (il contenitore non conta)', filtro.loc, ['Uno', 'Cinque']);
   uguale('filtro Contenitore "Toploader": carte di più location', filtro.cont, ['Due', 'Cinque']);
   uguale('Location + Contenitore insieme', filtro.entrambi, ['Cinque']);
   uguale('"Senza contenitore": solo carte, senza contenitore', filtro.senza, ['Uno', 'Tre']);
-  uguale('nessun filtro: tutte le carte', filtro.tutte, ['Uno', 'Due', 'Tre', 'Cinque']);
+  uguale('nessun filtro: tutte, e la wishlist solo se accesa', [filtro.tutte, filtro.senzaWishlist], [['Uno', 'Due', 'Tre', 'Cinque', 'Quattro'], ['Uno', 'Due', 'Tre', 'Cinque']]);
 
   // ---------- Selezione multipla ----------
   const sel = await pg.evaluate(async () => {

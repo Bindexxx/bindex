@@ -1,4 +1,4 @@
-// Pagina Condividi.
+// Pagina Condividi, e il QR dal binder o dallo scaffale aperto.
 
 CATALOGO_WIDGET.condividi = {
         titolo: 'Condividi', icona: 'fa-share-nodes',
@@ -96,14 +96,12 @@ async function renderPaginaCondividi() {
         pubblico: b.stato_pubblicazione === 'pubblico' || b.tipo === 'scambio',
         fisso: b.tipo === 'scambio', nomeNonVisto: _nomeNonVisto(b, 'binder'),
         cover: userId ? await _risolviCopertinaBinder(userId, b) : null,
-        pagina: 'binder-pubblico.html', param: 'binder',
     })));
     const elScaffali = scaffali.map(sc => ({
         key: 's:' + sc.id, kind: 'scaffale', id: sc.id, tipo: sc.tipo,
         nome: sc.nome || (sc.tipo === 'vetrina' ? 'Vetrina' : (sc.tipo === 'scambio' ? 'Scambio' : '(senza nome)')),
         pubblico: sc.stato_pubblicazione === 'pubblico' || sc.tipo === 'scambio',
         fisso: sc.tipo === 'scambio', nomeNonVisto: _nomeNonVisto(sc, 'scaffale'), cover: null,
-        pagina: 'scaffali-pubblico.html', param: 'scaffale',
     }));
     _condividiElementi = elBinder.concat(elScaffali);
 
@@ -165,19 +163,40 @@ async function _garantisciScaffaliElencoWidget(userId) {
     _scaffaliElenco = data || [];
 }
 
-async function _linkCondivisioneWidget(pagina, idParamNome, id, tipoBinder) {
-    const sessione = await authGetSession();
-    const userId = sessione?.user?.id;
-    if (!userId) return null;
-    const url = new URL(pagina + '?u=' + encodeURIComponent(userId), window.location.href);
-    if (id) url.searchParams.set(idParamNome, id);
-    const temaSalvato = prefSiteThemeGet();
-    if (temaSalvato) url.searchParams.set('tema', temaSalvato);
+// Il link di un binder o di uno scaffale, con i tuoi colori; per la wishlist anche col tuo nickname.
+function _linkCondivisioneWidget({ kind, id, tipo }) {
+    const url = new URL(kind === 'binder' ? 'binder-pubblico.html' : 'scaffali-pubblico.html', window.location.href);
+    url.searchParams.set(kind, id);
+    const tema = prefSiteThemeGet();
+    if (tema) url.searchParams.set('tema', tema);
     if (prefDarkModeGet()) url.searchParams.set('scuro', '1');
-    if (tipoBinder === 'wishlist' && _condividiNick) {
-        url.searchParams.set('nome', _condividiNick);
-    }
+    if (tipo === 'wishlist' && _condividiNick) url.searchParams.set('nome', _condividiNick);
     return url.href;
+}
+
+function _condividiDisegnaQr(contenitore, link, lato) {
+    contenitore.innerHTML = '';
+    try {
+        new QRCode(contenitore, { text: link, width: lato, height: lato, colorDark: '#2a2438', colorLight: '#ffffff' });
+        contenitore.querySelector('img')?.setAttribute('alt', 'Codice QR del link');
+    } catch (e) { console.error('[condividi] QR non generato:', e); contenitore.textContent = 'QR non disponibile'; }
+}
+
+// Dal binder o dallo scaffale aperto (cosa = 'binder' o 'scaffale'): il pulsante c'è solo se è pubblico.
+async function openQrModal(cosa) {
+    const attivo = cosa === 'binder'
+        ? _bindersElenco.find(b => String(b.id) === String(_binderAttivo))
+        : _scaffaliElenco.find(sc => String(sc.id) === String(_scaffaleAttivo));
+    if (!attivo) return;
+    if (attivo.tipo === 'wishlist') _condividiNick = await _condividiNicknameLeggi(await authGetUserId());
+    _condividiLinkCorrente = _linkCondivisioneWidget({ kind: cosa, id: attivo.id, tipo: attivo.tipo });
+    _condividiDisegnaQr(document.getElementById('qrcodeContainer'), _condividiLinkCorrente, 180);
+    document.getElementById('btnCondividiNativo').style.display = navigator.share ? 'flex' : 'none';
+    document.getElementById('qrModal').style.display = 'flex';
+}
+
+function closeQrModal() {
+    document.getElementById('qrModal').style.display = 'none';
 }
 
 let _condividiLinkCorrente = null;
@@ -263,9 +282,7 @@ async function _condividiRenderDettaglio(el, dest, foglio, conta) {
         return;
     }
 
-    const link = await _linkCondivisioneWidget(el.pagina, el.param, el.id, el.tipo);
-    if (!link) { mostraAvviso('Devi essere loggato per condividere.'); return; }
-    _condividiLinkCorrente = link;
+    const link = _condividiLinkCorrente = _linkCondivisioneWidget(el);
 
     const chi = _condividiNick
         ? `<b>Compari come “${escapeHtml(_condividiNick)}”</b><span>il tuo nickname, mai l’email</span>`
@@ -304,13 +321,8 @@ async function _condividiRenderDettaglio(el, dest, foglio, conta) {
             ${el.fisso ? '' : `<div class="cd-det-piede cd-solo-pc"><span>Per renderlo privato: impostazioni ${el.kind === 'binder' ? 'del binder' : 'dello scaffale'}</span><button type="button" class="cd-btn" onclick="apriDettaglioWidget('${paginaImp}', event)"><i class="fa-solid fa-gear"></i> ${impEtichetta}</button></div>`}
         </div>`;
 
-    const qrContainer = dest.querySelector('.cd-qr');
-    _condividiQrEl = qrContainer;
-    try {
-        new QRCode(qrContainer, { text: link, width: 168, height: 168, colorDark: '#2a2438', colorLight: '#ffffff' });
-        qrContainer.querySelector('img')?.setAttribute('alt', 'Codice QR del link');
-    }
-    catch (e) { console.error('[condividi] QR non generato:', e); qrContainer.textContent = 'QR non disponibile'; }
+    _condividiQrEl = dest.querySelector('.cd-qr');
+    _condividiDisegnaQr(_condividiQrEl, link, 168);
 
     if (conta) {
         (async () => {

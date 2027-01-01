@@ -37,74 +37,6 @@
 </head>
 <body>
 
-    <aside class="sidebar" id="sidebar">
-        <div class="sidebar-header">
-            <div class="logo">
-                <img src="favicon.ico" alt="Favicon">
-                <span class="logo-text">Bindex</span>
-            </div>
-            <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" onclick="toggleSidebarCollapse()" aria-label="Comprimi o espandi il menu" title="Comprimi o espandi il menu">
-                <i class="fa-solid fa-angles-left" id="sidebarCollapseIcon"></i>
-            </button>
-            <button class="sidebar-mobile-close" onclick="closeDrawer()" aria-label="Chiudi menu"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-
-        <nav class="sidebar-nav">
-            <button type="button" class="nav-item active" id="mNav-home" onclick="switchTab('home', this)">
-                <i class="fa-solid fa-house"></i><span class="nav-label">Home</span>
-            </button>
-            <button type="button" class="nav-item" onclick="apriRicercaGlobale()" aria-label="Cerca ovunque">
-                <i class="fa-solid fa-magnifying-glass"></i><span class="nav-label">Cerca</span>
-            </button>
-            <button type="button" class="nav-item" id="mNav-visualizzazione" onclick="switchTab('visualizzazione', this)">
-                <i class="fa-solid fa-list-check"></i><span class="nav-label">Visualizzazione</span>
-            </button>
-            <button type="button" class="nav-item" id="mNav-inserimento" onclick="switchTab('inserimento', this)">
-                <i class="fa-solid fa-plus"></i><span class="nav-label">Inserimento</span><span class="badge-pallino" data-badge-tab="inserimento" style="display:none;"></span>
-            </button>
-            <button type="button" class="nav-item" id="mNav-prezzi" onclick="switchTab('prezzi', this)">
-                <i class="fa-solid fa-chart-line"></i><span class="nav-label">Prezzi</span>
-            </button>
-            <button type="button" class="nav-item" id="mNav-scambio" onclick="switchTab('scambio', this)">
-                <i class="fa-solid fa-right-left"></i><span class="nav-label">Scambio</span><span class="badge-pallino" data-badge-tab="scambio" style="display:none;"></span>
-            </button>
-            <button type="button" class="nav-item" id="mNav-wishlist" onclick="switchTab('wishlist', this)">
-                <i class="fa-solid fa-bookmark"></i><span class="nav-label">Wishlist</span><span class="badge-pallino" data-badge-tab="wishlist" style="display:none;"></span>
-            </button>
-            <button type="button" class="nav-item" id="mNav-binder" onclick="switchTab('binder', this)">
-                <i class="fa-solid fa-layer-group"></i><span class="nav-label">Binder</span>
-            </button>
-            <button type="button" class="nav-item" id="mNav-sealed" onclick="switchTab('sealed', this)">
-                <i class="fa-solid fa-box-archive"></i><span class="nav-label">Sealed</span>
-            </button>
-        </nav>
-
-        <div class="sidebar-bottom">
-            <div class="app-launch-group" id="appLaunchGroup">
-                <button class="app-launch-btn" id="btnApriApp" onclick="apriAppEstensione()"
-                    title="Apri l'app per far sì che questo PC possa fare calcoli">
-                    <i class="fa-solid fa-desktop"></i>
-                    <span class="app-launch-btn-text nav-label">Apri l'app</span>
-                </button>
-            </div>
-            <button type="button" class="nav-item" id="mNav-impostazioni" onclick="switchTab('impostazioni', this)">
-                <i class="fa-solid fa-gear"></i><span class="nav-label">Impostazioni</span>
-            </button>
-        </div>
-    </aside>
-
-    <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
-
-    <header id="mainHeader">
-        <button class="hamburger-btn" onclick="openDrawer()" aria-label="Apri menu">
-            <i class="fa-solid fa-bars"></i>
-        </button>
-        <div class="logo">
-            <img src="favicon.ico" alt="Favicon">
-            <span class="logo-text">Bindex</span>
-        </div>
-    </header>
-
     <div id="phoneShell">
         <div id="phoneFrameBox">
             <div id="phoneScreen">
@@ -192,79 +124,6 @@
 
     <div class="container">
 
-        <div id="publicShareHeader" style="display:none; margin-bottom: 1rem; align-items: center; justify-content: space-between;">
-            <div class="logo" style="font-size: 1.2rem;">
-                <img src="favicon.ico" alt="Favicon">
-                <span id="publicShareTitle">Bindex</span>
-            </div>
-            <div class="user-badge" style="background-color: var(--success-bg); color: var(--success);">
-                <i class="fa-solid fa-globe"></i> Vista Pubblica
-            </div>
-        </div>
-
-        <div id="home" class="view-section active">
-            <div class="stats-grid" id="statsGridHome">
-                <div class="stat-card">
-                    <div class="stat-info">
-                        <h3>Carte Totali</h3>
-                        <div class="value" id="stat-count-home">0</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-cards"></i></div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-info">
-                        <h3>Valore Est.</h3>
-                        <div class="value" id="stat-value-home">€ 0,00</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-euro-sign"></i></div>
-                </div>
-            </div>
-
-            <div class="card-panel home-featured-panel" style="padding: 1.2rem 1.4rem; margin-top: 1rem;">
-                <div style="font-weight: 800; font-size: 0.95rem; color: var(--text-dark); margin-bottom: 0.8rem;">
-                    <i class="fa-solid fa-layer-group" style="color:var(--primary);"></i> In primo piano
-                </div>
-                <div id="binderInPrimoPianoHome"></div>
-            </div>
-
-            <div class="card-panel" id="sezioneAvvisiHome" style="padding: 1.2rem 1.4rem; margin-top: 1rem; display:none;">
-                <div style="font-weight: 800; font-size: 0.95rem; color: var(--text-dark); margin-bottom: 0.4rem;">
-                    <i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> Cosa richiede la tua attenzione
-                </div>
-                <div id="avvisiHomeLista"></div>
-            </div>
-
-            <div class="card-panel" style="padding: 1rem 1.4rem; margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted);">
-                <i class="fa-solid fa-rotate" style="color: var(--primary);"></i>
-                <span id="ultimaSincronizzazioneHome">Caricamento...</span>
-            </div>
-
-            <div class="home-activity-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:1rem; margin-top:1rem;">
-                <div class="card-panel home-activity-panel" style="padding: 1.2rem 1.4rem;">
-                    <div class="home-activity-heading" onclick="toggleAttivitaRecentiHome(this)" style="font-weight: 800; font-size: 0.9rem; color: var(--text-dark); margin-bottom: 0.5rem;">
-                        <span><i class="fa-solid fa-plus" style="color:var(--primary);"></i> Ultime carte aggiunte</span>
-                        <i class="fa-solid fa-chevron-down home-activity-chevron"></i>
-                    </div>
-                    <div id="attivitaCarteAggiunteHome"></div>
-                </div>
-                <div class="card-panel home-activity-panel" style="padding: 1.2rem 1.4rem;">
-                    <div class="home-activity-heading" onclick="toggleAttivitaRecentiHome(this)" style="font-weight: 800; font-size: 0.9rem; color: var(--text-dark); margin-bottom: 0.5rem;">
-                        <span><i class="fa-solid fa-chart-line" style="color:var(--primary);"></i> Ultimi prezzi aggiornati</span>
-                        <i class="fa-solid fa-chevron-down home-activity-chevron"></i>
-                    </div>
-                    <div id="attivitaPrezziAggiornatiHome"></div>
-                </div>
-            </div>
-            <div class="card-panel" style="padding: 0.8rem 1.4rem; margin-top: 1rem; font-size: 0.8rem; color: var(--text-muted); text-align:center;">
-                📈 Variazione del valore totale della collezione — arriverà con lo storico del valore totale.
-            </div>
-
-            <div class="card-panel" style="padding: 1rem 1.4rem; margin-top: 1rem; text-align:center; color: var(--text-muted); font-size: 0.85rem;">
-                <i class="fa-solid fa-people-group" style="color: var(--primary);"></i>
-                I tuoi contributi al gruppo (carte controllate, persone aiutate) — presto disponibili.
-            </div>
-        </div>
-
         <div id="visualizzazione" class="view-section">
 
             <div id="collTesta" class="coll-testa">
@@ -295,7 +154,7 @@
                 </div>
                 <div class="coll-barra">
                     <label class="coll-cerca"><i class="fa-solid fa-magnifying-glass"></i>
-                        <input type="search" id="collCercaInput" placeholder="Cerca carta o codice..." oninput="collCerca(this.value)" autocomplete="off"></label>
+                        <input type="search" id="searchInput" placeholder="Cerca carta o codice..." oninput="filterTable()" autocomplete="off"></label>
                     <button type="button" class="coll-btn coll-solo-pc" onclick="collApriFiltri()"><i class="fa-solid fa-sliders"></i> Filtri <span class="coll-num-filtri" data-specchio="collNumFiltri" style="display:none;">0</span></button>
                     <button type="button" class="coll-btn coll-lista-btn" onclick="esportaListaVisibili()" title="Scarica un .txt con nome e codice di quello che vedi" aria-label="Scarica lista .txt"><i class="fa-solid fa-file-lines"></i><span class="coll-solo-pc"> Lista</span></button>
                     <button type="button" class="coll-btn coll-ordina-pc" onclick="collCambiaOrdine()"><i class="fa-solid fa-arrow-down-wide-short"></i> Ordina: <span data-specchio="collOrdineTesto">prezzo ↓</span></button>
@@ -303,58 +162,9 @@
                     <button type="button" class="coll-btn coll-vista-btn" data-vista="griglia" onclick="collImpostaVista('griglia')" aria-label="Vista griglia"><i class="fa-solid fa-table-cells-large"></i></button>
                 </div>
                 <div class="coll-filtri" id="collFiltri" style="display:none;">
-                    <select id="collFiltroLoc" aria-label="Filtra per location" onchange="collCambiaFiltro('filterLocation', this.value)"></select>
-                    <select id="collFiltroCont" aria-label="Filtra per contenitore" onchange="collCambiaFiltro('filterContenitore', this.value)"></select>
-                    <select id="collFiltroLang" aria-label="Filtra per lingua" onchange="collCambiaFiltro('filterLang', this.value)"></select>
-                    <button type="button" class="coll-btn" onclick="collAzzeraFiltri()">Azzera</button>
-                </div>
-                <button type="button" class="coll-ordina-tel" onclick="collCambiaOrdine()">Ordina: <span id="collOrdineTesto">prezzo ↓</span></button>
-            </div>
-            
-            <div class="stats-grid" id="statsGrid">
-                <div class="stat-card">
-                    <div class="stat-info">
-                        <h3 id="statLabelCount">Carte Totali</h3>
-                        <div class="value" id="stat-count">0</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-cards"></i></div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-info">
-                        <h3>Valore Est.</h3>
-                        <div class="value" id="stat-value">€ 0,00</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-euro-sign"></i></div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-info">
-                        <h3>Locations</h3>
-                        <div class="value" id="stat-locations">0</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-warehouse"></i></div>
-                </div>
-            </div>
-
-            <div class="toolbar">
-                <div class="search-box">
-                    <i class="fa-solid fa-magnifying-glass" style="color: var(--text-muted);"></i>
-                    <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Cerca carta o codice...">
-                </div>
-
-                <div class="filters">
-                    <button id="btnShowQrCode" class="btn-main" style="display:none;" onclick="openQrModal()">
-                        <i class="fa-solid fa-share-nodes"></i> Condividi
-                    </button>
-
-                    <select class="filter-select" id="filterLocation" onchange="filterTable()">
-                        <option value="">Tutte le Location</option>
-                    </select>
-
-                    <select class="filter-select" id="filterContenitore" onchange="filterTable()">
-                        <option value="">Tutti i contenitori</option>
-                    </select>
-
-                    <select class="filter-select" id="filterLang" onchange="filterTable()">
+                    <select id="filterLocation" aria-label="Filtra per location" onchange="collCambiaFiltro()"><option value="">Tutte le Location</option></select>
+                    <select id="filterContenitore" aria-label="Filtra per contenitore" onchange="collCambiaFiltro()"><option value="">Tutti i contenitori</option></select>
+                    <select id="filterLang" aria-label="Filtra per lingua" onchange="collCambiaFiltro()">
                         <option value="">Tutte le lingue</option>
                         <option value="IT">IT - Italiano</option>
                         <option value="EN">EN - Inglese</option>
@@ -370,21 +180,9 @@
                         <option value="THAI">THAI - Thailandese</option>
                         <option value="RU">RU - Russo</option>
                     </select>
+                    <button type="button" class="coll-btn" onclick="collAzzeraFiltri()">Azzera</button>
                 </div>
-            </div>
-
-            <div id="pannelloMatch" style="display:none; margin-bottom: 1rem;"></div>
-
-            <div class="filters" id="rigaToggleTipo" style="margin: -0.6rem 0 1rem 0; display:none;">
-                <button type="button" class="badge-toggle active" id="toggleTipoCarte" onclick="toggleFiltroTipo('carte')">
-                    <i class="fa-solid fa-clone"></i> Carte
-                </button>
-                <button type="button" class="badge-toggle active" id="toggleTipoSealed" onclick="toggleFiltroTipo('sealed')">
-                    <i class="fa-solid fa-box-archive"></i> Sealed
-                </button>
-                <button type="button" class="badge-toggle" id="toggleTipoWishlist" onclick="toggleFiltroTipo('wishlist')">
-                    <i class="fa-solid fa-bookmark"></i> Wishlist
-                </button>
+                <button type="button" class="coll-ordina-tel" onclick="collCambiaOrdine()">Ordina: <span id="collOrdineTesto">prezzo ↓</span></button>
             </div>
 
             <div class="card-panel" id="barraSelezioneMultipla" style="display:none; padding: 0.8rem 1rem; margin-bottom: 1rem; align-items:center; justify-content:space-between; gap: 0.8rem; flex-wrap: wrap;">
@@ -396,17 +194,6 @@
                     <button class="btn-secondary" style="color:var(--danger); background-color:var(--danger-bg);" onclick="eliminaSelezionate()"><i class="fa-solid fa-trash"></i> Elimina</button>
                 </div>
             </div>
-
-            <div class="card-panel" id="pannelloTabella">
-                <table>
-                    <thead>
-                        <tr id="tableHeaderRow"></tr>
-                    </thead>
-                    <tbody id="viewTableBody"></tbody>
-                </table>
-            </div>
-
-            <div id="viewCardsCompact" style="display:none;"></div>
 
             <div id="collCorpo"></div>
 
@@ -772,7 +559,7 @@
             <div id="bustinaContenuto"></div>
         </div>
 
-        <div id="scaffali" class="view-section scaffale-tema-standard">
+        <div id="scaffali" class="view-section">
             <div class="pg-contenuto-pagina sc-layout">
                 <div id="scaffaliElencoVista">
                     <div class="page-header sc-testa">
@@ -814,7 +601,7 @@
                         <span>Pubblico con link</span>
                     </label>
                     <div id="scaffaleCondivisioneWrap" style="display:none; align-items:center; gap:0.5rem; margin-bottom:1rem; flex-wrap:wrap;">
-                        <button type="button" class="sc-btn" onclick="openQrModal()"><i class="fa-solid fa-qrcode"></i> QR / Link</button>
+                        <button type="button" class="sc-btn" onclick="openQrModal('scaffale')"><i class="fa-solid fa-qrcode"></i> QR / Link</button>
                     </div>
 
                     <div id="scaffaleAzioniModifica" class="sc-azioni" style="display:none;">
@@ -1270,13 +1057,10 @@
                         </div>
 
                         <div id="binderCondivisioneWrap" style="display:none; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-                            <button type="button" class="btn-main" style="padding:0.5rem 0.9rem; font-size:0.8rem;" onclick="openQrModal()">
+                            <button type="button" class="btn-main" style="padding:0.5rem 0.9rem; font-size:0.8rem;" onclick="openQrModal('binder')">
                                 <i class="fa-solid fa-qrcode"></i> Condividi
                             </button>
                         </div>
-                        <p id="binderCondivisioneNonDisponibileWrap" style="display:none; font-size:0.72rem; color:var(--text-muted); margin:0;">
-                            Binder pubblico, ma non c'è ancora una pagina dedicata per condividerlo — solo Wishlist e Scambio hanno un link oggi.
-                        </p>
                     </div>
 
                     <div class="settings-card">
@@ -1487,13 +1271,13 @@
             <p id="qrModalSubtext" style="font-size: 0.8rem; color: var(--text-muted);">Inquadra per aprire la lista.</p>
             <div id="qrcodeContainer"></div>
             <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.5rem;">
-                <button class="btn-secondary" style="width: 100%;" onclick="apriAnteprimaLinkCondiviso()">
+                <button class="btn-secondary" style="width: 100%;" onclick="_condividiApriAnteprima()">
                     <i class="fa-solid fa-up-right-from-square"></i> Anteprima
                 </button>
-                <button class="btn-secondary" style="width: 100%;" onclick="copyShareLink()">
+                <button class="btn-secondary" style="width: 100%;" onclick="_copiaLinkCondividiWidget()">
                     <i class="fa-solid fa-link"></i> Copia Link
                 </button>
-                <button class="btn-secondary" id="btnCondividiNativo" style="width: 100%; display:none;" onclick="condividiLinkNativo()">
+                <button class="btn-secondary" id="btnCondividiNativo" style="width: 100%; display:none;" onclick="_condividiNativoWidget()">
                     <i class="fa-solid fa-share-nodes"></i> Condividi
                 </button>
             </div>
@@ -2159,6 +1943,7 @@
     <script type="dopo/inserimento" src="ui/selettore-carte.ui.js"></script>
     <script type="dopo/inserimento" src="ui/selettore-fila.ui.js"></script>
     <script type="dopo/inserimento" src="ui/selettore-completa.ui.js"></script>
+    <script type="dopo/inserimento" src="ui/selettore-link.ui.js"></script>
     <script type="dopo/inserimento" src="ui/selettore-sealed.ui.js"></script>
     <script src="ui/cards.ui.js"></script>
     <script src="ui/cards-modifica.ui.js"></script>
@@ -2183,7 +1968,6 @@
     <script src="ui/navigation.ui.js"></script>
     <script src="ui/navigation-ricerca.ui.js"></script>
     <script src="ui/navigation-tema.ui.js"></script>
-    <script src="ui/navigation-condivisione.ui.js"></script>
     <script src="data/sets.library.js"></script>
     <script src="ui/missioni-catalogo.ui.js"></script>
     <script src="ui/missioni.ui.js"></script>

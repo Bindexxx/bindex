@@ -33,7 +33,6 @@ function _nomeDaEmail(email) {
         async function esciDalSito() {
             await authLogout();
             if (typeof cacheCarteSvuota === 'function') cacheCarteSvuota();
-            prefActiveTabClear();
         }
 
         // L'accesso salvato nel browser resta buono fino a un'ora anche se intanto l'admin ha sospeso l'account
@@ -240,10 +239,6 @@ function _nomeDaEmail(email) {
                     if (typeof primoPianoCaricaBaseline === 'function') await primoPianoCaricaBaseline();
                 } catch (e) { console.error('[primo piano] avvio baseline:', e); }
             })();
-
-            const savedTab = prefActiveTabGet() || 'home';
-            const navBtn = document.querySelector(`nav .nav-item[onclick*="'${savedTab}'"]`);
-            switchTab(savedTab, navBtn);
 
             _aggiornaControlliApriApp();
             if (typeof apriPaginaPartenza === 'function') apriPaginaPartenza(prefUtente);

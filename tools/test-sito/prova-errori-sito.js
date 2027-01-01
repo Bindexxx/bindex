@@ -55,7 +55,7 @@ const ROTTO = `window.prove = {
   await Promise.all([
     (async () => {
       const p = await apri('index.html');
-      const sezioni = await p.pg.evaluate(() => [...document.querySelectorAll('.view-section')].map((e) => e.id).filter((id) => id !== 'home'));
+      const sezioni = await p.pg.evaluate(() => [...document.querySelectorAll('.view-section')].map((e) => e.id));
       for (const s of sezioni) { await p.pg.evaluate((s) => apriDettaglioWidget(s, null), s); await p.pg.waitForTimeout(120); }
       await p.pg.evaluate(() => { apriModificaCarta(carteReali[0].id); apriRicercaGlobale(); });
       await attendi(p.pg);
