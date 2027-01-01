@@ -361,7 +361,7 @@ function _selGemPack(testo, indice, linguaRiga) {
     const t = testo.replace(/\bCBB(\d)(?:\s+C)?(?=\s)/i, 'CBB$1C'), senzaSigla = !/\bCBB\d+C/i.test(t);
     const m = /(\D\d\d?)(?:\s+|(?=\d\d\/|v))(?:(\d\d?)\/(\d{0,2})|v(\d\d?))(?=\s)/i.exec(t), versioni = (m && parseInt(m[3], 10)) || null;
     const altroSet = x => { const c = _selSigla(x.toUpperCase(), indice, linguaRiga); return !!c && !_SEL_SUFFISSI.has(c) && !_selEPokemon(c); };
-    if (!m || (senzaSigla && (linguaRiga !== 'CHN' || !versioni || versioni > 15 || t.split(/\s+/).some(altroSet)))) return { testo: t, versione: null, versioni: null, codici: [] };
+    if (!m || (senzaSigla && (linguaRiga !== 'CHN' || !versioni || versioni > 15 || parseInt(m[2], 10) > versioni || t.split(/\s+/).some(altroSet)))) return { testo: t, versione: null, versioni: null, codici: [] };
     return {
         testo: t.slice(0, m.index) + m[1] + ' ' + t.slice(m.index + m[0].length), versione: parseInt(m[2] || m[4], 10), versioni,
         codici: senzaSigla ? [...indice.codici.keys()].filter(c => _SEL_RE_GEM_PACK.test(c)) : [],
@@ -593,6 +593,10 @@ function _selLeggiTesto(testo, indice, linguaRiga = 'IT') {
         && (parole.length || _selNomeEsiste(tutte, linguaRiga) !== false)) {      // "svi 54": nessuna carta si chiama "svi…"
         q.alternativa = pulisci(tutte) || null;
         q.alternativaSempre = !parole.length || soloSuffisso;
+    } else if (soloSuffisso && q.numero == null && !q.famiglia) {
+        // "mewtwo ex": il DB cercherebbe solo i Mewtwo del set Expedition
+        q.alternativa = pulisci(tutte);
+        q.alternativaSempre = true;
     }
     // "si 125": Southern Islands ha 18 carte. Se lì non c'è si guardano i set che cominciano così (SIT), come per una sigla a metà
     if (sigleScritte.length === 1 && q.codici.length === 1 && q.numero != null && !q.nome && !q.famiglia && !q.serieStampata && !_SEL_LINGUA_SET[String(linguaRiga || '').toUpperCase()]) {
@@ -894,9 +898,13 @@ function _selTestoCoda(c) {
     return `${nome ? nome + ' ' : ''}${(!c.soloCatalogo && _selCodiceCardmarket(c)) || `${c.siglaVista} ${_selCodiceSenzaSigla(c) || c.numeroTesto}`}`.trim();
 }
 
+// I nomi inglesi il DB li cerca nell'indirizzo della pagina Cardmarket, che non ha apostrofi ("Mistys-Psyduck"); le carte senza
+// pagina hanno solo il nome ("Steven's Advice"). Con "misty psyduck" e "steven advice" si trovano tutte e due.
+function _selSenzaGenitivo(nome) { return nome.replace(/['’`]s?(?=\s|$)/gi, ''); }
+
 async function _selChiama(parametri) {
     if (_selSpento || typeof catalogoCerca !== 'function') return { carte: [], trovate: 0, errore: true };
-    const { data, error } = await catalogoCerca(parametri);
+    const { data, error } = await catalogoCerca(parametri.nome ? { ...parametri, nome: _selSenzaGenitivo(parametri.nome) } : parametri);
     if (error) {
         // funzione non ancora sul DB (sql/132): si spegne e non si riprova a ogni tasto
         if (error.code === 'PGRST202' || error.code === '42883' || /catalogo_cerca/.test(error.message || '')) _selSpento = true;
@@ -1110,11 +1118,10 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
     const unaLettera = q.nome && q.nome.length < 2, haNome = !!q.nome && (!unaLettera || (conIndice && ricercaIndiceNomeIntero(_selRic, q.nome, linguaRiga)));      // "n 105": la carta N
     if (!sigle && !haNome && !(q.numero != null && (q.totale != null || q.serieStampata))) { esito.poco = true; return esito; }
     const parametri = {
-        nome: q.nome || null, numero: q.numero, sigle,
-        // "iono 185": con dodici carte le ristampe più recenti lasciavano fuori quella dell'espansione
-        lingue: sigle ? null : [linguaSet], totale: q.totale,
-        // le carte dei Gem Pack hanno fino a 15 versioni: con dodici non si vedevano quelle V, VMAX e speciali
-        limite: q.codici.some(c => _SEL_RE_GEM_PACK.test(c)) ? 60 : conIndice && q.numero != null && haNome ? 40 : limite, serie,
+        nome: q.nome || null, numero: q.numero, sigle, lingue: sigle ? null : [linguaSet], totale: q.totale,
+        // con dodici carte non si vedevano: le versioni V, VMAX e speciali dei Gem Pack (fino a 15 per carta), interi set scrivendo
+        // solo un nome ("applin" su una riga cinese), quella dell'espansione fra le ristampe più recenti ("iono 185")
+        limite: q.codici.some(c => _SEL_RE_GEM_PACK.test(c)) || (conIndice && haNome && q.numero == null) ? 60 : conIndice && haNome ? 40 : limite, serie,
     };
     // Al DB non si chiedono le sigle che Bindex non ha ("RC5", "BW-P", "M2A": le conosce solo l'indice del catalogo), né
     // le prime due o tre lettere di un nome: lì cerca anche in mezzo alle parole ("pa" → Nosepass), l'indice solo all'inizio.
@@ -1166,12 +1173,12 @@ async function _selEsegui(q, linguaRiga, indice, { limite = 12, conIndice = fals
     // "me 5": prima MEP, MEG e MEW, poi le carte che si chiamano così (le trova l'indice, qui sotto)
     const nomiInCoda = q.aMeta && !q.nome && pronto;
     if (q.alternativa && !primo.errore && !nomiInCoda && (q.alternativaSempre || !primo.carte.length)) {
-        // il DB cerca anche in mezzo ai nomi: se ne chiedono il doppio e si tengono quelle che cominciano così
-        const secondo = await _selChiama({ nome: q.alternativa, numero: q.numero, sigle: null, lingue: [linguaSet], totale: null, limite: 12 });
+        // il DB cerca anche in mezzo ai nomi: se ne chiedono il doppio e si tengono quelle che si chiamano così, in italiano o in inglese
+        const conNumero = q.numero != null, secondo = await _selChiama({ nome: q.alternativa, numero: q.numero, sigle: null, lingue: [linguaSet], totale: null, limite: conNumero ? 12 : 60 });
         const gia = new Set(esito.carte.map(c => c.sigla + '|' + c.numero + '|' + c.variante));
-        const nuove = secondo.carte.filter(c => !gia.has(c.sigla + '|' + c.numero + '|' + c.variante) && (!pronto || _selComincia(c.nome, q.alternativa))).slice(0, 6);
+        const nuove = secondo.carte.filter(c => !gia.has(c.sigla + '|' + c.numero + '|' + c.variante) && (!pronto || _selPuntiNuova(c, q.alternativa, linguaRiga) !== null)).slice(0, conNumero ? 6 : 60);
         esito.carte = esito.carte.concat(nuove);
-        esito.trovate += nuove.length;
+        esito.trovate += nuove.length + (conNumero ? 0 : secondo.trovate - secondo.carte.length);
         esito.alternative = nuove.length;
     }
     // Ricerca a punti sui file del catalogo (fase 2B): nomi in tutte le lingue, errori tollerati.
@@ -1308,6 +1315,34 @@ function _selRighePerPagine(righe) {
     return uscita;
 }
 
+// "Pawmi-V1-PAL074" → Pawmi, V1, PAL074. Il codice viene dopo la versione; se non c'è è l'ultimo pezzo, o gli ultimi due
+// ("Ducklett-TK9S-24", "Pikachu-XY-P031"). "Porygon2" e "Bidoof-Lv10" sono solo nomi.
+function _selLinkParti(carta) {
+    const p = carta.split('-'), n = p.length, v = p.findIndex((x, i) => i > 0 && /^V\d+$/.test(x));
+    const codice = x => /\d/.test(x) && /[a-z]/i.test(x) && !/^[A-Z][a-z]+\d+$/.test(x);
+    const inDue = n > 2 && (/^P\d+$/.test(p[n - 1]) || (/^\d+$/.test(p[n - 1]) && (codice(p[n - 2]) || /^[A-Z]{3,}$/.test(p[n - 2]))));
+    const da = v > 0 ? v + 1 : inDue ? n - 2 : n > 1 && codice(p[n - 1]) ? n - 1 : n;
+    return { nome: p.slice(0, v > 0 ? v : da).join(' '), versione: v > 0 ? p[v] : '', codice: p.slice(da).join(' ') };
+}
+
+// I punti di una carta che ha trovato solo il DB (ricercaIndicePuntiNuova), dal suo nome e da quello inglese, che è nell'indirizzo
+// della pagina ("Mistys-Psyduck-V1-CBB7C03"). Lì l'apostrofo di "misty's" non c'è.
+function _selPuntiNuova(c, scritto, linguaRiga) {
+    const pagina = (/\/Singles\/[^/]+\/([^/?#]+)/.exec(c.link || '') || [])[1], senza = nome => nome.replace(/['’`](?=s?(?:\s|$))/gi, '');
+    return ricercaIndicePuntiNuova([senza(c.nome), pagina ? _selLinkParti(pagina).nome : ''], senza(scritto), linguaRiga);
+}
+
+// Le prime carte da mostrare. Le versioni di una stessa carta ("CBB2C 01" ne ha 15) valgono per una, se no riempiono l'elenco da
+// sole e quelle degli altri set non si vedono.
+const _SEL_CARTE_DIVERSE = 24;
+function _selPrimeDiverse(carte) {
+    const diverse = new Set();
+    return carte.filter(c => {
+        const k = c.sigla + '|' + (/\d/.test(c.codice || '') ? c.codice : c.numero);
+        return diverse.has(k) || (diverse.size < _SEL_CARTE_DIVERSE && !!diverse.add(k));
+    }).slice(0, 60);
+}
+
 // Una carta che c'è solo nel catalogo, con la forma di quelle di Bindex. x = ricercaIndiceVoce + g.
 function _selCartaSoloCatalogo(x, q) {
     return {
@@ -1345,7 +1380,7 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
     if (!voci.length) return;
     const ordine = [], viste = new Map(), solo = [], soloViste = new Map(), senza = [];
     voci.forEach((v, i) => {
-        if (ordine.length >= 24) return;
+        if (ordine.length >= _SEL_CARTE_DIVERSE) return;
         const terne = ricercaIndiceTerne(_selRic, v.g);
         if (i < 12 && (!terne.length || _selRic.presunte?.has(v.g))) senza.push({ g: v.g, terne });
         for (const t of terne) {
@@ -1353,11 +1388,15 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
             if (!Number.isInteger(t.numero)) continue;
             if (viste.has(k)) { viste.get(k).push(v.g); continue; }
             viste.set(k, [v.g]);
-            ordine.push({ sigla: t.sigla, numero: t.numero });
+            ordine.push({ sigla: t.sigla, numero: t.numero, punti: v.punti });
         }
     });
     const chiave = (c) => c.sigla + '|' + c.numero;
-    const gia = new Set(esito.carte.map(chiave));
+    const soloNome = q.numero == null && !!qi.nome && !qi.codici.length && !q.famiglia && !q.inCoda;
+    // se il DB si è fermato prima della fine, di una carta può mancare qualche versione (Gyarados del Set Base senza la Unlimited):
+    // quelle che l'indice conosce si rileggono tutte
+    const aMeta = soloNome && esito.trovate > esito.carte.length;
+    const gia = new Set(aMeta ? [] : esito.carte.map(chiave));
     const mancanti = ordine.filter(o => !gia.has(chiave(o)));
     let nuove = [];
     if (mancanti.length) {
@@ -1366,6 +1405,7 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
         // un collegamento che porta a un altro Pokémon è sbagliato: quella carta non si propone
         else nuove = _selRighePerPagine(data || []).map(_selCarta)
             .filter(c => !c.nome || viste.get(chiave(c)).some(g => ricercaIndiceStessaCarta(_selRic, g, c.nome)));
+        if (aMeta) { const lette = new Set(nuove.map(chiave)); esito.carte = esito.carte.filter(c => !lette.has(chiave(c))); }
         // hai scritto anche un nome e questa ha solo la sigla e il numero giusti: si propone, ma non si blocca da sola
         if (qi.nome) {
             const punti = new Map(voci.map(v => [v.g, v.punti]));
@@ -1388,15 +1428,18 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
     const rango = new Map(ordine.map((o, i) => [chiave(o), i]));
     // Carte trovate solo dal DB (espansioni che il catalogo non ha ancora). Con un numero hanno nome e
     // numero giusti: stanno subito dopo l'ultima trovata da tutti e due, non in fondo, dove si tagliano.
+    // Col solo nome stanno dove le metterebbe l'indice, e comunque prima delle carte di altre lingue. Lo stesso per quelle che
+    // l'indice conosce solo col nome asiatico: "umbreon ex" su una riga giapponese, per lui, è un Umbreon qualsiasi.
     const fuoriIndice = q.numero != null ? Math.max(-1, ...esito.carte.map(c => rango.get(chiave(c)) ?? -1)) + 0.5 : 1e6;
-    const r = (c) => (rango.has(chiave(c)) ? rango.get(chiave(c)) : fuoriIndice);
-    let tutte;
-    if (qi.codici.length || q.famiglia || q.inCoda) {
-        // hai scritto una sigla: prima quello che ha trovato il codice, poi il resto
-        tutte = esito.carte.concat(nuove.map((c, i) => [c, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1]).map(x => x[0]));
-    } else {
-        tutte = esito.carte.concat(nuove).map((c, i) => [c, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1]).map(x => x[0]);
-    }
+    const r = (c) => {
+        const suo = rango.get(chiave(c)), punti = soloNome && (c.lingua || 'INT') === esito.linguaSet ? _selPuntiNuova(c, qi.nome, linguaRiga) : null;
+        if (punti === null || (suo != null && ordine[suo].punti >= punti)) return suo ?? fuoriIndice;
+        const dopo = ordine.findIndex(o => o.punti < punti || (o.sigla.split('@')[1] || 'INT') !== esito.linguaSet);
+        return dopo < 0 ? ordine.length : dopo - 0.5;
+    };
+    const inOrdine = carte => carte.map((c, i) => [c, i, r(c)]).sort((a, b) => a[2] - b[2] || a[1] - b[1]).map(x => x[0]);
+    // se hai scritto una sigla: prima quello che ha trovato il codice, poi il resto
+    const tutte = qi.codici.length || q.famiglia || q.inCoda ? esito.carte.concat(inOrdine(nuove)) : inOrdine(esito.carte.concat(nuove));
     // una carta che Bindex ha già tra le proposte non si ripete come "solo catalogo": stessa sigla e
     // stesso numero stampato (la n. 10 di BRS-TG è la TG10 di BRS)
     const mostrate = new Set(tutte.map(c => {
@@ -1409,7 +1452,7 @@ async function _selAggiungiDaIndice(q, linguaRiga, esito) {
     const giuste = new Set(voci.filter(v => v.punti > _RI_MANCA / 2).map(v => v.g));
     const scritte = q.lettera ? soloCarte.filter(c => c.numeroTesto.toLowerCase().endsWith(q.numero + q.lettera))
         : qi.codici.length && !tutte.some(delSet) ? soloCarte.filter(c => giuste.has(c.g) && ricercaIndiceHaCodice(_selRic, c.g, qi)) : [];
-    esito.carte = scritte.concat(tutte.slice(0, 18), soloCarte.filter(c => !scritte.includes(c)));
+    esito.carte = scritte.concat(_selPrimeDiverse(tutte), soloCarte.filter(c => !scritte.includes(c)));
     esito.trovate = Math.max(esito.trovate, esito.carte.length);
     if (esito.carte.length) esito.errore = false;
     esito.daIndice = true;

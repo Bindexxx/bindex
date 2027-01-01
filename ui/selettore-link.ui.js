@@ -21,16 +21,6 @@ function selLinkLeggi(testo) {
     return id > 0 ? { ...filtri, url: `${_SEL_LINK_CM}?idProduct=${id}`, id } : {};
 }
 
-// "Pawmi-V1-PAL074" → Pawmi, V1, PAL074. Il codice viene dopo la versione; se non c'è è l'ultimo pezzo, o gli ultimi due
-// ("Ducklett-TK9S-24", "Pikachu-XY-P031"). "Porygon2" e "Bidoof-Lv10" sono solo nomi.
-function _selLinkParti(carta) {
-    const p = carta.split('-'), n = p.length, v = p.findIndex((x, i) => i > 0 && /^V\d+$/.test(x));
-    const codice = x => /\d/.test(x) && /[a-z]/i.test(x) && !/^[A-Z][a-z]+\d+$/.test(x);
-    const inDue = n > 2 && (/^P\d+$/.test(p[n - 1]) || (/^\d+$/.test(p[n - 1]) && (codice(p[n - 2]) || /^[A-Z]{3,}$/.test(p[n - 2]))));
-    const da = v > 0 ? v + 1 : inDue ? n - 2 : n > 1 && codice(p[n - 1]) ? n - 1 : n;
-    return { nome: p.slice(0, v > 0 ? v : da).join(' '), versione: v > 0 ? p[v] : '', codice: p.slice(da).join(' ') };
-}
-
 // La lingua delle carte di quell'espansione, dalla sigla con cui comincia il codice ("sv9009": SV9, giapponese).
 function _selLinkLingua(codice, indice) {
     for (let n = codice.length - 1; indice && n > 1; n--) {
