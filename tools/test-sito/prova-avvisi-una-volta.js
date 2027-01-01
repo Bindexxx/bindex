@@ -14,11 +14,10 @@ const { IO, apriSito, carta, lancia, tabella } = require('./lib/sito-finto');
   const vuole = (n, chi = 'Bea') => ({ mia_carta_id: 'mia' + n, altra_wishlist_id: 'loro' + n, altro_owner_id: '00000000-0000-4000-8000-0000000000bb', altro_nickname: chi, mio_nome: 'Carta ' + n, mio_prezzo: 5 });
   let scambio = [vuole(1)], sealedMiei = [], sealedLoro = [], nascosti = [];
   const guaste = new Set();                       // tabelle e funzioni che non rispondono
-  const { pg, errori } = await apriSito(browser, 'index.html', { dentro: true,
+  const { pg, errori } = await apriSito(browser, 'index.html', { dentro: true, guaste,
     risposte: { carte: tabella(db, 'carte'), wishlist: tabella(db, 'wishlist'), trova_match_scambio_wishlist: () => scambio, trova_match_wishlist_scambio: [{ mia_wishlist_id: 'w1', altra_carta_id: 'c9', altro_nickname: 'Leo' }],
       trova_match_scambio_wishlist_sealed: () => sealedMiei, trova_match_wishlist_scambio_sealed: () => sealedLoro, preferenze_utente: () => [{ match_nascosti: JSON.stringify(nascosti) }] },
     prepara: async (cx) => {
-      await cx.route(u => guaste.has(u.pathname.split('/').pop()), r => r.fulfill({ status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: '{"message":"giù"}' }));
       // Quelli non letti dello stesso tipo la tendina li mette insieme: qui si contano uno per uno.
       await cx.addInitScript(() => {
         let barra; window.detti = [];

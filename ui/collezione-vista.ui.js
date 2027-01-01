@@ -237,7 +237,7 @@ function _collAzioniHtml(card) {
         return `
         <button type="button" onclick="event.stopPropagation(); apriModificaSealed('${id}')"><i class="fa-solid fa-pen"></i> Modifica</button>
         ${urlEsternoSicuro(card.link) ? `<a href="${urlEsternoSicuro(card.link)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()"><i class="fa-solid fa-arrow-up-right-from-square"></i> Cardmarket</a>` : ''}
-        <button type="button" class="coll-elimina" onclick="event.stopPropagation(); collEliminaSealed('${id}')"><i class="fa-solid fa-trash"></i> Elimina</button>`;
+        <button type="button" class="coll-elimina" onclick="event.stopPropagation(); eliminaSealed('${id}')"><i class="fa-solid fa-trash"></i> Elimina</button>`;
     }
     const inCollezione = card.tabella === 'carte' && card.stato === 'collezione';
     return `
@@ -250,12 +250,6 @@ function _collAzioniHtml(card) {
         ${inCollezione ? `<button type="button" onclick="event.stopPropagation(); fotoApriCarta('${id}')"><i class="fa-solid fa-camera"></i> Foto reali</button>` : ''}
         ${urlEsternoSicuro(card.link) ? `<a href="${urlEsternoSicuro(card.link)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()"><i class="fa-solid fa-arrow-up-right-from-square"></i> Cardmarket</a>` : ''}
         <button type="button" class="coll-elimina" onclick="event.stopPropagation(); eliminaCarta('${id}')"><i class="fa-solid fa-trash"></i> Elimina</button>`;
-}
-
-async function collEliminaSealed(id) {
-    await eliminaSealed(id);
-    await caricaProdottiSealedReali();
-    filterTable();
 }
 
 function _collPillVarianti(link) {

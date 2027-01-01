@@ -9,7 +9,6 @@ CATALOGO_WIDGET.match = {
             if (totale === 0) return { righe: [_matchLetturaFallita ? '—' : 'Nessuna novità'], dati };
             return { righe: [`${totale} corrispondenz${totale === 1 ? 'a nuova' : 'e nuove'}`], stato: 'ok', azioni: totale, dati };
         },
-        azione: (dati, evt) => { apriDettaglioWidget('match', evt); },
 };
 
 let _matchTabAttivo = 'scambi';

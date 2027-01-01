@@ -236,14 +236,6 @@ const _PP_CATEGORIE_PAGINA = [
 const _PP_CAMPO_DATI = { valore: 'perValore', su: 'su', giu: 'giu', box: 'box' };
 const _PP_PODIO = 3;
 
-function _ppValoreCollezione() {
-    const carte = (typeof carteReali !== 'undefined' ? carteReali : []).filter(c => c.stato === 'collezione' && c.tipo !== 'sealed' && !c.esclusoValore)
-        .reduce((t, c) => t + (Number(c.price) || 0) * (Number(c.qty) || 1), 0);
-    const sealed = (typeof prodottiSealedReali !== 'undefined' ? prodottiSealedReali : [])
-        .reduce((t, s) => t + (Number(s.price) || 0) * (Number(s.qty) || 1), 0);
-    return carte + sealed;
-}
-
 function _ppSottoTitolo() {
     if (_ppBaseline.pronta && _ppBaseline.da) {
         const d = new Date(_ppBaseline.da);
@@ -391,7 +383,7 @@ function _ppRenderElencoPagina() {
     const podioEl = document.getElementById('primopianoPodio');
     const inPodio = def.id === 'valore' ? tutte.slice(0, _PP_PODIO) : [];
     if (podioEl) {
-        const totColl = _ppValoreCollezione();
+        const totColl = valoreCarteESealed();
         podioEl.innerHTML = inPodio.length ? `<div class="pp-podio">${inPodio.map((v, i) => {
             const perc = totColl > 0 ? Math.round(v.prezzo / totColl * 100) : null;
             const sottoTxt = v.copie > 1 ? `×${v.copie} · ${_ppEur(v.prezzo * v.copie)} in tutto` : (perc != null ? `${perc}% della collezione` : '');

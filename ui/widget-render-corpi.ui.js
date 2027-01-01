@@ -18,95 +18,36 @@ function _ballElencoRighe(voci) {
 
 const _ballCORPI = {
     variazione_valore: (d) => {
-        if (!d) return { inline: '', blocco: '' };
-        const eur = (v) => formattaEuro(Math.abs(Number(v) || 0));
-        const segno = (v) => (Number(v) >= 0 ? '+' : '−');
-
-        if (d.soloUnGiorno) {
-            return {
-                inline: `<div class="ball-k-big ball-k-mono">${eur(d.valore)}</div>` +
-                        '<span class="ball-k-lab">primo giorno misurato</span>',
-                blocco: '<span class="ball-k-lab ball-attesa">La variazione compare domani, quando ci sara' + "'" + ' un secondo giorno da confrontare.</span>',
-            };
-        }
-
-        if (d.settimana) {
-            const s = d.settimana;
-            const col = (v) => (v >= 0 ? 'var(--success)' : 'var(--danger)');
-            const inl =
-                '<p class="ball-k-tit">Variazione</p>' +
-                `<div class="ball-k-big ball-k-mono" style="color:${col(s.variazione)}">${formattaEuroVariazione(s.variazione)}</div>` +
-                `<span class="ball-k-lab">in ${s.giorni} giorn${s.giorni === 1 ? 'o' : 'i'} · ${formattaEuro(d.valoreOggi)} oggi</span>`;
-            const base = Math.max(Math.abs(s.mercato || 0), Math.abs(s.aggiunte), 0.01);
-            const riga = (nome, v) =>
-                `<div class="ball-riga-set"><div class="ball-riga"><span class="ball-nome">${nome}</span><span class="ball-dato" style="color:${col(v)};font-weight:700">${formattaEuroVariazione(v)}</span></div>` +
-                `<div class="ball-barra-out"><div class="ball-barra-in" style="width:${Math.max(2, (Math.abs(v) / base) * 100)}%;background:${col(v)}"></div></div></div>`;
-            let blk = '';
-            if (s.mercato != null) blk += riga('Mercato', s.mercato);
-            if (s.aggiunte) blk += riga(`Aggiunte${s.carteAggiunte ? ` (${s.carteAggiunte})` : ''}`, s.aggiunte);
-            if (s.mercato == null) blk += `<span class="ball-k-lab ball-attesa">${s.pezziInMeno} pezz${s.pezziInMeno === 1 ? 'o uscito' : 'i usciti'}: il movimento dei prezzi non si può separare.</span>`;
-            return { inline: inl, blocco: blk };
-        }
-
-        const colore = d.variazione >= 0 ? 'var(--success)' : 'var(--danger)';
-        const inline =
-            `<div class="ball-k-big ball-k-mono" style="color:${colore}">${segno(d.variazione)}${eur(d.variazione)}</div>` +
-            `<span class="ball-k-lab">${eur(d.valoreOggi)} in totale</span>`;
-
-        const voci = [];
-        if (d.carteAggiunte > 0) {
-            voci.push(`<div class="ball-riga">
-                <span class="ball-nome">${d.carteAggiunte} cart${d.carteAggiunte === 1 ? 'a aggiunta' : 'e aggiunte'}</span>
-                <span class="ball-dato">${segno(d.daAggiunte)}${eur(d.daAggiunte)}</span>
-            </div>`);
-        }
-        if (d.rimozioniSospette) {
-            voci.push(`<div class="ball-riga">
-                <span class="ball-nome">${d.pezziInMeno} pezz${d.pezziInMeno === 1 ? 'o uscito' : 'i usciti'} dalla collezione</span>
-                <span class="ball-dato">—</span>
-            </div>`);
-            voci.push('<span class="ball-k-lab ball-attesa">Con dei pezzi in uscita non si puo' + "'" + ' distinguere quanto sia movimento dei prezzi.</span>');
-        } else if (d.daPrezzi != null && Math.abs(d.daPrezzi) >= 0.01) {
-            voci.push(`<div class="ball-riga">
-                <span class="ball-nome">movimento dei prezzi</span>
-                <span class="ball-dato">${segno(d.daPrezzi)}${eur(d.daPrezzi)}</span>
-            </div>`);
-        }
-
-        const grafico = (d.serie && d.serie.length > 1) ? _ballSparkline(d.serie, colore) : '';
-        const nota = `<span class="ball-k-lab">${d.giorniMisurati} giorn${d.giorniMisurati === 1 ? 'o' : 'i'} misurat${d.giorniMisurati === 1 ? 'o' : 'i'}</span>`;
-
-        return { inline, blocco: grafico + voci.join('') + nota };
+        const titolo = '<p class="ball-k-tit">Variazione</p>';
+        if (!d.entrate) return {
+            inline: `${titolo}<div class="ball-k-big ball-k-mono">${formattaEuro(d.valore)}</div><span class="ball-k-lab">primo giorno misurato</span>`,
+            blocco: '<span class="ball-k-lab ball-attesa">Domani compare la differenza con oggi.</span>',
+        };
+        const colore = (v) => (v >= 0 ? 'var(--success)' : 'var(--danger)');
+        const massimo = Math.max(...[d.prezzi, d.entrate.valore, d.uscite.valore].map(Math.abs), 0.01);
+        const riga = (nome, v) => `<div class="ball-riga-set">
+            <div class="ball-riga"><span class="ball-nome">${nome}</span><span class="ball-dato" style="color:${colore(v)};font-weight:700">${formattaEuroVariazione(v)}</span></div>
+            <div class="ball-barra-out"><div class="ball-barra-in" style="width:${Math.max(2, Math.abs(v) / massimo * 100)}%;background:${colore(v)}"></div></div>
+        </div>`;
+        return {
+            inline: `${titolo}<div class="ball-k-big ball-k-mono" style="color:${colore(d.variazione)}">${formattaEuroVariazione(d.variazione)}</div>` +
+                `<span class="ball-k-lab">${d.quando} · ${formattaEuro(d.valore)} oggi</span>`,
+            blocco: riga('Prezzi', d.prezzi) +
+                (d.entrate.copie ? riga(`Entrate (${d.entrate.copie})`, d.entrate.valore) : '') +
+                (d.uscite.copie ? riga(`Uscite (${d.uscite.copie})`, d.uscite.valore) : ''),
+        };
     },
 
     contributi: (d) => {
-        if (!d) {
-            return {
-                inline: '<div class="ball-k-mid">\u2014</div><span class="ball-k-lab">dati non disponibili</span>',
-                blocco: '',
-            };
-        }
-
-        const percTop = d.gruppo ? Math.round((d.miei / d.gruppo) * 100) : null;
-        const inline =
-            '<p class="ball-k-tit">Contributi</p>' +
-            `<div class="ball-k-big ball-k-mono">${percTop != null ? percTop + '%' : d.miei}</div>` +
-            `<span class="ball-k-lab">${percTop != null ? 'dei controlli prezzi del gruppo' : 'carte controllate per il gruppo'}</span>`;
-        const righeNumeri =
-            _ballRigaBarra('I tuoi controlli', String(d.miei), percTop || 0) +
-            _ballRigaBarra('Persone aiutate', `${d.personeAiutate} di 4`, (d.personeAiutate / 4) * 100);
-
-        if (!d.gruppo) {
-            return {
-                inline,
-                blocco: '<div class="ball-quota">' +
-                        '<div class="ball-barra-out"><div class="ball-barra-in" style="width:0%"></div></div>' +
-                        '<span class="ball-k-lab ball-attesa">Primi contributi in arrivo.</span>' +
-                        '</div>',
-            };
-        }
-
-        return { inline, blocco: righeNumeri };
+        const perc = d.gruppo ? Math.round((d.miei / d.gruppo) * 100) : null;
+        return {
+            inline: '<p class="ball-k-tit">Contributi</p>' +
+                `<div class="ball-k-big ball-k-mono">${perc != null ? perc + '%' : d.miei}</div>` +
+                `<span class="ball-k-lab">${perc != null ? 'dei controlli prezzi del gruppo' : 'carte controllate per il gruppo'}</span>`,
+            blocco: perc == null ? '<span class="ball-k-lab ball-attesa">Primi contributi in arrivo.</span>'
+                : _ballRigaBarra('I tuoi controlli', d.miei, perc) +
+                    `<div class="ball-riga"><span class="ball-nome">Persone aiutate</span><span class="ball-dato">${d.personeAiutate}</span></div>`,
+        };
     },
 
     primo_piano: (d) => {
@@ -273,7 +214,7 @@ const _ballCORPI = {
         const inline =
             '<p class="ball-k-tit">Valore collezione</p>' +
             `<div class="ball-k-big ball-k-mono">${eur(d.valore)}</div>` +
-            `<span class="ball-k-lab">${d.pezzi} pezzi · media ${eur(d.media)}</span>`;
+            `<span class="ball-k-lab">${numeroDi(d.pezzi, 'pezzo', 'pezzi')} · media ${eur(d.media)}</span>`;
         let blocco = '';
         if (d.top && d.top.length) {
             blocco = '<div class="ball-strip">' + d.top.map(c => _ballMiniCarta(c, undefined, 'top_valore')).join('') + '</div>' +
@@ -286,8 +227,8 @@ const _ballCORPI = {
         if (!d) return { inline: '', blocco: '' };
         const inline =
             '<p class="ball-k-tit">Doppioni</p>' +
-            `<div class="ball-k-big ball-k-mono">${d.copieExtra || 0}</div>` +
-            `<span class="ball-k-lab">copie in più su ${d.titoli || 0} carte</span>` +
+            `<div class="ball-k-big ball-k-mono">${d.copieExtra}</div>` +
+            `<span class="ball-k-lab">${d.copieExtra === 1 ? 'copia' : 'copie'} in più su ${numeroDi(d.titoli, 'carta', 'carte')}</span>` +
             (d.valoreExtra > 0 ? `<span class="ball-k-lab su">${formattaEuroTondo(d.valoreExtra)} scambiabili</span>` : '');
         let blocco = '';
         if (d.lista && d.lista.length) {
@@ -302,7 +243,7 @@ const _ballCORPI = {
         const inline =
             '<p class="ball-k-tit">Wishlist</p>' +
             `<div class="ball-k-big ball-k-mono${d.raggiunte > 0 ? ' su' : ''}">${d.raggiunte > 0 ? d.raggiunte : (d.totale || 0)}</div>` +
-            `<span class="ball-k-lab">${d.raggiunte > 0 ? 'sotto il prezzo obiettivo' : 'carte desiderate'}</span>` +
+            `<span class="ball-k-lab">${d.raggiunte > 0 ? 'sotto il prezzo obiettivo' : d.totale === 1 ? 'carta desiderata' : 'carte desiderate'}</span>` +
             (d.raggiunte > 0 ? _ballPill('da comprare', true) : '');
         let blocco = '';
         if (d.lista && d.lista.length) {
@@ -317,11 +258,11 @@ const _ballCORPI = {
 
     traguardi: (d) => {
         if (!d || !d.carte) return { inline: '', blocco: '' };
-        const manca = d.carte.soglia - d.carte.valore;
+        const manca = Math.max(0, d.carte.soglia - d.carte.valore);
         const inline =
             '<p class="ball-k-tit">Traguardi</p>' +
-            `<div class="ball-k-big ball-k-mono">${manca > 0 ? manca : 0}</div>` +
-            `<span class="ball-k-lab">carte al traguardo di ${d.carte.soglia}</span>`;
+            `<div class="ball-k-big ball-k-mono">${manca}</div>` +
+            `<span class="ball-k-lab">${manca === 1 ? 'carta' : 'carte'} al traguardo di ${d.carte.soglia}</span>`;
         const blocco =
             _ballRigaBarra('Carte', `${d.carte.valore}/${d.carte.soglia}`, d.carte.perc) +
             _ballRigaBarra('Valore', `${formattaEuroTondo(d.euro.valore)} / ${formattaEuroTondo(d.euro.soglia)}`, d.euro.perc) +
@@ -439,7 +380,7 @@ const _ballCORPI = {
         const inline =
             '<p class="ball-k-tit">Sealed</p>' +
             `<div class="ball-k-big ball-k-mono">${d.totale || 0}</div>` +
-            `<span class="ball-k-lab">prodotti${d.valore ? ' · ' + eur(d.valore) : ''}</span>`;
+            `<span class="ball-k-lab">${d.totale === 1 ? 'prodotto' : 'prodotti'}${d.valore ? ' · ' + eur(d.valore) : ''}</span>`;
         let blocco = '';
         if (d.lista && d.lista.length) {
             blocco = '<div class="ball-riga-set">' + d.lista.map(p =>
@@ -460,27 +401,26 @@ const _ballCORPI = {
     },
 
     suggerimento: (d) => {
-        if (!d) return { inline: '', blocco: '' };
-        const esc = (t) => escapeHtml(String(t == null ? '' : t));
-        const nFare = (d.daFare || []).length, nOpp = (d.opportunita || []).length;
+        const nFare = d.daFare.length, nOpp = d.opportunita.length;
         const inline =
             '<p class="ball-k-tit">Centro operativo</p>' +
             `<div class="ball-k-big ball-k-mono"${nFare ? ' style="color:#d32f2f"' : ''}>${nFare}</div>` +
-            `<span class="ball-k-lab">${nFare || nOpp ? `da fare adesso · ${nOpp} opportunità` : 'tutto in ordine'}</span>`;
+            `<span class="ball-k-lab">${nFare || nOpp ? `da fare adesso · ${nOpp} opportunità` : d.nonLette ? 'non tutto si è letto' : 'tutto in ordine'}</span>`;
         const scheda = (s, alto) =>
-            `<div class="ball-co-it${alto ? ' al' : ''} ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'tab','${s.tab === 'home' ? 'dafare' : s.tab}')">` +
-            `<span class="ball-co-ic ${alto ? 'r' : (s.gruppo === 'opportunita' ? 'p' : 'g')}"><i class="fa-solid ${s.icona || 'fa-circle-info'}"></i></span>` +
-            `<span class="n"><b>${esc(s.testo)}</b>${s.sotto ? `<span>${esc(s.sotto)}</span>` : ''}</span>` +
+            `<div class="ball-co-it${alto ? ' al' : ''} ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'tab','${s.tab}')">` +
+            `<span class="ball-co-ic ${alto ? 'r' : (s.gruppo === 'opportunita' ? 'p' : 'g')}"><i class="fa-solid ${s.icona}"></i></span>` +
+            `<span class="n"><b>${s.testo}</b><span>${s.sotto}</span></span>` +
             ((s.immagini && s.immagini.length) ? `<span class="th">${s.immagini.map(u => `<img src="${_urlImmagineVisualizzabile(u, 64) || ''}" alt="" onerror="this.remove();">`).join('')}</span>` : '') +
             '<i class="fa-solid fa-chevron-right"></i></div>';
-        let blocco = '<div class="ball-co">' + (d.daFare || []).map(s => scheda(s, true)).join('');
+        let blocco = '<div class="ball-co">' + d.daFare.map(s => scheda(s, true)).join('');
         if (nOpp) blocco += '<div class="ball-co-sez">Opportunità</div>' + d.opportunita.map(s => scheda(s, false)).join('');
-        if (!nFare && !nOpp) blocco += '<div class="ball-co-vuoto"><i class="fa-solid fa-circle-check"></i> Niente da fare adesso</div>';
+        if (d.nonLette) blocco += `<div class="ball-co-vuoto">Non riesco a leggere ${d.nonLette}</div>`;
+        else if (!nFare && !nOpp) blocco += '<div class="ball-co-vuoto"><i class="fa-solid fa-circle-check"></i> Niente da fare adesso</div>';
         const m = d.missioni;
         blocco += '<div class="ball-co-foot">' +
             `<div class="ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'tab','missioni')"><b>Missioni di oggi</b><span>${m ? `${m.fatte} di ${m.totali}` : '—'}</span>` +
             (m ? `<span class="ball-barra-out"><span class="ball-barra-in" style="display:block;width:${Math.round((m.fatte / m.totali) * 100)}%"></span></span>` : '') + '</div>' +
-            `<div><b>${d.gruppoAlLavoro ? '<span class="ball-co-dot"></span>' : ''}Il gruppo adesso</b><span>${d.gruppoAlLavoro ? 'qualcuno sta lavorando' : 'nessuno al lavoro'}</span></div>` +
+            `<div><b>${d.dispositivi ? '<span class="ball-co-dot"></span>' : ''}Il gruppo adesso</b><span>${d.dispositivi ? 'qualcuno sta lavorando' : d.dispositivi === null ? '—' : 'nessuno al lavoro'}</span></div>` +
             '</div></div>';
         return { inline, blocco };
     },
@@ -536,10 +476,10 @@ const _ballCORPI = {
         if (!d) return { inline: '', blocco: '' };
         const inline =
             '<p class="ball-k-tit">Collezione</p>' +
-            `<div class="ball-k-big ball-k-mono">${(d.totale || 0).toLocaleString('it-IT')}</div>` +
-            `<span class="ball-k-lab">carte · ${formattaEuro(d.valore || 0)}</span>`;
+            `<div class="ball-k-big ball-k-mono">${d.totale.toLocaleString('it-IT')}</div>` +
+            `<span class="ball-k-lab">${d.totale === 1 ? 'carta' : 'carte'} · ${formattaEuro(d.valore)}</span>`;
         let blocco = '<div class="ball-chips">' +
-            `<span>Carte ${d.totale || 0}</span><span>Sealed ${d.nSealed || 0}</span><span>Wishlist ${d.nWishlist || 0}</span></div>`;
+            `<span>Carte ${d.totale}</span><span>Sealed ${d.nSealed}</span><span>Wishlist ${d.nWishlist}</span></div>`;
         if (d.ultime && d.ultime.length) {
             blocco += '<div class="ball-strip ball-strip-fill">' + d.ultime.map(c => _ballMiniCarta(c)).join('') + '</div>' +
                 (d.aggiunteRecenti ? `<span class="ball-k-lab">+${d.aggiunteRecenti} negli ultimi 14 giorni</span>` : '');

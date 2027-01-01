@@ -17,6 +17,19 @@ function formattaEuroVariazione(v) {
     return (n > 0 ? '+' : '−') + formattaEuro(Math.abs(n));
 }
 
+// "1 carta", "12 carte"
+function numeroDi(n, uno, piu) {
+    return `${n} ${n === 1 ? uno : piu}`;
+}
+
+// Quante copie, e quanto valgono: carte e sealed dell'app hanno sempre qty e price in numero.
+function copieDi(lista) {
+    return lista.reduce((t, x) => t + x.qty, 0);
+}
+function valoreDi(lista) {
+    return lista.reduce((t, x) => t + x.price * x.qty, 0);
+}
+
 // Un importo scritto a mano, in numero: «12,50», «12.5», «1.250», «1.250,50 €», «1,250.50». null se non è un numero.
 // Con un punto solo, seguito da tre cifre, il punto separa le migliaia.
 function euroDaTesto(testo) {
@@ -51,6 +64,11 @@ function escapeJsAttr(str) {
         .replace(/"/g, '&quot;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
+}
+
+// Perché una lettura o un salvataggio non è riuscito, detto a chi usa il sito: senza un codice è la rete che manca.
+function motivoErrore(error) {
+    return error.code ? error.message : 'controlla la connessione';
 }
 
 // Finché un lavoro non è finito, un altro con la stessa chiave non parte: due tocchi veloci non salvano due volte.

@@ -51,7 +51,8 @@ let _contatoriNotifichePrecedenti = null;
 
 async function _controllaNotifichePush() {
     const codaErrori = await _contaCodaErrori();
-    const prezziScaduti = (typeof _elencoPrezziScaduti !== 'undefined' && _elencoPrezziScaduti) ? _elencoPrezziScaduti.length : 0;
+    if (codaErrori === null) return;
+    const prezziScaduti = (_elencoPrezziScaduti || []).length;
     const attuali = { codaErrori, prezziScaduti };
 
     if (_contatoriNotifichePrecedenti) {

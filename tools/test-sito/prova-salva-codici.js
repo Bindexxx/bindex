@@ -18,7 +18,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const B = 'https://www.cardmarket.com/it/Pokemon/Products/Singles/';
 const STUB = `
   let _tipoInserimento = 'carta';
-  let _destinazioneInserimento = 'collezione';
+  let _destinazioneInserimento = 'collezione', carteReali = [];
   window.__coda = []; window.__avvisi = []; window.__ricerche = [];
   function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
   async function authGetUserId() { return 'u-prova'; }

@@ -276,7 +276,7 @@ function _potaContenutoFuoriTessera() {
         const troncati = new Set();
         blocco.querySelectorAll(':scope > .ball-gruppo').forEach(g => { g.style.display = ''; });
 
-        blocco.querySelectorAll(':scope > .ball-riga, :scope > .ball-gruppi > .ball-gruppo, :scope > .ball-spark, :scope > .ball-strip:not(.ball-strip-fill), :scope > .ball-strip-fill > .ball-mini, :scope > .ball-quota, ' +
+        blocco.querySelectorAll(':scope > .ball-riga, :scope > .ball-gruppi > .ball-gruppo, :scope > .ball-strip:not(.ball-strip-fill), :scope > .ball-strip-fill > .ball-mini, :scope > .ball-quota, ' +
             ':scope > .ball-riga-set, :scope > .ball-cov:not(.ball-cov-fill), :scope > .ball-cov-fill > .ball-cov-v, :scope > .ball-ripiano, :scope > .ball-medaglie, :scope > .ball-th, :scope > .ball-chips, :scope > .ball-k-lab, :scope > .ball-azione, :scope > .ball-ul > div, :scope > .ball-co > *, ' +
             ':scope > .ball-gruppo > .ball-riga, ' +
             ':scope > .ball-ins > *, :scope > .ball-prz > *').forEach(pezzo => {

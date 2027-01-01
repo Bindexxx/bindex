@@ -8,7 +8,7 @@ CATALOGO_WIDGET.wishlist_obiettivi = {
             const raggiunte = conObiettivo.filter(c => c.price > 0 && c.price <= c.prezzoObiettivo);
             if (desiderate.length === 0) return { righe: ['Wishlist vuota'], dati: { totale: 0, raggiunte: 0, conObiettivo: 0, lista: [] } };
             return {
-                righe: [raggiunte.length > 0 ? `${raggiunte.length} sotto obiettivo` : `${desiderate.length} carte desiderate`],
+                righe: [raggiunte.length > 0 ? `${raggiunte.length} sotto obiettivo` : numeroDi(desiderate.length, 'carta desiderata', 'carte desiderate')],
                 stato: raggiunte.length > 0 ? 'ok' : undefined,
                 dati: {
                     totale: desiderate.length,
@@ -39,7 +39,7 @@ function _wishlistClassificaEOrdina() {
         const obiettivo = conObiettivoVal(c);
         const prezzo = conPrezzo(c);
         const raggiunta = obiettivo != null && prezzo > 0 && prezzo <= obiettivo;
-        return { id: c.id, nome: c.name || '—', codice: c.code || '', immagine: c.immagine || null, prezzo, obiettivo, raggiunta, variazione: c.variazioneNumerica, link: c.link };
+        return { id: c.id, nome: c.name || '—', codice: c.code || '', immagine: c.immagine || null, qty: c.qty, prezzo, obiettivo, raggiunta, variazione: c.variazioneNumerica, link: c.link };
     });
 
     const raggiunte = righe.filter(r => r.raggiunta)
@@ -85,7 +85,7 @@ async function renderPaginaWishlist() {
     _wishlistSelId = null;
     _wishlistSealedCaricato = false;
     const { totale, conObiettivo, raggiunte } = _wishlistClassificaEOrdina();
-    const perPrenderle = _wishlistCarteComputate.reduce((t, r) => t + (r.prezzo || 0), 0);
+    const perPrenderle = _wishlistCarteComputate.reduce((t, r) => t + r.prezzo * r.qty, 0);
     const filtro = (id, t) => `<button type="button" class="wl-chip${id === _wishlistFiltroAttivo ? ' attivo' : ''}" data-filtro="${id}" onclick="_wishlistImpostaFiltro('${id}')">${t}</button>`;
 
     container.innerHTML = `
@@ -93,12 +93,12 @@ async function renderPaginaWishlist() {
             <div class="wl-testa">
                 <div class="wl-testa-sx">
                     <span class="page-title">Wishlist</span>
-                    <span class="wl-conti wl-solo-pc"><b>${totale}</b> carte <b>${raggiunte}</b> sotto obiettivo <b>${formattaEuroTondo(perPrenderle)}</b> per prenderle tutte</span>
+                    <span class="wl-conti wl-solo-pc"><b>${totale}</b> ${totale === 1 ? 'carta' : 'carte'} <b>${raggiunte}</b> sotto obiettivo <b>${formattaEuroTondo(perPrenderle)}</b> per prenderle tutte</span>
                 </div>
                 <div class="wl-seg wl-solo-pc"><button type="button" class="wl-segbtn attivo" data-tab="carte" onclick="_wishlistImpostaTab('carte')">Carte</button><button type="button" class="wl-segbtn" data-tab="sealed" onclick="_wishlistImpostaTab('sealed')">Sealed</button></div>
                 <button type="button" class="wl-btn" onclick="_wishlistCondividi(event)"><i class="fa-solid fa-share-nodes"></i> Condividi</button>
             </div>
-            <div class="wl-conti wl-solo-tel"><b>${totale} cart${totale === 1 ? 'a' : 'e'}</b> · ${raggiunte} sotto obiettivo · ${conObiettivo} con obiettivo</div>
+            <div class="wl-conti wl-solo-tel"><b>${numeroDi(totale, 'carta', 'carte')}</b> · ${raggiunte} sotto obiettivo · ${conObiettivo} con obiettivo</div>
             <div class="wl-seg wl-solo-tel"><button type="button" class="wl-segbtn attivo" data-tab="carte" onclick="_wishlistImpostaTab('carte')">Carte</button><button type="button" class="wl-segbtn" data-tab="sealed" onclick="_wishlistImpostaTab('sealed')">Sealed</button></div>
             <div id="wishlistTabCarte">
                 ${totale === 0 ? `<p class="wl-vuoto">La tua wishlist di carte è vuota.</p>` : `
@@ -213,6 +213,7 @@ function _wishlistRenderElenco() {
         return src ? `<img class="wl-fig" src="${src}" alt="" loading="lazy" onerror="this.style.visibility='hidden';">` : '<span class="wl-fig"></span>';
     };
     const id = (r) => escapeJsAttr(String(r.id));
+    const nome = (r) => `${escapeHtml(r.nome)}${r.qty > 1 ? ` ×${r.qty}` : ''}${_wlPillVarianti(r.link)}`;
 
     if (!pc) {
         elenco.innerHTML = righe.map(r => {
@@ -221,7 +222,7 @@ function _wishlistRenderElenco() {
             <div class="wl-riga" role="button" tabindex="0" onclick="apriFlipCardHome('${id(r)}', { origine: 'wishlist_pagina' })">
                 ${fig(r)}
                 <div class="wl-riga-corpo">
-                    <div class="wl-riga-testa"><b>${escapeHtml(r.nome)}${_wlPillVarianti(r.link)}</b><b>${r.prezzo > 0 ? eur(r.prezzo) : '—'}</b></div>
+                    <div class="wl-riga-testa"><b>${nome(r)}</b><b>${r.prezzo > 0 ? eur(r.prezzo) : '—'}</b></div>
                     <div class="wl-pista"><div class="${b.cls}" style="width:${b.pct}%"></div></div>
                     <div class="wl-riga-piede"><span>${r.obiettivo != null ? 'obiettivo ' + eur(r.obiettivo) : 'nessun obiettivo'}</span><span class="${b.cls ? 'wl-ok' : ''}">${r.obiettivo != null ? (b.cls ? 'sotto obiettivo' : b.testo) : ''}</span></div>
                 </div>
@@ -239,7 +240,7 @@ function _wishlistRenderElenco() {
             const chi = _wishlistNelGruppo.get(String(r.id)) || [];
             return `<tr class="${String(r.id) === String(_wishlistSelId) ? 'sel' : ''}" onclick="_wishlistSeleziona('${id(r)}')">
                 <td><span class="bx-lente" role="button" tabindex="0" aria-label="Apri ${escapeHtml(r.nome)}" onclick="event.stopPropagation(); apriFlipCardHome('${id(r)}', { origine: 'wishlist_pagina' })">${fig(r)}</span></td>
-                <td class="wl-td-nome"><b role="button" tabindex="0" data-apre-riga>${escapeHtml(r.nome)}${_wlPillVarianti(r.link)}</b><span>${escapeHtml(r.codice || '')}</span></td>
+                <td class="wl-td-nome"><b role="button" tabindex="0" data-apre-riga>${nome(r)}</b><span>${escapeHtml(r.codice || '')}</span></td>
                 <td class="wl-num"><b>${r.prezzo > 0 ? eur(r.prezzo) : '—'}</b></td>
                 <td class="wl-num">${r.obiettivo != null ? eur(r.obiettivo) : '—'}</td>
                 <td class="wl-td-dist">${r.obiettivo != null ? `<div class="wl-pista"><div class="${b.cls}" style="width:${b.pct}%"></div></div><span class="${b.cls ? 'wl-ok' : ''}">${b.testo}</span>` : '<span>—</span>'}</td>
@@ -285,12 +286,12 @@ async function _wishlistDettaglio() {
         : (d <= 0 ? `sotto di ${formattaEuro(-d)}` : `mancano ${formattaEuro(d)} (−${Math.round(d / r.prezzo * 100)}%)`);
     const chi = _wishlistNelGruppo.get(String(r.id)) || [];
     const gruppo = chi.length ? `
-        <div class="wl-det-gruppo"><b>${escapeHtml(chi[0].nickname)} ce l’ha</b> · <a role="button" tabindex="0" onclick="apriChat('${escapeJsAttr(String(chi[0].owner))}', '${escapeJsAttr(chi[0].nickname)}')">Contattal${'o'}</a> · <a role="button" tabindex="0" onclick="apriDettaglioWidget('match', event)">Vedi nei Match →</a></div>` : '';
+        <div class="wl-det-gruppo"><b>${escapeHtml(chi[0].nickname)} ce l’ha</b> · <a role="button" tabindex="0" onclick="apriChat('${escapeJsAttr(String(chi[0].owner))}', '${escapeJsAttr(chi[0].nickname)}')">Scrivi</a> · <a role="button" tabindex="0" onclick="apriDettaglioWidget('match', event)">Vedi nei Match →</a></div>` : '';
     box.innerHTML = `
         <div class="wl-det">
             <div class="wl-det-testa">
                 <span class="bx-lente wl-det-fig" role="button" tabindex="0" aria-label="Apri la carta" onclick="apriFlipCardHome('${idA}', { origine: 'wishlist_pagina' })">${src ? `<img src="${src}" alt="">` : ''}</span>
-                <div><div class="wl-det-nome">${escapeHtml(r.nome)}${_wlPillVarianti(r.link)}</div><div class="wl-det-sotto">${escapeHtml([r.codice, r.obiettivo != null ? 'obiettivo ' + formattaEuroTondo(r.obiettivo) : null].filter(Boolean).join(' · '))}</div></div>
+                <div><div class="wl-det-nome">${escapeHtml(r.nome)}${r.qty > 1 ? ` ×${r.qty}` : ''}${_wlPillVarianti(r.link)}</div><div class="wl-det-sotto">${escapeHtml([r.codice, r.obiettivo != null ? 'obiettivo ' + formattaEuroTondo(r.obiettivo) : null].filter(Boolean).join(' · '))}</div></div>
             </div>
             <div class="wl-det-prezzo"><b>${r.prezzo > 0 ? formattaEuro(r.prezzo) : '—'}</b><span class="${d != null && d <= 0 ? 'wl-ok' : ''}">${distTxt}</span></div>
             <div class="wl-det-grafico wl-det-carico">Carico lo storico…</div>
@@ -339,8 +340,8 @@ let _wishlistSealedCaricato = false;
 
 async function _wishlistSealedApri() {
     if (!_wishlistSealedCaricato) {
+        document.getElementById('wishlistSealedElenco').innerHTML = '<p class="pg-sotto">Caricamento…</p>';
         await caricaWishlistSealedReali();
-        _wishlistSealedCaricato = true;
     }
     _wishlistSealedRenderElenco();
 }
@@ -350,6 +351,7 @@ async function caricaWishlistSealedReali() {
     if (!userId) return;
 
     const { data, error } = await wishlistSealedListMie(userId);
+    _wishlistSealedCaricato = !error;
     if (error) {
         console.error('Errore caricamento wishlist sealed:', error.message);
         return;
@@ -377,8 +379,10 @@ function _wishlistSealedCercaInput(valore) {
 function _wishlistSealedRenderElenco() {
     const elenco = document.getElementById('wishlistSealedElenco');
     if (!elenco) return;
-
-    const eur = (v) => v != null ? formattaEuro(v) : '—';
+    if (!_wishlistSealedCaricato) {
+        elenco.innerHTML = nonLetto('i sealed della wishlist', '_wishlistSealedApri()');
+        return;
+    }
 
     let righe = wishlistSealedReali;
     if (_wishlistSealedRicercaTesto) righe = righe.filter(r => r.name.toLowerCase().includes(_wishlistSealedRicercaTesto));
@@ -397,7 +401,7 @@ function _wishlistSealedRenderElenco() {
             <div class="pg-riga" data-tocca role="button" tabindex="0" onclick="apriModificaWishlistSealed('${r.id}')">
                 ${fig}
                 <div class="pg-testo"><b>${escapeHtml(r.name)}</b><span>×${r.qty} · ${r.lingua ? escapeHtml(r.lingua) : 'Qualsiasi lingua'}</span></div>
-                <div class="pg-destra"><b>${eur(r.prezzoObiettivo)}</b>obiettivo</div>
+                <div class="pg-destra"><b>${r.prezzoObiettivo != null ? formattaEuro(r.prezzoObiettivo) : '—'}</b>obiettivo</div>
             </div>`;
     }).join('');
 }
@@ -436,8 +440,8 @@ function chiudiModificaWishlistSealed() {
 }
 
 async function salvaModificaWishlistSealed() {
-    if (!_wishlistSealedInModifica) return;
-    const id = _wishlistSealedInModifica.id;
+    const prima = _wishlistSealedInModifica;        // mentre salva la finestra si può chiudere, o aprire su un altro prodotto
+    if (!prima) return;
 
     const num = (elId) => {
         const v = document.getElementById(elId).value;
@@ -454,12 +458,13 @@ async function salvaModificaWishlistSealed() {
         prezzo_obiettivo: num('editWsPrezzoObiettivo'),
         note: document.getElementById('editWsNote').value.trim() || null,
     };
+    if (!aggiornamento.nome) { mostraAvviso('Scrivi il nome del prodotto.'); return; }
 
     const btn = document.getElementById('btnSalvaModificaWishlistSealed');
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvataggio...';
 
-    const { error } = await wishlistSealedUpdate(id, aggiornamento);
+    const { error } = await wishlistSealedUpdate(prima.id, aggiornamento);
 
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-check"></i> Salva Modifiche';
@@ -469,7 +474,7 @@ async function salvaModificaWishlistSealed() {
         return;
     }
 
-    chiudiModificaWishlistSealed();
+    if (_wishlistSealedInModifica === prima) chiudiModificaWishlistSealed();
     await caricaWishlistSealedReali();
     _wishlistSealedRenderElenco();
 }

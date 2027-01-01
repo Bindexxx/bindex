@@ -66,7 +66,7 @@ const STUB = `
     <div id="barraSelezioneMultipla"></div><span id="conteggioSelezioneMultipla"></span>
     </body></html>`);
   await pg.addScriptTag({ content: STUB });
-  for (const f of ['ui/entry.ui.js', 'ui/cards-filtro.ui.js', 'ui/cards-selezione.ui.js', 'ui/import-csv.ui.js', 'ui/widget-location.ui.js']) {
+  for (const f of ['utils/comuni.js', 'ui/entry.ui.js', 'ui/cards-filtro.ui.js', 'ui/cards-selezione.ui.js', 'ui/import-csv.ui.js', 'ui/widget-location.ui.js']) {
     await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
   }
 

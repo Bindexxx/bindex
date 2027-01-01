@@ -2,14 +2,11 @@
 
 let carteReali = [];
         let prodottiSealedReali = [];
+        // Le carte che fanno il valore della collezione, senza quelle dei binder esclusi.
+        const carteNelValore = () => carteReali.filter(c => c.tabella === 'carte' && !c.esclusoValore);
+        const valoreCarteESealed = () => valoreDi(carteNelValore()) + valoreDi(prodottiSealedReali);
         let _cartaInModifica = null;
         let _filtriTipo = { carte: true, sealed: true, wishlist: false };
-        let _ambitoControlloPrezzi = prefAmbitoPrezziGet();
-        let _pollOrdineInterval = null;
-        let _pollOrdineWishlistInterval = null;
-        let _scaffaliSealedCaricati = false;
-        let _ambitoControlloPrezziSealed = prefAmbitoPrezziGet();
-        let _pollOrdineSealedInterval = null;
         const SOGLIA_GIORNI_PREZZO_SCADUTO = 7;
         let _elencoPrezziScaduti = [];
         let _graficoPrezzoChart = null;

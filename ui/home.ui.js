@@ -23,10 +23,11 @@
             return _elencoPrezziScaduti;
         }
 
-        // Il numero delle carte da correggere. Lo porta già l'elenco che ui/queue-correzioni.ui.js legge ogni minuto:
+        // Quante carte sono da correggere (null finché non si riesce a leggerlo). Lo porta già l'elenco che ui/queue-correzioni.ui.js legge ogni minuto:
         // si chiede al database solo se manca da più tempo, o se serve fresco (homeRileggi).
         let _contaCodaErroriRecente = null;
-        let _contaCodaErroriNumero = null;
+        let _contaCodaErroriNumero = null;      // l'ultimo arrivato con l'elenco
+        let _contaCodaErroriUltimo = null;      // l'ultimo letto: se una lettura non riesce vale quello
         function _contaCodaErrori() {
             const adesso = Date.now();
             if (_contaCodaErroriRecente && adesso - _contaCodaErroriRecente.quando < 75000) return _contaCodaErroriRecente.promessa;
@@ -37,7 +38,7 @@
         function _contaCodaErroriLetti(quante) {
             _contaCodaErroriRecente = { quando: Date.now(), promessa: Promise.resolve(quante) };
             if (quante !== _contaCodaErroriNumero) homeRileggi('inserimento', 'suggerimento');
-            _contaCodaErroriNumero = quante;
+            _contaCodaErroriNumero = _contaCodaErroriUltimo = quante;
         }
         function _contaCodaErroriScaduto() {
             if (_contaCodaErroriRecente && Date.now() - _contaCodaErroriRecente.quando >= 3000) _contaCodaErroriRecente = null;
@@ -46,23 +47,22 @@
         async function _contaCodaErroriDalDb() {
             const userId = await authGetUserId();
             if (!userId) return 0;
-
             const { count, error } = await correzioniManualiConta(userId);
-
-            if (error) { console.error('Errore conteggio coda con errori:', error.message); _contaCodaErroriRecente = null; return 0; }
-            return count || 0;
+            if (error) { console.error('Errore conteggio coda con errori:', error.message); _contaCodaErroriRecente = null; }
+            else _contaCodaErroriUltimo = count || 0;
+            return _contaCodaErroriUltimo;
         }
 
-        // Quanti dispositivi del gruppo stanno lavorando: la stessa lettura vale per tutti i widget.
+        // Quanti dispositivi del gruppo stanno lavorando, null se non si riesce a saperlo. La stessa lettura vale per tutti.
         let _dispositiviRecente = null;
         function _dispositiviAlLavoro() {
             if (_dispositiviRecente && Date.now() - _dispositiviRecente.quando < 20000) return _dispositiviRecente.promessa;
             const promessa = (async () => {
                 if (!(await authGetUserId())) return 0;
                 const { data, error } = await claimGruppoStato();
-                if (error) { console.error('Errore lettura dispositivi attivi:', error.message); return 0; }
+                if (error) { console.error('Errore lettura dispositivi attivi:', error.message); return null; }
                 return new Set((data || []).map(r => r.dispositivo || r.claimed_by || r.id)).size;
-            })().catch(e => { console.error('Errore lettura dispositivi attivi:', e); return 0; });
+            })().catch(e => { console.error('Errore lettura dispositivi attivi:', e); return null; });
             _dispositiviRecente = { quando: Date.now(), promessa };
             return promessa;
         }

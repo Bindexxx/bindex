@@ -302,24 +302,18 @@
                         <div class="pz-scheda pz-scheda-cosa">
                             <div class="pz-titolo">Cosa controllo</div>
                             <div class="pz-cosa">
-                                <label class="pz-opz"><input type="checkbox" id="pzCollezione" checked onchange="prezziAggiornaScelta()"><span class="pz-ico"><i class="fa-solid fa-layer-group"></i></span><span class="pz-opz-testo"><b>Collezione</b><small id="pzContaColl"></small></span></label>
-                                <label class="pz-opz"><input type="checkbox" id="pzWishlist" checked onchange="prezziAggiornaScelta()"><span class="pz-ico"><i class="fa-solid fa-heart"></i></span><span class="pz-opz-testo"><b>Wishlist</b><small id="pzContaWish"></small></span></label>
-                                <label class="pz-opz"><input type="checkbox" id="pzSealed" onchange="prezziAggiornaScelta()"><span class="pz-ico"><i class="fa-solid fa-box"></i></span><span class="pz-opz-testo"><b>Sealed</b><small id="pzContaSealed"></small></span></label>
+                                <label class="pz-opz"><input type="checkbox" id="pzCollezione" checked onchange="_pzDisegnaAvvio()"><span class="pz-ico"><i class="fa-solid fa-layer-group"></i></span><span class="pz-opz-testo"><b>Collezione</b><small id="pzContaColl"></small></span></label>
+                                <label class="pz-opz"><input type="checkbox" id="pzWishlist" checked onchange="_pzDisegnaAvvio()"><span class="pz-ico"><i class="fa-solid fa-heart"></i></span><span class="pz-opz-testo"><b>Wishlist</b><small id="pzContaWish"></small></span></label>
+                                <label class="pz-opz"><input type="checkbox" id="pzSealed" onchange="_pzDisegnaAvvio()"><span class="pz-ico"><i class="fa-solid fa-box"></i></span><span class="pz-opz-testo"><b>Sealed</b><small id="pzContaSealed"></small></span></label>
                             </div>
 
                             <div class="pz-blocco" id="pzBloccoColl">
                                 <div class="pz-etichetta"><span>Location della collezione</span></div>
-                                <div class="pz-chips">
-                                    <button type="button" class="pz-chip pz-chip-tutte attivo" id="btnToggleTutteLocation" onclick="prezziLocationTutte()">Tutte</button>
-                                    <div id="listaLocationCheckbox" class="pz-chips-lista" onchange="prezziAggiornaScelta()"><span class="pz-nota">Caricamento location...</span></div>
-                                </div>
+                                <div class="pz-chips" id="pzLocation"></div>
                             </div>
                             <div class="pz-blocco" id="pzBloccoSealed">
                                 <div class="pz-etichetta"><span>Scaffali dei sealed</span></div>
-                                <div class="pz-chips">
-                                    <button type="button" class="pz-chip pz-chip-tutte attivo" id="btnToggleTutteScaffaliSealed" onclick="prezziScaffaliTutti()">Tutti</button>
-                                    <div id="listaScaffaliCheckboxSealed" class="pz-chips-lista" onchange="prezziAggiornaScelta()"><span class="pz-nota">Caricamento scaffali...</span></div>
-                                </div>
+                                <div class="pz-chips" id="pzScaffali"></div>
                             </div>
 
                             <div class="pz-blocco">
@@ -337,22 +331,11 @@
 
                             <div class="pz-blocco">
                                 <p class="pz-nota">Controllo: <b id="pzDiChiTesto">solo le tue carte</b> · <button type="button" class="pz-link-sotto" onclick="apriDettaglioWidget('impostazioni'); setTimeout(() => _impostazioniApri('account'), 50);">cambia in Impostazioni</button></p>
-                                <div style="display:none;">
-                                    <button type="button" id="btnAmbitoSoloMie"></button>
-                                    <button type="button" id="btnAmbitoGruppo"></button>
-                                    <button type="button" id="btnAmbitoSoloMieSealed" class="active"></button>
-                                    <button type="button" id="btnAmbitoGruppoSealed"></button>
-                                </div>
                             </div>
 
                             <button type="button" class="pz-avvia" id="pzAvvia" onclick="prezziAvviaSelezionati()"><i class="fa-solid fa-paper-plane"></i> <span id="pzAvviaTesto">Controlla</span></button>
                             <p class="pz-nota pz-centro pz-solo-pc">Parte un ordine per ogni tipo: lo esegue il primo dispositivo del gruppo con l'estensione aperta.</p>
-                            <p class="pz-stato pz-centro" id="pzEsito"></p>
-                            <div class="pz-avanzamento">
-                                <p class="pz-stato" id="prezziSubtext"></p>
-                                <p class="pz-stato" id="prezziWishlistSubtext"></p>
-                                <p class="pz-stato" id="prezziSealedSubtext"></p>
-                            </div>
+                            <p class="pz-stato pz-centro" id="pzEsito" role="status"></p>
                         </div>
                     </div>
                     <div class="pz-dx">
@@ -362,12 +345,6 @@
                             <button type="button" class="pz-secondario" onclick="apriDettaglioWidget('prezziagg', event)"><i class="fa-solid fa-chart-line"></i> Vedi i prezzi cambiati</button>
                         </div>
                     </div>
-                </div>
-
-                <div style="display:none;">
-                    <button id="btnControllaPrezzi" onclick="triggerExtensionPriceCheck()"></button>
-                    <button id="btnControllaPrezziWishlist" onclick="triggerExtensionPriceCheckWishlist()"></button>
-                    <button id="btnControllaPrezziSealed" onclick="triggerExtensionPriceCheckSealed()"></button>
                 </div>
             </div>
         </div>
@@ -521,7 +498,28 @@
         </div>
 
         <div id="doppioni" class="view-section">
-            <div id="doppioniContenuto"></div>
+            <div class="dp-pagina">
+                <div class="page-header"><span class="page-title">Doppioni</span></div>
+                <p class="pg-sotto" id="doppioniRiepilogo"></p>
+                <div class="dp-seg" id="doppioniToggleModalita">
+                    <span class="dp-seg-voce" data-mod="carte" role="button" tabindex="0" onclick="_doppioniCambiaModalita('carte')">Carte</span>
+                    <span class="dp-seg-voce" data-mod="box" role="button" tabindex="0" onclick="_doppioniCambiaModalita('box')">Box</span>
+                </div>
+                <div id="doppioniVuoto"></div>
+                <div id="doppioniCorpo" hidden>
+                    <div class="dp-cerca"><i class="fa-solid fa-magnifying-glass"></i><input type="text" id="doppioniCerca" placeholder="Cerca tra i doppioni…" oninput="_doppioniCercaInput(this.value)"></div>
+                    <div class="dp-chips" id="doppioniChips">
+                        <span class="dp-chip" data-ord="quantita" role="button" tabindex="0" onclick="_doppioniImpostaOrdinamento('quantita')">Quantità</span>
+                        <span class="dp-chip" data-ord="valore" role="button" tabindex="0" onclick="_doppioniImpostaOrdinamento('valore')">Valore</span>
+                        <span class="dp-chip" data-ord="alfabetico" role="button" tabindex="0" onclick="_doppioniImpostaOrdinamento('alfabetico')">A → Z</span>
+                    </div>
+                    <p class="dp-suggerimento">Apri una riga per vedere dove sono le copie e spostarle.</p>
+                    <div class="dp-layout">
+                        <div class="dp-sx" id="doppioniGriglia"></div>
+                        <div class="dp-pannello-pc" id="doppioniPannelloPc"></div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div id="primopiano" class="view-section">
@@ -586,8 +584,8 @@
                     </div>
 
                     <div id="scaffaleAzioniModifica" class="sc-azioni" style="display:none;">
-                        <button type="button" class="sc-btn" id="btnRinominaScaffaleAttivo" onclick="proponiRinominaScaffaleAttivo()" title="La rinomina richiede approvazione admin"><i class="fa-solid fa-pen"></i> Rinomina</button>
-                        <button type="button" class="sc-btn sc-btn-pericolo" id="btnEliminaScaffaleAttivo" onclick="eliminaScaffaleAttivo()"><i class="fa-solid fa-trash"></i> Elimina</button>
+                        <button type="button" class="sc-btn" onclick="proponiRinominaScaffaleAttivo()" title="La rinomina richiede approvazione admin"><i class="fa-solid fa-pen"></i> Rinomina</button>
+                        <button type="button" class="sc-btn sc-btn-pericolo" onclick="eliminaScaffaleAttivo()"><i class="fa-solid fa-trash"></i> Elimina</button>
                     </div>
                 </div>
             </div>
@@ -865,7 +863,7 @@
                         <div class="imp-voce">
                             <span class="imp-ico"><i class="fa-solid fa-tags"></i></span>
                             <div class="imp-voce-testo"><h4>Controllo prezzi: di chi</h4><p class="imp-solo-pc">Si sceglie una volta sola: quali carte controlla un ordine che lanci tu (vale per Collezione e Sealed)</p></div>
-                            <select class="filter-select imp-select" id="impAmbitoPrezzi" aria-label="Controllo prezzi: di chi" onchange="_impAmbitoPrezziCambia(this.value)">
+                            <select class="filter-select imp-select" id="impAmbitoPrezzi" aria-label="Controllo prezzi: di chi" onchange="prefAmbitoPrezziSet(this.value)">
                                 <option value="soloMie">Solo le mie</option>
                                 <option value="gruppo">Tutto il gruppo</option>
                             </select>
@@ -1447,6 +1445,13 @@
         </div>
     </div>
 
+    <div id="doppioniModal" class="modal-overlay" onclick="_doppioniChiudi()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <button class="close-modal-btn" onclick="_doppioniChiudi()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
+            <div id="doppioniModalCorpo"></div>
+        </div>
+    </div>
+
     <div id="immagineModal" class="modal-overlay" onclick="chiudiImmagineIngrandita()">
         <div class="modal-content" id="immagineModalContent" onclick="event.stopPropagation()">
             <button class="close-modal-btn" onclick="chiudiImmagineIngrandita()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
@@ -1512,18 +1517,13 @@
                             </div>
                             <div class="pg-bottoni">
                                 <button class="primario" id="flipCardBinderBtn"><i class="fa-solid fa-layer-group"></i> Vai al binder</button>
-                                <button id="flipCardGestisciDoppioneBtn" style="display:none;"><i class="fa-solid fa-clone"></i> Gestisci doppione</button>
                             </div>
-                            <div class="pg-bottoni" id="flipCardDoppioneScelta" style="display:none;"></div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-
-    <div id="doppioniBoxVisualContainer"></div>
-    <div id="doppioniControlliContainer"></div>
 
     <div id="graficoModal" class="modal-overlay">
         <div class="modal-content" style="max-width: 480px;" onclick="event.stopPropagation()">
@@ -1915,6 +1915,7 @@
     <script src="utils/tastiera.js"></script>
     <script src="utils/foto-reali.js"></script>    <script src="utils/formatters.js"></script>
     <script src="utils/pagination.utils.js"></script>
+    <script src="utils/scarica.js"></script>
     <script src="utils/collezioni-classiche.js"></script>
     <script type="dopo/inserimento" src="utils/ricerca-indice.js"></script>
     <script src="utils/valore-escluso.js"></script>    <script src="utils/scambi.js"></script>    <script type="dopo/inserimento" src="utils/sealed-cerca.js"></script>    <script src="utils/theme-colori.js"></script>

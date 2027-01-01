@@ -213,7 +213,7 @@
                 }
             }
 
-            const [{ data: dataCarte, error: errCarte }, { data: dataWishlist, error: errWishlist }, { data: dataBinder, error: errBinder }, { data: dataScambio, error: errScambio }, { data: dataTuttiBinder }, { data: dataAppartenenze }] = await Promise.all([
+            const [{ data: dataCarte, error: errCarte }, { data: dataWishlist, error: errWishlist }, { data: dataBinder, error: errBinder }, { data: dataScambio, error: errScambio }, { data: dataTuttiBinder, error: errTuttiBinder }, { data: dataAppartenenze, error: errAppartenenze }] = await Promise.all([
                 _selectTuttePagine(cardsQueryCollezione(userId)),
                 _selectTuttePagine(wishlistQueryOrdinata(userId)),
                 _binderExtraId ? _selectTuttePagine(binderCarteQuery(userId, _binderExtraId)) : Promise.resolve({ data: [], error: null }),
@@ -229,26 +229,23 @@
                 return;
             }
 
-            if (errBinder) {
-                console.error('Errore caricamento binder_carte:', errBinder.message);
-                _idsNelBinder = new Set();
-            } else {
+            // Di quello che non si è letto resta quello di prima.
+            if (errBinder) console.error('Errore caricamento binder_carte:', errBinder.message);
+            else {
                 _idsNelBinder = new Set((dataBinder || []).map(r => String(r.carta_id)));
             }
 
-            if (errScambio) {
-                console.error('Errore caricamento binder Scambio:', errScambio.message);
-                _idsInScambio = new Set();
-                _quantitaOfferteScambio = {};
-            } else {
+            if (errScambio) console.error('Errore caricamento binder Scambio:', errScambio.message);
+            else {
                 _idsInScambio = new Set((dataScambio || []).map(r => String(r.carta_id)));
                 _quantitaOfferteScambio = {};
                 (dataScambio || []).forEach(r => { _quantitaOfferteScambio[String(r.carta_id)] = r.quantita_offerta; });
             }
 
-            const _idsEsclusiValore = (typeof calcolaIdsEsclusiValore === 'function')
-                ? calcolaIdsEsclusiValore((dataCarte || []).map(r => ({ id: r.id, location: r.location })), dataTuttiBinder, dataAppartenenze)
-                : new Set();
+            const errEsclusi = errTuttiBinder || errAppartenenze;
+            if (errEsclusi) console.error('Errore caricamento binder esclusi dal valore:', errEsclusi.message);
+            const _idsEsclusiValore = errEsclusi ? new Set(carteReali.filter(c => c.esclusoValore).map(c => String(c.id)))
+                : calcolaIdsEsclusiValore((dataCarte || []).map(r => ({ id: r.id, location: r.location })), dataTuttiBinder, dataAppartenenze);
 
             const righeCarte = (dataCarte || []).map(r => _rigaCarteDaDb(r, _idsEsclusiValore));
             const righeWishlist = (dataWishlist || []).map(_rigaWishlistDaDb);
@@ -267,6 +264,8 @@
             _popolaFiltriCollezione();
             filterTable();
             _aggiornaElencoPrezziScaduti();
+            _doppioniAggiorna();
+            prezziAggiorna();
             if (typeof renderWidgetHome === 'function' && typeof _editModeWidget !== 'undefined' && !_editModeWidget
                 && !document.body.classList.contains('phone-detail-open')) {
                 renderWidgetHome({ daSola: daCache || leggero });

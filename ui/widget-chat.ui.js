@@ -52,7 +52,6 @@ CATALOGO_WIDGET.chat = {
         if (totale === 0) return { righe: [_chatLetturaFallita ? '—' : 'Nessun messaggio'], dati };
         return { righe: [`${totale} messagg${totale === 1 ? 'io' : 'i'} nuov${totale === 1 ? 'o' : 'i'}`], stato: 'ok', azioni: totale, dati };
     },
-    azione: (dati, evt) => { apriDettaglioWidget('chat', evt); },
 };
 
 async function renderPaginaChat() {

@@ -63,22 +63,6 @@ function _ballMiniCarta(c, badge, origine) {
     return `<span class="${classi}" style="background:linear-gradient(150deg, ${_ballTintaDaNome(c.nome)}, rgba(0,0,0,.35))" title="${titolo}" ${clic}><i></i><u></u>${badgeHtml}</span>`;
 }
 
-function _ballSparkline(serie, colore) {
-    if (!serie || serie.length < 2) return '';
-    const min = Math.min(...serie), max = Math.max(...serie);
-    const span = (max - min) || 1;
-    const punti = serie.map((v, i) => {
-        const x = (i / (serie.length - 1)) * 100;
-        const y = 30 - ((v - min) / span) * 26;
-        return x.toFixed(1) + ',' + y.toFixed(1);
-    });
-    return `<svg class="ball-spark" viewBox="0 0 100 34" preserveAspectRatio="none">
-        <polygon points="0,34 ${punti.join(' ')} 100,34" fill="${colore}" opacity=".16"/>
-        <polyline points="${punti.join(' ')}" fill="none" stroke="${colore}" stroke-width="2.4"
-                  stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-    </svg>`;
-}
-
 function _ballRigaBarra(nome, dato, percento, azione) {
     const p = Math.max(0, Math.min(100, percento));
     const clic = azione ? ` role="button" tabindex="0" onclick="${azione}" class="ball-riga-set ball-clic"` : ' class="ball-riga-set"';

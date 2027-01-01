@@ -1,6 +1,6 @@
 // Due tocchi veloci su due cose diverse (31/12/2026): la risposta lenta della prima non finisce nella seconda.
-//   - index.html: binder (carte, copertina, sleeve, foto caricata), scaffali, periodi di «Prezzi aggiornati», grafico del
-//     prezzo, retro della carta. Mentre si aspetta non resta in vista quello che era aperto prima;
+//   - index.html: binder (carte, copertina, sleeve, foto caricata), periodi di «Prezzi aggiornati», grafico del prezzo,
+//     retro della carta. Mentre si aspetta non resta in vista quello che era aperto prima;
 //   - binder-pubblico.html e wishlist.html: la carta si apre subito, e si aggiunge alla scelta quella che si vede.
 // Il pannello admin (due utenti) è in prova-admin-script.js. Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const { IO, carta, lancia, apriSito, tabella } = require('./lib/sito-finto');
@@ -24,9 +24,6 @@ const filtro = (campo) => (url) => (url.searchParams.get(campo) || '').replace(/
     binders: [{ id: 'b1', tipo: 'extra', nome: 'Il mio binder' }, { id: 'b2', tipo: 'location', nome: 'Album', location_valore: 'Album' }].map(b => ({ owner_id: IO.id, stato_pubblicazione: 'privato', ...b })),
     binder_carte: [{ owner_id: IO.id, binder_id: 'b1', carta_id: carta(3).id }],
     user_media: ['binder_cover', 'card_back'].map(slot => ({ id: slot, user_id: IO.id, binder_id: 'b1', slot, source: 'default', status: 'approved', storage_path: slot + '/uno.png' })),
-    scaffali: [{ id: 's1', tipo: 'vetrina', nome: 'Vetrina' }, { id: 's2', tipo: 'libero', nome: 'Armadio' }].map(s => ({ owner_id: IO.id, stato_pubblicazione: 'privato', ...s })),
-    prodotti_sealed: [['p1', 'ETB'], ['p2', 'Box']].map(([id, nome]) => ({ id, nome, qty: 1, owner_id: IO.id, stato: 'collezione', prezzo: 10, created_at: new Date().toISOString() })),
-    scaffale_prodotti: [['p1', 's1'], ['p2', 's2']].map(([prodotto_id, scaffale_id]) => ({ owner_id: IO.id, prodotto_id, scaffale_id, quantita_offerta: 0 })),
     location: [{ owner_id: IO.id, tipo: 'carta', nome: 'Album' }],
   };
   const risposte = Object.fromEntries(Object.keys(db).map(t => [t, tabella(db, t)]));
@@ -34,7 +31,6 @@ const filtro = (campo) => (url) => (url.searchParams.get(campo) || '').replace(/
   Object.assign(risposte, {
     binder_carte: lenta(filtro('binder_id'), risposte.binder_carte),
     user_media: lenta((url, req) => req.method() === 'GET' && 'media ' + filtro('binder_id')(url), risposte.user_media),
-    scaffale_prodotti: lenta(filtro('scaffale_id'), risposte.scaffale_prodotti),
     storico_prezzi: lenta((url) => 'storico ' + filtro('carta_id')(url), (url) => { const p = filtro('carta_id')(url) === carta(1).id ? 1 : 2; return [p, p, p].map(prezzo => ({ prezzo, registrato_il: new Date().toISOString() })); }),
     // Pikachu vale 99: 7 giorni fa ne valeva 90, 30 giorni fa 50
     leggi_variazioni_da: lenta((url, req) => giorni(url, req) + ' giorni', (url, req) => [{ tabella: 'carte', oggetto_id: carta(1).id, prezzo_base: { 7: 90, 30: 50 }[giorni(url, req)] ?? 99 }]),
@@ -92,21 +88,6 @@ const filtro = (campo) => (url) => (url.searchParams.get(campo) || '').replace(/
   await lascia('foto caricata', pg);
   await pg.evaluate(() => window.caricata);
   uguale('una foto caricata resta del binder in cui è stata scelta', db.user_media.filter(m => m.slot === 'binder_cover').map(m => [m.binder_id, m.storage_path, m.status]), [['b1', `${IO.id}/b1/binder_cover`, 'pending']]);
-
-  // ── Scaffali
-  await pg.evaluate(() => apriDettaglioWidget('scaffali', null));
-  await pg.waitForFunction(() => /ETB/.test(document.getElementById('scaffaleContenutoGrid').textContent));
-  const scaffale = async () => [await testo('#scaffaleDettaglioTitolo'), /ETB/.test(await testo('#scaffaleContenutoGrid')), /Box/.test(await testo('#scaffaleContenutoGrid'))];
-  ferma('s1');
-  await esegui("apriScaffaleDettaglio('s1'); apriScaffaleDettaglio('s2')");
-  await pg.waitForFunction(() => /Box/.test(document.getElementById('scaffaleContenutoGrid').textContent));
-  await lascia('s1', pg);
-  uguale('scaffali: resta il secondo', await scaffale(), ['Armadio', false, true]);
-  ferma('s1');
-  await esegui("apriScaffaleDettaglio('s1')");
-  uguale('mentre si aspetta non restano i prodotti di prima', [await scaffale(), await testo('#scaffaleDettaglioSotto')], [['Vetrina', false, false], 'Caricamento…']);
-  await lascia('s1', pg);
-  uguale('…poi arrivano i suoi', await scaffale(), ['Vetrina', true, false]);
 
   // ── Prezzi aggiornati
   await pg.evaluate(() => apriDettaglioWidget('prezziagg', null));

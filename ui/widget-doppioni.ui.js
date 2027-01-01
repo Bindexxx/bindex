@@ -1,599 +1,325 @@
-// Widget e pagina Doppioni.
+// Pagina e tessera Doppioni: le carte e i box che si hanno in più copie, e le copie spostate da un posto all'altro.
 
-function _doppioniChiaveCarta(c) {
-    return [c.name, c.code, c.lang, c.cond, !!c.reverseHolo, !!c.firstEd].join('||');
-}
+const _DOPPIONI_ORDINI = {
+    quantita: (a, b) => b.copie - a.copie,
+    valore: (a, b) => b.valore - a.valore,
+    alfabetico: (a, b) => a.nome.localeCompare(b.nome),
+};
+const _DOPPIONI_SCAMBIO = { id: 'scambio', nome: 'Scambio' };
 
-function _doppioniChiaveBox(p) {
-    return [p.name, p.codice, p.setEspansione, p.lingua, p.integrita].join('||');
-}
-
-let _doppioniModalita = 'carte';
-let _doppioniOrdinamentoCarte = prefFiltroPaginaScegli('doppioni', 'ordine_carte', ['quantita', 'valore', 'alfabetico'], 'quantita');
-let _doppioniRicercaCarte = '';
-let _doppioniOrdinamentoBox = prefFiltroPaginaScegli('doppioni', 'ordine_box', ['quantita', 'valore', 'alfabetico'], 'quantita');
-let _doppioniRicercaBox = '';
-let _doppioniGruppiCarte = [];
-let _doppioniGruppiBox = [];
-let _doppioniGruppoApertoIndice = null;
-let _doppioniRigheSorgenteScelta = null;
-let _doppioniLuoghiSorgente = [];
-let _doppioniPosizioniRaggruppateCorrenti = [];
-let _doppioniDestinazioniCache = null;
+let _doppioniModalita = 'carte';                    // o 'box'
+const _doppioniVista = { carte: { ordine: 'quantita', cerca: '' }, box: { ordine: 'quantita', cerca: '' } };
+let _doppioniBoxLetti = null;                       // null finché non si leggono, false se non ci si riesce
+let _doppioniGruppi = [];
+let _doppioniAperto = null;                         // la chiave del gruppo aperto: su PC di fianco, sul telefono in una finestra
+let _doppioniMostrato = '';                         // che cosa se ne vede
+let _doppioniPosizioni = [];                        // dove sono le sue copie
+let _doppioniPartenza = null;                       // la posizione da cui se ne spostano
+let _doppioniDestinazioni = [];
 
 CATALOGO_WIDGET.doppioni = {
-        titolo: 'Doppioni', icona: 'fa-clone',
-        preview: () => {
-            const gruppi = _doppioniRaggruppaCarte();
-            if (gruppi.length === 0) return { righe: ['Nessun doppione'], stato: 'ok', dati: { titoli: 0, copieExtra: 0, valoreExtra: 0, lista: [] } };
-            const copieExtra = gruppi.reduce((t, g) => t + (g.qtyTotale - 1), 0);
-            const valoreExtra = gruppi.reduce((t, g) => t + g.prezzoUnitario * (g.qtyTotale - 1), 0);
-            return {
-                righe: [`${gruppi.length} carte in più copie`],
-                dati: {
-                    titoli: gruppi.length, copieExtra, valoreExtra,
-                    lista: gruppi.slice(0, 3).map(g => ({ nome: g.nome, qty: g.qtyTotale, id: g.righe[0].id, immagine: g.immagine, rarita: g.righe[0].rarita }))
-                }
-            };
-        },
-        tab: 'doppioni',
+    titolo: 'Doppioni', icona: 'fa-clone', tab: 'doppioni',
+    preview: () => {
+        const gruppi = _doppioniRaggruppa('carte'), n = gruppi.length;
+        return {
+            righe: [n ? `${numeroDi(n, 'carta', 'carte')} in più copie` : 'Nessun doppione'],
+            dati: {
+                titoli: n, ..._doppioniInPiu(gruppi),
+                lista: gruppi.slice(0, 3).map(g => ({ nome: g.nome, qty: g.copie, id: g.righe[0].id, immagine: g.immagine, rarita: g.righe[0].rarita })),
+            },
+        };
+    },
 };
 
-function _doppioniRaggruppaCarte() {
-    const fonte = carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione');
-    const mappa = new Map();
-    fonte.forEach(c => {
-        const chiave = _doppioniChiaveCarta(c);
-        if (!mappa.has(chiave)) mappa.set(chiave, []);
-        mappa.get(chiave).push(c);
+// La pagina di Cardmarket di una carta, 'espansione/carta': come _pagina_carta del DB (sql/226).
+function _doppioniPaginaCarta(link) {
+    const pagina = /^https?:\/\/(?:www\.)?cardmarket\.com\/[a-z]{2}\/Pokemon\/Products\/Singles\/([^/?#]+\/[^/?#]+)/i.exec(link);
+    return pagina ? pagina[1].toLowerCase() : '';
+}
+
+// Le righe della stessa carta, o dello stesso box, che insieme fanno più di una copia. Versioni diverse di una carta possono
+// avere lo stesso codice (V1 e V2): le distingue la pagina di Cardmarket; le righe che non ce l'hanno vanno con la prima.
+function _doppioniRaggruppa(tipo) {
+    const carte = tipo === 'carte', uguali = new Map(), gruppi = [];
+    (carte ? carteReali.filter(c => c.tabella === 'carte') : prodottiSealedReali).forEach(r => {
+        const chiave = (carte
+            ? [r.name, r.code, r.lang, r.cond, r.reverseHolo, r.firstEd, r.variante, r.sigillataOriginale]
+            : [r.name, r.codice, r.setEspansione, r.lingua, r.integrita]).join('||');
+        if (!uguali.has(chiave)) uguali.set(chiave, []);
+        uguali.get(chiave).push(r);
     });
-    const gruppi = [];
-    mappa.forEach((righe, chiave) => {
-        const qtyTotale = righe.reduce((t, r) => t + (Number(r.qty) || 1), 0);
-        if (qtyTotale <= 1) return;
-        const prima = righe[0];
-        gruppi.push({
-            chiave, tipo: 'carte',
-            nome: prima.name || '—', immagine: prima.immagine || null,
-            qtyTotale, prezzoUnitario: Number(prima.price) || 0,
-            valoreStack: (Number(prima.price) || 0) * qtyTotale,
-            righe,
+    uguali.forEach((tutte, chiave) => {
+        const pagina = r => carte ? _doppioniPaginaCarta(r.link) : '';
+        const pagine = [...new Set(tutte.map(pagina))].filter(Boolean);
+        (pagine.length ? pagine : ['']).forEach((questa, i) => {
+            const righe = tutte.filter(r => (pagina(r) || pagine[0] || '') === questa);
+            const copie = copieDi(righe), valore = valoreDi(righe);
+            if (copie < 2) return;
+            const { name, code, codice, lang, lingua, cond } = righe[0];
+            gruppi.push({
+                carte, righe, copie, valore, prezzo: valore / copie,
+                chiave: i ? `${chiave}||${questa}` : chiave,
+                nome: name || '—', codice: code || codice, sotto: [code || codice, lang || lingua, cond].filter(Boolean).join(' · '),
+                immagine: righe.find(r => r.immagine)?.immagine,
+            });
         });
     });
     return gruppi;
 }
 
-function _doppioniRaggruppaBox() {
-    const fonte = prodottiSealedReali;
-    const mappa = new Map();
-    fonte.forEach(p => {
-        const chiave = _doppioniChiaveBox(p);
-        if (!mappa.has(chiave)) mappa.set(chiave, []);
-        mappa.get(chiave).push(p);
-    });
-    const gruppi = [];
-    mappa.forEach((righe, chiave) => {
-        const qtyTotale = righe.reduce((t, r) => t + (Number(r.qty) || 1), 0);
-        if (qtyTotale <= 1) return;
-        const prima = righe[0];
-        gruppi.push({
-            chiave, tipo: 'box',
-            nome: prima.name || '—', immagine: prima.immagine || null,
-            qtyTotale, prezzoUnitario: Number(prima.price) || 0,
-            valoreStack: (Number(prima.price) || 0) * qtyTotale,
-            righe,
-        });
-    });
-    return gruppi;
+function _doppioniInPiu(gruppi) {
+    return {
+        copieExtra: gruppi.reduce((t, g) => t + g.copie - 1, 0),
+        valoreExtra: gruppi.reduce((t, g) => t + g.prezzo * (g.copie - 1), 0),
+    };
 }
+
+function _doppioniEPC() { return document.getElementById('doppioni').clientWidth >= 780; }
 
 async function renderPaginaDoppioni() {
-    const container = document.getElementById('doppioniContenuto');
-    if (!container) return;
+    Object.entries(_doppioniVista).forEach(([tipo, vista]) => {
+        vista.ordine = prefFiltroPaginaScegli('doppioni', 'ordine_' + tipo, Object.keys(_DOPPIONI_ORDINI), 'quantita');
+        vista.cerca = '';
+    });
+    _doppioniCambiaModalita('carte');
+    await _doppioniLeggiBox();
+}
 
-    try { await caricaProdottiSealedReali(); } catch (e) { console.error('[doppioni] box:', e); }
-
-    _doppioniModalita = 'carte';
-    _doppioniGruppiCarte = _doppioniRaggruppaCarte();
-    _doppioniGruppiBox = _doppioniRaggruppaBox();
-
-    container.innerHTML = `
-        <div class="dp-pagina">
-            <div class="page-header">
-                <span class="page-title">Doppioni</span>
-            </div>
-            <p class="pg-sotto" id="doppioniRiepilogo" style="margin:-6px 0 12px;"></p>
-            <div class="dp-seg" id="doppioniToggleModalita">
-                <span class="dp-seg-voce attivo" data-mod="carte" role="button" tabindex="0" aria-pressed="true" onclick="_doppioniCambiaModalita('carte')">Carte</span>
-                <span class="dp-seg-voce" data-mod="box" role="button" tabindex="0" aria-pressed="false" onclick="_doppioniCambiaModalita('box')">Box</span>
-            </div>
-            <div id="doppioniCorpo"></div>
-        </div>
-    `;
-    _doppioniRenderCorpo();
+async function _doppioniLeggiBox() {
+    const [scaffaliLetti] = await Promise.all([_scaffaliPronti(), caricaProdottiSealedReali()]);
+    _doppioniBoxLetti = scaffaliLetti && !_sealedLetturaFallita;
+    _doppioniAggiorna();
 }
 
 function _doppioniCambiaModalita(modalita) {
-    if (modalita !== 'carte' && modalita !== 'box') return;
     _doppioniModalita = modalita;
-    document.querySelectorAll('#doppioniToggleModalita .dp-seg-voce').forEach(el => {
-        el.classList.toggle('attivo', el.dataset.mod === modalita);
-        el.setAttribute('aria-pressed', el.dataset.mod === modalita);
-    });
-    _doppioniRenderCorpo();
-}
-
-function _doppioniRenderCorpo() {
-    const corpo = document.getElementById('doppioniCorpo');
-    if (!corpo) return;
-
-    const gruppi = _doppioniModalita === 'carte' ? _doppioniGruppiCarte : _doppioniGruppiBox;
-    const ordinamento = _doppioniModalita === 'carte' ? _doppioniOrdinamentoCarte : _doppioniOrdinamentoBox;
-    const riep = document.getElementById('doppioniRiepilogo');
-
-    if (gruppi.length === 0) {
-        if (riep) riep.textContent = '';
-        corpo.innerHTML = `<div class="stato-vuoto"><i class="fa-solid fa-clone"></i><br>Nessun doppione tra ${_doppioniModalita === 'carte' ? 'le carte' : 'i box'} al momento.</div>`;
-        return;
-    }
-
-    const titoli = gruppi.length;
-    const copieExtra = gruppi.reduce((t, g) => t + (g.qtyTotale - 1), 0);
-    const valoreExtra = gruppi.reduce((t, g) => t + g.prezzoUnitario * (g.qtyTotale - 1), 0);
-    const eur = (v) => formattaEuro(v);
-    const nome = _doppioniModalita === 'carte' ? (titoli === 1 ? 'carta doppia' : 'carte doppie') : (titoli === 1 ? 'box doppio' : 'box doppi');
-    if (riep) riep.innerHTML = `<b>${titoli} ${nome}</b> &middot; ${copieExtra} cop${copieExtra === 1 ? 'ia' : 'ie'} in più &middot; valore extra ${eur(valoreExtra)}`;
-
-    corpo.innerHTML = `
-        <div class="dp-cerca"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Cerca tra i doppioni…" oninput="_doppioniCercaInput(this.value)" value="${escapeHtml(_doppioniModalita === 'carte' ? _doppioniRicercaCarte : _doppioniRicercaBox)}"></div>
-        <div class="dp-chips" id="doppioniChips">
-            <span class="dp-chip ${ordinamento === 'quantita' ? 'attivo' : ''}" data-ord="quantita" role="button" tabindex="0" aria-pressed="${ordinamento === 'quantita'}" onclick="_doppioniImpostaOrdinamento('quantita')">Quantità</span>
-            <span class="dp-chip ${ordinamento === 'valore' ? 'attivo' : ''}" data-ord="valore" role="button" tabindex="0" aria-pressed="${ordinamento === 'valore'}" onclick="_doppioniImpostaOrdinamento('valore')">Valore</span>
-            <span class="dp-chip ${ordinamento === 'alfabetico' ? 'attivo' : ''}" data-ord="alfabetico" role="button" tabindex="0" aria-pressed="${ordinamento === 'alfabetico'}" onclick="_doppioniImpostaOrdinamento('alfabetico')">A → Z</span>
-        </div>
-        <p class="dp-suggerimento dp-solo-tel">Tocca una riga per vedere la ${_doppioniModalita === 'carte' ? 'carta a tutto schermo' : 'scheda'} e spostare le copie.</p>
-        <div class="dp-layout">
-            <div class="dp-sx"><div id="doppioniGriglia"></div>
-                <p class="dp-suggerimento dp-solo-pc">Clicca una riga per gestire le copie · clicca la ${_doppioniModalita === 'carte' ? 'carta' : 'miniatura'} per vederla a tutto schermo</p></div>
-            <div class="dp-pannello-pc" id="doppioniPannelloPc"></div>
-        </div>
-    `;
-    _doppioniRenderGriglia();
-    _doppioniPcAutoApri();
-}
-
-let _doppioniInline = false;
-function _doppioniEPC() { const s = document.getElementById('doppioni'); return !!s && s.clientWidth >= 780; }
-function _doppioniPcAutoApri() {
-    const box = document.getElementById('doppioniPannelloPc');
-    if (!box || !_doppioniEPC()) return;
-    const gruppi = _doppioniModalita === 'carte' ? _doppioniGruppiCarte : _doppioniGruppiBox;
-    const primo = document.querySelector('#doppioniGriglia .dp-riga');
-    if (!gruppi.length || !primo) { box.innerHTML = ''; return; }
-    _doppioniApriDettaglio(Number(primo.dataset.i));
+    document.getElementById('doppioniCerca').value = _doppioniVista[modalita].cerca;
+    _doppioniChiudi();
+    _doppioniAggiorna();
 }
 
 function _doppioniImpostaOrdinamento(ordine) {
-    if (_doppioniModalita === 'carte') _doppioniOrdinamentoCarte = ordine;
-    else _doppioniOrdinamentoBox = ordine;
-    prefFiltroPaginaSet('doppioni', _doppioniModalita === 'carte' ? 'ordine_carte' : 'ordine_box', ordine);
-    document.querySelectorAll('#doppioniChips .dp-chip').forEach(el => {
-        el.classList.toggle('attivo', el.dataset.ord === ordine);
-        el.setAttribute('aria-pressed', el.dataset.ord === ordine);
+    _doppioniVista[_doppioniModalita].ordine = ordine;
+    prefFiltroPaginaSet('doppioni', 'ordine_' + _doppioniModalita, ordine);
+    _doppioniAggiorna();
+}
+
+function _doppioniCercaInput(testo) {
+    _doppioniVista[_doppioniModalita].cerca = testo;
+    _doppioniAggiorna();
+}
+
+// La pagina com'è adesso. La chiama anche chi cambia le carte (_aggiornaVisteDopoCarte) o i box (_sealedRinfrescaDopoModifica).
+function _doppioniAggiorna() {
+    if (!paginaAperta('doppioni')) return;
+    const carte = _doppioniModalita === 'carte', { ordine, cerca } = _doppioniVista[_doppioniModalita];
+    const premuto = (voci, scelto) => document.querySelectorAll(voci).forEach(v => {
+        v.classList.toggle('attivo', scelto(v.dataset));
+        v.setAttribute('aria-pressed', scelto(v.dataset));
     });
-    _doppioniRenderGriglia();
+    premuto('#doppioniToggleModalita .dp-seg-voce', d => d.mod === _doppioniModalita);
+    premuto('#doppioniChips .dp-chip', d => d.ord === ordine);
+
+    const letti = !carte ? _doppioniBoxLetti : carteReali.length ? true : _carteNonCaricate() ? false : _caricamentoCarteInCorso ? null : true;
+    _doppioniGruppi = letti ? _doppioniRaggruppa(_doppioniModalita) : [];
+    document.getElementById('doppioniRiepilogo').innerHTML = letti === null ? 'Caricamento…' : _doppioniRiassunto();
+    document.getElementById('doppioniCorpo').hidden = !_doppioniGruppi.length;
+    document.getElementById('doppioniVuoto').innerHTML = letti === false
+        ? (carte ? nonLetto('le carte', 'caricaCarteReali().then(_doppioniAggiorna)') : nonLetto('i box', '_doppioniLeggiBox()'))
+        : letti && !_doppioniGruppi.length ? `<div class="stato-vuoto"><i class="fa-solid fa-clone"></i><br>Nessun doppione tra ${carte ? 'le carte' : 'i box'} al momento.</div>` : '';
+
+    const cercato = cerca.trim().toLowerCase();
+    const trovati = _doppioniGruppi.filter(g => `${g.nome} ${g.codice}`.toLowerCase().includes(cercato)).sort(_DOPPIONI_ORDINI[ordine]);
+    if (!_doppioniGruppi.some(g => g.chiave === _doppioniAperto)) _doppioniChiudi();
+    if (!_doppioniAperto && _doppioniEPC() && trovati.length) _doppioniAperto = trovati[0].chiave;     // di fianco c'è sempre qualcosa
+    _doppioniDisegnaElenco(trovati);
+    _doppioniDisegnaAperto();
 }
 
-function _doppioniCercaInput(valore) {
-    if (_doppioniModalita === 'carte') _doppioniRicercaCarte = (valore || '').toLowerCase();
-    else _doppioniRicercaBox = (valore || '').toLowerCase();
-    _doppioniRenderGriglia();
+function _doppioniRiassunto() {
+    const n = _doppioniGruppi.length, { copieExtra, valoreExtra } = _doppioniInPiu(_doppioniGruppi);
+    if (!n) return '';
+    const cosa = _doppioniModalita === 'carte' ? (n === 1 ? 'carta doppia' : 'carte doppie') : (n === 1 ? 'box doppio' : 'box doppi');
+    return `<b>${n} ${cosa}</b> &middot; ${copieExtra} copi${copieExtra === 1 ? 'a' : 'e'} in più &middot; valore extra ${formattaEuro(valoreExtra)}`;
 }
 
-function _doppioniRenderGriglia() {
-    const griglia = document.getElementById('doppioniGriglia');
-    if (!griglia) return;
+function _doppioniFotoHtml(g, larghezza) {
+    const foto = _urlImmagineVisualizzabile(g.immagine, larghezza);
+    return foto ? `<img src="${foto}" alt="" loading="lazy" onerror="this.remove();">` : `<i class="fa-solid ${g.carte ? 'fa-image' : 'fa-box'}"></i>`;
+}
+function _doppioniApreCarta(g) {
+    return g.carte ? `role="button" tabindex="0" aria-label="Apri la carta" onclick="event.stopPropagation(); apriFlipCardHome('${escapeJsAttr(g.righe[0].id)}', { nascondiVaiAlBinder: true })"` : '';
+}
 
-    let gruppi = _doppioniModalita === 'carte' ? [..._doppioniGruppiCarte] : [..._doppioniGruppiBox];
-    const ricerca = _doppioniModalita === 'carte' ? _doppioniRicercaCarte : _doppioniRicercaBox;
-    const ordinamento = _doppioniModalita === 'carte' ? _doppioniOrdinamentoCarte : _doppioniOrdinamentoBox;
-
-    if (ricerca) gruppi = gruppi.filter(g => g.nome.toLowerCase().includes(ricerca));
-    if (ordinamento === 'quantita') gruppi.sort((a, b) => b.qtyTotale - a.qtyTotale);
-    else if (ordinamento === 'valore') gruppi.sort((a, b) => b.valoreStack - a.valoreStack);
-    else gruppi.sort((a, b) => a.nome.localeCompare(b.nome));
-
-    if (gruppi.length === 0) {
-        griglia.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.82rem; padding:1.2rem 0;">Nessun risultato per la ricerca.</p>';
-        return;
-    }
-
-    const eur = (v) => formattaEuro(v);
-
-    const arrayOriginale = _doppioniModalita === 'carte' ? _doppioniGruppiCarte : _doppioniGruppiBox;
-
-    griglia.innerHTML = gruppi.map(g => {
-        const indiceReale = arrayOriginale.indexOf(g);
-        const immagineSrc = g.immagine ? (_urlImmagineVisualizzabile(g.immagine, 120) || '') : '';
-        const fig = immagineSrc
-            ? `<img src="${immagineSrc}" alt="" loading="lazy" onerror="this.remove();">`
-            : `<i class="fa-solid ${g.tipo === 'carte' ? 'fa-image' : 'fa-box'}"></i>`;
-        const prima = g.righe[0] || {};
-        const dettaglio = g.tipo === 'carte'
-            ? [prima.lang, prima.cond].filter(Boolean).join(' · ')
-            : [prima.codice, prima.lingua].filter(Boolean).join(' · ');
+function _doppioniDisegnaElenco(gruppi) {
+    const pc = _doppioniEPC();
+    document.getElementById('doppioniGriglia').innerHTML = gruppi.map(g => {
+        const i = _doppioniGruppi.indexOf(g);
         return `
-            <div class="dp-riga${_doppioniInline && indiceReale === _doppioniGruppoApertoIndice ? ' sel' : ''}" data-i="${indiceReale}" role="link" tabindex="0" onclick="_doppioniApriDettaglio(${indiceReale})">
-                <div class="dp-fig dp-fig-${g.tipo}" ${g.tipo === 'carte' ? `${_doppioniEPC() ? 'role="button" tabindex="0" aria-label="Apri la carta" ' : ''}onclick="if (_doppioniEPC()) { event.stopPropagation(); apriFlipCardHome('${escapeJsAttr(String(g.righe[0].id))}', { nascondiVaiAlBinder: true }); }"` : ''}>${fig}</div>
+            <div class="dp-riga${g.chiave === _doppioniAperto ? ' sel' : ''}" data-i="${i}" role="link" tabindex="0" onclick="_doppioniApri(${i})">
+                <div class="dp-fig${g.carte ? '' : ' dp-fig-box'}" ${pc ? _doppioniApreCarta(g) : ''}>${_doppioniFotoHtml(g, 120)}</div>
                 <div class="dp-riga-testo">
                     <b>${escapeHtml(g.nome)}</b>
-                    <span>${escapeHtml(g.tipo === 'carte' ? [prima.code, dettaglio].filter(Boolean).join(' · ') : dettaglio)}</span>
-                    <span class="dp-badge">×${g.qtyTotale} · ${g.qtyTotale - 1} in più</span>
+                    <span>${escapeHtml(g.sotto)}</span>
+                    <span class="dp-badge">×${g.copie} · ${g.copie - 1} in più</span>
                 </div>
-                <div class="dp-riga-destra"><b>${eur(g.valoreStack)}</b><span>${eur(g.prezzoUnitario)} cad.</span></div>
+                <div class="dp-riga-destra"><b>${formattaEuro(g.valore)}</b><span>${formattaEuro(g.prezzo)} cad.</span></div>
                 <i class="fa-solid fa-chevron-right dp-freccia"></i>
             </div>`;
-    }).join('');
+    }).join('') || '<p class="dp-suggerimento">Nessun risultato per la ricerca.</p>';
 }
 
-async function _doppioniApriDettaglio(indice) {
-    const gruppi = _doppioniModalita === 'carte' ? _doppioniGruppiCarte : _doppioniGruppiBox;
-    const gruppo = gruppi[indice];
-    if (!gruppo) return;
+// ── Il gruppo aperto ──
 
-    _doppioniGruppoApertoIndice = indice;
-    _doppioniRigheSorgenteScelta = null;
-    _doppioniDestinazioniCache = null;
-
-    if (_doppioniEPC()) {
-        _doppioniInline = true;
-        document.querySelectorAll('#doppioniGriglia .dp-riga').forEach(r => r.classList.toggle('sel', r.dataset.i === String(indice)));
-        const box = document.getElementById('doppioniPannelloPc');
-        if (box) box.innerHTML = `<div class="doppioni-controlli-loading"><i class="fa-solid fa-spinner fa-spin"></i> Carico le posizioni...</div>`;
-        const posizioniPc = await _doppioniCaricaPosizioni(gruppo);
-        if (_doppioniGruppoApertoIndice !== indice) return;
-        _doppioniRenderControlli(gruppo, posizioniPc);
-        return;
-    }
-    _doppioniInline = false;
-
-    const controlli = document.getElementById('doppioniControlliContainer');
-    controlli.style.display = 'flex';
-    controlli.innerHTML = `<div class="doppioni-controlli-loading"><i class="fa-solid fa-spinner fa-spin"></i> Carico le posizioni...</div>`;
-
-    if (gruppo.tipo === 'carte') {
-        apriFlipCardHome(gruppo.righe[0].id, { nascondiVaiAlBinder: true });
-        document.getElementById('immagineModal').classList.add('doppioni-spazio-riservato');
-        _doppioniOsservaChiusuraFlip();
-    } else {
-        _doppioniMostraVisualStaticoBox(gruppo);
-    }
-
-    const posizioni = await _doppioniCaricaPosizioni(gruppo);
-    if (_doppioniGruppoApertoIndice !== indice) return;
-    _doppioniRenderControlli(gruppo, posizioni);
+function _doppioniApri(indice) {
+    _doppioniAperto = _doppioniGruppi[indice].chiave;
+    _doppioniMostrato = '';
+    document.querySelectorAll('#doppioniGriglia .dp-riga').forEach(r => r.classList.toggle('sel', r.dataset.i === String(indice)));
+    if (!_doppioniEPC()) document.getElementById('doppioniModal').style.display = 'flex';
+    _doppioniDisegnaAperto();
 }
 
-function _doppioniMostraVisualStaticoBox(gruppo) {
-    const contenitore = document.getElementById('doppioniBoxVisualContainer');
-    const eur = (v) => formattaEuro(v);
-    const immagineSrc = gruppo.immagine ? (_urlImmagineVisualizzabile(gruppo.immagine, 500) || '') : '';
-    contenitore.innerHTML = `
-        <div class="doppioni-box-visual">
-            <button class="close-modal-btn" onclick="_doppioniChiudiDettaglio()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
-            ${immagineSrc ? `<img src="${immagineSrc}" alt="">` : '<div class="doppioni-cover-vuota" style="width:100%; aspect-ratio:3/4;"><i class="fa-solid fa-box-archive"></i></div>'}
-            <div class="pg-stat">
-                <div><b>${gruppo.qtyTotale}</b><span>Copie totali</span></div>
-                <div><b>${eur(gruppo.valoreStack)}</b><span>Valore stack</span></div>
+function _doppioniChiudi() {
+    document.getElementById('doppioniModal').style.display = 'none';
+    document.getElementById('doppioniPannelloPc').innerHTML = '';
+    _doppioniAperto = _doppioniPartenza = null;
+    _doppioniMostrato = '';
+}
+
+// Dove sono le copie: una carta in Scambio o nella sua location, un box anche su più scaffali insieme.
+function _doppioniPosizioniDi(gruppo) {
+    const posizioni = new Map();
+    gruppo.righe.forEach(r => {
+        const luoghi = !gruppo.carte
+            ? _scaffaliElenco.filter(s => _scaffaliRighe.some(x => x.scaffale_id === s.id && x.prodotto_id === r.id)).map(s => ({ id: s.id, nome: _scaNomeScaffale(s) }))
+            : _idsInScambio.has(String(r.id)) ? [_DOPPIONI_SCAMBIO] : r.location ? [{ id: 'in ' + r.location, nome: r.location }] : [];
+        const chiave = luoghi.map(l => l.id).join();
+        if (!posizioni.has(chiave)) posizioni.set(chiave, { luoghi, nome: luoghi.map(l => l.nome).join(', ') || (gruppo.carte ? 'Nessuna location' : 'Nessuno scaffale'), copie: 0, righe: [] });
+        const posizione = posizioni.get(chiave);
+        posizione.copie += r.qty;
+        posizione.righe.push(r);
+    });
+    return [...posizioni.values()];
+}
+
+// Se non è cambiato niente non si tocca: uno spostamento cominciato resta dov'è.
+function _doppioniDisegnaAperto() {
+    const g = _doppioniGruppi.find(x => x.chiave === _doppioniAperto);
+    if (!g) return;
+    const numero = (b, testo) => `<div><b>${b}</b><span>${testo}</span></div>`;
+    const posizioni = _doppioniPosizioniDi(g);
+    const html = `
+        <div class="dp-p-testa">
+            <span class="dp-p-fig${g.carte ? '' : ' dp-p-box'}" ${_doppioniApreCarta(g)}>${_doppioniFotoHtml(g, 300)}</span>
+            <div class="dp-p-testo">
+                <div class="dp-p-nome">${escapeHtml(g.nome)}</div>
+                <div class="dp-p-sotto">${escapeHtml(g.sotto)}</div>
+                <button type="button" class="dp-p-btn" onclick="${g.carte ? 'apriModificaCarta' : 'apriModificaSealed'}('${escapeJsAttr(g.righe[0].id)}')"><i class="fa-solid fa-pen"></i> Modifica</button>
+                ${g.carte ? '<div class="dp-p-nota">Apri la carta per vederla a tutto schermo e girarla</div>' : ''}
             </div>
+        </div>
+        <div class="dp-p-stat">${numero(g.copie, 'copie')}${numero(formattaEuro(g.valore), 'valore')}${numero(formattaEuro(g.prezzo * (g.copie - 1)), 'in più')}</div>
+        <div class="dp-p-titolo">Dove sono le copie</div>
+        ${posizioni.map((p, i) => `
+            <div class="dp-p-pos" onclick="_doppioniSpostaDa(${i})">
+                <span><i class="fa-solid fa-location-dot"></i> ${escapeHtml(p.nome)}</span><b>${p.copie} copi${p.copie === 1 ? 'a' : 'e'}</b>
+                <button type="button">Sposta da qui</button>
+            </div>`).join('')}
+        <div id="doppioniSposta"></div>`;
+
+    const inFinestra = document.getElementById('doppioniModal').style.display === 'flex';
+    const mostrato = JSON.stringify([inFinestra, html, posizioni.map(p => p.righe.map(r => [r.id, r.qty]))]);
+    if (mostrato === _doppioniMostrato) return;
+    _doppioniMostrato = mostrato;
+    _doppioniPosizioni = posizioni;
+    _doppioniPartenza = null;
+    document.getElementById(inFinestra ? 'doppioniPannelloPc' : 'doppioniModalCorpo').innerHTML = '';
+    document.getElementById(inFinestra ? 'doppioniModalCorpo' : 'doppioniPannelloPc').innerHTML = html;
+}
+
+// ── Spostare le copie: da dove, quante, dove. ──
+
+const _DOPPIONI_ATTESA = '<p class="dp-p-sposta"><i class="fa-solid fa-spinner fa-spin"></i> Un attimo…</p>';
+
+function _doppioniSpostaDa(indice) {
+    if (eInCorso('sposta copie')) return;
+    _doppioniPartenza = _doppioniPosizioni[indice];
+    const { copie } = _doppioniPartenza;
+    if (copie === 1) { _doppioniScegliDove(1); return; }
+    document.getElementById('doppioniSposta').innerHTML = `
+        <div class="dp-p-sposta">
+            <label for="doppioniQuante">Quante ne sposti? Qui ce ne sono ${copie}.</label>
+            <input type="number" id="doppioniQuante" min="1" max="${copie}" value="${copie}">
+            <button type="button" class="btn-main" onclick="_doppioniScegliDove(document.getElementById('doppioniQuante').value)">Avanti: scegli dove</button>
         </div>`;
-    contenitore.style.display = 'flex';
 }
 
-let _doppioniObserverFlipChiusura = null;
-
-function _doppioniOsservaChiusuraFlip() {
-    _doppioniFermaOsservazioneFlip();
-    const modale = document.getElementById('immagineModal');
-    if (!modale) return;
-    _doppioniObserverFlipChiusura = new MutationObserver(() => {
-        const ancoraNascosto = modale.style.display === 'none' || getComputedStyle(modale).display === 'none';
-        if (ancoraNascosto && _doppioniGruppoApertoIndice !== null) {
-            _doppioniChiudiDettaglio();
-        }
-    });
-    _doppioniObserverFlipChiusura.observe(modale, { attributes: true, attributeFilter: ['style', 'class'] });
-}
-
-function _doppioniFermaOsservazioneFlip() {
-    if (_doppioniObserverFlipChiusura) {
-        _doppioniObserverFlipChiusura.disconnect();
-        _doppioniObserverFlipChiusura = null;
-    }
-}
-
-function _doppioniChiudiDettaglio() {
-    if (_doppioniInline) {
-        const box = document.getElementById('doppioniPannelloPc');
-        if (box) box.innerHTML = '';
-        _doppioniGruppoApertoIndice = null;
-        _doppioniRigheSorgenteScelta = null;
-        _doppioniDestinazioniCache = null;
-        document.querySelectorAll('#doppioniGriglia .dp-riga.sel').forEach(r => r.classList.remove('sel'));
-        return;
-    }
-    _doppioniFermaOsservazioneFlip();
-
-    const gruppi = _doppioniModalita === 'carte' ? _doppioniGruppiCarte : _doppioniGruppiBox;
-    const gruppo = _doppioniGruppoApertoIndice != null ? gruppi[_doppioniGruppoApertoIndice] : null;
-
-    if (gruppo && gruppo.tipo === 'carte') {
-        chiudiImmagineIngrandita();
-        document.getElementById('immagineModal').classList.remove('doppioni-spazio-riservato');
-    } else {
-        document.getElementById('doppioniBoxVisualContainer').style.display = 'none';
-    }
-
-    document.getElementById('doppioniControlliContainer').style.display = 'none';
-
-    _doppioniGruppoApertoIndice = null;
-    _doppioniRigheSorgenteScelta = null;
-    _doppioniDestinazioniCache = null;
-}
-
-// luoghi = dove sta la riga: lo Scambio o la location per una carta, anche più scaffali insieme per un sealed.
-function _doppioniPosizione(riga, luoghi, senza) {
-    return { rigaId: riga.id, qty: Number(riga.qty) || 1, luoghi, etichetta: luoghi.map(_doppioniEtichettaLuogo).join(', ') || `In Collezione (${senza})` };
-}
-function _doppioniEtichettaLuogo(l) {
-    return l.tipo === 'scambio' ? 'In Scambio' : `In "${l.etichetta}"`;
-}
-
-async function _doppioniCaricaPosizioni(gruppo) {
-    if (gruppo.tipo === 'carte') {
-        return gruppo.righe.map(r => _doppioniPosizione(r,
-            _idsInScambio.has(String(r.id)) ? [{ tipo: 'scambio' }] : (r.location ? [{ tipo: 'location', etichetta: r.location }] : []), 'nessuna location'));
-    }
-
-    const userId = await authGetUserId();
-    const [{ data: scaffali, error: errScaffali }, { data: associazioni, error: errAssoc }] = userId
-        ? await Promise.all([scaffaliList(userId), scaffaleProdottiTuttiUtente(userId)]) : [{}, {}];
-    if (errScaffali || errAssoc) console.error('_doppioniCaricaPosizioni:', (errScaffali || errAssoc).message);
-    return gruppo.righe.map(r => _doppioniPosizione(r, (associazioni || [])
-        .filter(a => String(a.prodotto_id) === String(r.id))
-        .map(a => (scaffali || []).find(s => String(s.id) === String(a.scaffale_id))).filter(Boolean)
-        .map(s => ({ tipo: s.tipo === 'scambio' ? 'scambio' : 'scaffale', etichetta: s.nome })), 'nessuno scaffale'));
-}
-
-function _doppioniPosizioniRaggruppate(posizioni) {
-    const mappa = new Map();
-    posizioni.forEach(p => {
-        if (!mappa.has(p.etichetta)) mappa.set(p.etichetta, { etichetta: p.etichetta, luoghi: p.luoghi, qtyTotale: 0, righe: [] });
-        const gruppo = mappa.get(p.etichetta);
-        gruppo.qtyTotale += p.qty;
-        gruppo.righe.push({ rigaId: p.rigaId, qty: p.qty });
-    });
-    return [...mappa.values()];
-}
-
-function _doppioniRenderControlli(gruppo, posizioni) {
-    const controlli = document.getElementById(_doppioniInline ? 'doppioniPannelloPc' : 'doppioniControlliContainer');
-    if (!controlli || _doppioniGruppoApertoIndice == null) return;
-    const eur = (v) => formattaEuro(v);
-
-    _doppioniPosizioniRaggruppateCorrenti = _doppioniPosizioniRaggruppate(posizioni);
-    if (_doppioniInline) {
-        const prima = gruppo.righe[0] || {};
-        const src = gruppo.immagine ? (_urlImmagineVisualizzabile(gruppo.immagine, 300) || '') : '';
-        const sotto = gruppo.tipo === 'carte'
-            ? [prima.code, prima.lang, prima.cond].filter(Boolean).join(' · ')
-            : [prima.codice, prima.lingua].filter(Boolean).join(' · ');
-        const idMod = escapeJsAttr(String(prima.id));
-        const apri = gruppo.tipo === 'carte' ? `role="button" tabindex="0" aria-label="Apri la carta" onclick="apriFlipCardHome('${idMod}', { nascondiVaiAlBinder: true })"` : '';
-        controlli.innerHTML = `
-            <div class="dp-p-testa">
-                <span class="dp-p-fig dp-fig-${gruppo.tipo}" ${apri}>${src ? `<img src="${src}" alt="">` : `<i class="fa-solid ${gruppo.tipo === 'carte' ? 'fa-image' : 'fa-box'}"></i>`}</span>
-                <div class="dp-p-testo">
-                    <div class="dp-p-nome">${escapeHtml(gruppo.nome)}</div>
-                    <div class="dp-p-sotto">${escapeHtml(sotto)}</div>
-                    <div class="dp-p-stat">
-                        <div><b>${gruppo.qtyTotale}</b><span>copie</span></div>
-                        <div><b>${eur(gruppo.valoreStack)}</b><span>valore stack</span></div>
-                        <div><b>${eur(gruppo.prezzoUnitario * (gruppo.qtyTotale - 1))}</b><span>extra</span></div>
-                    </div>
-                    <button type="button" class="dp-p-btn" onclick="${gruppo.tipo === 'carte' ? `_doppioniApriModificaCarta('${idMod}')` : `_doppioniApriModificaBox('${idMod}')`}"><i class="fa-solid fa-pen"></i> Modifica</button>
-                    ${gruppo.tipo === 'carte' ? '<div class="dp-p-nota">Clicca la carta per vederla a tutto schermo e girarla</div>' : ''}
-                </div>
-            </div>
-            <div class="dp-p-titolo">Dove sono le copie</div>
-            <div id="doppioniPosizioniElenco">${_doppioniPosizioniRaggruppateCorrenti.map((p, i) => `
-                <div class="dp-p-pos" onclick="_doppioniSelezionaSorgente(${i})">
-                    <span><i class="fa-solid fa-location-dot"></i> ${escapeHtml(p.etichetta.replace(/^In "(.*)"$/, '$1'))}</span><b>${p.qtyTotale} ${p.qtyTotale === 1 ? 'copia' : 'copie'}</b>
-                    <button type="button">Sposta da qui</button>
-                </div>`).join('')}</div>
-            <div id="doppioniSpostaFlusso"></div>`;
-        return;
-    }
-    const righePosizioni = _doppioniPosizioniRaggruppateCorrenti.map((p, i) => `
-        <div class="pg-riga" data-tocca>
-            <div class="pg-testo"><b>${p.qtyTotale} ${p.qtyTotale === 1 ? 'copia' : 'copie'}</b><span>${escapeHtml(p.etichetta)}</span></div>
-            <button class="pg-filtro" onclick="_doppioniSelezionaSorgente(${i})">Sposta da qui</button>
-        </div>`).join('');
-
-    controlli.innerHTML = `
-        <div class="doppioni-pannello-corpo">
-            <button class="close-modal-btn" onclick="_doppioniChiudiDettaglio()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
-            <div class="page-header" style="padding:0 1.6rem 0.6rem 0;"><span class="page-title" style="font-size:1rem;">${escapeHtml(gruppo.nome)}</span></div>
-            <div class="pg-stat">
-                <div><b>${gruppo.qtyTotale}</b><span>Copie totali</span></div>
-                <div><b>${eur(gruppo.valoreStack)}</b><span>Valore stack</span></div>
-            </div>
-            <div class="pg-elenco" id="doppioniPosizioniElenco">${righePosizioni}</div>
-            <div id="doppioniSpostaFlusso"></div>
-            <div class="pg-bottoni">
-                <button class="primario" onclick="${gruppo.tipo === 'carte' ? `_doppioniApriModificaCarta('${gruppo.righe[0].id}')` : `_doppioniApriModificaBox('${gruppo.righe[0].id}')`}"><i class="fa-solid fa-pen"></i> Modifica</button>
-            </div>
-        </div>
-    `;
-}
-
-function _doppioniApriModificaCarta(id) {
-    _doppioniChiudiDettaglio();
-    _doppioneApriModifica(id);
-}
-function _doppioniApriModificaBox(id) {
-    _doppioniChiudiDettaglio();
-    apriModificaSealed(id);
-}
-
-function _doppioniSelezionaSorgente(indicePosizione) {
-    const posizione = _doppioniPosizioniRaggruppateCorrenti[indicePosizione];
-    if (!posizione) return;
-    _doppioniRigheSorgenteScelta = posizione.righe;
-    _doppioniLuoghiSorgente = posizione.luoghi;
-
-    const qtyDisponibile = posizione.qtyTotale;
-    const flusso = document.getElementById('doppioniSpostaFlusso');
-    flusso.innerHTML = `
-        <div class="pg-pagina" style="padding-top:0.6rem;">
-            <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.4rem;">Quante ne sposti? Ne hai ${qtyDisponibile} in questa posizione.</p>
-            <input type="number" id="doppioniQuantitaSposta" min="1" max="${qtyDisponibile}" value="${qtyDisponibile}" style="width:100%; padding:0.6rem 0.8rem; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-dark); font-size:1rem; font-weight:700; margin-bottom:0.8rem;">
-            <button class="primario" style="width:100%; justify-content:center;" onclick="_doppioniMostraDestinazioni()">Avanti — scegli dove</button>
-        </div>
-    `;
-}
-
-async function _doppioniMostraDestinazioni() {
-    const flusso = document.getElementById('doppioniSpostaFlusso');
-    const inputQty = document.getElementById('doppioniQuantitaSposta');
-    const quantita = Math.max(1, parseInt(inputQty.value, 10) || 1);
-
-    flusso.innerHTML += `<p style="text-align:center; padding:0.6rem 0;"><i class="fa-solid fa-spinner fa-spin"></i></p>`;
-
-    const userId = await authGetUserId();
-    if (!userId) return;
-
-    const gruppi = _doppioniModalita === 'carte' ? _doppioniGruppiCarte : _doppioniGruppiBox;
-    const gruppo = gruppi[_doppioniGruppoApertoIndice];
-    if (!gruppo || !_doppioniRigheSorgenteScelta || _doppioniRigheSorgenteScelta.length === 0) return;
-
-    if (!_doppioniDestinazioniCache) {
-        if (gruppo.tipo === 'carte') {
-            const { data, error } = await locationsScambioAutomatico(userId);
-            if (error) console.error('_doppioniMostraDestinazioni (locationsScambioAutomatico):', error.message);
-            _doppioniDestinazioniCache = (data || []).map(r => ({ tipo: 'location', valore: r.nome, etichetta: r.nome, scambioAutomatico: r.scambio_automatico }));
-        } else {
-            const { data, error } = await scaffaliList(userId);
-            if (error) console.error('_doppioniMostraDestinazioni (scaffaliList):', error.message);
-            _doppioniDestinazioniCache = (data || [])
-                .filter(s => s.tipo !== 'scambio')
-                .map(s => ({ tipo: 'scaffale', scaffaleId: s.id, etichetta: s.nome }));
-        }
-    }
+async function _doppioniScegliDove(quante) {
+    const partenza = _doppioniPartenza, sposta = document.getElementById('doppioniSposta');
+    const quantita = Math.min(Math.max(1, parseInt(quante, 10) || 1), partenza.copie);
+    sposta.innerHTML = _DOPPIONI_ATTESA;
+    const { data, error } = await _doppioniDoveSiPuo();
+    if (partenza !== _doppioniPartenza) return;         // intanto ha scelto un'altra posizione
+    if (error) { sposta.innerHTML = nonLetto('le location', `_doppioniScegliDove(${quantita})`); return; }
 
     // dove sono già non si propone
-    const opzioni = [{ tipo: 'scambio', etichetta: 'Scambio' }, ..._doppioniDestinazioniCache]
-        .filter(o => !_doppioniLuoghiSorgente.some(l => l.tipo === o.tipo && (l.tipo === 'scambio' || l.etichetta === o.etichetta)));
-
-    const bottoni = opzioni.map((o, i) => `<button class="pg-filtro" onclick="_doppioniConfermaSposta(${i}, ${quantita})">${escapeHtml(o.etichetta)}</button>`).join('');
-    _doppioniOpzioniDestinazioneCorrenti = opzioni;
-
-    flusso.innerHTML = `
-        <div class="pg-pagina" style="padding-top:0.6rem;">
-            <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.4rem;">Dove le sposti?</p>
-            <div class="pg-bottoni" style="flex-wrap:wrap;">${bottoni}</div>
-        </div>
-    `;
+    _doppioniDestinazioni = data.filter(d => !partenza.luoghi.some(l => l.id === d.id));
+    sposta.innerHTML = `
+        <div class="dp-p-sposta">
+            <p>Dove sposti ${quantita === 1 ? 'la copia' : `le ${quantita} copie`}?</p>
+            <div class="dp-p-dove">${_doppioniDestinazioni.map((d, i) => `<button type="button" onclick="_doppioniSposta(${i}, ${quantita})">${escapeHtml(d.nome)}</button>`).join('') || 'Non c\'è nessun altro posto.'}</div>
+        </div>`;
 }
-let _doppioniOpzioniDestinazioneCorrenti = [];
 
-async function _doppioniConfermaSposta(indiceOpzione, quantitaRichiesta) {
-    const opzione = _doppioniOpzioniDestinazioneCorrenti[indiceOpzione];
-    if (!opzione || !_doppioniRigheSorgenteScelta) return;
+async function _doppioniDoveSiPuo() {
+    if (_doppioniModalita === 'box') {
+        const scambio = _scaffaleScambio();
+        return { data: [scambio, ..._scaffaliElenco.filter(s => s !== scambio)].filter(Boolean).map(s => ({ id: s.id, nome: _scaNomeScaffale(s) })) };
+    }
+    const { data, error } = await locationsScambioAutomatico(await authGetUserId());
+    return { data: [_DOPPIONI_SCAMBIO, ...(data || []).map(l => ({ id: 'in ' + l.nome, nome: l.nome, scambioAutomatico: l.scambio_automatico }))], error };
+}
 
-    const gruppi = _doppioniModalita === 'carte' ? _doppioniGruppiCarte : _doppioniGruppiBox;
-    const gruppo = gruppi[_doppioniGruppoApertoIndice];
-    if (!gruppo) return;
-
-    const flusso = document.getElementById('doppioniSpostaFlusso');
-    flusso.innerHTML = `<p style="text-align:center; padding:0.6rem 0;"><i class="fa-solid fa-spinner fa-spin"></i> Sposto...</p>`;
-
-    let restante = Math.max(1, quantitaRichiesta);
-    let spostateFinQui = 0;
-    for (const rigaSorgente of _doppioniRigheSorgenteScelta) {
-        if (restante <= 0) break;
-        const riga = gruppo.righe.find(r => String(r.id) === String(rigaSorgente.rigaId));
-        if (!riga) continue;
-
-        const daQuestaRiga = Math.min(restante, rigaSorgente.qty);
-        const risultato = gruppo.tipo === 'carte'
-            ? await _doppioniSpostaCarta(riga, daQuestaRiga, opzione)
-            : await _doppioniSpostaBox(riga, daQuestaRiga, opzione);
-
-        if (risultato.error) {
-            const notaParziale = spostateFinQui > 0 ? `\n\n${spostateFinQui} copie erano già state spostate correttamente prima di questo errore.` : '';
-            mostraAvviso('❌ Errore nello spostamento: ' + risultato.error.message + notaParziale);
-            flusso.innerHTML = '';
-            if (gruppo.tipo === 'carte') await caricaCarteReali(); else await caricaProdottiSealedReali();
-            _doppioniGruppiCarte = _doppioniRaggruppaCarte();
-            _doppioniGruppiBox = _doppioniRaggruppaBox();
-            _doppioniRenderGriglia();
-            return;
+async function _doppioniSposta(indice, quantita) {
+    const destinazione = _doppioniDestinazioni[indice], { righe } = _doppioniPartenza, carte = _doppioniModalita === 'carte';
+    await unoPerVolta('sposta copie', async () => {
+        document.getElementById('doppioniSposta').innerHTML = _DOPPIONI_ATTESA;
+        let restano = quantita, errore = null;
+        for (const riga of righe) {
+            const copie = Math.min(restano, riga.qty);
+            if (!copie) break;
+            ({ error: errore } = await (carte ? _doppioniSpostaCarta : _doppioniSpostaBox)(riga, copie, destinazione));
+            if (errore) break;
+            restano -= copie;
         }
-
-        spostateFinQui += daQuestaRiga;
-        restante -= daQuestaRiga;
-    }
-
-    if (gruppo.tipo === 'carte') await caricaCarteReali();
-    else await caricaProdottiSealedReali();
-
-    _doppioniGruppiCarte = _doppioniRaggruppaCarte();
-    _doppioniGruppiBox = _doppioniRaggruppaBox();
-    _doppioniRenderGriglia();
-
-    const gruppiAggiornati = gruppo.tipo === 'carte' ? _doppioniGruppiCarte : _doppioniGruppiBox;
-    const stessoGruppo = gruppiAggiornati.find(g => g.chiave === gruppo.chiave);
-    if (!stessoGruppo) {
-        _doppioniChiudiDettaglio();
-        return;
-    }
-    const nuovoIndice = gruppiAggiornati.indexOf(stessoGruppo);
-    _doppioniGruppoApertoIndice = nuovoIndice;
-    _doppioniRigheSorgenteScelta = null;
-    const posizioni = await _doppioniCaricaPosizioni(stessoGruppo);
-    _doppioniRenderControlli(stessoGruppo, posizioni);
+        if (errore) mostraAvviso(`❌ ${restano < quantita ? `${numeroDi(quantita - restano, 'copia spostata', 'copie spostate')} su ${quantita}` : 'Copie non spostate'}: ${motivoErrore(errore)}.`);
+        _doppioniMostrato = '';
+        await (carte ? caricaCarteReali() : _sealedRinfrescaDopoModifica());
+        _doppioniAggiorna();
+    });
 }
 
 // Le copie da spostare: se non sono tutte, il DB le mette prima in una riga nuova (sql/224).
-async function _doppioniRigaDaSpostare(tipo, riga, quantita, copie) {
-    if (quantita >= copie) return { data: riga.id, error: null };
-    return dividiCopie(tipo, riga.id, quantita, copie);
+async function _doppioniRigaDaSpostare(tipo, riga, quantita) {
+    if (quantita >= riga.qty) return { data: riga.id, error: null };
+    return dividiCopie(tipo, riga.id, quantita, riga.qty);
 }
 
 async function _doppioniSpostaCarta(riga, quantita, destinazione) {
-    const copie = Number(riga.qty) || 1;
-    if (destinazione.tipo === 'scambio') return scambioOffriCarta(riga.id, quantita, copie);
+    if (destinazione === _DOPPIONI_SCAMBIO) return scambioOffriCarta(riga.id, quantita, riga.qty);
 
-    const { data: cartaId, error } = await _doppioniRigaDaSpostare('carta', riga, quantita, copie);
+    const { data: cartaId, error } = await _doppioniRigaDaSpostare('carta', riga, quantita);
     if (error) return { error };
-    const { error: errLocation } = await cardsUpdateCampo('carte', cartaId, 'location', destinazione.valore);
+    const { error: errLocation } = await cardsUpdateCampo('carte', cartaId, 'location', destinazione.nome);
     // una location che va in Scambio da sola (sql/129) ce l'ha appena messa: lì resta
     if (errLocation || destinazione.scambioAutomatico || !_idsInScambio.has(String(cartaId))) return { error: errLocation };
     return binderCarteDeleteOne(await authGetUserId(), _binderScambioId, cartaId);
 }
 
 async function _doppioniSpostaBox(riga, quantita, destinazione) {
-    const userId = await authGetUserId();
-    if (!userId) return { error: { message: 'Utente non autenticato.' } };
-    const { data: prodottoId, error } = await _doppioniRigaDaSpostare('sealed', riga, quantita, Number(riga.qty) || 1);
+    const { data: prodottoId, error } = await _doppioniRigaDaSpostare('sealed', riga, quantita);
     if (error) return { error };
-
-    if (destinazione.tipo === 'scambio') {
-        const { data: scaffaleScambio, error: errGarantisci } = await scaffaleScambioGarantisci(userId);
-        if (errGarantisci) return { error: errGarantisci };
-        return scaffaleProdottoImpostaQuantitaScambio(userId, scaffaleScambio.id, prodottoId, quantita);
-    }
-    const { error: errAggiungi } = await scaffaleProdottoAggiungi(userId, destinazione.scaffaleId, prodottoId);
-    return errAggiungi ? { error: errAggiungi } : scaffaleProdottoSoloQui(userId, destinazione.scaffaleId, prodottoId);
+    const inScambio = destinazione.id === _scaffaleScambio()?.id;
+    const errore = await _scaMetti(destinazione.id, prodottoId, true, inScambio ? quantita : 0);
+    return errore || inScambio ? { error: errore } : scaffaleProdottoSoloQui(await authGetUserId(), destinazione.id, prodottoId);
 }

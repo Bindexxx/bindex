@@ -6,7 +6,6 @@ const authEmail    = document.getElementById('authEmail');
         const authSubmit   = document.getElementById('authSubmit');
         const mantieniAccessoToggle = document.getElementById('mantieniAccesso');
         const REGEX_USERNAME = /^[a-z0-9_]{3,20}$/;
-        let _locationCaricate = false;
         let _locationComuneCaricata = false;
         let _destinazioneInserimento = 'collezione';
         let _tipoInserimento = 'carta';

@@ -2,20 +2,26 @@
 
 async function apriWidgetBinders() {
     _chiudiBinderDettaglio();       // la pagina riparte dalla griglia, anche se c'era un binder aperto
-    const userId = await authGetUserId();
-    if (!userId) return;
-
-    await Promise.all([_caricaModalitaBinderUtente(userId), _garantisciTuttiIBinder(userId)]);
-
-    const { data, error } = await bindersQueryTutti(userId);
-    if (error) { console.error('apriWidgetBinders:', error.message); return; }
-    _bindersElenco = data || [];
-    _fotoBinder = null;             // una copertina può essere cambiata su un altro dispositivo
-    await renderGrigliaBinders();
+    const [letti] = await Promise.all([_bindersLeggi(), _caricaModalitaBinderUtente()]);
+    if (letti) { await renderGrigliaBinders(); return; }
+    document.getElementById('bindersRiepilogo').textContent = '';
+    document.getElementById('bindersContenitoriGrid').innerHTML = nonLetto('i binder', 'apriWidgetBinders()');
 }
 
-async function _caricaModalitaBinderUtente(userId) {
-    const { data, error } = await userSettingsGet(userId);
+// I binder, creando quelli che mancano. false: non si sono potuti leggere.
+async function _bindersLeggi() {
+    const userId = await authGetUserId();
+    if (!userId) return false;
+    await _garantisciTuttiIBinder(userId);
+    const { data, error } = await bindersQueryTutti(userId);
+    if (error) { console.error('[binder] elenco:', error.message); return false; }
+    _bindersElenco = data || [];
+    _fotoBinder = null;             // una copertina può essere cambiata su un altro dispositivo
+    return true;
+}
+
+async function _caricaModalitaBinderUtente() {
+    const { data, error } = await userSettingsGet(await authGetUserId());
     if (!error && data && data.binder_modalita_visualizzazione) {
         _binderModalita = data.binder_modalita_visualizzazione;
     }
@@ -44,24 +50,11 @@ function _bindersPcLarghezza() {
     return !!el && el.clientWidth >= 780;
 }
 
-function _bindersCartePerStat(binder, idsBinder) {
-    if (binder.tipo === 'location') return carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione' && c.location === binder.location_valore);
-    if (binder.tipo === 'wishlist') return carteReali.filter(c => c.tabella === 'wishlist');
-    const ids = new Set((idsBinder || []).map(String));
-    return carteReali.filter(c => c.tabella === 'carte' && ids.has(String(c.id)));
-}
-
-async function _calcolaStatBinder(userId, binder) {
-    let ids = null;
-    if (binder.tipo === 'extra' || binder.tipo === 'scambio') {
-        const { data, error } = await _selectTuttePagine(binderCarteQuery(userId, binder.id));
-        if (error) console.error('_calcolaStatBinder:', error.message);
-        ids = (data || []).map(r => r.carta_id);
-    }
-    const carte = _bindersCartePerStat(binder, ids);
-    const n = (binder.tipo === 'extra' || binder.tipo === 'scambio') ? (ids || []).length : carte.length;
-    const valore = carte.reduce((t, c) => t + (Number(c.price) || 0) * (Number(c.qty) || 1), 0);
-    return { n, valore };
+// Quante carte ha un binder e quanto valgono, da quelle già lette con la Collezione.
+function _calcolaStatBinder(binder) {
+    const dentro = { wishlist: () => true, location: c => c.location === binder.location_valore, scambio: c => _idsInScambio.has(c.id), extra: c => _idsNelBinder.has(c.id) }[binder.tipo];
+    const carte = carteReali.filter(c => c.tabella === (binder.tipo === 'wishlist' ? 'wishlist' : 'carte') && dentro(c));
+    return { n: carte.length, valore: valoreDi(carte) };
 }
 
 function _bindersCopertinaHtml(binder, copertinaUrl, grande) {
@@ -109,8 +102,7 @@ function bindersImpostazioniDa(binderId) {
 async function renderGrigliaBinders() {
     const userId = await authGetUserId();
     _bindersRighe = await Promise.all(_bindersElenco.map(async binder => {
-        const [stat, copertinaUrl] = await Promise.all([_calcolaStatBinder(userId, binder), _risolviCopertinaBinder(userId, binder)]);
-        return { binder, stat, copertinaUrl };
+        return { binder, stat: _calcolaStatBinder(binder), copertinaUrl: await _risolviCopertinaBinder(userId, binder) };
     }));
     _disegnaGrigliaBinders();
 }
@@ -451,7 +443,7 @@ function _binderSincronizzaTesta() {
     const sotto = document.getElementById('binderDettaglioSotto');
     if (sotto && binder) {
         const n = _carteBinderAttivoCache.length;
-        const valore = _carteBinderAttivoCache.reduce((t, c) => t + (Number(c.price) || 0) * (Number(c.qty) || 1), 0);
+        const valore = valoreDi(_carteBinderAttivoCache);
         sotto.innerHTML = `${n} cart${n === 1 ? 'a' : 'e'}${valore > 0 ? ' · ' + formattaEuro(valore) : ''}${binder.stato_pubblicazione === 'pubblico' ? ' · <i class="fa-solid fa-globe"></i>' : ''}`;
     }
     const cond = document.getElementById('binderCondividiBtn');

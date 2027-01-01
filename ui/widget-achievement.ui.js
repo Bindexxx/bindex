@@ -20,7 +20,6 @@ CATALOGO_WIDGET.achievement = {
             });
         return { righe: [`${posseduti} di ${totale}`], dati: { totale, posseduti, ultime } };
     },
-    azione: (dati, evt) => { apriDettaglioWidget('achievement', evt); },
 };
 
 const ACHIEVEMENT_VETRINA_MAX = 3;

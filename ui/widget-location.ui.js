@@ -60,7 +60,6 @@ function _locIconaFallback(nome) {
 
 function _locInvalidaCache() {
     _locationDisponibiliCache = null;
-    _locationCaricate = false;
     _locationComuneCaricata = false;
 }
 

@@ -5,8 +5,8 @@ CATALOGO_WIDGET.contributi = {
         tagliaDefault: '6x4',
         tab: 'contributi',
         preview: async () => {
-            const d = await _contributiConCache();
-            if (!d) return { righe: ['Dati non disponibili'], dati: null };
+            const d = await _contributiLeggi();
+            if (!d) return { righe: ['—'], dati: null };
             const perc = d.gruppo ? Math.round((d.miei / d.gruppo) * 100) : null;
             return {
                 righe: [perc != null ? `${perc}% dei controlli` : `${d.miei} cart${d.miei === 1 ? 'a' : 'e'} per il gruppo`],
@@ -15,42 +15,20 @@ CATALOGO_WIDGET.contributi = {
         },
 };
 
-const TTL_CONTRIBUTI_MS = 5 * 60 * 1000;
-let _cacheContributi = { quando: 0, dati: null };
-
-async function _contributiConCache() {
-    if (_cacheContributi.dati && Date.now() - _cacheContributi.quando < TTL_CONTRIBUTI_MS) return _cacheContributi.dati;
-    if (typeof contributiGruppoLeggi !== 'function') return null;
-    try {
-        const { data, error } = await contributiGruppoLeggi();
-        if (error || !data) return null;
-        _cacheContributi = { quando: Date.now(), dati: data };
-        return data;
-    } catch (e) {
-        console.error('[widget contributi]', e);
-        return null;
-    }
+// Si rileggono ogni 5 minuti. null se non ci si riesce.
+let _contributi = { quando: 0, dati: null };
+async function _contributiLeggi() {
+    if (_contributi.dati && Date.now() - _contributi.quando < 5 * 60000) return _contributi.dati;
+    const { data } = await contributiGruppoLeggi();
+    if (data) _contributi = { quando: Date.now(), dati: data };
+    return data;
 }
 
 async function renderPaginaContributi() {
     const container = document.getElementById('contributiContenuto');
-    if (!container) return;
-
-    let d;
-    try {
-        d = await _contributiConCache();
-    } catch (e) {
-        console.error('renderPaginaContributi:', e);
-        d = null;
-    }
-
+    const d = await _contributiLeggi();
     if (!d) {
-        container.innerHTML = `
-            <div class="page-header">
-                <span class="page-title">Contributi al gruppo</span>
-            </div>
-            <div class="stato-vuoto"><i class="fa-solid fa-triangle-exclamation"></i><br>Dati non disponibili al momento.</div>
-        `;
+        container.innerHTML = `<div class="page-header"><span class="page-title">Contributi al gruppo</span></div>${nonLetto('i contributi', 'renderPaginaContributi()')}`;
         return;
     }
 

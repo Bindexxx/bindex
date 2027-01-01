@@ -79,39 +79,38 @@ function offri(db, { p_carta_id: id, p_quantita: n, p_copie_viste: viste }) {
   rpc.length = 0;
 
   // ── Sealed
-  await pg.evaluate(() => apriPaginaScaffali());
+  await pg.evaluate(() => apriDettaglioWidget('scaffali', null));
+  await pg.waitForFunction(() => prodottiSealedReali.length === 3 && !!_scaffaleScambio() && !!document.querySelector('#scaffaliContenitoriGrid .sc-riga'));
   await pg.evaluate(() => { apriModaleQuantitaScambioSealed('p1'); document.getElementById('scambioSealedQuantitaInput').value = '50'; confermaQuantitaScambioSealed(); });
   await fermo();
-  uguale('sealed: 50 pezzi offerti avendone 2', [db.scaffale_prodotti.find(r => r.prodotto_id === 'p1').quantita_offerta, await pg.evaluate(() => _quantitaOfferteScambioSealed.p1)], [2, 2]);
-  await pg.evaluate(async (s) => { await apriScaffaleDettaglio(s); await rimuoviProdottoDaScaffaleAttivo('p2'); }, VETRINA);
-  uguale('tolto da uno scaffale normale: è ancora in Scambio', [db.scaffale_prodotti.filter(r => r.prodotto_id === 'p2').map(r => r.scaffale_id), await pg.evaluate(() => _quantitaOfferteScambioSealed.p2)], [[S_SCAMBIO], 1]);
+  uguale('sealed: 50 pezzi offerti avendone 2', [db.scaffale_prodotti.find(r => r.prodotto_id === 'p1').quantita_offerta, await pg.evaluate(() => _offertiInScambio('p1'))], [2, 2]);
+  await pg.evaluate(async (s) => { apriScaffaleDettaglio(s); await rimuoviProdottoDaScaffaleAttivo('p2'); }, VETRINA);
+  uguale('tolto da uno scaffale normale: è ancora in Scambio', [db.scaffale_prodotti.filter(r => r.prodotto_id === 'p2').map(r => r.scaffale_id), await pg.evaluate(() => _offertiInScambio('p2'))], [[S_SCAMBIO], 1]);
 
   // ── Doppioni: apre il gruppo, sceglie da dove, quante e la destinazione; restituisce le destinazioni proposte
   const sposta = async (modalita, nome, daDove, quante, dove) => pg.evaluate(async ([modalita, nome, daDove, quante, dove]) => {
-    _doppioniModalita = modalita;
-    _doppioniGruppiCarte = _doppioniRaggruppaCarte();
-    _doppioniGruppiBox = _doppioniRaggruppaBox();
-    await _doppioniApriDettaglio((modalita === 'carte' ? _doppioniGruppiCarte : _doppioniGruppiBox).findIndex(g => g.nome === nome));
-    _doppioniSelezionaSorgente(_doppioniPosizioniRaggruppateCorrenti.findIndex(p => p.etichetta === daDove));
-    document.getElementById('doppioniQuantitaSposta').value = quante;
-    await _doppioniMostraDestinazioni();
-    const proposte = _doppioniOpzioniDestinazioneCorrenti.map(o => o.etichetta);
-    await _doppioniConfermaSposta(proposte.indexOf(dove), quante);
+    _doppioniCambiaModalita(modalita);
+    _doppioniApri(_doppioniGruppi.findIndex(g => g.nome === nome));
+    _doppioniSpostaDa(_doppioniPosizioni.findIndex(p => p.nome === daDove));
+    await _doppioniScegliDove(quante);
+    const proposte = _doppioniDestinazioni.map(d => d.nome);
+    await _doppioniSposta(proposte.indexOf(dove), quante);
     return proposte;
   }, [modalita, nome, daDove, quante, dove]);
-  await pg.evaluate(async () => { document.getElementById('doppioni').classList.add('active'); await renderPaginaDoppioni(); });
+  await pg.evaluate(() => apriDettaglioWidget('doppioni', null));
+  await pg.waitForFunction(() => _doppioniBoxLetti === true);
 
-  uguale('Doppioni: dallo Scambio non si propone lo Scambio', await sposta('carte', 'Carta 4', 'In Scambio', 1, 'Album'), ['Album', 'Fiera']);
+  uguale('Doppioni: dallo Scambio non si propone lo Scambio', await sposta('carte', 'Carta 4', 'Scambio', 1, 'Album'), ['Album', 'Fiera']);
   uguale('…e 1 copia su 3 esce in una riga nuova', [rpc.splice(0), db.carte.filter(c => c.nome === 'Carta 4').map(c => c.qty).sort()], [[['dividi', 'carta', 1, 3]], [1, 2]]);
-  await sposta('carte', 'Carta 5', 'In Scambio', 2, 'Fiera');
+  await sposta('carte', 'Carta 5', 'Scambio', 2, 'Fiera');
   uguale('tutte in una location che va in Scambio da sola: l\'offerta resta', [rpc.splice(0), db.carte.find(c => c.id === id(5)).location, righe(5)], [[], 'Fiera', '2/2']);
-  await sposta('carte', 'Carta 5', 'In Scambio', 2, 'Album');
+  await sposta('carte', 'Carta 5', 'Scambio', 2, 'Album');
   uguale('tutte in una location normale: esce dallo Scambio', [db.carte.find(c => c.id === id(5)).location, righe(5)], ['Album', '2/-']);
 
-  uguale('sealed: non si propone lo scaffale in cui è', await sposta('box', 'Box', 'In "Vetrina"', 1, 'Armadio'), ['Scambio', 'Armadio']);
+  uguale('sealed: non si propone lo scaffale in cui è', await sposta('box', 'Box', 'Vetrina', 1, 'Armadio'), ['Scambio', 'Armadio']);
   const scaffaliBox = () => db.prodotti_sealed.filter(p => p.nome === 'Box').map(p => [p.qty, db.scaffale_prodotti.filter(r => r.prodotto_id === p.id).map(r => r.scaffale_id)]);
   uguale('1 pezzo su 4 passa sull\'altro scaffale', [rpc.splice(0), scaffaliBox()], [[['dividi', 'sealed', 1, 4]], [[3, [VETRINA]], [1, [ARMADIO]]]]);
-  await sposta('box', 'Box', 'In "Vetrina"', 3, 'Armadio');
+  await sposta('box', 'Box', 'Vetrina', 3, 'Armadio');
   uguale('tutti i pezzi: lasciano lo scaffale di prima', [rpc.splice(0), scaffaliBox()], [[], [[3, [ARMADIO]], [1, [ARMADIO]]]]);
 
   uguale('nessun errore nella pagina', errori, []);

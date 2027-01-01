@@ -1,8 +1,10 @@
 // Le pagine vere del sito in Chromium, lette da questa cartella, con un Supabase finto e il resto della rete chiuso.
 //   const { apriSito } = require('./lib/sito-finto');
-//   const { pg, errori, chiudi } = await apriSito(browser, 'index.html', { dentro: true, risposte: { carte: [...] } });
+//   const { pg, errori, chiamate, chiudi } = await apriSito(browser, 'index.html', { dentro: true, risposte: { carte: [...] } });
 // dentro   = si entra con l'account IO; senza, le pagine si aprono da ospite.
 // risposte = tabella o funzione del database → dati, o (url, richiesta) → dati. Quello che manca risponde vuoto.
+// guaste   = un Set di tabelle e funzioni: finché ci sono dentro, rispondono con un errore.
+// chiamate = [«METODO nome», dati mandati] di ogni richiesta al database, in ordine.
 // contesto = opzioni di browser.newContext (viewport, hasTouch…).
 // versione = la versione che tools/versiona_file.py scrive nelle pagine pubblicate; senza, la pagina è come nel repo.
 // prepara  = (cx) => …, prima di aprire la pagina: altre regole di rete (vincono su quelle di qui).
@@ -50,14 +52,17 @@ function tabella(db, nome, chiave = 'id') {
 
 const lancia = () => chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 
-async function apriSito(browser, indirizzo, { dentro = false, risposte = {}, contesto = {}, versione, prepara } = {}) {
+async function apriSito(browser, indirizzo, { dentro = false, risposte = {}, guaste = new Set(), contesto = {}, versione, prepara } = {}) {
   const cx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', ...contesto });
-  const errori = [];
+  const errori = [], chiamate = [];
   await cx.route('**/*', async (r) => {
     const req = r.request(), url = new URL(req.url());
     if (url.hostname.endsWith('supabase.co')) {
       if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
       const nome = url.pathname.split('/').pop(), rpc = url.pathname.includes('/rpc/');
+      const mandati = /json/.test(req.headers()['content-type'] || '') ? req.postDataJSON() : null;
+      chiamate.push([`${req.method()} ${nome}`, mandati]);
+      if (guaste.has(nome)) return r.fulfill({ status: 500, contentType: 'application/json', headers: CORS, body: '{"message":"giù"}' });
       let dati = url.pathname === '/auth/v1/user' ? IO : rpc ? null : [];
       if (nome in risposte) dati = typeof risposte[nome] === 'function' ? await risposte[nome](url, req) : risposte[nome];
       const uno = /vnd\.pgrst\.object/.test(req.headers().accept || '');
@@ -83,7 +88,7 @@ async function apriSito(browser, indirizzo, { dentro = false, risposte = {}, con
     if (s) localStorage.setItem('sb-xpfibrzsffurdlypxnrw-auth-token', JSON.stringify(s));
   }, dentro ? sessione() : null);
   await pg.goto('http://prova.local/' + indirizzo, { waitUntil: 'load' });
-  return { pg, cx, errori, chiudi: () => cx.close() };
+  return { pg, cx, errori, chiamate, chiudi: () => cx.close() };
 }
 
 module.exports = { IO, carta, tabella, lancia, apriSito };

@@ -195,8 +195,8 @@ function _impostazioniCompila() {
 }
 
 function _impApriZaino() {
+    _shop.scheda = 'zaino';
     apriDettaglioWidget('shop');
-    setTimeout(() => { if (typeof shopScheda === 'function') shopScheda('zaino'); }, 400);
 }
 
 function _impScorciatoieRender() {
@@ -234,13 +234,6 @@ function _impBadgeCambia(valore) {
         toggleBadgeWidget(true);
     }
     if (typeof _impSincronizzaControlli === 'function') _impSincronizzaControlli();
-}
-
-function _impAmbitoPrezziCambia(valore) {
-    prefAmbitoPrezziSet(valore);
-    _impostaAmbitoControlloPrezzi(valore);
-    _impostaAmbitoControlloPrezziSealed(valore);
-    if (typeof prezziMostraDiChi === 'function') prezziMostraDiChi();
 }
 
 function _impBannerCambia(valore) { prefBannerSet(valore); }

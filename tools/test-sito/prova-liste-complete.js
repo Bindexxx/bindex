@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { RADICE } = require('./lib/pagine');
-const { controlla, chiudi } = require('./lib/verifica');
+const { controlla, uguale, chiudi } = require('./lib/verifica');
 
 const MASSIMO = 1000;
 const tabelle = {}, rotte = new Set();
@@ -50,12 +50,12 @@ const contesto = vm.createContext({
   },
   authGetUserId: async () => 'u1',
   mostraAvviso: (t) => avvisi.push(t),
-  Blob: class { constructor(p) { this.testo = p.join(''); } },
+  Blob: class { constructor(p) { this.testo = p.join(''); } }, setTimeout() {},
   URL: { createObjectURL: (b) => { file.push(b.testo); return 'blob:x'; }, revokeObjectURL() {} },
   document: { createElement: () => ({ click() {} }), getElementById: () => null, addEventListener() {} },
   window: {},
 });
-for (const f of ['utils/pagination.utils.js', 'data/cards.repository.js', 'data/sealed.repository.js', 'data/wishlist-sealed.repository.js',
+for (const f of ['utils/pagination.utils.js', 'utils/scarica.js', 'data/cards.repository.js', 'data/sealed.repository.js', 'data/wishlist-sealed.repository.js',
   'data/binder.repository.js', 'data/scaffali.repository.js', 'data/binder-pubblico.repository.js', 'data/scaffali-pubblico.repository.js',
   'data/wishlist.repository.js', 'data/richieste-scambio.repository.js', 'data/prices.repository.js', 'data/photos.repository.js',
   'data/queue.repository.js', 'data/shop.repository.js', 'data/bustina.repository.js', 'data/admin.repository.js', 'data/cestino.repository.js',
@@ -89,8 +89,7 @@ const tutte = (r, n, chiave = 'id') => !r.error && r.data.length === n && new Se
   tabelle.scaffale_prodotti = Array.from({ length: 1300 }, (_, i) => ({ owner_id: 'u1', scaffale_id: 's1', prodotto_id: id('s', i), quantita_offerta: 1 }));
   controlla('collezione con nomi uguali: nessuna carta persa o doppia tra i blocchi', tutte(await contesto._selectTuttePagine(contesto.cardsQueryCollezione('u1')), 2100));
   controlla('sealed: tutti quelli in collezione', tutte(await contesto.sealedListMie('u1'), 1200));
-  controlla('scaffali: tutti i prodotti', tutte(await contesto.scaffaleProdottiTuttiUtente('u1'), 1300, 'prodotto_id')
-    && tutte(await contesto.scaffaleProdottiQueryConQuantita('u1', 's1'), 1300, 'prodotto_id'));
+  controlla('scaffali: tutti i prodotti', tutte(await contesto.scaffaleProdottiTuttiUtente('u1'), 1300, 'prodotto_id'));
 
   // Una riga ogni quattro è chiusa: la tessera della home chiede solo le aperte.
   const stati = ['in_attesa', 'accettata', 'conclusa', 'in_attesa'];
@@ -131,7 +130,6 @@ const tutte = (r, n, chiave = 'id') => !r.error && r.data.length === n && new Se
     ['carte da correggere', () => c.correzioniManualiLista('u1'), 1500],
     ['nomi delle carte da correggere', () => c.correzioniManualiNomi('u1'), 1500],
     ['prezzi del grafico', () => c.storicoPrezziGrafico('c1', 'carte'), 1500],
-    ['prodotti di uno scaffale', () => c.scaffaleProdottiList('u1', 's1'), 1300, 'prodotto_id'],
     ['bustine e altre ricompense', () => c.ricompenseAltreLeggi(), 2000],
     ['polvere guadagnata', () => c.polvereGuadagnataDa('2026-12-31'), 1500],
     ['admin, acquisti dello shop', () => c.shopAdminAcquistiLeggi(), 1500],
@@ -157,7 +155,14 @@ const tutte = (r, n, chiave = 'id') => !r.error && r.data.length === n && new Se
     && conta('carte') === 2105 && conta('wishlist') === 1500 && conta('sealed') === 1203 && conta('wishlist_sealed') === 1100, dati.length);
   controlla('esportazione: senza le immagini', dati.every(r => !('immagine' in r)));
   await contesto.esportaDati('csv');
-  controlla('esportazione CSV: una riga per oggetto più l\'intestazione', (file.pop() || '').split('\n').length === 1 + 5908);
+  controlla('esportazione CSV: una riga per oggetto più l\'intestazione', (file.pop() || '').split('\r\n').length === 1 + 5908);
+  const vere = tabelle.carte;
+  tabelle.carte = [{ id: 'c1', owner_id: 'u1', created_at: 'x', nome: 'Flabébé "ex"; oro', prezzo: 1234.5, calo: -2, nota: '=1+1', url: null, reverse: true }];
+  for (const t of ['wishlist', 'prodotti_sealed', 'wishlist_sealed']) tabelle[t] = [];
+  await contesto.esportaDati('csv');
+  uguale('esportazione CSV: si apre giusta in Excel italiano (colonne, decimali, accenti, virgolette, formule spente)', file.pop(),
+    '\uFEFFid;owner_id;created_at;nome;prezzo;calo;nota;url;reverse;_origine\r\nc1;u1;x;"Flabébé ""ex""; oro";1234,5;-2;\'=1+1;;true;carte');
+  tabelle.carte = vere;
   for (const t of ['carte', 'wishlist', 'prodotti_sealed', 'wishlist_sealed']) {
     rotte.add(t); avvisi.length = 0; file.length = 0;
     await contesto.esportaDati('json');

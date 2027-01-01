@@ -3,23 +3,14 @@
 CATALOGO_WIDGET.condividi = {
         titolo: 'Condividi', icona: 'fa-share-nodes',
         preview: async () => {
-            const [b, s] = await Promise.all([
-                typeof _widgetBinderLeggi === 'function' ? _widgetBinderLeggi() : null,
-                typeof _widgetScaffaliLeggi === 'function' ? _widgetScaffaliLeggi() : null,
-            ]);
-            if (!b && !s) return { righe: ['Cosa vuoi condividere?'] };
-            const binders = (b && b.binders) || [], scaffali = (s && s.scaffali) || [];
-            const pub = (x) => x.stato_pubblicazione === 'pubblico';
-            const pubbliche = binders.filter(pub).length + scaffali.filter(pub).length;
-            const private_ = binders.length + scaffali.length - pubbliche;
-            const copertine = binders.filter(pub).map(x => ({ nome: x.nome || '', colore: x.colore || null, pubblico: true }))
-                .concat(scaffali.filter(pub).map(x => ({ nome: x.nome || '', pubblico: true })));
+            const [b, scaffaliLetti] = await Promise.all([_widgetBinderLeggi(), _scaffaliLeggi()]);
+            if (!b || !scaffaliLetti) return { righe: ['Cosa vuoi condividere?'] };
+            const tutte = [...b.binders, ..._scaffaliElenco], pubbliche = tutte.filter(x => x.stato_pubblicazione === 'pubblico'), n = pubbliche.length;
             return {
-                righe: [pubbliche ? `${pubbliche} cos${pubbliche === 1 ? 'a pubblica' : 'e pubbliche'}` : 'Niente di pubblico'],
-                dati: { pubbliche, private: private_, copertine },
+                righe: [n ? `${n} cos${n === 1 ? 'a pubblica' : 'e pubbliche'}` : 'Niente di pubblico'],
+                dati: { pubbliche: n, private: tutte.length - n, copertine: pubbliche.map(x => ({ nome: x.nome || '', colore: x.colore || null, pubblico: true })) },
             };
         },
-        azione: (dati, punto) => { apriDettaglioWidget('condividi', punto); },
 };
 
 let _condividiElementi = [];
@@ -77,49 +68,38 @@ async function renderPaginaCondividi() {
     chiudiCondividiPannelloShare();
 
     const userId = await authGetUserId();
-
-    if (!Array.isArray(_bindersElenco) || _bindersElenco.length === 0) {
-        try { await apriWidgetBinders(); } catch (e) { console.error('renderPaginaCondividi: caricamento binder:', e); }
+    const [binderLetti, scaffaliLetti, nick] = await Promise.all([
+        _bindersElenco.length > 0 || _bindersLeggi(), !!_scaffaleScambio() || _scaffaliPronti(), _condividiNicknameLeggi(userId),
+    ]);
+    const riep = document.getElementById('condividiRiepilogo');
+    if (!binderLetti || !scaffaliLetti) {
+        riep.textContent = '';
+        container.innerHTML = nonLetto('i binder e gli scaffali', 'renderPaginaCondividi()');
+        return;
     }
-    if (userId) {
-        try { await _garantisciScaffaliElencoWidget(userId); } catch (e) { console.error('renderPaginaCondividi: caricamento scaffali:', e); }
-        _condividiNick = await _condividiNicknameLeggi(userId);
-    }
+    _condividiNick = nick;
 
-    const binders = (Array.isArray(_bindersElenco) ? _bindersElenco : []).slice()
+    const binders = _bindersElenco.slice()
         .sort((a, b) => (_CD_ORDINE_BINDER[a.tipo] ?? 9) - (_CD_ORDINE_BINDER[b.tipo] ?? 9) || String(a.nome || '').localeCompare(String(b.nome || '')));
-    const scaffali = Array.isArray(_scaffaliElenco) ? _scaffaliElenco : [];
-
     const elBinder = await Promise.all(binders.map(async b => ({
         key: 'b:' + b.id, kind: 'binder', id: b.id, tipo: b.tipo,
         nome: b.nome || b.location_valore || b.tipo,
         pubblico: b.stato_pubblicazione === 'pubblico' || b.tipo === 'scambio',
         fisso: b.tipo === 'scambio', nomeNonVisto: _nomeNonVisto(b, 'binder'),
-        cover: userId ? await _risolviCopertinaBinder(userId, b) : null,
+        cover: await _risolviCopertinaBinder(userId, b),
     })));
-    const elScaffali = scaffali.map(sc => ({
-        key: 's:' + sc.id, kind: 'scaffale', id: sc.id, tipo: sc.tipo,
-        nome: sc.nome || (sc.tipo === 'vetrina' ? 'Vetrina' : (sc.tipo === 'scambio' ? 'Scambio' : '(senza nome)')),
+    const elScaffali = _scaffaliElenco.map(sc => ({
+        key: 's:' + sc.id, kind: 'scaffale', id: sc.id, tipo: sc.tipo, nome: _scaNomeScaffale(sc),
         pubblico: sc.stato_pubblicazione === 'pubblico' || sc.tipo === 'scambio',
         fisso: sc.tipo === 'scambio', nomeNonVisto: _nomeNonVisto(sc, 'scaffale'), cover: null,
     }));
     _condividiElementi = elBinder.concat(elScaffali);
 
-    const riep = document.getElementById('condividiRiepilogo');
-    const nPub = _condividiElementi.filter(e => e.pubblico).length;
-    const nPriv = _condividiElementi.length - nPub;
-    if (riep) riep.innerHTML = _condividiElementi.length
-        ? `<b>${nPub} cos${nPub === 1 ? 'a pubblica' : 'e pubbliche'}</b> &middot; ${nPriv} priva${nPriv === 1 ? 'ta' : 'te'} &middot; link, QR o condivisione del telefono`
-        : 'Link, QR o condivisione del telefono';
-
-    if (!_condividiElementi.length) {
-        container.innerHTML = '<div class="stato-vuoto"><i class="fa-solid fa-share-nodes"></i><br>Nessun binder o scaffale ancora.</div>';
-        return;
-    }
+    const nPub = _condividiElementi.filter(e => e.pubblico).length, nPriv = _condividiElementi.length - nPub;
+    riep.innerHTML = `<b>${nPub} cos${nPub === 1 ? 'a pubblica' : 'e pubbliche'}</b> &middot; ${nPriv} privat${nPriv === 1 ? 'a' : 'e'} &middot; link, QR o condivisione del telefono`;
 
     if (!_condividiElementi.some(e => e.key === _condividiSelKey)) {
-        const primo = _condividiElementi.find(e => e.pubblico) || _condividiElementi[0];
-        _condividiSelKey = primo.key;
+        _condividiSelKey = (_condividiElementi.find(e => e.pubblico) || _condividiElementi[0])?.key;
     }
 
     const sezione = (titolo, elenco) => elenco.length ? `<div class="cd-sezione">${titolo}</div>` : '';
@@ -156,13 +136,6 @@ async function renderPaginaCondividi() {
     if (sel && pane) _condividiRenderDettaglio(sel, pane, false, false);
 }
 
-async function _garantisciScaffaliElencoWidget(userId) {
-    if (Array.isArray(_scaffaliElenco) && _scaffaliElenco.length > 0) return;
-    const { data, error } = await scaffaliList(userId);
-    if (error) { console.error('_garantisciScaffaliElencoWidget:', error.message); return; }
-    _scaffaliElenco = data || [];
-}
-
 // Il link di un binder o di uno scaffale, con i tuoi colori; per la wishlist anche col tuo nickname.
 function _linkCondivisioneWidget({ kind, id, tipo }) {
     const url = new URL(kind === 'binder' ? 'binder-pubblico.html' : 'scaffali-pubblico.html', window.location.href);
@@ -184,9 +157,7 @@ function _condividiDisegnaQr(contenitore, link, lato) {
 
 // Dal binder o dallo scaffale aperto (cosa = 'binder' o 'scaffale'): il pulsante c'è solo se è pubblico.
 async function openQrModal(cosa) {
-    const attivo = cosa === 'binder'
-        ? _bindersElenco.find(b => String(b.id) === String(_binderAttivo))
-        : _scaffaliElenco.find(sc => String(sc.id) === String(_scaffaleAttivo));
+    const attivo = cosa === 'binder' ? _bindersElenco.find(b => String(b.id) === String(_binderAttivo)) : _scaAperto();
     if (!attivo) return;
     if (attivo.tipo === 'wishlist') _condividiNick = await _condividiNicknameLeggi(await authGetUserId());
     _condividiLinkCorrente = _linkCondivisioneWidget({ kind: cosa, id: attivo.id, tipo: attivo.tipo });
@@ -342,10 +313,8 @@ async function _condividiRendiPubblico(key) {
     const { error } = el.kind === 'binder'
         ? await binderImpostaPubblicazione(userId, el.id, true)
         : await scaffaleImpostaPubblicazione(userId, el.id, true);
-    if (error) { mostraAvviso('Errore: ' + error.message); return; }
-    const origine = el.kind === 'binder'
-        ? (_bindersElenco || []).find(b => String(b.id) === String(el.id))
-        : (_scaffaliElenco || []).find(sc => String(sc.id) === String(el.id));
+    if (error) { mostraAvviso(`❌ Non salvato: ${motivoErrore(error)}.`); return; }
+    const origine = (el.kind === 'binder' ? _bindersElenco : _scaffaliElenco).find(x => x.id === el.id);
     if (origine) { origine.stato_pubblicazione = 'pubblico'; origine.condivisibile = true; }
     chiudiCondividiPannelloShare();
     await renderPaginaCondividi();

@@ -11,8 +11,8 @@ document.querySelectorAll('[data-preset]').forEach(btn => {
     if (btn.dataset.preset === 'oggi') da = new Date(oggi);
     else if (btn.dataset.preset === '7g') { da = new Date(oggi); da.setDate(da.getDate() - 6); }
     else if (btn.dataset.preset === 'mese') da = new Date(oggi.getFullYear(), oggi.getMonth(), 1);
-    document.getElementById('filtroDataDaRichieste').value = _dataLocaleISO(da);
-    document.getElementById('filtroDataARichieste').value = _dataLocaleISO(oggi);
+    document.getElementById('filtroDataDaRichieste').value = giornoISO(da);
+    document.getElementById('filtroDataARichieste').value = giornoISO(oggi);
     caricaRichieste();
   });
 });
@@ -89,7 +89,7 @@ document.getElementById('btn-esporta-richieste').addEventListener('click', () =>
     r.admin_note || '',
     r.reviewed_at ? fmtData(r.reviewed_at) : ''
   ]);
-  _scaricaCSV('richieste_bindex_' + new Date().toISOString().slice(0, 10) + '.csv', intestazioni, righe);
+  scaricaCsv(`richieste_bindex_${giornoISO()}.csv`, [intestazioni, ...righe]);
 });
 
 document.getElementById('btn-esporta-log-admin').addEventListener('click', async () => {
@@ -111,19 +111,19 @@ document.getElementById('btn-esporta-log-admin').addEventListener('click', async
     r.target_user_id ? (mappaU[r.target_user_id] || r.target_user_id) : '',
     r.details ? JSON.stringify(r.details) : ''
   ]);
-  _scaricaCSV('log_admin_bindex_' + new Date().toISOString().slice(0, 10) + '.csv', intestazioni, righe);
+  scaricaCsv(`log_admin_bindex_${giornoISO()}.csv`, [intestazioni, ...righe]);
 });
 
 document.getElementById('btn-archivia-gestite').addEventListener('click', async () => {
   const daArchiviare = _ultimeRichiesteCaricate.filter(r => r.status === 'approved' || r.status === 'rejected');
   if (daArchiviare.length === 0) { mostraStatus('Nessuna richiesta già gestita da archiviare con i filtri attuali.', false); return; }
-  if (!await adminDialog({ titolo: 'Archiviare le richieste gestite?', testo: `${daArchiviare.length} richieste già gestite (secondo i filtri attuali) non saranno più visibili nel pannello, ma restano nel database. Non è reversibile da qui.`, conferma: 'Archivia', pericolo: true })) return;
+  if (!await adminDialog({ titolo: 'Archiviare le richieste gestite?', testo: `Richieste già gestite, secondo i filtri attuali: ${daArchiviare.length}. Non si vedranno più nel pannello, ma restano nel database. Non è reversibile da qui.`, conferma: 'Archivia', pericolo: true })) return;
 
   const ids = daArchiviare.map(r => r.id);
   const { error } = await adminArchiviaRichieste(ids);
   if (error) { mostraStatus('Errore: ' + error.message, false); return; }
   await adminRegistraAzione('richieste_archiviate', null, { count: ids.length });
-  mostraStatus(`${ids.length} richieste archiviate.`, true);
+  mostraStatus(`Richieste archiviate: ${ids.length}.`, true);
   caricaRichieste();
   caricaLogAdmin();
 });

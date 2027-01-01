@@ -1,4 +1,4 @@
-// Dettaglio della carta a schermo intero (girata) e doppioni.
+// Dettaglio della carta a schermo intero (girata).
 
 function apriFlipCardHome(id, opzioni = {}) {
             const card = carteReali.find(c => String(c.id) === String(id));
@@ -51,39 +51,11 @@ function apriFlipCardHome(id, opzioni = {}) {
             if (typeof fotoRealiInFlipCard === 'function') fotoRealiInFlipCard(card).catch(e => console.warn('[foto] carta:', e));
             if (typeof shopApplicaAllaCarta === 'function') shopApplicaAllaCarta(card);
 
-            const btnDoppione = document.getElementById('flipCardGestisciDoppioneBtn');
-            const sceltaDoppione = document.getElementById('flipCardDoppioneScelta');
-            sceltaDoppione.style.display = 'none';
-            sceltaDoppione.innerHTML = '';
-            btnDoppione.style.display = opzioni.doppione ? '' : 'none';
-            btnDoppione.onclick = (e) => { e.stopPropagation(); _mostraSceltaGestisciDoppione(card.id); };
-
             document.getElementById('immagineModal').style.display = 'flex';
             _flipCardInCornice();
 
             if (_flipCardTimeout) clearTimeout(_flipCardTimeout);
             _flipCardTimeout = setTimeout(() => inner.classList.add('flipped'), 500);
-        }
-
-        function _mostraSceltaGestisciDoppione(cardId) {
-            const btn = document.getElementById('flipCardGestisciDoppioneBtn');
-            const scelta = document.getElementById('flipCardDoppioneScelta');
-            btn.style.display = 'none';
-            scelta.style.display = 'flex';
-            scelta.innerHTML = `
-                <button onclick="event.stopPropagation(); _doppioneSpostaInScambio('${cardId}')"><i class="fa-solid fa-right-left"></i> Sposta in Scambio</button>
-                <button onclick="event.stopPropagation(); _doppioneApriModifica('${cardId}')"><i class="fa-solid fa-pen"></i> Modifica carta</button>
-            `;
-        }
-
-        function _doppioneSpostaInScambio(cardId) {
-            chiudiImmagineIngrandita();
-            if (typeof apriModaleQuantitaScambio === 'function') apriModaleQuantitaScambio(cardId);
-        }
-
-        function _doppioneApriModifica(cardId) {
-            chiudiImmagineIngrandita();
-            if (typeof apriModificaCarta === 'function') apriModificaCarta(cardId);
         }
 
         function toggleFlipCard() {

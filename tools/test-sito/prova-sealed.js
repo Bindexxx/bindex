@@ -127,9 +127,15 @@ const STUB = `
   async function correzioniManualiLeggiRiga(id) { return { data: CORR.find(r => r.id === id), error: null }; }
   async function correzioniManualiElimina(id) { window.__eliminate.push(id); return { error: null }; }
   async function sealedUpdate(id, agg) { window.__aggiornati.push({ id, agg }); return { error: null }; }
-  async function movimentiCollezioneInsertRighe() { return { error: null }; }
+  async function movimentiSegnaModifica() {}
+  async function movimentiSegnaAggiunta() {}
+  async function movimentiSegnaRimozione() {}
   async function sealedListMie() { return { data: [{ id: 's1', nome: 'busta prismatiche', lingua: 'JP', qty: 1, prezzo: 5, url: 'https://www.cardmarket.com/x?language=7', immagine: null }], error: null }; }
   async function locationsList() { return { data: [], error: null }; }
+  const _scaffaliElenco = [{ id: 'v', tipo: 'vetrina' }];       // ui/scaffali.ui.js e le altre pagine qui non servono
+  async function _scaffaliLeggi() { return true; }
+  function _aggiornaBottoneScambioSealed() {}
+  function paginaAperta() { return false; } function filterTable() {} function _scaDisegna() {} function _doppioniAggiorna() {}
   const CAT = [
     { url: '${B}Elite-Trainer-Boxes/Prismatic-Evolutions-Elite-Trainer-Box', id_prodotto: 1, categoria: 'Elite-Trainer-Boxes', id_espansione: 5001, nome: 'Set Allenatore Fuoriclasse di Evoluzioni Prismatiche', slug: 'Prismatic-Evolutions-Elite-Trainer-Box', foto: '1.webp' },
     { url: '${B}Elite-Trainer-Boxes/Prismatic-Evolutions-Pokemon-Center-Elite-Trainer-Box', id_prodotto: 2, categoria: 'Elite-Trainer-Boxes', id_espansione: 5001, nome: 'Set Allenatore Fuoriclasse Pokémon Center di Evoluzioni Prismatiche', slug: 'Prismatic-Evolutions-Pokemon-Center-Elite-Trainer-Box', foto: null, foto_cm: 'https://product-images.s3.cardmarket.com/2.jpg' },

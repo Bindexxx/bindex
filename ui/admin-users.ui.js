@@ -277,7 +277,7 @@ async function gestisciAzioneUtente(u, azione) {
         ? parseInt(document.getElementById('ban-giorni').value, 10)
         : parseInt(azione.slice(4), 10);
       if (!giorni || giorni < 1) { mostraStatus('Inserisci un numero di giorni valido.', false); return; }
-      if (!await adminDialog({ titolo: 'Bannare?', testo: `"${u.username}" sarà bannato per ${giorni} giorni.`, conferma: 'Banna', pericolo: true })) return;
+      if (!await adminDialog({ titolo: 'Bannare?', testo: `"${u.username}" sarà bannato per ${giorni === 1 ? 'un giorno' : `${giorni} giorni`}.`, conferma: 'Banna', pericolo: true })) return;
       const until = new Date(Date.now() + giorni * 86400000).toISOString();
       const { error } = await adminBanUtente(u.id, until, `Ban temporaneo (${giorni} giorni)`);
       if (error) throw error;

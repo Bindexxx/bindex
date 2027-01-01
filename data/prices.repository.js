@@ -1,17 +1,13 @@
 // Ordini di controllo prezzi per l'estensione, storico prezzi e match tra amici.
 
-async function ordiniInsert(payload) {
-    return supabaseClient.from('ordini').insert(payload).select().single();
-}
-
-// soglia (euro, facoltativa): l'estensione scrive il prezzo solo se cambia almeno di tanto (sql/147)
-async function ordiniCreaControlloPrezzi(locations, aiutaGruppo, soglia) {
-    const parametri = {
-        p_locations: Array.isArray(locations) ? locations : [],
-        p_aiuta_gruppo: !!aiutaGruppo,
-    };
-    if (soglia > 0) parametri.p_soglia = soglia;
-    return supabaseClient.rpc('crea_ordine_controllo_prezzi', parametri);
+// Un controllo prezzi per l'estensione. parametri: locations o scaffali (nessuno = tutti), aiutaGruppo e sogliaVariazione (euro:
+// il prezzo si riscrive solo se cambia almeno di tanto, sql/147). Le location sono private: le salva a parte una funzione (sql/108).
+async function ordiniCreaControllo(userId, tipo, { locations, ...parametri }) {
+    if (tipo !== 'controlla_prezzi') return supabaseClient.from('ordini').insert({ tipo, creato_da: userId, parametri });
+    return supabaseClient.rpc('crea_ordine_controllo_prezzi', {
+        p_locations: locations || [], p_aiuta_gruppo: !!parametri.aiutaGruppo,
+        ...(parametri.sogliaVariazione ? { p_soglia: parametri.sogliaVariazione } : {}),
+    });
 }
 
 async function ordiniLocationPrivateLeggi(ordineId) {
@@ -22,15 +18,11 @@ async function ordiniAnnulla(ordineId) {
     return supabaseClient.rpc('annulla_ordine', { p_ordine_id: ordineId });
 }
 
-async function ordiniLeggiStato(ordineId) {
-    return supabaseClient.from('ordini').select('stato, risultato, errore_msg').eq('id', ordineId).single();
-}
-
 async function ordiniControlliRecentiUtente(userId, giorni) {
     const da = new Date(Date.now() - giorni * 86400000).toISOString();
     return supabaseClient
         .from('ordini')
-        .select('id, tipo, stato, parametri, creato_il, completato_il, errore_msg')
+        .select('id, tipo, stato, parametri, creato_il, iniziato_il, completato_il, risultato, errore_msg')
         .eq('creato_da', userId)
         .in('tipo', ['controlla_prezzi', 'controlla_prezzi_wishlist', 'controlla_prezzi_sealed'])
         .gte('creato_il', da)

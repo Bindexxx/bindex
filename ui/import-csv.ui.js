@@ -90,18 +90,6 @@ function _importCsvMappaAuto(intest) {
     });
 }
 
-function _importCsvGia(nome) {
-    const n = String(nome || '').toLowerCase();
-    if (n.length < 3 || typeof carteReali === 'undefined' || !Array.isArray(carteReali)) return null;
-    const uguali = carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione' &&
-        ((c.name && c.name.toLowerCase() === n) || (c.code && c.name && n.includes(c.code.toLowerCase()) && n.includes(c.name.toLowerCase().split(' ')[0]))));
-    if (!uguali.length) return null;
-    return {
-        qty: uguali.reduce((t, c) => t + (Number(c.qty) || 1), 0),
-        dove: [...new Set(uguali.map(c => c.location).filter(Boolean))].join(', '),
-    };
-}
-
 function _importCsvValuta() {
     const s = _impCsv;
     const col = (campo) => s.mappa.indexOf(campo);
@@ -150,7 +138,7 @@ function _importCsvValuta() {
         let stato = 'ok', nota = '';
         if (!nome) { stato = 'saltata'; nota = 'senza nome: saltata'; }
         else {
-            const gia = dest === 'collezione' && s.tipo !== 'sealed' ? _importCsvGia(nome) : null;
+            const gia = dest === 'collezione' && s.tipo !== 'sealed' ? _insGiaInCollezione(nome) : null;
             if (gia) { stato = 'gia'; nota = `già in collezione${gia.dove ? ' (' + gia.dove + ')' : ''} → diventerebbe ×${gia.qty + qty}`; }
             else if (avvisi.length) { stato = 'avviso'; nota = avvisi.join(' · '); }
             else if (delCatalogo) nota = 'trovato nel catalogo sealed';
@@ -257,14 +245,10 @@ function _importCsvRilascia(ev) {
 }
 
 function importCsvScaricaModello() {
-    const testo = 'nome;codice;qty;lingua;condizione;location;contenitore;nota;reverse;first_ed;sigillata_originale\n' +
-        'Charizard ex;OBF 125;1;IT;NM;Binder 1;;;no;no;no\n';
-    const blob = new Blob(['﻿' + testo], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'modello_bindex.csv';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    scaricaCsv('modello_bindex.csv', [
+        ['nome', 'codice', 'qty', 'lingua', 'condizione', 'location', 'contenitore', 'nota', 'reverse', 'first_ed', 'sigillata_originale'],
+        ['Charizard ex', 'OBF 125', 1, 'IT', 'NM', 'Binder 1', '', '', 'no', 'no', 'no'],
+    ]);
 }
 
 function _importCsvCambiaColonna(i, campo) {
@@ -420,9 +404,10 @@ function _importCsvRender() {
                     <td class="csv-nota-riga">${esc(r.nota)}</td>
                 </tr>`).join('')}
             </tbody></table></div>
-            ${righe.length > MOSTRA ? `<button type="button" class="csv-altre" onclick="_importCsvImposta('mostraTutte', ${!s.mostraTutte})">${s.mostraTutte ? 'Mostra solo le prime' : `… e altre ${righe.length - MOSTRA} righe`}</button>` : ''}
-            ${n.gia ? `<label class="csv-salta"><input type="checkbox" ${s.saltaGia ? 'checked' : ''} ${fermo ? 'disabled' : ''} onchange="_importCsvImposta('saltaGia', this.checked)"> <b>Salta i ${n.gia} già presenti</b> — toglila se sono davvero copie in più</label>` : ''}`;
+            ${righe.length > MOSTRA ? `<button type="button" class="csv-altre" onclick="_importCsvImposta('mostraTutte', ${!s.mostraTutte})">${s.mostraTutte ? 'Mostra solo le prime' : `… e ${righe.length === MOSTRA + 1 ? 'un’altra riga' : `altre ${righe.length - MOSTRA} righe`}`}</button>` : ''}
+            ${n.gia ? `<label class="csv-salta"><input type="checkbox" ${s.saltaGia ? 'checked' : ''} ${fermo ? 'disabled' : ''} onchange="_importCsvImposta('saltaGia', this.checked)"> <b>Salta ${n.gia === 1 ? 'quella già presente' : `le ${n.gia} già presenti`}</b>: togli la spunta se ${n.gia === 1 ? 'è davvero una copia' : 'sono davvero copie'} in più</label>` : ''}`;
 
+    const oggetti = s.tipo === 'sealed' ? ['prodotto', 'prodotti'] : ['carta', 'carte'];
     let piede;
     if (s.invio || s.inviate > 0 || s.finito) {
         const tot = s.totale || daInviare;
@@ -431,7 +416,7 @@ function _importCsvRender() {
         const perc = tot ? Math.round((s.inviate / tot) * 100) : 0;
         piede = `
             <div class="csv-prog">
-                <div class="csv-prog-testa"><b>${s.finito ? `In coda: ${s.inviate} carte` : `In coda: ${s.inviate} di ${tot}`}</b><span>${s.finito ? 'fatto' : `blocco ${bloccoOra} di ${blocchi} · da ${_IMPORT_CSV_BLOCCO} righe`}</span></div>
+                <div class="csv-prog-testa"><b>${s.finito ? `In coda: ${numeroDi(s.inviate, ...oggetti)}` : `In coda: ${s.inviate} di ${tot}`}</b><span>${s.finito ? 'fatto' : `blocco ${bloccoOra} di ${blocchi} · da ${_IMPORT_CSV_BLOCCO} righe`}</span></div>
                 <div class="pg-barra-track"><div class="pg-barra-fill" style="width:${perc}%"></div></div>
                 ${s.errore ? `<p class="csv-errore">${esc(s.errore)}</p><div class="csv-azioni-riga"><button type="button" class="btn-main" onclick="importCsvInvia()"><i class="fa-solid fa-rotate"></i> Riprova da qui</button><button type="button" class="btn-secondary" onclick="importCsvLasciaPerdere()">Lascia perdere le altre</button></div>`
                     : s.finito ? `<p class="csv-nota">Fatto: le trovi in Inserimento, in "Ultimo invio". L'estensione cerca codici e prezzi come sempre.</p><div class="csv-azioni-riga"><button type="button" class="btn-secondary" onclick="importCsvChiudi(); _impCsv = null;">Chiudi</button></div>`
@@ -442,13 +427,13 @@ function _importCsvRender() {
             <div class="csv-piede">
                 <p class="csv-nota">Finiscono nella stessa coda di Inserimento: l'estensione cerca codici e prezzi come sempre, e le trovi in "Ultimo invio".</p>
                 <button type="button" class="btn-secondary" onclick="importCsvIndietro()">Indietro</button>
-                <button type="button" class="btn-main" onclick="importCsvInvia()" ${daInviare && !senzaNome ? '' : 'disabled'}><i class="fa-solid fa-file-import"></i> Metti in coda ${daInviare} ${s.tipo === 'sealed' ? (daInviare === 1 ? 'prodotto' : 'prodotti') : (daInviare === 1 ? 'carta' : 'carte')}</button>
+                <button type="button" class="btn-main" onclick="importCsvInvia()" ${daInviare && !senzaNome ? '' : 'disabled'}><i class="fa-solid fa-file-import"></i> Metti in coda ${numeroDi(daInviare, ...oggetti)}</button>
             </div>`;
     }
 
     v.innerHTML = `
         <div class="csv-testa">
-            <div><span class="page-title">Importa da CSV</span><p>${esc(s.file)} · ${righe.length} righe lette</p></div>
+            <div><span class="page-title">Importa da CSV</span><p>${esc(s.file)} · ${numeroDi(righe.length, 'riga letta', 'righe lette')}</p></div>
             ${_importCsvPassi(3)}
         </div>
         <div class="csv-layout">

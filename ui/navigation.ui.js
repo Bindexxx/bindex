@@ -9,11 +9,7 @@ const PAGINE = {
         caricaCarteConProblemi();
         insFocusPrimoCampo();
     },
-    prezzi: () => {
-        if (!_locationCaricate) caricaListaLocationCheckbox();
-        if (!_scaffaliSealedCaricati) caricaListaScaffaliCheckboxSealed();
-        prezziCaricaControlli();
-    },
+    prezzi: () => apriPaginaPrezzi(),
     achievement: () => renderPaginaAchievement(),
     binder: () => apriWidgetBinders(),
     bustina: () => renderPaginaBustina(),
@@ -38,6 +34,14 @@ const PAGINE = {
     variazione: () => renderPaginaVariazioneValore(),
     wishlist: () => renderPaginaWishlist(),
 };
+
+const paginaAperta = (id) => document.getElementById(id).classList.contains('active');
+
+// Al posto di un elenco che non si è potuto leggere: un errore non deve sembrare un elenco vuoto. riprova = il codice da rifare.
+function nonLetto(cosa, riprova) {
+    return `<div class="stato-vuoto"><i class="fa-solid fa-triangle-exclamation"></i><br>Non riesco a leggere ${cosa}: controlla la connessione e riprova.<br>
+        <button type="button" class="btn-secondary" onclick="this.disabled = true; ${riprova}"><i class="fa-solid fa-rotate-right"></i> Riprova</button></div>`;
+}
 
 function handleChangelogClick() {
     changelogClicks++;
