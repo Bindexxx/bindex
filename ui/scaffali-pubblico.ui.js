@@ -205,27 +205,7 @@ function renderLista() {
 }
 
 function copiaRiepilogo() {
-    const righe = [];
-    let totale = 0;
-    carte.forEach(p => {
-        const q = selezioni[p.id] || 0;
-        if (q > 0) {
-            righe.push(`${q}x ${p.name}${p.code ? ' (' + p.code + ')' : ''} — ${formattaEuro(p.price * q)}`);
-            totale += q * p.price;
-        }
-    });
-    if (righe.length === 0) return;
-
-    const testo = `Prodotti sealed che mi interessano per lo scambio:\n\n${righe.join('\n')}\n\nTotale: ${formattaEuro(totale)}`;
-
-    navigator.clipboard.writeText(testo).then(() => {
-        const btn = document.getElementById('btnCopiaRiepilogo');
-        const originale = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> Copiato!';
-        setTimeout(() => { btn.innerHTML = originale; }, 1800);
-    }).catch(() => {
-        alert(testo);
-    });
+    copiaScelta('Prodotti sealed che mi interessano per lo scambio:');
 }
 
 function apriImmagineIngrandita(id) {

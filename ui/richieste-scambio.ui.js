@@ -690,7 +690,7 @@ async function _richiesteBloccaOspiteOra(richiestaId) {
 
 async function _richiesteCopiaContatto(testo) {
     try { await navigator.clipboard.writeText(testo); avvisoBreve('📋 Contatto copiato.', { tipo: 'ok' }); }
-    catch (_) { await chiediTesto({ titolo: 'Copia il contatto', testo: 'Selezionalo e copialo:', valore: testo, conferma: 'Fatto', annulla: 'Chiudi' }); }
+    catch (_) { copiaAMano(testo, 'Copia il contatto'); }
 }
 
 async function _azioneRichiestaOra(azione, rigaId) {

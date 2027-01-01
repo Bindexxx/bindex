@@ -2899,12 +2899,6 @@
 
         .binder-elenco-body { margin-top: 1rem; }
 
-        .binder-grid {
-            display: grid;
-            gap: 0.9rem;
-            margin-top: 1.2rem;
-        }
-
         @media (max-width: 480px) {
             #editCardModal .edit-card-row { flex-direction: column; gap: 0; }
             #editCardModal input, #editCardModal select {
@@ -4603,6 +4597,8 @@
     box-shadow: 0 0 0 1px var(--border-color); padding: 0;
 }
 .bn-colore-btn.attivo { border-color: var(--text-dark); }
+.bn-predefinita { width: 60px; height: 84px; object-fit: cover; border-radius: 6px; cursor: pointer; border: 2px solid transparent; }
+.bn-predefinita:hover, .bn-predefinita:focus-visible { border-color: var(--primary); }
 .bn-colore-auto {
     border-radius: 999px; padding: 0 0.8rem; width: auto; height: 34px; font-size: 0.75rem; font-weight: 700;
     background: var(--card-bg); color: var(--text-dark);

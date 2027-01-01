@@ -117,15 +117,18 @@ function _libroPuoIndietro() {
     return _libro.k > 0;
 }
 
+// La pagina che si vede; -1 = la copertina: ridisegnando il libro (foto nuova, finestra più larga) si resta lì.
 function _libroPaginaCorrente() {
+    if (_libro.k === 0) return -1;
     const destra = _libroFacciaDestraPer(_libro.k);
     if (destra && destra.t === 'pagina') return destra.i;
     const sinistra = _libroFacciaSinistraPer(_libro.k);
     if (sinistra && sinistra.t === 'pagina') return sinistra.i;
-    return 0;
+    return _libro.totalePagine - 1;
 }
 
 function _libroKDaPagina(pagina) {
+    if (pagina < 0) return 0;
     const p = Math.max(0, Math.min(Number(pagina) || 0, _libro.totalePagine - 1));
     const k = _libro.modo === 'doppia' ? Math.ceil((p + 2) / 2) : p + 1;
     return Math.max(0, Math.min(k, _libroNumFogli()));

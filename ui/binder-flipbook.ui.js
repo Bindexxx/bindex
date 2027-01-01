@@ -104,15 +104,14 @@ function _libroAltezzaMassima() {
 }
 
 function _libroTasca(card) {
-    const qtyMax = (card.qty !== undefined ? card.qty : card.qtyDisponibile) || 1;
-    const bloccata = _libroSelezionabile && qtyMax <= 0;
+    const qtyMax = card.qtyDisponibile;
+    const bloccata = _libroSelezionabile && qtyMax <= 0;      // le copie sono tutte riservate a qualcuno
     const selezionata = _libroSelezionabile && !bloccata && (selezioni[card.id] || 0) > 0;
     return {
         classi: (selezionata ? ' binder-slot-selected' : '') + (bloccata ? ' binder-slot-riservato' : ''),
         sotto: '',
-        sopra: (qtyMax > 1 && !_libroSelezionabile ? `<span class="binder-slot-qty-badge">×${qtyMax}</span>` : '')
-            + (bloccata ? '<span class="binder-slot-qty-badge binder-slot-riservato-badge">🔒</span>' : '')
-            + (_libroSelezionabile ? _libroHtmlSelezione(card, qtyMax, bloccata) : ''),
+        sopra: _libroSelezionabile ? _libroHtmlSelezione(card, qtyMax, bloccata)
+            : qtyMax > 1 ? `<span class="binder-slot-qty-badge">×${qtyMax}</span>` : '',
     };
 }
 
@@ -136,7 +135,7 @@ function _libroHtmlSelezione(card, qtyMax, bloccata) {
     } else if (card.price != null && Number(card.price) > 0) {
         prezzo = `<span class="bx-slot-prezzo">${formattaEuro(card.price)}</span>`;
     }
-    if (bloccata) return `${prezzo}<span class="bx-slot-lucchetto"><i class="fa-solid fa-lock"></i></span>`;
+    if (bloccata) return `${prezzo}<span class="bx-slot-lucchetto" title="Riservata" aria-label="Riservata" role="img"><i class="fa-solid fa-lock"></i></span>`;
     const piu = `<button type="button" class="bx-slot-btn" aria-label="Aggiungi ${nome}" data-clic="quantitaPiu" data-arg="${id}" ${qtyAttuale >= qtyMax ? 'disabled' : ''}>+</button>`;
     if (qtyAttuale <= 0) return `${prezzo}<div class="bx-slot-azione" data-clic="niente">${piu}</div>`;
     return `${prezzo}<div class="bx-slot-azione bx-slot-azione-attiva" data-clic="niente">

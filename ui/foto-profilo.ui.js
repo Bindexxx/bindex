@@ -1,22 +1,6 @@
 // Foto profilo e avatar.
 
-const _FP_LATO = 384;
 let _fpCacheUrl = new Map();
-
-async function _fpPreparaFoto(file) {
-    let img;
-    try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
-    catch (_) {
-        const url = URL.createObjectURL(file);
-        img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Formato non leggibile (su iPhone scegli "Più compatibile" nelle impostazioni della fotocamera)')); i.src = url; });
-    }
-    const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
-    const lato = Math.min(w, h);
-    const c = document.createElement('canvas');
-    c.width = c.height = _FP_LATO;
-    c.getContext('2d').drawImage(img, (w - lato) / 2, (h - lato) / 2, lato, lato, 0, 0, _FP_LATO, _FP_LATO);
-    return new Promise((ok, ko) => c.toBlob(b => b ? ok(b) : ko(new Error('Conversione non riuscita')), 'image/jpeg', 0.85));
-}
 
 async function fotoProfiloRenderImpostazioni() {
     const box = document.getElementById('fotoProfiloBox');
@@ -24,16 +8,15 @@ async function fotoProfiloRenderImpostazioni() {
     const userId = await authGetUserId();
     if (!userId) return;
     const { data: riga } = await fotoProfiloMia(userId);
-    let anteprima = '';
-    if (riga && riga.storage_path) {
-        const { data } = await storageSignedUrlUserMedia(riga.storage_path);
-        anteprima = data && data.signedUrl ? data.signedUrl : '';
-    }
+    const [anteprima] = riga ? await userMediaIndirizzi([riga]) : [];
+    const motivo = riga && riga.status === 'pending' ? await _chiediApprovazione(userId, 'photo_upload', { media_id: riga.id }) : '';
     const stato = !riga ? '' : riga.status === 'approved'
         ? '<span class="fp-stato ok"><i class="fa-solid fa-check"></i> Approvata: la vede il gruppo</span>'
         : riga.status === 'rejected'
             ? `<span class="fp-stato ko"><i class="fa-solid fa-xmark"></i> Rifiutata${riga.admin_note ? ': ' + escapeHtml(riga.admin_note) : ''}</span>`
-            : '<span class="fp-stato att"><i class="fa-regular fa-clock"></i> In attesa di approvazione</span>';
+            : motivo
+                ? `<span class="fp-stato ko"><i class="fa-solid fa-xmark"></i> L'amministratore non è stato ancora avvisato: ${escapeHtml(motivo)}</span> <button type="button" class="btn-secondary" style="padding:0.2rem 0.6rem; font-size:0.75rem;" onclick="fotoProfiloRenderImpostazioni()">Riprova</button>`
+                : '<span class="fp-stato att"><i class="fa-regular fa-clock"></i> In attesa di approvazione</span>';
     box.innerHTML = `
         <div class="fp-riga">
             <div class="fp-avatar" ${anteprima ? `style="background-image:url('${anteprima}')"` : ''}>${anteprima ? '' : '<i class="fa-solid fa-user"></i>'}</div>
@@ -56,20 +39,18 @@ async function fotoProfiloCarica(input) {
     const userId = await authGetUserId();
     if (!userId) return;
     let blob;
-    try { blob = await _fpPreparaFoto(file); } catch (e) { errore(e.message); return; }
+    try { blob = await fotoRitaglia(file, 384, 384, 'image/jpeg'); } catch (e) { errore(e.message); return; }
     const path = `${userId}/profilo/foto`;
-    const { error: errUp } = await fotoProfiloUpload(path, blob);
+    const { error: errUp } = await storageUploadUserMedia(path, blob);
     if (errUp) { errore('Caricamento non riuscito: ' + errUp.message); return; }
     const { data: esistente } = await fotoProfiloMia(userId);
     const payload = { storage_path: path, source: 'upload', status: 'pending', admin_note: null, reviewed_at: null, reviewed_by: null };
-    const { data: riga, error: errRiga } = esistente
+    const { error: errRiga } = esistente
         ? await fotoProfiloAggiorna(esistente.id, payload)
         : await fotoProfiloInserisci({ ...payload, user_id: userId, slot: 'profilo', binder_id: null, scaffale_id: null });
     if (errRiga) { errore('Foto caricata ma non registrata: ' + errRiga.message); return; }
-    const { error: errRich } = await creaRichiestaPendente(userId, 'photo_upload', { media_id: riga.id });
-    if (errRich) console.error('[foto profilo] richiesta admin:', errRich.message);
     _fpCacheUrl.delete(userId);
-    await fotoProfiloRenderImpostazioni();
+    await fotoProfiloRenderImpostazioni();      // manda anche la richiesta a un admin
     fotoProfiloAggiornaBarra();
 }
 
@@ -81,9 +62,9 @@ async function fotoProfiloAggiornaBarra() {
     try {
         const { data: riga } = await fotoProfiloMia(userId);
         if (!riga || !riga.storage_path || riga.status === 'rejected') return;
-        const { data } = await storageSignedUrlUserMedia(riga.storage_path);
-        if (!data || !data.signedUrl) return;
-        pulsante.style.backgroundImage = `url('${data.signedUrl}')`;
+        const [foto] = await userMediaIndirizzi([riga]);
+        if (!foto) return;
+        pulsante.style.backgroundImage = `url('${foto}')`;
         pulsante.classList.add('con-foto');
     } catch (e) { console.warn('[foto profilo] barra:', e); }
 }
@@ -102,11 +83,8 @@ async function fotoProfiloApplica(contenitore) {
                 daLeggere.forEach(id => _fpCacheUrl.set(id, { url: '', quando: ora }));
                 const righe = data || [];
                 if (righe.length) {
-                    const { data: firmati } = await fotoProfiloUrlFirmati(righe.map(r => r.storage_path));
-                    righe.forEach((r, i) => {
-                        const f = firmati && firmati[i];
-                        if (f && f.signedUrl) _fpCacheUrl.set(r.user_id, { url: f.signedUrl, quando: ora });
-                    });
+                    const indirizzi = await userMediaIndirizzi(righe);
+                    righe.forEach((r, i) => { if (indirizzi[i]) _fpCacheUrl.set(r.user_id, { url: indirizzi[i], quando: ora }); });
                 }
             }
         } catch (e) { console.warn('[foto profilo] avatar:', e); }

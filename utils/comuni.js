@@ -68,6 +68,24 @@ async function unoPerVolta(chiave, lavoro) {
     }
 }
 
+// Copia un testo e lo dice sul pulsante, per un attimo. Il pulsante torna com'era prima del primo tocco: con due tocchi
+// veloci il secondo trova già scritto «Copiato!».
+const _pulsantiCopiati = new Map();      // pulsante → { prima, timer }
+async function copiaDalPulsante(testo, pulsante, fatto = '<i class="fa-solid fa-check"></i> Copiato!') {
+    try { await navigator.clipboard.writeText(testo); }
+    catch (_) { copiaAMano(testo); return; }
+    const gia = _pulsantiCopiati.get(pulsante), prima = gia ? gia.prima : pulsante.innerHTML;
+    if (gia) clearTimeout(gia.timer);
+    pulsante.innerHTML = fatto;
+    _pulsantiCopiati.set(pulsante, { prima, timer: setTimeout(() => { pulsante.innerHTML = prima; _pulsantiCopiati.delete(pulsante); }, 1800) });
+}
+
+// Il browser non lascia scrivere negli appunti: il testo si mostra, da copiare a mano.
+function copiaAMano(testo, titolo = 'Copia il testo') {
+    if (typeof chiediTesto !== 'function') { alert(testo); return; }      // pagine pubbliche
+    chiediTesto({ titolo, testo: 'Selezionalo e copialo:', valore: testo, multiriga: testo.includes('\n'), conferma: 'Fatto', annulla: 'Chiudi' });
+}
+
 // Gli identificativi che arrivano dall'indirizzo della pagina si controllano prima di usarli.
 function eUuid(valore) {
     return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(valore == null ? '' : valore));

@@ -168,36 +168,8 @@ function renderLista() {
 }
 
 function copiaRiepilogo() {
-    const righe = [];
-    let totale = 0;
-    carte.forEach(c => {
-        const q = selezioni[c.id] || 0;
-        if (q > 0) {
-            righe.push(`${q}x ${c.name}${c.code ? ' (' + c.code + ')' : ''} — ${formattaEuro(c.price * q)}`);
-            totale += q * c.price;
-        }
-    });
-    if (righe.length === 0) return;
-
-    const eWishlist = _binderInfo && _binderInfo.tipo === 'wishlist';
-    let intestazione;
-    if (eWishlist) {
-        intestazione = _nomeProprietarioWishlist
-            ? `Carte che potrei procurare a ${_nomeProprietarioWishlist}:`
-            : `Carte dalla wishlist che potrei procurargli/le:`;
-    } else {
-        intestazione = `Carte che mi interessano per lo scambio:`;
-    }
-    const testo = `${intestazione}\n\n${righe.join('\n')}\n\nTotale: ${formattaEuro(totale)}`;
-
-    navigator.clipboard.writeText(testo).then(() => {
-        const btn = document.getElementById('btnCopiaRiepilogo');
-        const originale = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> Copiato!';
-        setTimeout(() => { btn.innerHTML = originale; }, 1800);
-    }).catch(() => {
-        alert(testo);
-    });
+    copiaScelta(_binderInfo.tipo !== 'wishlist' ? 'Carte che mi interessano per lo scambio:'
+        : _nomeProprietarioWishlist ? `Carte che potrei procurare a ${_nomeProprietarioWishlist}:` : 'Carte dalla wishlist che potrei procurargli/le:');
 }
 
 function apriFlipCard(id) {

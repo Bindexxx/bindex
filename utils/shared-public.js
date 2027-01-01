@@ -46,6 +46,21 @@ function aggiornaTotale() {
     if (btnRichiedi) btnRichiedi.disabled = numCarte === 0;
 }
 
+// Copia l'elenco di quello che è stato scelto, da incollare in un messaggio.
+function copiaScelta(intestazione) {
+    const scelte = carte.filter(c => selezioni[c.id] > 0), totale = scelte.reduce((t, c) => t + selezioni[c.id] * c.price, 0);
+    if (!scelte.length) return;
+    const righe = scelte.map(c => `${selezioni[c.id]}x ${c.name}${c.code ? ' (' + c.code + ')' : ''} — ${formattaEuro(c.price * selezioni[c.id])}`);
+    copiaDalPulsante(`${intestazione}\n\n${righe.join('\n')}\n\nTotale: ${formattaEuro(totale)}`, document.getElementById('btnCopiaRiepilogo'));
+}
+
+// La richiesta è partita: si riparte da zero, nel libro come nell'elenco.
+function svuotaScelta() {
+    Object.keys(selezioni).forEach(k => { delete selezioni[k]; });
+    _refreshVistaCorrente();
+    aggiornaTotale();
+}
+
 function applicaTemaCondiviso() {
     const params = new URLSearchParams(window.location.search);
     const tema = params.get('tema');
@@ -138,9 +153,7 @@ async function _richiediScambioDopoLogin() {
     if (error) { alert('❌ ' + error.message); return; }
 
     alert('✅ Richiesta inviata! Il proprietario la vedrà nella sua pagina Richieste su Bindex.');
-    Object.keys(selezioni).forEach(k => { delete selezioni[k]; });
-    if (typeof renderLista === 'function') renderLista();
-    if (typeof aggiornaTotale === 'function') aggiornaTotale();
+    svuotaScelta();
 }
 
 // I comandi comuni alle tre pagine (utils/azioni.js).

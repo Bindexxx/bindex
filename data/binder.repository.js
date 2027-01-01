@@ -115,28 +115,48 @@ async function userMediaGet(userId, binderId, slot) {
     return supabaseClient.from('user_media').select('*').eq('user_id', userId).eq('binder_id', binderId).eq('slot', slot).maybeSingle();
 }
 
-async function userMediaUpsertELeggi(payload) {
-    return supabaseClient.from('user_media').upsert(payload, { onConflict: 'user_id,binder_id,slot' }).select().single();
+// Copertine e sleeve di tutti i suoi binder.
+async function userMediaDeiBinder(userId) {
+    return supabaseClient.from('user_media').select('binder_id, slot, source, storage_path, metadata').eq('user_id', userId).not('binder_id', 'is', null);
 }
 
-async function userMediaUpsert(payload) {
-    return supabaseClient.from('user_media').upsert(payload, { onConflict: 'user_id,binder_id,slot' });
+async function userMediaSalva(riga) {
+    return supabaseClient.from('user_media').upsert(riga, { onConflict: 'user_id,binder_id,slot' }).select().single();
 }
 
 async function userMediaUpdateMetadata(userId, binderId, slot, metadata) {
     return supabaseClient.from('user_media').update({ metadata }).eq('user_id', userId).eq('binder_id', binderId).eq('slot', slot);
 }
 
+// Gli indirizzi delle foto caricate valgono un'ora e si riusano per 50 minuti: a ogni indirizzo nuovo il browser riscarica la foto.
+const _indirizziFirmati = new Map();     // percorso → { url: promessa, finoA }
+
 async function storageUploadUserMedia(path, blob) {
-    return supabaseClient.storage.from('user-media').upload(path, blob, { upsert: true, contentType: 'image/png' });
+    const esito = await supabaseClient.storage.from('user-media').upload(path, blob, { upsert: true, contentType: blob.type });
+    if (!esito.error) _indirizziFirmati.delete(path);
+    return esito;
 }
 
-async function storageSignedUrlUserMedia(path) {
-    return supabaseClient.storage.from('user-media').createSignedUrl(path, 3600);
+// L'indirizzo della foto di ogni riga di user_media, nello stesso ordine (null se non c'è). Quelli da firmare si chiedono
+// in una volta e valgono un'ora: si riusano, anche per chi li chiede mentre la firma sta arrivando.
+async function userMediaIndirizzi(righe) {
+    const ora = Date.now();
+    const daFirmare = [...new Set(righe.filter(r => r.source !== 'default').map(r => r.storage_path))].filter(path => !(_indirizziFirmati.get(path)?.finoA > ora));
+    if (daFirmare.length) {
+        const firme = supabaseClient.storage.from('user-media').createSignedUrls(daFirmare, 3600)
+            .then(({ data, error }) => { if (error) throw error; return data; })
+            .catch(e => { console.error('userMediaIndirizzi:', e.message); return []; });
+        daFirmare.forEach((path, i) => {
+            const voce = { url: firme.then(f => f[i]?.signedUrl || null), finoA: ora + 50 * 60 * 1000 };
+            _indirizziFirmati.set(path, voce);
+            voce.url.then(url => { if (!url && _indirizziFirmati.get(path) === voce) _indirizziFirmati.delete(path); });
+        });
+    }
+    return Promise.all(righe.map(r => r.source === 'default' ? storageDefaultAssetPublicUrl(r.storage_path) : _indirizziFirmati.get(r.storage_path).url));
 }
 
 function storageDefaultAssetPublicUrl(path) {
-    return supabaseClient.storage.from('default-assets').getPublicUrl(path);
+    return supabaseClient.storage.from('default-assets').getPublicUrl(path).data.publicUrl;
 }
 
 async function storageListDefaultAssets(prefix) {
@@ -153,12 +173,6 @@ async function fotoProfiloInserisci(payload) {
 async function fotoProfiloAggiorna(id, payload) {
     return supabaseClient.from('user_media').update(payload).eq('id', id).select().single();
 }
-async function fotoProfiloUpload(path, blob) {
-    return supabaseClient.storage.from('user-media').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
-}
 async function fotoProfiloLeggiAltri(userIds) {
     return supabaseClient.rpc('leggi_foto_profilo', { p_user_ids: userIds });
-}
-async function fotoProfiloUrlFirmati(paths) {
-    return supabaseClient.storage.from('user-media').createSignedUrls(paths, 3600);
 }

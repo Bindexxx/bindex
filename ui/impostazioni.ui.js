@@ -148,14 +148,10 @@ async function _impostazioniAggiornaDiagnostica() {
     }
 }
 
-function _impostazioniCopiaLog() {
-    if (typeof _logDiagnosticoTesto !== 'function' || typeof _logDiagnosticoInfoDispositivo !== 'function') return;
+async function _impostazioniCopiaLog() {
     const testo = _logDiagnosticoInfoDispositivo() + '\n\n--- Log ---\n' + _logDiagnosticoTesto(80);
-    navigator.clipboard.writeText(testo).then(() => {
-        mostraAvviso('📋 Log copiato negli appunti.');
-    }).catch(() => {
-        chiediTesto({ titolo: 'Copia il log', testo: 'Selezionalo e copialo:', valore: testo, multiriga: true, conferma: 'Fatto', annulla: 'Chiudi' });
-    });
+    try { await navigator.clipboard.writeText(testo); mostraAvviso('📋 Log copiato negli appunti.'); }
+    catch (_) { copiaAMano(testo, 'Copia il log'); }
 }
 
 function _impostazioniTornaHub() {

@@ -67,13 +67,16 @@ const filtro = (campo) => (url) => (url.searchParams.get(campo) || '').replace(/
   await lascia('b1', pg);
   uguale('…poi arrivano le sue', await binder(), ['Il mio binder', '1 carta · 97,00 €', ['Gengar']]);
 
+  // Copertina e sleeve si leggono aprendo le impostazioni del binder.
+  const impostazioni = (id) => esegui(`apriBinderDettaglio('${id}'); apriImpostazioniBinderAttivo()`);
   const design = async () => [await testo('#binderCoverStato'), await testo('#cardBackStato'), await pg.evaluate(() => [!!_cardBackFieldState, document.getElementById('cardBackEditorWrap').style.display])];
+  await impostazioni('b1');
   await pg.waitForFunction(() => /predefinito/.test(document.getElementById('cardBackStato').textContent));
   uguale('copertina e sleeve del primo binder', await design(), ['✅ Sfondo predefinito selezionato', '✅ Sfondo predefinito selezionato', [true, 'block']]);
   ferma('media b1');
-  await esegui("apriBinderDettaglio('b1')");
+  await impostazioni('b1');
   uguale('riaprendolo si azzerano: niente posizioni di un altro da salvare', await design(), ['Caricamento…', 'Caricamento…', [false, 'none']]);
-  await esegui("apriBinderDettaglio('b2')");
+  await impostazioni('b2');
   await pg.waitForFunction(() => /Nessuna sleeve/.test(document.getElementById('cardBackStato').textContent));
   await lascia('media b1', pg);
   controlla('la copertina e la sleeve del primo non arrivano nel secondo', (await design()).join().startsWith('Nessuna copertina caricata ancora per questo binder.,Nessuna sleeve caricata ancora'), await design());
@@ -82,7 +85,7 @@ const filtro = (campo) => (url) => (url.searchParams.get(campo) || '').replace(/
   ferma('foto caricata');
   await pg.evaluate((b64) => {
     const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'a.png', { type: 'image/png' });
-    window.caricata = gestisciUploadCopertinaBinderAttivo({ target: { files: [f], value: '' } });
+    window.caricata = caricaFotoBinder('binder_cover', { files: [f], value: '' });
   }, PUNTO.toString('base64'));
   await pg.waitForTimeout(300);
   await esegui("apriBinderDettaglio('b2')");
@@ -134,11 +137,11 @@ const filtro = (campo) => (url) => (url.searchParams.get(campo) || '').replace(/
   await lascia('storico ' + carta(1).id, pg);
   uguale('chiuso prima che arrivi: non si disegna', (await grafico())[3], []);
 
-  // ── Retro della carta
+  // ── Retro della carta (le sleeve di tutti i binder si leggono insieme)
   const retro = async () => [await vede('#cbdWrap'), await testo('#flipCardStats b'), await testo('#cbdText-pokemon')];
-  ferma('media b1');
-  await esegui(`apriFlipCardHome('${carta(3).id}', { binderId: 'b1' }); chiudiImmagineIngrandita(); apriFlipCardHome('${carta(1).id}', { binderId: 'b2' })`);
-  await lascia('media b1', pg);
+  ferma('media not.is.null');
+  await esegui(`_fotoBinder = null; apriFlipCardHome('${carta(3).id}', { binderId: 'b1' }); chiudiImmagineIngrandita(); apriFlipCardHome('${carta(1).id}', { binderId: 'b2' })`);
+  await lascia('media not.is.null', pg);
   uguale('retro: la sleeve della prima carta non copre la seconda', await retro(), [false, 'Pikachu', '']);
   await esegui(`chiudiImmagineIngrandita(); apriFlipCardHome('${carta(3).id}', { binderId: 'b1' })`);
   await pg.waitForTimeout(100);

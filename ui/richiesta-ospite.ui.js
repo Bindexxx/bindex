@@ -190,9 +190,7 @@ async function _ospiteInvia() {
 
     const codice = String(esito.data);
     _ospiteSalvaCodice(codice);
-    Object.keys(selezioni).forEach(k => { delete selezioni[k]; });
-    if (typeof _refreshVistaCorrente === 'function') _refreshVistaCorrente(); else if (typeof renderLista === 'function') renderLista();
-    if (typeof aggiornaTotale === 'function') aggiornaTotale();
+    svuotaScelta();
     _ospiteMostraInviata(codice, contatto);
     ospiteMostraControllo();
 }
@@ -213,11 +211,6 @@ function _ospiteMostraInviata(codice, contatto) {
             <p class="og-nota">Con il codice puoi controllare se è stata accettata, da questa stessa pagina.</p>
             <button type="button" class="og-invia" data-clic="ospiteChiudi">${torna}</button>
         </div>`);
-}
-
-async function _ospiteCopiaCodice(codice, btn) {
-    try { await navigator.clipboard.writeText(codice); if (btn) { btn.classList.add('copiato'); setTimeout(() => btn.classList.remove('copiato'), 1200); } }
-    catch (_) { prompt('Copia il codice:', codice); }
 }
 
 const _OSPITE_STATI = {
@@ -299,7 +292,7 @@ registraAzioni({
     ospiteTornaAllaScelta: () => apriSceltaRichiesta(_ospiteProprietarioId),
     ospiteContatto: (tipo) => _ospiteScegliContatto(tipo),
     ospiteInvia: () => _ospiteInvia(),
-    ospiteCopiaCodice: (codice, pulsante) => _ospiteCopiaCodice(codice, pulsante),
+    ospiteCopiaCodice: (codice, pulsante) => copiaDalPulsante(codice, pulsante),
     ospiteHaUnCodice: () => apriControlloRichiestaOspite(),
     ospiteControlla: () => _ospiteControlla(),
 });
