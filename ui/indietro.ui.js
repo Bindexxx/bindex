@@ -16,11 +16,12 @@ function _indEsc() {
 }
 
 function _indLivelloInCima() {
-    if (typeof paPanoramicaAperta === 'function' && paPanoramicaAperta()) return paChiudiPanoramica;
+    if (paPanoramicaAperta()) return paChiudiPanoramica;
     const avviso = [...document.querySelectorAll('.avviso-fondo')].filter(e => !e.classList.contains('avviso-esce')).pop();
     if (avviso) return _indEsc;
 
-    if (document.getElementById('ftSessione') && typeof fotoChiudiSessione === 'function') return fotoChiudiSessione;
+    if (document.getElementById('frVisore')) return chiudiFotoRealeGrande;
+    if (document.getElementById('ftSessione')) return fotoChiudiSessione;
 
     const finestra = [...document.querySelectorAll('.modal-overlay')].filter(_indVisibile).pop();
     if (finestra) {
@@ -34,10 +35,8 @@ function _indLivelloInCima() {
 
     if (document.querySelector('.csb-backdrop.is-active')) return _indEsc;
 
-    if (document.body.classList.contains('phone-detail-open') && typeof chiudiDettaglioWidget === 'function') {
-        return chiudiDettaglioWidget;
-    }
-    return null;
+    if (!document.body.classList.contains('phone-detail-open')) return null;
+    return paginaAperta('shop') && document.querySelector('.sh-velo') ? shopChiudiFoglio : chiudiDettaglioWidget;
 }
 
 function _indSincronizza() {

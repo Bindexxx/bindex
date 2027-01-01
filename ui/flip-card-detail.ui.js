@@ -48,7 +48,7 @@ function apriFlipCardHome(id, opzioni = {}) {
             btnVaiAlBinder.style.display = opzioni.nascondiVaiAlBinder ? 'none' : '';
             btnVaiAlBinder.onclick = (e) => { e.stopPropagation(); vaiAllaCartaNelBinder(card.id); };
             renderRetroCartaOwner(card, opzioni.binderId || null);
-            if (typeof fotoRealiInFlipCard === 'function') fotoRealiInFlipCard(card).catch(e => console.warn('[foto] carta:', e));
+            fotoRealiInFlipCard(card);
             if (typeof shopApplicaAllaCarta === 'function') shopApplicaAllaCarta(card);
 
             document.getElementById('immagineModal').style.display = 'flex';

@@ -4532,7 +4532,7 @@
         .fr-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .fr-mini span { position: absolute; left: 4px; bottom: 4px; font-size: 0.62rem; font-weight: 800; color: #fff; background: rgba(0,0,0,0.65); border-radius: 6px; padding: 1px 5px; }
         .fr-mini-rotta img { visibility: hidden; }
-        .fr-visore { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+        .fr-visore { position: fixed; inset: 0; z-index: 9170; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
         .fr-visore img { max-width: 100%; max-height: calc(100% - 60px); object-fit: contain; border-radius: 10px; }
         .fr-visore-testa { position: absolute; top: 12px; left: 16px; right: 12px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-weight: 800; }
         .fr-visore-testa button { background: rgba(255,255,255,0.15); color: #fff; border: 0; border-radius: 50%; width: 44px; height: 44px; font-size: 1.1rem; cursor: pointer; }
@@ -4607,7 +4607,7 @@
         #foto .ft-qr b { color: var(--text-dark); font-size: 0.95rem; }
         #foto #ftQr { background: #fff; padding: 6px; border-radius: 10px; flex: 0 0 auto; }
 
-        .ft-sessione { position: fixed; inset: 0; z-index: 8000; background: #0e0d12; color: #fff; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); box-sizing: border-box; gap: 12px; }
+        .ft-sessione { position: fixed; inset: 0; z-index: 9150; background: #0e0d12; color: #fff; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); box-sizing: border-box; gap: 12px; }
         .ft-ses-testa { display: flex; align-items: center; gap: 12px; }
         .ft-ses-tit { flex: 1; min-width: 0; display: flex; flex-direction: column; }
         .ft-ses-tit b { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -4619,9 +4619,9 @@
         .ft-passo { border: 0; border-radius: 999px; padding: 7px 14px; background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.8); font: inherit; font-weight: 800; font-size: 0.85rem; cursor: pointer; }
         .ft-passo.fatto { background: rgba(76,175,80,0.2); color: #81c784; }
         .ft-passo.attivo { background: #fff; color: #111; }
-        .ft-mirino { position: relative; flex: 1; min-height: 0; border-radius: 22px; overflow: hidden; background: #1c1a22; }
+        .ft-mirino { position: relative; flex: 1; min-height: 0; container-type: size; border-radius: 22px; overflow: hidden; background: #1c1a22; }
         .ft-mirino video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-        .ft-sagoma { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); height: 72%; aspect-ratio: 63 / 88; max-width: 82%; box-shadow: 0 0 0 9999px rgba(0,0,0,0.45); border-radius: 12px; }
+        .ft-sagoma { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(82cqw, 72cqh * 63 / 88); aspect-ratio: 63 / 88; box-shadow: 0 0 0 9999px rgba(0,0,0,0.45); border-radius: 12px; }
         .ft-sagoma i { position: absolute; width: 26px; height: 26px; border: 4px solid #fff; }
         .ft-sagoma i:nth-child(1) { top: -4px; left: -4px; border-right: 0; border-bottom: 0; border-radius: 10px 0 0 0; }
         .ft-sagoma i:nth-child(2) { top: -4px; right: -4px; border-left: 0; border-bottom: 0; border-radius: 0 10px 0 0; }

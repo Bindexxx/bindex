@@ -5,7 +5,8 @@
 //   - un errore si vede dove si è premuto, anche nello Zaino; se dopo l'acquisto lo Shop non si rilegge lo dice, e non lo
 //     mostra ancora da comprare;
 //   - Shop, movimenti e persone a cui regalare che non si leggono: lo dice, e si può riprovare;
-//   - Impostazioni → Zaino apre lo Zaino.
+//   - Impostazioni → Zaino apre lo Zaino;
+//   - sul telefono «indietro» chiude prima il foglio dell'articolo, poi la pagina.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
 const { IO, carta, lancia, apriSito, tabella } = require('./lib/sito-finto');
 const { uguale, controlla, chiudi } = require('./lib/verifica');
@@ -131,7 +132,22 @@ const BILL = '00000000-0000-4000-8000-0000000000bb';
   uguale('movimenti riletti: acquisti e regali, col loro nome', await pg.$$eval('.sh-mov', l => l.map(m => [m.querySelector('b').textContent, m.querySelector('.sh-mov-q').textContent])),
     [['Acquisto “Cornice oro”', '-300 ✧'], ['Regalo “Bustina in più”', '-250 ✧'], ['Acquisto “Bustina in più”', '-250 ✧']]);
 
-  uguale('nessun errore nelle pagine', errori, []);
+  // ── Telefono
+  const tel = await apriSito(browser, 'index.html', { dentro: true, risposte, contesto: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } });
+  await tel.pg.waitForFunction(() => typeof carteReali !== 'undefined' && carteReali.length === 1, null, { timeout: 15000 });
+  const indietro = async () => { await tel.pg.waitForFunction(() => history.state && history.state.bindexIndietro); await tel.pg.evaluate(() => history.back()); };
+  const aperti = () => tel.pg.evaluate(() => [!!document.querySelector('.sh-velo'), paginaAperta('shop')]);
+  await tel.pg.evaluate(() => apriDettaglioWidget('shop', null));
+  await tel.pg.tap('.sh-tessera:has-text("Cornice mare")');
+  await tel.pg.waitForSelector('.sh-velo');
+  await indietro();
+  await tel.pg.waitForFunction(() => !document.querySelector('.sh-velo'));
+  uguale('telefono: «indietro» chiude il foglio dell\'articolo, non la pagina', await aperti(), [false, true]);
+  await indietro();
+  await tel.pg.waitForFunction(() => !paginaAperta('shop'));
+  controlla('…e poi la pagina', true);
+
+  uguale('nessun errore nelle pagine', [...errori, ...tel.errori], []);
   await browser.close();
   chiudi();
 })().catch((e) => { console.log('FALLITO  finita male: ' + (e.message || e)); process.exit(1); });
