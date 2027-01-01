@@ -12,7 +12,7 @@ function avviaPollingWidgetHome() {
     if (_pollingWidgetIntervalLento) clearInterval(_pollingWidgetIntervalLento);
 
     _pollingWidgetInterval = setInterval(() => {
-        if (document.hidden) return;
+        if (document.hidden || navigator.onLine === false) return;
         if (!document.body.classList.contains('phone-detail-open') && !_editModeWidget) {
             renderWidgetHome({ daSola: true });
         }
@@ -26,16 +26,17 @@ function avviaPollingWidgetHome() {
             if (document.hidden) return;
             _giroPollingLento();
         });
+        window.addEventListener('online', _giroPollingLento);      // è tornata la rete
     }
 }
 
 async function _giroPollingLento() {
-    if (document.hidden) return;
+    if (document.hidden || navigator.onLine === false) return;
     if (document.body.classList.contains('phone-detail-open') || _editModeWidget) return;
     if (_giroLentoInCorso) return;
     _giroLentoInCorso = true;
     try {
-        _impostaSyncAttivo(true);
+        if (typeof CSBar !== 'undefined') CSBar.setConnection('connecting');
         try {
             _aggiornaElencoPrezziScaduti();     // col tempo ne scadono altri
             if (Date.now() - _matchLettiIl >= INTERVALLO_MATCH_MS) await aggiornaBadgeMatch();
@@ -44,7 +45,7 @@ async function _giroPollingLento() {
             await _aggiornaPokeballStatoEstensione();
             await avvisaAdminErrori();
         } catch (e) { console.error('Errore polling avvisi (widget prezzi/inserimento/match):', e); }
-        _impostaSyncAttivo(false);
+        if (typeof CSBar !== 'undefined') CSBar.setConnection('online');
         renderWidgetHome({ daSola: true });
     } finally {
         _giroLentoInCorso = false;
@@ -53,13 +54,6 @@ async function _giroPollingLento() {
 
 function _vaiAllaPaginaHome() {
     _vaiAllaPaginaWidget(0);
-}
-
-function _aggiornaMatitaBarraGlobale() {
-    ['btnSuoniWidgetHome', 'btnDensitaWidgetHome'].forEach(id => {
-        const btn = document.getElementById(id);
-        if (btn) btn.classList.remove('nascosto-in-home');
-    });
 }
 
 function _aggiornaTastoFisico() {
@@ -107,40 +101,39 @@ function _clickTastoFisico() {
     apriDettaglioWidget('dafare', null);
 }
 
-let _ultimoStatoPresenzaRealtime = null;
+// Persone collegate e polvere: servono sia la barra sia l'accesso, che arrivano in un ordine qualsiasi.
+let _barraAccountAvviata = false;
+async function _avviaBarraAccount() {
+    const userId = await authGetUserId();
+    if (_barraAccountAvviata || !userId || !document.querySelector('.csb-bar')) return;
+    _barraAccountAvviata = true;
+    _avviaPresenzaLive();
+    _caricaSaldoEEffettiStatusBar();
+}
 
 async function _avviaPresenzaLive() {
-    if (typeof CSBar === 'undefined') return;
     try {
         const user = await utenteVerificato();
         if (!user) return;
         const canale = presenzaCreaCanale(user.id);
         canale
             .on('presence', { event: 'sync' }, () => {
-                const stato = canale.presenceState();
-                CSBar.setPresence({ count: Object.keys(stato).length, label: 'persone stanno usando Bindex' });
+                CSBar.setPresence(Object.keys(canale.presenceState()).length);
             })
             .subscribe(async (status) => {
                 if (status === 'SUBSCRIBED') {
-                    _ultimoStatoPresenzaRealtime = 'ok';
                     await canale.track({ online: true });
                 } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-                    _ultimoStatoPresenzaRealtime = 'errore';
                     console.warn('[presenza] canale realtime non disponibile (status: ' + status + ') — controllare che Realtime sia attivo sul progetto Supabase.');
                 }
             });
-    } catch (e) { _ultimoStatoPresenzaRealtime = 'errore'; console.error('[presenza] errore avvio:', e); }
+    } catch (e) { console.error('[presenza] errore avvio:', e); }
 }
 
-let _saldoEEffettiStatusBarCaricati = false;
 async function _caricaSaldoEEffettiStatusBar() {
     try {
-        if (typeof CSBar === 'undefined') return;
-        const userId = await authGetUserId();
-        if (!userId) return;
-        _saldoEEffettiStatusBarCaricati = true;
         const { data: saldo, error } = await polvereSaldoLeggi();
-        if (!error) CSBar.setCurrency({ value: saldo || 0, glyph: '✧', label: 'Polvere' });
+        if (!error) CSBar.setCurrency(saldo);
         if (typeof shopCaricaEffetti === 'function') shopCaricaEffetti();
     } catch (e) { console.error('[statusbar] saldo polvere iniziale:', e); }
 }
@@ -151,17 +144,8 @@ async function initPhoneShell() {
     if (typeof _wipCaricaCache === 'function') _wipCaricaCache();
     await renderWidgetHome();
 
-    const iconaSuoni = document.getElementById('iconaSuoniWidgetHome');
-    if (iconaSuoni) iconaSuoni.className = prefSuoniWidgetGet() ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark';
-
     if (typeof CSBar !== 'undefined') {
         CSBar.init({
-            container: '#phoneScreen',
-            persist: true,
-            installPrompt: false,
-            systemNotifications: false,
-            watchNetwork: true,
-
             notificationTypes: {
                 'missione-completata': {
                     icon: '\u2726', title: 'Missione completata', text: '',
@@ -201,76 +185,32 @@ async function initPhoneShell() {
                 const sezione = n.target.charAt(0) === '#' ? n.target.slice(1) : n.target;
                 if (sezione === 'problemi') { if (typeof apriCarteDaSistemare === 'function') apriCarteDaSistemare(); return; }
                 if (sezione === 'errori') { window.open('admin.html#segnalazioni', '_blank'); return; }
+                if (sezione === 'chat' && n.data) { apriChat(n.data.ownerAltro, n.data.label); return; }    // di una persona sola: la sua conversazione
                 apriDettaglioWidget(sezione, null);
             },
 
-            quickActions: _scorciatoieTendina(),
             onEditQuick: () => {
-                if (typeof CSBar !== 'undefined') CSBar.close();
+                CSBar.close();
                 apriDettaglioWidget('impostazioni');
                 setTimeout(() => { if (typeof _impostazioniApri === 'function') _impostazioniApri('home'); }, 50);
             },
             bannerMode: () => (typeof prefBannerGet === 'function' ? prefBannerGet() : 'azioni'),
 
             onSettings: () => toggleImpostazioniBarra(),
-            onProfile: () => { if (typeof toggleMenuProfilo === 'function') toggleMenuProfilo(); },
         });
         _scorciatoieAggiorna();
         if (typeof _impApplicaBadgeStile === 'function') _impApplicaBadgeStile();
         if (typeof _impApplicaBannerPos === 'function') _impApplicaBannerPos();
 
-        function _avviaSincronizzaPallinaTendina() {
-            const pallina = document.getElementById('pallinaTendinaVisibile');
-            const shade = document.querySelector('.csb-shade');
-            const schermo = document.getElementById('phoneScreen');
-            if (!pallina || !shade || !schermo) return;
-
-            function fotogramma() {
-                const rectShade = shade.getBoundingClientRect();
-                const rectSchermo = schermo.getBoundingClientRect();
-                const fondoTendina = rectShade.bottom - rectSchermo.top;
-                const piccoloStacco = 4;
-                const offsetY = fondoTendina + piccoloStacco;
-                pallina.style.transform = `translate(-50%, ${offsetY}px)`;
-                requestAnimationFrame(fotogramma);
-            }
-            requestAnimationFrame(fotogramma);
-        }
-
-        const _schermoPerPallina = document.getElementById('phoneScreen');
-        if (_schermoPerPallina && document.querySelector('.csb-bar')) {
-            const pallinaTendina = document.createElement('div');
-            pallinaTendina.id = 'pallinaTendinaVisibile';
-            pallinaTendina.className = 'pokedex-ball pokedex-ball-tendina';
-            _schermoPerPallina.appendChild(pallinaTendina);
-            _avviaSincronizzaPallinaTendina();
-
-            pallinaTendina.addEventListener('pointerdown', (ev) => {
-                const maniglia = document.querySelector('.csb-handle');
-                if (!maniglia) return;
-                const inoltrato = new PointerEvent('pointerdown', {
-                    bubbles: true,
-                    cancelable: true,
-                    pointerId: ev.pointerId,
-                    pointerType: ev.pointerType,
-                    isPrimary: ev.isPrimary,
-                    button: 0,
-                    buttons: ev.buttons,
-                    clientX: ev.clientX,
-                    clientY: ev.clientY,
-                });
-                maniglia.dispatchEvent(inoltrato);
-            });
-        }
-
         const profiloContainer = document.getElementById('profiloContainer');
         const csbRight = document.querySelector('#phoneScreen .csb-right');
-        if (profiloContainer && csbRight) csbRight.appendChild(profiloContainer);
+        if (profiloContainer && csbRight) {
+            csbRight.appendChild(profiloContainer);
+            profiloContainer.hidden = false;
+        }
 
-        _avviaPresenzaLive();
+        _avviaBarraAccount();
         _aggiornaPokeballStatoEstensione();
-
-        _caricaSaldoEEffettiStatusBar();
     }
 
     avviaPollingWidgetHome();
@@ -289,7 +229,6 @@ async function initPhoneShell() {
     const contPagineWidget = document.getElementById('phoneWidgetPagine');
     if (contPagineWidget) contPagineWidget.addEventListener('scroll', _gestisciScrollPaginePagineWidget, { passive: true });
     _aggiornaTastoFisico();
-    _aggiornaMatitaBarraGlobale();
 
     const frameBox = document.getElementById('phoneFrameBox');
     if (frameBox) {
@@ -300,7 +239,7 @@ async function initPhoneShell() {
 
 const _SCORCIATOIE_TENDINA = {
     'suoni': { label: 'Suoni', glyph: '\u266a', stato: () => prefSuoniWidgetGet(), onToggle: () => toggleSuoniWidgetHome() },
-    'vibrazione': { label: 'Vibrazione', glyph: '\u224b', stato: () => (typeof CSBar !== 'undefined' ? CSBar.getSetting('vibrazione') : true), onToggle: () => { _impSincronizzaControlli(); } },
+    'vibrazione': { label: 'Vibrazione', glyph: '\u224b', stato: () => CSBar.getVibration(), onToggle: (on) => { CSBar.setVibration(on); _impSincronizzaControlli(); } },
     'tema-scuro': { label: 'Tema scuro', glyph: '\u25d6', stato: () => document.body.classList.contains('dark-mode'), onToggle: (on) => { toggleDarkMode(on); _impSincronizzaControlli(); } },
     'animazioni': { label: 'Animazioni', glyph: '\u2726', stato: () => prefAnimWidgetGet(), onToggle: (on) => { toggleAnimWidget(on); _impSincronizzaControlli(); } },
     'aggiorna-prezzi': { label: 'Aggiorna prezzi', glyph: '\u27f3', type: 'action', onToggle: () => {
@@ -344,7 +283,7 @@ function _scorciatoieTendina() {
 }
 
 function _scorciatoieAggiorna() {
-    if (typeof CSBar !== 'undefined' && CSBar.setQuickActions) CSBar.setQuickActions(_scorciatoieTendina());
+    if (typeof CSBar !== 'undefined') CSBar.setQuickActions(_scorciatoieTendina());
 }
 
 function _impSincronizzaControlli() {
@@ -352,7 +291,7 @@ function _impSincronizzaControlli() {
     imposta('darkModeToggle', document.body.classList.contains('dark-mode'));
     imposta('chkAnimWidget', prefAnimWidgetGet());
     imposta('suoniAppToggle', prefSuoniWidgetGet());
-    if (typeof CSBar !== 'undefined' && CSBar.getSetting) imposta('impVibrazione', CSBar.getSetting('vibrazione'));
+    if (typeof CSBar !== 'undefined') imposta('impVibrazione', CSBar.getVibration());
     const badge = document.getElementById('impBadgeStile');
     if (badge) badge.value = !prefBadgeWidgetGet() ? 'nascosto' : prefBadgeStileGet();
     if (typeof _impAnteprime === 'function') _impAnteprime();

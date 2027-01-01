@@ -58,7 +58,6 @@ let _layoutWidget = null;
 let _layoutWidgetUserId = null;
 let _editModeWidget = false;
 let _menuSpostaWidgetApertoId = null;
-let _densitaCompatta = false;
 let _pollingWidgetInterval = null;
 let _pollingWidgetIntervalLento = null;
 let _resizeCorniceTimeout = null;
@@ -123,6 +122,7 @@ async function _caricaLayoutWidget() {
         _layoutServerUltimo = null;
     }
     _layoutWidgetUserId = userId || null;
+    if (typeof CSBar !== 'undefined') CSBar.setStorage(userId ? prefNotificheChiave(userId) : null);
     if (!_layoutWidgetUserId) {
         _layoutWidget = _layoutPredefinito();
         return;
@@ -152,6 +152,9 @@ function _tipoDispositivoHome() {
     const lato = Math.min(screen.width || 0, screen.height || 0) || Math.min(window.innerWidth, window.innerHeight);
     return lato < 600 ? 'telefono' : 'pc';
 }
+
+// Il database rimette i campi in un ordine suo: per confrontare due disposizioni si scrivono sempre in questo.
+const _testoLayout = (lista) => JSON.stringify(lista, ['id', 'instanceId', 'visibile', 'size', 'mini', 'cartaId', 'pagina', 'v']);
 
 let _layoutServerUltimo = null;        // testo dell'ultima disposizione letta dal server o mandata
 let _layoutServerLetto = false;        // il server ha risposto almeno una volta per questo profilo
@@ -184,13 +187,13 @@ async function _allineaLayoutServer() {
         _mandaLayoutServer();
         return;
     }
-    const testo = JSON.stringify(server.layout);
+    const testo = _testoLayout(server.layout);
     _layoutServerUltimo = testo;
     if (giro !== _layoutLocaleGiro) {           // hai cambiato la home mentre si leggeva: vince la tua
         _mandaLayoutServer();
         return;
     }
-    if (testo === JSON.stringify(_layoutWidget)) return;
+    if (testo === _testoLayout(_layoutWidget)) return;
     const n = _normalizzaLayout(server.layout);
     if (!n) return;
     if (_editModeWidget) return;                // non si cambia sotto le mani; ci pensa la prossima lettura
@@ -202,7 +205,7 @@ async function _allineaLayoutServer() {
     }
     if (typeof renderWidgetHome === 'function') renderWidgetHome();
     // rimessa in forma (taglie vecchie, widget nuovi del catalogo): il server si allinea
-    if (JSON.stringify(_layoutWidget) !== testo) _mandaLayoutServer();
+    if (_testoLayout(_layoutWidget) !== testo) _mandaLayoutServer();
 }
 
 function _programmaInvioLayoutServer() {
@@ -215,7 +218,7 @@ async function _mandaLayoutServer() {
     _layoutServerTimer = null;
     const userId = _layoutWidgetUserId;
     if (!userId || !Array.isArray(_layoutWidget) || typeof userSettingsUpsertLayoutHome !== 'function') return;
-    const testo = JSON.stringify(_layoutWidget);
+    const testo = _testoLayout(_layoutWidget);
     if (testo === _layoutServerUltimo) return;
     try {
         const { error } = await userSettingsUpsertLayoutHome(userId, _tipoDispositivoHome(), _layoutWidget);
@@ -269,11 +272,6 @@ async function _missioneAggancioPersonalizzaLayout() {
     }
 }
 
-function toggleDensitaWidgetHome() {
-    _densitaCompatta = !_densitaCompatta;
-    document.getElementById('phoneWidgetHomeWrap').classList.toggle('densita-compatta', _densitaCompatta);
-}
-
 function _vibraSeSupportato(ms) {
-    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {   }
+    if (typeof CSBar !== 'undefined') CSBar.vibra(ms);      // se non l'hai spenta in Impostazioni
 }

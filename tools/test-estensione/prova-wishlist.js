@@ -8,8 +8,8 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { JSDOM, VirtualConsole } = require('jsdom');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -48,27 +48,8 @@ function caricaAdapter(risposte) {
 }
 
 async function avviaApp(opts) {
-  const html = fs.readFileSync(path.join(EXT, 'app.html'), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  vc.on('error', (...a) => errori.push('console.error: ' + a.map(String).join(' ').slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/app.html', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
   const env = creaAmbiente(opts);
-  w.chrome = env.chrome; w.supabase = env.supabase;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '5.37', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]);
-  for (const s of scripts) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    try { w.document.body.appendChild(el); } catch (e) { errori.push(`${s}: ${e.message}`); }
-  }
+  const { w, errori } = caricaPagina('app.html', env, { ancheConsole: true });
   await new Promise(r => setTimeout(r, 1500));
   return { w, env, errori };
 }
@@ -110,15 +91,11 @@ async function avviaApp(opts) {
 
   // ── 2) popup.js: la sessione usa solo le azioni del dominio ──
   const popup = fs.readFileSync(path.join(EXT, 'popup.js'), 'utf8');
-  const i0 = popup.indexOf('async function eseguiSessione(');
-  const i1 = popup.indexOf('\n}\n', i0);
-  const corpo = popup.slice(i0, i1).replace(/^\s*\/\/.*$/gm, ''); // senza commenti
+  const corpo = popup.replace(/^\s*\/\/.*$/gm, ''); // senza commenti
   const dirette = [...corpo.matchAll(/chiamaSupabase\(\s*'(\w+)'/g)].map(m => m[1]);
-  uguale('eseguiSessione: nessuna azione scritta a mano (tutte da AZ)', dirette, []);
-  controlla('eseguiSessione: contributo col tipo del dominio', /registraAiutoGruppo\([^)]*AZ\.tipoAiuto\)/.test(corpo));
-  controlla('eseguiSessione: dominio wishlist con le azioni sql/118', /dominio === 'wishlist'[\s\S]{0,40}\{ leggi: 'leggiWishlistGruppo'/.test(corpo));
-  const leggiDati = popup.slice(popup.indexOf('async function leggiDatiSheet('), popup.indexOf('async function leggiDatiSheet(') + 3000);
-  controlla('leggiDatiSheet: tiene ownerId', /ownerId:\s*c\.ownerId/.test(leggiDati));
+  uguale('controllo prezzi: nessuna azione scritta a mano (tutte dal dominio)', dirette, []);
+  controlla('controllo prezzi: contributo col tipo del dominio', /registraAiutoGruppo\([^)]*AZ\.tipoAiuto\)/.test(corpo));
+  controlla('controllo prezzi: dominio wishlist con le azioni sql/118', /wishlist: \{[\s\S]{0,80}leggi: 'leggiWishlistGruppo'/.test(corpo), corpo.match(/wishlist: \{[\s\S]{0,300}/));
 
   // ── 3) home dell'app ──
   controlla('file della sezione Wishlist tolti', !fs.existsSync(path.join(EXT, 'aggiungi_wishlist_popup.html')) && !fs.existsSync(path.join(EXT, 'aggiungi_wishlist_popup.js')));

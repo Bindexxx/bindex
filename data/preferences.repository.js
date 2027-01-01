@@ -80,6 +80,16 @@ function prefWidgetLayoutGet(userId) { return localStorage.getItem('cardsyncWidg
 function prefWidgetLayoutSet(userId, layoutJson) { localStorage.setItem('cardsyncWidgetLayout_' + userId, layoutJson); }
 function prefWidgetLayoutRemove(userId) { localStorage.removeItem('cardsyncWidgetLayout_' + userId); }
 
+// Le notifiche della barra in alto, una voce per account. Prima era una sola per tutto il browser: va al primo che entra.
+function prefNotificheChiave(userId) {
+    const chiave = 'csbar.v1.' + userId, diTutti = localStorage.getItem('csbar.v1');
+    if (diTutti !== null) {
+        localStorage.removeItem('csbar.v1');
+        if (localStorage.getItem(chiave) === null) localStorage.setItem(chiave, diTutti);
+    }
+    return chiave;
+}
+
 function prefSuoniWidgetGet() { const v = localStorage.getItem('cardsyncSuoniWidget'); return v === null ? true : v === 'true'; }
 function prefSuoniWidgetSet(attivi) { localStorage.setItem('cardsyncSuoniWidget', attivi ? 'true' : 'false'); }
 

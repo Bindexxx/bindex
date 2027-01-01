@@ -89,19 +89,6 @@ body:is(.binder-pubblico-selezionabile, .scaffale-pubblico-selezionabile) #phone
 }
 #btnPubblicoTornaSu i { position: relative; z-index: 1; font-size: 0.5rem; color: #171717; }
 
-.csb-handle { display: none; }
-
-.pokedex-ball-tendina {
-    position: absolute;
-    left: 50%; top: 0;
-    transform: translate(-50%, 0);
-    width: calc(var(--pokeball-size, clamp(32px, 5vw, 56px)) * 1.15);
-    height: calc(var(--pokeball-size, clamp(32px, 5vw, 56px)) * 1.15);
-    cursor: grab;
-    z-index: 9010;
-}
-.pokedex-ball-tendina:active { cursor: grabbing; }
-
 /* Elenco sul telefono: quantità e prezzo vanno sotto. Tutto su una riga, del nome della carta restava una lettera. */
 @media (max-width: 520px) {
     .card-row:has(.qty-control) { flex-wrap: wrap; row-gap: 0.4rem; }

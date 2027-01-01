@@ -73,23 +73,18 @@ async function fotoProfiloCarica(input) {
     fotoProfiloAggiornaBarra();
 }
 
+// La tua foto nel pulsante del profilo, in alto: la vedi subito, anche prima che sia approvata.
 async function fotoProfiloAggiornaBarra() {
-    if (typeof CSBar === 'undefined' || !CSBar.setProfile) return;
+    const pulsante = document.getElementById('profiloAvatar');
+    const userId = await authGetUserId();
+    if (!pulsante || !userId) return;
     try {
-        const userId = await authGetUserId();
-        if (!userId) return;
-        const [{ data: riga }, nick] = await Promise.all([
-            fotoProfiloMia(userId),
-            (typeof userSettingsGet === 'function' ? userSettingsGet(userId).then(r => r && r.data && r.data.nickname).catch(() => null) : Promise.resolve(null)),
-        ]);
-        let url = '';
-        if (riga && riga.storage_path && riga.status !== 'rejected') {
-            const { data } = await storageSignedUrlUserMedia(riga.storage_path);
-            url = data && data.signedUrl ? data.signedUrl : '';
-        }
-        const profilo = { avatarUrl: url };
-        if (nick) profilo.name = nick;
-        CSBar.setProfile(profilo);
+        const { data: riga } = await fotoProfiloMia(userId);
+        if (!riga || !riga.storage_path || riga.status === 'rejected') return;
+        const { data } = await storageSignedUrlUserMedia(riga.storage_path);
+        if (!data || !data.signedUrl) return;
+        pulsante.style.backgroundImage = `url('${data.signedUrl}')`;
+        pulsante.classList.add('con-foto');
     } catch (e) { console.warn('[foto profilo] barra:', e); }
 }
 

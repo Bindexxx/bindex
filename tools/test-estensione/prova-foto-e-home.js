@@ -7,9 +7,9 @@
 //   torna visibile si aggiornano subito (prima 10 richieste al DB ogni 15 s anche senza nessuno).
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
 const { caricaBackground, rispostaFinta } = require('./lib/carica-background');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -80,28 +80,13 @@ const FOTO = 'https://product-images.s3.cardmarket.com/51/SVI/700001/700001.jpg'
   // ── 2. Home dell'app: numeri solo con la finestra visibile ──────────────────────────────────
   {
     const env = creaAmbiente({ version: versione, store: { statoLoginCardmarket: { loggato: true, quando: Date.now() } } });
-    const html = fs.readFileSync(path.join(EXT, 'app.html'), 'utf8');
-    const errori = [];
-    const vc = new VirtualConsole();
-    vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-    const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-      url: 'chrome-extension://fake/app.html', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-    });
-    const w = dom.window;
-    w.chrome = env.chrome; w.supabase = env.supabase;
-    w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-    w.confirm = () => false; w.alert = () => {};
     let nascosta = true;
-    Object.defineProperty(w.document, 'hidden', { configurable: true, get: () => nascosta });
     const intervalli = [];
-    const setIntervalVero = w.setInterval.bind(w);
-    w.setInterval = (f, ms, ...a) => { intervalli.push({ f, ms }); return f && f.name === 'aggiornaSeVisibile' ? 0 : setIntervalVero(f, Math.max(ms, 60000), ...a); };
-    for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-      if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-      const el = w.document.createElement('script');
-      el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-      w.document.body.appendChild(el);
-    }
+    const { w, errori } = caricaPagina('app.html', env, { prima: (w) => {
+      Object.defineProperty(w.document, 'hidden', { configurable: true, get: () => nascosta });
+      const setIntervalVero = w.setInterval.bind(w);
+      w.setInterval = (f, ms, ...a) => { intervalli.push({ f, ms }); return f && f.name === 'aggiornaSeVisibile' ? 0 : setIntervalVero(f, Math.max(ms, 60000), ...a); };
+    } });
     const giriHome = () => env.log.chiamate.filter(c => c.tabella === 'coda_carte' && c.metodo === 'select' && /dispositivo, creato_il, destinazione/.test(String(c.args[0]))).length;
     await attendi(400);
     uguale('app aperta in secondo piano: nessuna lettura dei numeri', giriHome(), 0);

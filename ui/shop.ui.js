@@ -230,7 +230,7 @@ async function shopCompraArticolo(id) {
         if (error) { _shop.errore = error.message || 'Acquisto non riuscito'; return; }
         if (data && data.saldo != null) {
             _shop.saldo = Number(data.saldo);
-            if (typeof CSBar !== 'undefined') try { CSBar.setCurrency({ value: _shop.saldo, glyph: '✧', label: 'Polvere' }); } catch (_) {   }
+            if (typeof CSBar !== 'undefined') CSBar.setCurrency(_shop.saldo);
             if (typeof _widgetPolvereSaldo !== 'undefined') { _widgetPolvereSaldo.valore = _shop.saldo; }
         }
         _shop.regaloA = '';

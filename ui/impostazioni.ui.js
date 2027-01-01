@@ -174,7 +174,6 @@ function _impostazioniTornaHub() {
     _impostazioniAlMostrare('notifiche');
 }
 
-const _IMP_SUONI_ETICHETTE = { pokeball: 'Poké Ball', gameboy: 'Game Boy', cristallo: 'Cristallo', tamburo: 'Tamburo', nessuno: 'Nessuno' };
 const _IMP_ANTEPRIMA_HOME = ['valore_collezione', 'prezzi_recenti', 'missioni', 'chat', 'match', 'wishlist_obiettivi'];
 
 function _impostazioniCompila() {
@@ -187,12 +186,12 @@ function _impostazioniCompila() {
     const pos = document.getElementById('impBannerPos');
     if (pos) pos.value = prefBannerPosGet();
     const suono = document.getElementById('impSuono');
-    if (suono && typeof CSBar !== 'undefined' && CSBar.getSounds) {
-        suono.innerHTML = CSBar.getSounds().map(id => `<option value="${id}">${escapeHtml(_IMP_SUONI_ETICHETTE[id] || id)}</option>`).join('');
+    if (suono && typeof CSBar !== 'undefined') {
+        suono.innerHTML = CSBar.getSounds().map(([id, nome]) => `<option value="${id}">${nome}</option>`).join('');
         suono.value = CSBar.getSound();
     }
     const vib = document.getElementById('impVibrazione');
-    if (vib && typeof CSBar !== 'undefined' && CSBar.getSetting) vib.checked = CSBar.getSetting('vibrazione');
+    if (vib && typeof CSBar !== 'undefined') vib.checked = CSBar.getVibration();
     const rigaVib = vib && vib.closest('label');
     if (rigaVib) rigaVib.style.display = _vibrazioneSupportata() ? '' : 'none';
     _impScorciatoieRender();
@@ -220,12 +219,11 @@ function _impScorciatoieRender() {
 }
 
 function _impScorciatoieCambia(id, on) {
-    let scelte = prefScorciatoieGet().filter(x => x !== id);
+    const scelte = prefScorciatoieGet().filter(x => x !== id);
     if (on) scelte.push(id);
-    if (scelte.length > 8) scelte = scelte.slice(-8);
     prefScorciatoieSet(scelte);
     _impScorciatoieRender();
-    if (typeof _scorciatoieAggiorna === 'function') _scorciatoieAggiorna();
+    _scorciatoieAggiorna();
 }
 
 function _impApplicaBadgeStile() {
@@ -262,23 +260,20 @@ function _impBannerPosCambia(valore) {
 }
 
 function _impProvaBanner() {
-    if (typeof CSBar === 'undefined' || !CSBar.provaBanner) return;
-    CSBar.provaBanner({ title: 'Irene ti ha scritto', text: 'Ce l\'hai ancora il Moonbreon?', icon: '●' });
+    if (typeof CSBar !== 'undefined') CSBar.provaBanner({ title: 'Irene ti ha scritto', text: 'Ce l\'hai ancora il Moonbreon?', icon: '●' });
 }
 
 function _impSuonoCambia(valore) {
-    if (typeof CSBar !== 'undefined' && CSBar.setSound) CSBar.setSound(valore, true);
+    if (typeof CSBar !== 'undefined') CSBar.setSound(valore);
 }
 
 function _impProvaSuono() {
-    if (typeof CSBar !== 'undefined' && CSBar.playSound) CSBar.playSound();
+    if (typeof CSBar !== 'undefined') CSBar.playSound();
 }
 
 function _impVibrazioneCambia(on) {
-    if (typeof CSBar === 'undefined' || !CSBar.setSetting) return;
-    CSBar.setSetting('vibrazione', on);
-    if (on) { try { if (navigator.vibrate) navigator.vibrate(25); } catch (_) {   } }
-    if (typeof _scorciatoieAggiorna === 'function') _scorciatoieAggiorna();
+    if (typeof CSBar !== 'undefined') CSBar.setVibration(on);
+    _scorciatoieAggiorna();
 }
 
 let _impSvgContatore = 0;

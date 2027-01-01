@@ -7,8 +7,8 @@
 //   dritta alla scheda (un 429 resta un rallentamento, non fa saltare niente).
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
 const { caricaBackground, rispostaFinta } = require('./lib/carica-background');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -17,27 +17,6 @@ const B = 'https://www.cardmarket.com/it/Pokemon/Products/Singles/';
 const RICERCA = 'https://www.cardmarket.com/it/Pokemon/Products/Search?category=-1&searchString=svi143&categoryid=-1';
 const attendi = (ms) => new Promise(r => setTimeout(r, ms));
 
-function caricaPagina(file, env) {
-  const html = fs.readFileSync(path.join(EXT, file), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/' + file + '?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
-  w.chrome = env.chrome; w.supabase = env.supabase;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
-  return { w, errori };
-}
 const senzaRumore = (errori) => errori.filter(e => !/Not implemented: (navigation|HTMLMediaElement)/.test(e));
 
 (async () => {
@@ -72,7 +51,7 @@ const senzaRumore = (errori) => errori.filter(e => !/Not implemented: (navigatio
       return { ok: true };
     };
     await sw.env.chrome.storage.local.set({ ordinePendenteAutorun: { id: 'o-link', tipo: 'controlla_prezzi', parametri: {}, creatoDa: 'u-me', messoIl: Date.now() } });
-    await w._avviaAutorunSeRichiesto();
+    await w._eseguiOrdineDalSito();
     await attendi(300);
     const LINK_TROVATO = B + 'Scarlet-Violet/Solrock-SVI143?language=5&minCondition=2';
     const scritteUrl = chiamate.filter(c => c[0] === 'aggiornaUrlRiga').map(c => [c[1].riga, c[1].url]);
@@ -89,7 +68,7 @@ const senzaRumore = (errori) => errori.filter(e => !/Not implemented: (navigatio
   {
     const letture = [];
     let risposta = () => rispostaFinta('', 403, { 'cf-mitigated': 'challenge' });
-    const { ctx, env } = caricaBackground({ version: versione,
+    const { ctx, env } = caricaBackground({ version: versione, accelera: 50,
       fetch: async (url) => { if (url.startsWith('https://www.cardmarket.com/')) { letture.push(url); return risposta(url); } return null; } });
     const schede = [];
     ctx._risolviNomeEPrezzoUnicaTab = async (url) => { schede.push(url); return { urlSingles: B + 'Scarlet-Violet/Solrock-SVI143', nome: 'Solrock', codice: 'SVI 143', prezzo: 0.3 }; };
@@ -109,7 +88,7 @@ const senzaRumore = (errori) => errori.filter(e => !/Not implemented: (navigatio
   }
   {
     const letture = [];
-    const { ctx } = caricaBackground({ version: versione,
+    const { ctx } = caricaBackground({ version: versione, accelera: 50,
       fetch: async (url) => { if (url.startsWith('https://www.cardmarket.com/')) { letture.push(url); return rispostaFinta('', 429, { 'retry-after': '60' }); } return null; } });
     ctx._risolviNomeEPrezzoUnicaTab = async () => ({ urlSingles: null });
     const R1 = 'https://www.cardmarket.com/it/Pokemon/Products/Search?searchMode=v2&searchString=svi143';
@@ -120,7 +99,7 @@ const senzaRumore = (errori) => errori.filter(e => !/Not implemented: (navigatio
   {
     const letture = [];
     const ZUBAT = B + 'Silver-Tempest/Zubat-SIT103';
-    const { ctx } = caricaBackground({ version: versione,
+    const { ctx } = caricaBackground({ version: versione, accelera: 50,
       fetch: async (url) => {
         if (!url.startsWith('https://www.cardmarket.com/')) return null;
         letture.push(url);

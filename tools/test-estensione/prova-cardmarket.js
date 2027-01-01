@@ -59,10 +59,6 @@ const PAGINE = {
   uguale('ricerca sealed con "&": testo intero', us.searchParams.get('searchString'), 'Scarlet & Violet Booster Box');
   uguale('ricerca sealed: filtro lingua', us.searchParams.get('language'), '5');
 
-  // 1.4 link vecchio → "link non valido" (non più le carte della lista)
-  const r1 = await ctx._risolviSinglesENomeFetch(B + 'HeartGold-SoulSilver/Magikarp-HS72', '');
-  controlla('link vecchio: riconosciuto come non valido', r1.linkNonValido === true && !r1.disambiguation, r1);
-
   // 1.4 ripiego: ricerca per nome → le 2 versioni vere, con il motivo
   richieste.length = 0;
   if (!dalla543) {

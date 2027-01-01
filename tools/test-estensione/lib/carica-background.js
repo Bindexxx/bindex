@@ -18,14 +18,22 @@ function rispostaFinta(testo, status = 200, headers = {}) {
 
 function caricaBackground(opts = {}) {
   const EXT = cartellaEstensione();
+  // opts.acceleraTutto = N: timer, intervalli, orologio del service worker e delle pagine vanno tutti N volte più in fretta
+  // (con opts.accelera vanno in fretta solo i setTimeout).
+  const N = opts.acceleraTutto || 1;
+  const partenza = Date.now();
+  const adesso = () => partenza + (Date.now() - partenza) * N;
+  const DataVeloce = class extends Date { constructor(...a) { super(...(a.length ? a : [adesso()])); } static now() { return adesso(); } };
+  if (opts.acceleraTutto) opts.adesso = adesso;
   const env = creaAmbiente(opts);
   const muto = () => {};
   const ctx = {
     console: opts.console ? console : { log: muto, warn: muto, info: muto, error: (...a) => env.log.errori.push('console.error: ' + a.join(' ')) },
     chrome: env.chrome, supabase: env.supabase,
     // opts.accelera = N: i timer del service worker durano N volte meno (prove sui 15 s di lettura).
-    setTimeout: opts.accelera ? (f, ms, ...a) => setTimeout(f, (ms || 0) / opts.accelera, ...a) : setTimeout,
-    clearTimeout, setInterval, clearInterval, Date, Math, JSON, Promise, URL, URLSearchParams,
+    setTimeout: opts.accelera || N > 1 ? (f, ms, ...a) => setTimeout(f, (ms || 0) / (opts.accelera || N), ...a) : setTimeout,
+    setInterval: N > 1 ? (f, ms, ...a) => setInterval(f, (ms || 0) / N, ...a) : setInterval,
+    clearTimeout, clearInterval, Date: opts.acceleraTutto ? DataVeloce : Date, Math, JSON, Promise, URL, URLSearchParams,
     TextEncoder, crypto: require('crypto').webcrypto, Map, Set, Array, Object, String, Number, Error, RegExp,
     fetch: async (u, init) => {
       const url = String(u);

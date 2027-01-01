@@ -40,28 +40,14 @@
     <div id="phoneShell">
         <div id="phoneFrameBox">
             <div id="phoneScreen">
-                <div id="phoneBarraStato">
-                    <span class="phone-lcd" id="phoneStatusOra"></span>
-                    <div class="phone-sync-dot" id="phoneSyncDot"></div>
-                    <div class="phone-barra-stato-destra">
-                        <button id="btnSuoniWidgetHome" class="nascosto-in-home" onclick="toggleSuoniWidgetHome()" title="Suoni">
-                            <i class="fa-solid fa-volume-high" id="iconaSuoniWidgetHome"></i>
-                        </button>
-                        <button id="btnDensitaWidgetHome" class="nascosto-in-home" onclick="toggleDensitaWidgetHome()" title="Densità compatta/comoda">
-                            <i class="fa-solid fa-table-cells-large"></i>
-                        </button>
-                        <button id="btnImpostazioniBarra" onclick="apriDettaglioWidget('impostazioni', event)" title="Impostazioni">
-                            <i class="fa-solid fa-gear"></i>
-                        </button>
-                        <div class="profilo-container" id="profiloContainer">
-                            <button class="profilo-avatar" id="profiloAvatar" onclick="toggleMenuProfilo()" aria-label="Profilo"><i class="fa-solid fa-user"></i></button>
-                            <div class="profilo-menu" id="profiloMenu" style="display:none; right: 0; left: auto;">
-                                <div class="profilo-menu-nome" id="profiloMenuNome">—</div>
-                                <div class="profilo-menu-email" id="profiloMenuEmail">—</div>
-                                <button class="profilo-menu-logout" id="profiloMenuCambioUsername" onclick="apriModaleCambioUsername()" style="color:var(--text-muted); margin-bottom:0.4rem; padding-bottom:0.4rem; border-bottom:1px solid var(--border-color);"><i class="fa-solid fa-pen"></i> Cambia username</button>
-                                <button class="profilo-menu-logout" id="profiloMenuLogout"><i class="fa-solid fa-right-from-bracket"></i> Esci</button>
-                            </div>
-                        </div>
+                <!-- va nella barra in alto appena c'è (initPhoneShell) -->
+                <div class="profilo-container" id="profiloContainer" hidden>
+                    <button class="profilo-avatar" id="profiloAvatar" onclick="toggleMenuProfilo()" aria-label="Profilo"><i class="fa-solid fa-user"></i></button>
+                    <div class="profilo-menu" id="profiloMenu" style="display:none; right: 0; left: auto;">
+                        <div class="profilo-menu-nome" id="profiloMenuNome">—</div>
+                        <div class="profilo-menu-email" id="profiloMenuEmail">—</div>
+                        <button class="profilo-menu-logout" id="profiloMenuCambioUsername" onclick="apriModaleCambioUsername()" style="color:var(--text-muted); margin-bottom:0.4rem; padding-bottom:0.4rem; border-bottom:1px solid var(--border-color);"><i class="fa-solid fa-pen"></i> Cambia username</button>
+                        <button class="profilo-menu-logout" id="profiloMenuLogout"><i class="fa-solid fa-right-from-bracket"></i> Esci</button>
                     </div>
                 </div>
                 <div id="phonePushBanner"><i class="fa-solid fa-bell"></i><span id="phonePushBannerTesto"></span></div>
@@ -935,7 +921,7 @@
                             <button class="btn-secondary" onclick="document.getElementById('impostazioniLogViewer').textContent = _logDiagnosticoTesto(80);"><i class="fa-solid fa-arrows-rotate"></i> Aggiorna log</button>
                             <button class="btn-secondary" onclick="_impostazioniCopiaLog()"><i class="fa-solid fa-copy"></i> Copia (Report to admin)</button>
                         </div>
-                        <pre id="impostazioniLogViewer" style="max-height:280px; overflow:auto; background:var(--bg-secondary, rgba(0,0,0,0.05)); border-radius:10px; padding:0.8rem; font-size:0.72rem; white-space:pre-wrap; word-break:break-word; margin:0;">(nessun evento registrato in questa sessione)</pre>
+                        <pre id="impostazioniLogViewer" style="max-height:280px; overflow:auto; background:rgba(127,127,127,.08); border-radius:10px; padding:0.8rem; font-size:0.72rem; white-space:pre-wrap; word-break:break-word; margin:0;">(nessun evento registrato in questa sessione)</pre>
                     </div>
                     </div>
                 </section>

@@ -5,36 +5,14 @@
 // (ottieni_nicknames). Il proprio nome nella barra dell'app (app.js) resta.
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
 const EXT = cartellaEstensione();
 const attendi = (ms) => new Promise(r => setTimeout(r, ms));
 const NICK = [{ owner_id: 'u-me', nickname: 'ire' }, { owner_id: 'u-fra', nickname: 'francesco' }];
-
-function caricaPagina(file, chromeFinto, supabaseFinto) {
-  const html = fs.readFileSync(path.join(EXT, file), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/' + file + '?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
-  w.chrome = chromeFinto; w.supabase = supabaseFinto;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
-  return { w, errori };
-}
 
 (async () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
@@ -50,7 +28,7 @@ function caricaPagina(file, chromeFinto, supabaseFinto) {
   // ── Controllo prezzi ─────────────────────────────────────────────────────────
   {
     const env = creaAmbiente({ rpc: { ottieni_nicknames: NICK } });
-    const { w, errori } = caricaPagina('popup.html', env.chrome, env.supabase);
+    const { w, errori } = caricaPagina('popup.html', env);
     await attendi(800);
     w.eval("_mioUserIdSessionePrezzi = 'u-me'");
     uguale('prezzi: carta di un altro = "del gruppo", tua = "tua"', [w._diPrezzi('u-fra'), w._diPrezzi('u-me')], ['del gruppo', 'tua']);
@@ -70,7 +48,7 @@ function caricaPagina(file, chromeFinto, supabaseFinto) {
   // ── Coda "Aggiungi carte" ────────────────────────────────────────────────────
   {
     const env = creaAmbiente({ rpc: { ottieni_nicknames: NICK } });
-    const { w, errori } = caricaPagina('aggiungi_carta_popup.html', env.chrome, env.supabase);
+    const { w, errori } = caricaPagina('aggiungi_carta_popup.html', env);
     await attendi(800);
     w.eval("_userIdCorrente = 'u-me'");
     uguale('coda: riga di un altro = "gruppo", tua = "tu"', [w._diPerOwner('u-fra'), w._diPerOwner('u-me')], [{ testo: 'gruppo', classe: 'gruppo' }, { testo: 'tu', classe: 'mia' }]);

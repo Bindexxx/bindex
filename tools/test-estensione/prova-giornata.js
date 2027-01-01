@@ -8,9 +8,9 @@
 //    (fino alla 5.47 senza immagine), il logo di Cardmarket resta escluso.
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
 const { caricaBackground } = require('./lib/carica-background');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -25,28 +25,6 @@ const riga = (lingua, prezzo) => `<div class="article-row"><div class="product-a
 const pagina = (h1, righe, img) => `<html><head><title>Carta | Cardmarket</title>
   ${img ? `<meta property="og:image" content="${img}">` : ''}</head><body><a id="account-dropdown">utente</a>
   <h1>${h1}</h1>${righe}</body></html>`;
-
-function caricaPagina(file, chromeFinto, supabaseFinto) {
-  const html = fs.readFileSync(path.join(EXT, file), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/' + file + '?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
-  w.chrome = chromeFinto; w.supabase = supabaseFinto;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
-  return { w, errori };
-}
 
 (async () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
@@ -64,7 +42,7 @@ function caricaPagina(file, chromeFinto, supabaseFinto) {
         return false;
       }],
     });
-    const { w, errori } = caricaPagina('aggiungi_carta_popup.html', pag.chrome, pag.supabase);
+    const { w, errori } = caricaPagina('aggiungi_carta_popup.html', pag);
     await attendi(800);
 
     // Timer di una scheda nascosta: un timer nato dentro un altro timer (catena,

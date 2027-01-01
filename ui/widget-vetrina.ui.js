@@ -15,9 +15,10 @@ CATALOGO_WIDGET.ultima_carta = {
                 },
             };
         },
-        azione: (dati, punto, w) => {
-            if (dati && dati.vuoto) { if (w) _apriRicercaCartaVetrina(w.instanceId); return; }
-            if (dati && dati.cardId != null) apriFlipCardHome(dati.cardId);
+        azione: (anteprima, punto, w) => {
+            if (!anteprima) return;
+            if (anteprima.cardId != null) apriFlipCardHome(anteprima.cardId);
+            else _apriRicercaCartaVetrina(w.instanceId);
         },
 };
 

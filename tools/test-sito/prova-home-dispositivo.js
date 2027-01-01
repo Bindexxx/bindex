@@ -6,6 +6,8 @@
 //   - il telefono ha la sua, a parte; i PC non la toccano;
 //   - un altro profilo sullo stesso PC trova la propria, non quella di chi c'era prima;
 //   - una modifica arriva al server, e un PC rimasto aperto la prende tornando sulla scheda;
+//   - se non è cambiato niente, tornando sulla scheda non si ridisegna e non si riscrive niente: il database rimette i
+//     campi in un ordine suo, e prima bastava quello (1/1/2027);
 //   - "Ripristina" torna alla home di base per tutti i PC del profilo;
 //   - senza le colonne sul DB (sql/168 non lanciato) tutto come prima, senza errori.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
@@ -40,6 +42,10 @@ const sessioneDi = (u) => ({ access_token: 'at-' + u.id, token_type: 'bearer', e
 const IO = utente('u-io', 'io@test.local');
 const BILL = utente('u-bill', 'bill@test.local');
 
+// Le colonne jsonb tengono i campi in un ordine loro: prima i nomi corti, poi in ordine alfabetico.
+const comeJsonb = (v) => (Array.isArray(v) ? v.map(comeJsonb) : v && typeof v === 'object'
+  ? Object.fromEntries(Object.keys(v).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).map(k => [k, comeJsonb(v[k])])) : v);
+
 // preferenze_utente in memoria, condivise da tutti i "dispositivi"
 const PREF = {};
 const COLONNE = ['layout_home_pc', 'layout_home_telefono'];
@@ -72,7 +78,7 @@ function supabaseFinto(u, opz, reg) {
           if (!toccate.length) continue;
           if (opz.senzaColonne) return json(400, { code: 'PGRST204', message: 'column not found' });
           PREF[r.owner_id] = PREF[r.owner_id] || {};
-          for (const k of toccate) PREF[r.owner_id][k] = JSON.parse(JSON.stringify(r[k]));
+          for (const k of toccate) PREF[r.owner_id][k] = comeJsonb(r[k]);
           reg.scritture.push({ owner: r.owner_id, colonne: toccate });
         }
         return route.fulfill({ status: 201, headers: { 'access-control-allow-origin': '*' }, body: '' });
@@ -172,6 +178,16 @@ const visibili = (lista) => (lista || []).filter(w => w.visibile).map(w => w.id)
   uguale('PC 1 tornando sulla scheda: prende la modifica', s5.visibili, ['binder', 'prezzi', 'visualizzazione']);
   uguale('…e la ridisegna', s5.tessere, 3);
   uguale('il telefono non cambia', visibili(PREF[IO.id].layout_home_telefono), DEFAULT);
+  const scritture = pc1.reg.scritture.length;
+  const ridisegni = await pc1.pg.evaluate(async () => {
+    const vera = renderWidgetHome; let n = 0;
+    renderWidgetHome = (...a) => { n++; return vera(...a); };
+    await _allineaLayoutServer();
+    await new Promise(ok => setTimeout(ok, 300));
+    renderWidgetHome = vera;
+    return n;
+  });
+  uguale('niente di cambiato: non si ridisegna e non si riscrive', [ridisegni, pc1.reg.scritture.length - scritture], [0, 0]);
 
   // 6. Ripristina dal PC 1: home di base per i PC del profilo
   await pc1.pg.evaluate(() => _ripristinaLayoutWidgetPredefinito());

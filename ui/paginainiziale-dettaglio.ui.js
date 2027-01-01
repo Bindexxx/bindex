@@ -11,32 +11,29 @@ function _impostaOrigineAnimazione(container, evt) {
     container.style.setProperty('--pokeball-y', y + 'px');
 }
 
+// Con una pagina aperta la barra le sta sopra: passa in uno strato fuori da #phoneScreen, nello stesso punto.
 function _csbSopraPagina(sopra) {
-    const radice = document.querySelector('.csb-root:not(#csbHeadsFuori)');
-    const pallina = document.getElementById('pallinaTendinaVisibile');
+    const barra = document.querySelector('.csb-root');
     const schermo = document.getElementById('phoneScreen');
-    let strato = document.getElementById('csbHeadsFuori');
-    if (sopra) {
-        if (!schermo || !radice) return;
-        if (!strato) {
-            strato = document.createElement('div');
-            strato.id = 'csbHeadsFuori';
-            document.body.appendChild(strato);
-        }
-        const r = schermo.getBoundingClientRect();
-        strato.style.left = r.left + 'px';
-        strato.style.top = r.top + 'px';
-        strato.style.width = r.width + 'px';
-        strato.style.height = r.height + 'px';
-        strato.style.borderRadius = getComputedStyle(schermo).borderRadius;
-        strato.classList.toggle('csb-solo-supabase', schermo.classList.contains('csb-solo-supabase'));
-        if (radice.parentElement !== strato) strato.appendChild(radice);
-        if (pallina && pallina.parentElement !== strato) strato.appendChild(pallina);
-    } else if (strato && schermo) {
-        const eraFuori = radice && radice.parentElement === strato;
-        if (eraFuori) schermo.appendChild(radice);
-        if (pallina && pallina.parentElement === strato) schermo.appendChild(pallina);
+    if (!barra || !schermo) return;
+    if (!sopra) {
+        if (barra.parentElement !== schermo) schermo.appendChild(barra);
+        return;
     }
+    let strato = document.getElementById('csbHeadsFuori');
+    if (!strato) {
+        strato = document.createElement('div');
+        strato.id = 'csbHeadsFuori';
+        document.body.appendChild(strato);
+    }
+    const r = schermo.getBoundingClientRect();
+    strato.style.left = r.left + 'px';
+    strato.style.top = r.top + 'px';
+    strato.style.width = r.width + 'px';
+    strato.style.height = r.height + 'px';
+    strato.style.borderRadius = getComputedStyle(schermo).borderRadius;
+    strato.classList.toggle('csb-solo-supabase', schermo.classList.contains('csb-solo-supabase'));
+    if (barra.parentElement !== strato) strato.appendChild(barra);
 }
 window.addEventListener('resize', () => {
     if (document.body.classList.contains('phone-detail-open')) _csbSopraPagina(true);

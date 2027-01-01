@@ -14,8 +14,8 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { JSDOM, VirtualConsole } = require('jsdom');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -56,24 +56,7 @@ async function apriPagina({ dati, location }) {
     store: { sliderDelayMinSec: 1, sliderDelayMaxSec: 1, sliderPausaOgni: 4, sliderRicontrollo: 1, sliderCfTimeout: 1, aiutaGruppo: true },
     dati, inoltraA: [swFinto(registro)],
   });
-  const html = fs.readFileSync(path.join(EXT, 'aggiungi_carta_popup.html'), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/aggiungi_carta_popup.html?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
-  w.chrome = env.chrome; w.supabase = env.supabase;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
+  const { w, errori } = caricaPagina('aggiungi_carta_popup.html', env);
   // Accesso sempre valido; location del sito finte (chiamaSupabase è dell'adapter).
   w.verificaAccessoValido = async () => true;
   const esistenti = location || [];
@@ -238,20 +221,17 @@ async function finisce(registro, n, maxMs) {
       chrome: { runtime: { getManifest: () => ({ version: '9.99' }) }, storage: { local: { get: (k, cb) => cb({}), set: (o, cb) => cb && cb(), remove: (k, cb) => cb && cb() } } },
       fetch: async () => ({ ok: true, text: async () => '0.0' }) };
     vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(path.join(EXT, 'supabase_adapter.js'), 'utf8'), ctx);
+    for (const f of ['shared.js', 'supabase_adapter.js']) vm.runInContext(fs.readFileSync(path.join(EXT, f), 'utf8'), ctx);
     const rigaDati = { B: 'Mew', C: 'MEW 151', D: 'BULK', E: 1, F: 'IT', G: 'NM', H: SINGLES + 'Set/Mew', I: 2.5, K: '' };
 
     await ctx.chiamaSupabase('aggiungi', { rigaDati, dbRigaId: 5 });
     const comp = chiamate.find(c => c.rpc === 'completa_riga_coda_carte');
     uguale('adapter: carta dalla coda con tipo "carta" (non più null)', comp && comp.args.p_tipo, 'carta');
 
+    // dalla 5.72 niente carte a mano: senza la riga della coda non si scrive niente (dalla 5.89 non c'è più nemmeno il codice)
     chiamate.length = 0;
-    await ctx.chiamaSupabase('aggiungi', { rigaDati });
-    const insCarta = chiamate.find(c => c.tabella === 'carte' && c.op === 'insert');
-    const mov = chiamate.find(c => c.tabella === 'movimenti_collezione' && c.op === 'insert');
-    uguale('adapter: carta a mano con tipo "carta"', insCarta && insCarta.riga.tipo, 'carta');
-    controlla('adapter: carta a mano con il suo movimento (Variazione valore)',
-      !!mov && mov.riga.tipo_evento === 'aggiunta' && mov.riga.oggetto_id === 'nuova' && mov.riga.valore_delta === 2.5 && mov.riga.fonte === 'estensione', mov && mov.riga);
+    await ctx.chiamaSupabase('aggiungi', { rigaDati }).catch(() => null);
+    uguale('adapter: nessuna carta scritta fuori dalla coda', chiamate.filter(c => c.op === 'insert'), []);
 
     // la creazione delle location dalla Coda c'è fino alla 5.71 (dalla 5.72 niente carte a mano)
     if (!dalla572) {
@@ -282,7 +262,7 @@ async function finisce(registro, n, maxMs) {
     vm.runInContext(fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), ctx);
     const popup = fs.readFileSync(path.join(EXT, 'popup.js'), 'utf8');
     const estrai = (nome) => { const i = popup.indexOf('function ' + nome + '('); return popup.slice(i, popup.indexOf('\n}\n', i) + 2); };
-    vm.runInContext(estrai('costruisciUrlFiltrato') + '\n' + estrai('urlHaTuttiParametri') + '\nthis.urlHaTuttiParametri = urlHaTuttiParametri; this.costruisci = costruisciUrlFiltrato;', ctx);
+    vm.runInContext(estrai('urlHaTuttiParametri'), ctx);
     const base = SINGLES + 'Set/Carta-1';
     const casi = [
       ['CIN', 'NM', base + '?language=6&minCondition=2', true],
@@ -298,7 +278,7 @@ async function finisce(registro, n, maxMs) {
       uguale(`URL ${lingua || '(vuota)'}/${cond || '(vuota)'} ${url.split('?')[1] || '(senza filtri)'} → ${atteso ? 'già giusto' : 'da riscrivere'}`, ctx.urlHaTuttiParametri(url, lingua, cond), atteso);
     }
     // Dopo una riscrittura l'URL risulta giusto: niente riscritture a ogni controllo.
-    const riscritti = casi.map(([l, c, u]) => ctx.urlHaTuttiParametri(ctx.costruisci(u, l, c), l, c));
+    const riscritti = casi.map(([l, c, u]) => ctx.urlHaTuttiParametri(ctx.costruisciUrlFiltrato(u, l, c), l, c));
     controlla('URL riscritto una volta → poi sempre giusto (tutti i casi)', riscritti.every(Boolean), riscritti);
   }
 
