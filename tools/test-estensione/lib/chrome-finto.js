@@ -75,14 +75,24 @@ function creaAmbiente(opts = {}) {
     finestre.set(url, w);
     return w;
   }
-  function naviga(t, url) {
+  // L'orologio delle pagine: performance.now() in una scheda conta da quando si è aperta la sua pagina.
+  const adesso = () => (opts.adesso ? opts.adesso() : Date.now());
+  // opts.paginaInRitardo(url, prima) → ms (o Infinity) in cui la scheda ha ancora la pagina di prima, anche se Chrome
+  // ha già detto "complete": succede quando si chiede una pagina mentre l'altra sta finendo di caricarsi.
+  function naviga(t, url, prima = null) {
     const finale = urlFinale(url);
-    t.url = finale; t.status = 'loading';
-    if (!opts.pagine) { t.status = 'complete'; return; }
-    setTimeout(() => {
+    const giro = t.giro = (t.giro || 0) + 1;
+    const arrivata = () => { t.url = finale; t.apertaIl = adesso(); };
+    const completa = () => {
       t.status = 'complete';
       listeners.onUpdated.forEach(f => { try { f(t.id, { status: 'complete' }, t); } catch (e) { log.errori.push('onUpdated: ' + e.message); } });
-    }, 30);
+    };
+    const ritardo = prima && opts.paginaInRitardo ? opts.paginaInRitardo(finale, prima) : 0;
+    if (!ritardo) arrivata();
+    t.status = 'loading';
+    if (!opts.pagine) { t.status = 'complete'; return; }
+    setTimeout(completa, 30);
+    if (ritardo && ritardo !== Infinity) setTimeout(() => { if (t.giro === giro) { arrivata(); completa(); } }, ritardo);
   }
   const chrome = {
     runtime: {
@@ -119,7 +129,7 @@ function creaAmbiente(opts = {}) {
     tabs: {
       query: (q, cb) => cbOrPromise([...tabs.values()].filter(t => !q.url || t.url.startsWith(q.url.replace('*', ''))), cb),
       create: (p, cb) => { const t = { id: nextTab++, url: p.url, windowId: 1, status: 'complete' }; tabs.set(t.id, t); log.tabs.push(['create', p.url]); naviga(t, p.url); return cbOrPromise(t, cb); },
-      update: (id, p, cb) => { const t = tabs.get(id); if (t && p.url) naviga(t, p.url); log.tabs.push(['update', id, p.url]); return cbOrPromise(t, cb); },
+      update: (id, p, cb) => { const t = tabs.get(id); if (t && p.url) naviga(t, p.url, t.url); log.tabs.push(['update', id, p.url]); return cbOrPromise(t, cb); },
       remove: (id, cb) => { tabs.delete(id); log.tabs.push(['remove', id]); return cbOrPromise(undefined, cb); },
       get: (id, cb) => cbOrPromise(tabs.get(id), cb),
       getCurrent: (cb) => cbOrPromise(undefined, cb),
@@ -159,6 +169,8 @@ function creaAmbiente(opts = {}) {
           if (!opts.pagine || !t || !o.func) return [{ result: undefined }];
           const w = finestraPer(t.url);
           if (!w) return [{ result: undefined }];
+          const apertaIl = t.apertaIl ?? adesso();
+          Object.defineProperty(w.performance, 'now', { configurable: true, value: () => adesso() - apertaIl });
           const fn = w.eval('(' + o.func.toString() + ')');
           const result = await fn.apply(null, o.args || []);
           return [{ result: result === undefined ? undefined : JSON.parse(JSON.stringify(result)) }];

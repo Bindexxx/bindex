@@ -3,6 +3,8 @@
 // volte è di un'altra carta: il 12/11/2026 "Blissey PGO 052" (669498) ha aperto Snorlax PGO 055, che
 // è stata aggiunta al suo posto. Ora la pagina letta deve avere il numero di carta chiesto, altrimenti
 // si cerca per nome come per un link non più valido. Casi presi dalle righe vere del 12/11.
+// Dalla 5.88 un numero diverso non basta a scartare il link: in qualche set Cardmarket ha saltato un numero (Luxray, che
+// sulla carta è la 51 di Astri Lucenti, da loro è la 50) e la carta giusta finiva sempre tra le Carte con problemi.
 const fs = require('fs');
 const path = require('path');
 const { caricaBackground, rispostaFinta } = require('./lib/carica-background');
@@ -104,5 +106,121 @@ const lista = (links) => `<html><head><meta property="og:url" content="${CM}/it/
     const r = await c._leggiNomeDaCardmarket(prodotto(278888), 'IT', 'NM', '', false, 0, null, null, ricerca);
     uguale('"Gengar AR 17" col numero di AR 16: presa la AR 17 trovata per nome', [slug(r.urlSingles), r.codice, !!r.linkSostituito], ['Gengar-Lv46-AR17', 'AR 17', true]);
   }
+  if (maj > 5 || (maj === 5 && min >= 88)) await numeroDiverso(versione, sharedJs, ctx);
   chiudi();
 })().catch(e => { console.error(e); process.exit(1); });
+
+// ── dalla 5.88: la pagina del link ha un altro numero, ma può essere lei ──
+async function numeroDiverso(versione, sharedJs, ctx) {
+  const ricerca = (testo) => ctx._urlRicercaConSiglaCardmarket(ctx._urlRicercaAutonoma(testo));
+  const perCodice = (codice) => CM + '/it/Pokemon/Products/Search?searchMode=v2&searchString=' + codice;
+  const VUOTA = lista([]);
+  // pagine: link della carta → [nome, codice]; risposte: indirizzo → link (Cardmarket porta dritto lì), elenco di link, '' (nessun risultato);
+  // soloScheda: Cardmarket respinge la lettura diretta (è quello che fa quasi sempre) e si legge tutto in una scheda
+  async function giro({ testo, lingua = 'IT', id = 1, link = null, pagine, risposte, rimandi = {}, soloScheda = false }) {
+    const html = {};
+    for (const [u, [nome, codice]] of Object.entries(pagine)) html[u] = paginaCarta(nome, codice, u);
+    if (soloScheda) for (const [u, r] of Object.entries(risposte)) { if (r === '' || Array.isArray(r)) html[u] = lista(r || []); else rimandi = { ...rimandi, [u]: r }; }
+    const chiesti = [];
+    const { ctx: c, env } = caricaBackground({ version: versione, acceleraTutto: 10, sharedJs, pagine: html, rimandi,
+      fetch: async (url) => {
+        if (!url.startsWith(CM)) return null;
+        if (soloScheda) return rispostaFinta('', 403);
+        chiesti.push(url.includes('idProduct') ? 'prodotto' : url === ricerca(testo) ? 'nome' : url.includes('/Search?') ? decodeURIComponent(url.split('searchString=')[1]) : slug(url));
+        const r = risposte[url];
+        if (r === undefined) return rispostaFinta('', 500);
+        return rispostaFinta(Array.isArray(r) ? lista(r) : r === '' ? VUOTA : html[r]);
+      } });
+    const r = await c._leggiNomeDaCardmarket(link || prodotto(id), lingua, 'NM', '', false, 0, null, null, ricerca(testo));
+    return { r, chiesti, errori: env.log.errori, opzioni: (r.opzioni || []).map(o => slug(o.urlSingles || o)) };
+  }
+  const in_breve = (x) => [slug(x.r.urlSingles), x.r.codice, x.r.prezzo, !!x.r.linkNonValido];
+
+  const ASTRI = B + 'Brilliant-Stars/', NERO = B + 'Black-Bolt/', NERO_X = B + 'Black-Bolt-Additionals/', GO = B + 'Pokemon-GO/';
+  {
+    const x = await giro({ testo: 'Luxray BRS 051', pagine: { [ASTRI + 'Luxray-BRS050']: ['Luxray', 'BRS 050'], [ASTRI + 'Pachirisu-BRS051']: ['Pachirisu', 'BRS 051'] },
+      risposte: { [prodotto(1)]: ASTRI + 'Luxray-BRS050', [ricerca('Luxray BRS 051')]: '', [perCodice('BRS051')]: ASTRI + 'Pachirisu-BRS051' } });
+    uguale('Luxray BRS 051, che su Cardmarket è la 050 (la 051 è Pachirisu): presa la pagina del link', in_breve(x), ['Luxray-BRS050', 'BRS 050', 1, false]);
+    uguale('…dopo aver guardato la ricerca per nome e quella per codice', x.chiesti, ['prodotto', 'nome', 'BRS051']);
+    controlla('…nessun errore nel service worker', x.errori.length === 0, x.errori);
+  }
+  {
+    const scheda = (testo, altre = {}) => giro({ testo, soloScheda: true, pagine: { [ASTRI + 'Luxray-BRS050']: ['Luxray', 'BRS 050'], [ASTRI + 'Pachirisu-BRS051']: ['Pachirisu', 'BRS 051'] },
+      risposte: { [prodotto(1)]: ASTRI + 'Luxray-BRS050', [ricerca(testo)]: '', ...altre } });
+    const [x, y] = await Promise.all([
+      scheda('Luxray BRS 051', { [perCodice('BRS051')]: ASTRI + 'Pachirisu-BRS051' }),
+      scheda('Luxio BRS 051'),
+    ]);
+    uguale('lo stesso quando Cardmarket si legge solo in una scheda (le due ricerche senza risultati si riconoscono)', in_breve(x), ['Luxray-BRS050', 'BRS 050', 1, false]);
+    uguale('…e con un altro nome si sceglie a mano', [y.r.urlSingles, y.r.disambiguation, y.opzioni], [null, true, ['Luxray-BRS050']]);
+  }
+  {
+    // la versione Poké Ball (xBLK 033) ha il nome e il numero giusti, ma non è la carta chiesta
+    const x = await giro({ testo: 'Thundurus BLK 033', pagine: { [NERO + 'Thundurus-BLK032']: ['Thundurus', 'BLK 032'], [NERO + 'Zekrom-ex-V1-BLK033']: ['Zekrom ex', 'BLK 033'] },
+      risposte: { [prodotto(1)]: NERO + 'Thundurus-BLK032', [ricerca('Thundurus BLK 033')]: [NERO + 'Thundurus-BLK032', NERO_X + 'Thundurus-V1-xBLK033', NERO_X + 'Thundurus-V2-xBLK033'],
+        [perCodice('BLK033')]: NERO + 'Zekrom-ex-V1-BLK033' } });
+    uguale('Thundurus BLK 033 (su Cardmarket 032): non si fa scegliere tra le due Poké Ball xBLK 033, e mai Zekrom-ex', in_breve(x), ['Thundurus-BLK032', 'BLK 032', 1, false]);
+  }
+  {
+    const x = await giro({ testo: 'Squirtle PGO 015', pagine: { [GO + 'Squirtle-PGO017']: ['Squirtle', 'PGO 017'], [GO + 'Blastoise-PGO015']: ['Blastoise', 'PGO 015'] },
+      risposte: { [prodotto(1)]: GO + 'Squirtle-PGO017', [ricerca('Squirtle PGO 015')]: GO + 'Squirtle-PGO017', [perCodice('PGO015')]: GO + 'Blastoise-PGO015' } });
+    uguale('Squirtle PGO 015: anche se la ricerca per nome riporta alla stessa pagina', in_breve(x), ['Squirtle-PGO017', 'PGO 017', 1, false]);
+  }
+  {
+    const x = await giro({ testo: "Professoressa Magnolia SSH 178", pagine: { [B + 'Sword-Shield/Professors-Research-Professor-Magnolia-V1-SSH179']: ["Ricerca Accademica - Professoressa Magnolia", 'SSH 179'] },
+      risposte: { [prodotto(1)]: B + 'Sword-Shield/Professors-Research-Professor-Magnolia-V1-SSH179', [ricerca('Professoressa Magnolia SSH 178')]: '', [perCodice('SSH178')]: '' } });
+    uguale('nome diverso da quello della pagina: si sceglie a mano, con la pagina del link tra le proposte', [x.r.urlSingles, x.r.disambiguation, x.opzioni], [null, true, ['Professors-Research-Professor-Magnolia-V1-SSH179']]);
+  }
+  {
+    // la carta col numero chiesto c'è: vale lei, anche se la trova solo la ricerca per codice
+    const J = B + 'Jungle/', pagine = { [J + 'Jolteon-V1-JU4']: ['Jolteon Lv.29', 'JU 4'], [J + 'Jolteon-V2-JU20']: ['Jolteon Lv.29', 'JU 20'] };
+    const x = await giro({ testo: 'Jolteon JU 20', pagine, risposte: { [prodotto(1)]: J + 'Jolteon-V1-JU4', [ricerca('Jolteon JU 20')]: '', [perCodice('JU20')]: J + 'Jolteon-V2-JU20' } });
+    uguale('Jolteon JU 20 aperta come JU 4: trovata la 20 col codice', [...in_breve(x), !!x.r.linkSostituito], ['Jolteon-V2-JU20', 'JU 20', 1, false, true]);
+    const y = await giro({ testo: 'Jolteon JU 20', pagine, risposte: { [prodotto(1)]: J + 'Jolteon-V1-JU4', [ricerca('Jolteon JU 20')]: '', [perCodice('JU20')]: '' } });
+    uguale('…se Cardmarket non la trova, un numero così lontano non si prende da solo: si sceglie, con la pagina del link tra le proposte', [y.r.urlSingles, y.r.linkNonValido, y.r.disambiguation, y.opzioni], [null, true, true, ['Jolteon-V1-JU4']]);
+  }
+  {
+    // il nome è un altro: tra le proposte italiane c'è solo la pagina del link, e non va presa da sola
+    const JP = B + 'Pokemon-Card-151-Gem-Pack/';
+    const x = await giro({ testo: 'Blissey PGO 052', pagine: { [GO + 'Snorlax-V2-PGO055']: ['Snorlax', 'PGO 055'] },
+      risposte: { [prodotto(1)]: GO + 'Snorlax-V2-PGO055', [ricerca('Blissey PGO 052')]: [JP + 'Blissey-V1-sv2a113', JP + 'Blissey-V2-sv2a113'] } });
+    uguale('Blissey chiesta, Snorlax aperta, in elenco solo Blissey giapponesi: Snorlax resta una proposta da confermare', [x.r.urlSingles, x.r.disambiguation, x.opzioni], [null, true, ['Snorlax-V2-PGO055']]);
+  }
+  {
+    const pagine = { [ASTRI + 'Luxray-BRS050']: ['Luxray', 'BRS 050'] };
+    const x = await giro({ testo: 'Luxray BRS 051', pagine, risposte: { [prodotto(1)]: ASTRI + 'Luxray-BRS050' } });
+    uguale('ricerca che Cardmarket non fa leggere: non si decide, la carta si riprova', [x.r.urlSingles, !!x.r.linkNonValido, !!x.r.disambiguation], [null, false, false]);
+  }
+  {
+    // riga scritta dal sito prima del 31/12/2026: il posto nell'elenco, non il numero stampato
+    const CEL = B + 'Celebrations/', pagine = { [CEL + 'Imposter-Professor-Oak-CELBS73']: ['Imposter Professor Oak', 'CEL BS 73'], [CEL + 'Mew-CEL011']: ['Mew', 'CEL 011'] };
+    const x = await giro({ testo: 'CEL-CC 004', id: 576774, pagine, risposte: { [prodotto(576774)]: CEL + 'Imposter-Professor-Oak-CELBS73' } });
+    uguale('"CEL-CC 004" col suo numero di prodotto: presa, senza ricerche', [...in_breve(x), x.chiesti], ['Imposter-Professor-Oak-CELBS73', 'CEL BS 73', 1, false, ['prodotto']]);
+    uguale('…ma non una carta fuori dalla collezione', [ctx._linkProdottoPortaAltrove(prodotto(1), ricerca('CEL-CC 004'), 'CEL 011'), ctx._linkProdottoPortaAltrove(prodotto(1), ricerca('Metagross δ 30C-CC 3'), '30C DS 11')], [true, false]);
+  }
+  {
+    // link della pagina di una carta che Cardmarket rimanda a un'altra
+    const P = B + '30th-Celebration/', pagine = { [P + 'Pikachu-V1-30C033']: ['Pikachu', '30C 033'], [P + 'Pikachu-30C027']: ['Pikachu', '30C 027'] };
+    const x = await giro({ testo: 'Pikachu 30C 033', link: P + 'Pikachu-30C033', pagine, rimandi: { [P + 'Pikachu-30C033']: P + 'Pikachu-V1-30C033' }, risposte: {} });
+    uguale('indirizzo cambiato da Cardmarket, stessa carta: si salva quello nuovo', in_breve(x), ['Pikachu-V1-30C033', '30C 033', 1, false]);
+    const y = await giro({ testo: 'Pikachu 30C 033', link: P + 'Pikachu-30C033', pagine, rimandi: { [P + 'Pikachu-30C033']: P + 'Pikachu-30C027' },
+      risposte: { [ricerca('Pikachu 30C 033')]: P + 'Pikachu-V1-30C033' } });
+    uguale('link rimandato a un\'altra carta: non si salva quella, si cerca la 033', [...in_breve(y), !!y.r.linkSostituito], ['Pikachu-V1-30C033', '30C 033', 1, false, true]);
+  }
+
+  // il nome della riga e quello della pagina (in italiano nel titolo, in inglese nell'indirizzo)
+  const NOMI = [
+    ['Luxray BRS 051', 'Luxray', 'Luxray-BRS050', true], ['Electivire BRS 047', 'Electivire', 'Electivire-BRS046', true],
+    ['Absol-ex OBF 214', 'Absol ex', 'Absol-ex-V2-OBF213', true], ['Absol-ex OBF 214', 'Absol', 'Absol-OBF135', false],
+    ['Charizard V ASTRO BRS 018', 'Charizard V ASTRO', 'Charizard-VSTAR-V1-BRS018', true], ['Charizard V BRS 017', 'Charizard V ASTRO', 'Charizard-VSTAR-V1-BRS018', false],
+    ['Raichu V BRS 045', 'Raichu V', 'Raichu-V-BRS045', true], ['Mewtwo VMAX PGO 031', 'Mewtwo V', 'Mewtwo-V-V1-PGO030', false],
+    ['Electrode di Hisui ASR 003', 'Electrode di Hisui', 'Hisuian-Electrode-ASR003', true], ["Farfetch'd TEU 127", "Farfetch'd", 'Farfetchd-TEU127', true],
+    ['Kissara PAL 185', 'Kissara', 'Iono-V1-PAL185', true], ['Iono PAL 185', 'Kissara', 'Iono-V1-PAL185', true],
+    ['Imposter Professor Oak CEL BS 73', 'Imposter Professor Oak', 'Imposter-Professor-Oak-CELBS73', true], ['Cetitan BOO24 PAL 054', 'Cetitan', 'Cetitan-BOO24PAL-054', true],
+    ['Metagross 30C DS 11', 'Metagross δ Delta Species', 'Metagross-Delta-Species-30CDS-11', true], ['Gengar AR 17', 'Gengar Lv.44', 'Gengar-Lv44-AR16', true],
+    ['Pikachu ★V3 CBB2C04', 'Pikachu', 'Pikachu-V5-CBB2C04', true], ['N NVI 92', 'N', 'N-V1-NVI92', true], ['CEL-CC 004', 'Imposter Professor Oak', 'Imposter-Professor-Oak-CELBS73', false],
+  ];
+  const sbagliati = NOMI.filter(([testo, nome, s, atteso]) => ctx._siChiamaCosi(testo, nome, B + 'Set/' + s) !== atteso);
+  uguale(`nome della riga e nome della pagina: ${NOMI.length} casi`, sbagliati, []);
+  uguale('codice da cercare delle Collezioni Classiche', ['metagross 30c ds 11', 'oak cel bs 73'].map(t => ctx._codiceRicercaCompatto(t)), ['30CDS11', 'CELBS73']);
+}
