@@ -10,9 +10,10 @@
 // - pagina Prezzi: apriTabEAspettaPrezzo con { sigillata } e, in sessione, aggiornaSigillataRiga.
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
+const { JSDOM } = require('jsdom');
 const { caricaBackground } = require('./lib/carica-background');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -20,29 +21,7 @@ const EXT = cartellaEstensione();
 const B = 'https://www.cardmarket.com/it/Pokemon/Products/Singles/';
 const attendi = (ms) => new Promise(r => setTimeout(r, ms));
 
-function caricaPagina(file, env) {
-  const html = fs.readFileSync(path.join(EXT, file), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/' + file + '?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
-  w.chrome = env.chrome; w.supabase = env.supabase;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
-  return { w, errori };
-}
 const senzaRumore = (errori) => errori.filter(e => !/Not implemented: (navigation|HTMLMediaElement)/.test(e));
-
 
 // Riga d'offerta come su Cardmarket: bandiera, condizione, commento, prezzo, carrello.
 const riga = (lingua, prezzo, commento = '', cond = 'nm') => `<div class="article-row"><div class="product-attributes"><span aria-label="${lingua}"></span><a class="article-condition condition-${cond}"></a></div>${commento ? `<div class="product-comments me-1 col"><div class="d-none d-lg-block w-100"><span class="d-block text-truncate text-muted fst-italic small">${commento}</span></div></div>` : ''}<div class="price-container"><span class="fw-bold">${prezzo} €</span></div><a class="btn btn-sm btn-primary" role="button"><span class="fonticon-cart"></span></a></div>`;
@@ -176,7 +155,7 @@ const P4 = pagina(normali(1, 50), Array.from({ length: 6 }, (_, k) => k === 5 ? 
       return { ok: true };
     };
     await sw.env.chrome.storage.local.set({ ordinePendenteAutorun: { id: 'o-sig', tipo: 'controlla_prezzi', parametri: {}, creatoDa: 'u-me', messoIl: Date.now() } });
-    await w._avviaAutorunSeRichiesto();
+    await w._eseguiOrdineDalSito();
     await attendi(200);
     uguale('Prezzi, sessione: la carta sigillata si legge come sigillata, la normale no', aperte, [true, false]);
     uguale('Prezzi, sessione: prezzo della sigillata scritto (0,90 €)', chiamate.filter(c => c[0] === 'aggiornaPrezzoRiga').map(c => [c[1].riga, c[1].prezzo]), [['s1', 0.9], ['n1', 1.1]]);
@@ -253,7 +232,7 @@ const P4 = pagina(normali(1, 50), Array.from({ length: 6 }, (_, k) => k === 5 ? 
   // ── adapter: la chiamata al DB ──
   {
     const a = fs.readFileSync(path.join(EXT, 'supabase_adapter.js'), 'utf8');
-    controlla('adapter: aggiornaSigillataRiga chiama aggiorna_sigillata_controllo (sql/148)', /case 'aggiornaSigillataRiga'[\s\S]{0,400}rpc\('aggiorna_sigillata_controllo'/.test(a));
+    controlla('adapter: aggiornaSigillataRiga chiama aggiorna_sigillata_controllo (sql/148)', /aggiornaSigillataRiga:\s*\['aggiorna_sigillata_controllo',/.test(a));
     controlla('adapter: le carte prenotate portano sigillataOriginale', /sigillataOriginale: !!r\.sigillata_originale/.test(a));
   }
 

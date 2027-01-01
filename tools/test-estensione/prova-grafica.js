@@ -13,9 +13,10 @@
 //    con sfondo e testo propri (in scuro Chrome li faceva grigi), occhio della password.
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
+const { JSDOM } = require('jsdom');
 const { creaAmbiente } = require('./lib/chrome-finto');
 const { caricaBackground } = require('./lib/carica-background');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -27,31 +28,14 @@ const PAGINE = ['app.html', 'popup.html', 'aggiungi_carta_popup.html', 'changelo
 // Pagina vera in jsdom; con conGenitore la pagina è "dentro l'app": window.parent è
 // un'altra finestra che registra i messaggi ricevuti.
 function apriPagina(file, env, { conGenitore = false } = {}) {
-  const html = fs.readFileSync(path.join(EXT, file), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/' + file + '?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
   const ricevuti = [];
   let genitore = null;
-  if (conGenitore) {
+  const { w, errori } = caricaPagina(file, env, { prima: (w) => {
+    if (!conGenitore) return;
     genitore = new JSDOM('', { url: 'chrome-extension://fake/app.html' }).window;
     genitore.postMessage = (m) => ricevuti.push(JSON.parse(JSON.stringify(m)));
     Object.defineProperty(w, 'parent', { configurable: true, get: () => genitore });
-  }
-  w.chrome = env.chrome; w.supabase = env.supabase;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
+  } });
   const dalGenitore = (data) => w.dispatchEvent(new w.MessageEvent('message', { data, source: genitore }));
   return { w, errori, ricevuti, dalGenitore };
 }

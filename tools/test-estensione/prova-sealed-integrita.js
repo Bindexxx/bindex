@@ -8,9 +8,10 @@
 //   minimo e origine con aggiornaIntegritaRigaSealed; senza integrità la lettura è come prima.
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
+const { JSDOM } = require('jsdom');
 const { caricaBackground } = require('./lib/carica-background');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -18,30 +19,7 @@ const EXT = cartellaEstensione();
 const P = 'https://www.cardmarket.com/it/Pokemon/Products/';
 const attendi = (ms) => new Promise(r => setTimeout(r, ms));
 
-function caricaPagina(file, env) {
-  const html = fs.readFileSync(path.join(EXT, file), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/' + file + '?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
-  w.chrome = env.chrome; w.supabase = env.supabase;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
-  return { w, errori };
-}
 const senzaRumore = (errori) => errori.filter(e => !/Not implemented: (navigation|HTMLMediaElement)/.test(e));
-
-
 
 const riga = (lingua, prezzo, commento = '') => `<div class="article-row"><div class="product-attributes"><span aria-label="${lingua}"></span></div>${commento ? `<div class="product-comments me-1 col"><div class="d-none d-lg-block w-100"><span class="d-block text-truncate text-muted fst-italic small">${commento}</span></div></div>` : ''}<div class="price-container"><span class="fw-bold">${prezzo} €</span></div><a class="btn btn-sm btn-primary" role="button"><span class="fonticon-cart"></span></a></div>`;
 // Come il Set Allenatore Fuoriclasse di Scintille Folgoranti dal vivo (19/11)
@@ -92,7 +70,7 @@ const ETB_URL = P + 'Elite-Trainer-Boxes/Surging-Sparks-Elite-Trainer-Box';
     uguale('aperto, nessuna offerta aperta: prezzo normale e "non-trovata"', [aperto.prezzo, aperto.minimoCm, aperto.integrita], [95, 95, 'non-trovata']);
     const risposta = await new Promise((res) => {
       let fatto = false;
-      env.listeners.onMessage.forEach(f => f({ type: 'LEGGI_PREZZO_SEALED_GRUPPO', urlProdotto: u, integrita: 'sigillato_integro' }, {}, (r) => { if (!fatto) { fatto = true; res(r); } }));
+      env.listeners.onMessage.forEach(f => f({ type: 'LEGGI_PREZZO_SEALED', urlProdotto: u, integrita: 'sigillato_integro' }, {}, (r) => { if (!fatto) { fatto = true; res(r); } }));
     });
     uguale('messaggio del controllo prezzi sealed: integrità passata, minimo nella risposta', [risposta.prezzo, risposta.minimoCm, risposta.integrita], [119.99, 95, 'trovata']);
     controlla('service worker: nessun errore', env.log.errori.length === 0, env.log.errori);
@@ -123,7 +101,7 @@ const ETB_URL = P + 'Elite-Trainer-Boxes/Surging-Sparks-Elite-Trainer-Box';
       }
       return { ok: true };
     };
-    await w.eseguiSessioneSealed({});
+    await w.eseguiSessione({ dominio: 'sealed' });
     await attendi(200);
     uguale('controllo prezzi sealed: ogni prodotto letto con la sua integrità', lette, ['sigillato_integro', 'aperto_non_sealed']);
     uguale('controllo prezzi sealed: minimo e origine salvati', chiamate.filter(c => c[0] === 'aggiornaIntegritaRigaSealed').map(c => c[1]),
@@ -191,7 +169,7 @@ const ETB_URL = P + 'Elite-Trainer-Boxes/Surging-Sparks-Elite-Trainer-Box';
 
   {
     const a = fs.readFileSync(path.join(EXT, 'supabase_adapter.js'), 'utf8');
-    controlla('adapter: aggiornaIntegritaRigaSealed chiama aggiorna_integrita_controllo_sealed (sql/150)', /case 'aggiornaIntegritaRigaSealed'[\s\S]{0,400}rpc\('aggiorna_integrita_controllo_sealed'/.test(a));
+    controlla('adapter: aggiornaIntegritaRigaSealed chiama aggiorna_integrita_controllo_sealed (sql/150)', /aggiornaIntegritaRigaSealed:\s*\['aggiorna_integrita_controllo_sealed',/.test(a));
     controlla('adapter: i prodotti prenotati portano l\'integrità', /integrita: r\.integrita_packaging \|\| 'sigillato_integro'/.test(a));
   }
   chiudi();

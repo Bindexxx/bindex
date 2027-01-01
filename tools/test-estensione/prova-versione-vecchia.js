@@ -6,9 +6,10 @@
 //   home dell'app: "Estensione da aggiornare" col link al sito.
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
+const { JSDOM } = require('jsdom');
 const { creaAmbiente } = require('./lib/chrome-finto');
 const { caricaBackground, rispostaFinta } = require('./lib/carica-background');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -22,24 +23,16 @@ const prese = (env) => env.log.chiamate.filter(c => c.tabella === 'coda_carte' &
 
 // sito: la versione scritta in releases/latest-version.txt (si può cambiare mentre la pagina è aperta)
 function apriPagina(file, env, sito) {
-  const html = fs.readFileSync(path.join(EXT, file), 'utf8');
-  const errori = [], ricevuti = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push(String(e.message || e).slice(0, 200)));
-  const w = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), { url: 'chrome-extension://fake/' + file + '?modo=tab', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true }).window;
-  if (file !== 'app.html') {
-    const app = new JSDOM('', { url: 'chrome-extension://fake/app.html' }).window;
-    app.postMessage = (m) => ricevuti.push(JSON.parse(JSON.stringify(m)));
-    Object.defineProperty(w, 'parent', { configurable: true, get: () => app });
-  }
-  w.chrome = env.chrome; w.supabase = env.supabase;
-  w.fetch = async (u) => ({ ok: true, status: 200, text: async () => (String(u).includes('latest-version') ? sito.versione : ''), json: async () => ({}), headers: { get: () => null } });
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
+  const ricevuti = [];
+  const { w, errori } = caricaPagina(file, env, {
+    fetch: async (u) => ({ ok: true, status: 200, text: async () => (String(u).includes('latest-version') ? sito.versione : ''), json: async () => ({}), headers: { get: () => null } }),
+    prima: (w) => {
+      if (file === 'app.html') return;
+      const app = new JSDOM('', { url: 'chrome-extension://fake/app.html' }).window;
+      app.postMessage = (m) => ricevuti.push(JSON.parse(JSON.stringify(m)));
+      Object.defineProperty(w, 'parent', { configurable: true, get: () => app });
+    },
+  });
   w.verificaAccessoValido = async () => true;
   return { w, errori, allaHome: () => ricevuti.filter(m => m.type === 'CARDSYNC_ATTIVITA' && m.chi === 'coda') };
 }

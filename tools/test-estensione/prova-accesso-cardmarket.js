@@ -11,9 +11,9 @@
 // scritto dopo l'apertura (un "dentro" ricordato da prima non basta).
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
 const { caricaBackground } = require('./lib/carica-background');
 const { creaAmbiente } = require('./lib/chrome-finto');
+const { caricaPagina } = require('./lib/carica-pagina');
 const { cartellaEstensione } = require('./lib/cartella-estensione');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 
@@ -23,28 +23,6 @@ const attendi = (ms) => new Promise(r => setTimeout(r, ms));
 const DENTRO = '<html><head><title>Cardmarket</title></head><body><div id="account-dropdown">io</div></body></html>';
 const FUORI = '<html><head><title>Cardmarket</title></head><body><div id="login-signup">Accedi</div></body></html>';
 const CLOUDFLARE = '<html><head><title>Ci siamo quasi…</title></head><body>verifica</body></html>';
-
-function caricaApp(env) {
-  const html = fs.readFileSync(path.join(EXT, 'app.html'), 'utf8');
-  const errori = [];
-  const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => errori.push('jsdom: ' + String(e.message || e).slice(0, 200)));
-  const dom = new JSDOM(html.replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, ''), {
-    url: 'chrome-extension://fake/app.html', runScripts: 'dangerously', virtualConsole: vc, pretendToBeVisual: true,
-  });
-  const w = dom.window;
-  w.chrome = env.chrome; w.supabase = env.supabase;
-  w.fetch = async () => ({ ok: true, status: 200, text: async () => '0.0', json: async () => ({}), headers: { get: () => null } });
-  w.confirm = () => false; w.alert = () => {};
-  w.addEventListener('error', (e) => errori.push('error: ' + e.message));
-  for (const s of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1])) {
-    if (s === 'supabase.bundle.js' || /^https?:/.test(s)) continue;
-    const el = w.document.createElement('script');
-    el.textContent = fs.readFileSync(path.join(EXT, s), 'utf8') + '\n//# sourceURL=' + s;
-    w.document.body.appendChild(el);
-  }
-  return { w, errori };
-}
 
 (async () => {
   const versione = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version;
@@ -139,7 +117,7 @@ function caricaApp(env) {
     env.chrome.tabs.getCurrent = (cb) => setTimeout(() => cb({ id: 77 }), 0);
     const remove0 = env.chrome.tabs.remove;
     env.chrome.tabs.remove = (id, cb) => { chiusa = id; return remove0(id, cb); };
-    const { w, errori } = caricaApp(env);
+    const { w, errori } = caricaPagina('app.html', env);
     await attendi(400);
     const blocco = w.document.getElementById('cmBlocco');
     uguale(`app, ${nome}: finestra di blocco ${bloccata ? 'nascosta' : 'visibile'} e pallino "${pill}"`,
@@ -176,7 +154,7 @@ function caricaApp(env) {
         if (msg && msg.type === 'CM_ACCESSO_APRI') { sendResponse({ ok: true }); return false; }
         return false;
       });
-      return { env, ...caricaApp(env) };
+      return { env, ...caricaPagina('app.html', env) };
     };
     const visibile = (w) => !w.document.getElementById('cmBlocco').hidden;
     const titolo = (w) => w.document.getElementById('cmBloccoTitolo').textContent;

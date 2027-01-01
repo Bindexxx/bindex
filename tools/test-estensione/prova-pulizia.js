@@ -3,9 +3,9 @@
 // 2) niente codice per pagine e ordini che non esistono più: azioni dell'adapter delle vecchie
 //    pagine, APRI_URL_WORKER_TAB, ordini 'aggiungi_carte'/'aggiungi_wishlist', audio keep-alive,
 //    prova "a secco", bulkSessione, User-Agent finto;
-// 3) un solo controllo "Cloudflare ancora in pagina" per le attese, le frasi dell'errore 1015 da
-//    RATE_LIMIT_MARKERS (shared.js), e AGGIUNGI_CARTA con un'azione qualsiasi = errore;
-// 4) il controllo di attesa gira davvero in una pagina: Cloudflare sì/no.
+// 3) un solo modo di leggere le pagine di Cardmarket (dalla 5.89: _leggiInScheda e leggiPaginaShared), nessun nome
+//    dichiarato in due file che girano insieme, e le frasi dell'errore 1015 da RATE_LIMIT_MARKERS (shared.js);
+// 4) il riconoscimento della verifica di Cloudflare gira davvero in una pagina: sì/no.
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -48,9 +48,10 @@ const leggi = (f) => fs.readFileSync(path.join(EXT, f), 'utf8');
   const tutto = files.map(leggi).join('\n');
   const azioniMorte = ['leggiWishlist', 'eliminaWishlistRiga', 'aggiornaPrezzoWishlistRiga', 'spostaWishlistInCollezione', 'svuotaRiga',
     'leggiAnteprima', 'aggiornaLocationRiga', 'aggiornaQty', 'cerca', 'cercaBulk', 'rinominaLocationTab', 'eliminaLocationTab', 'aggiornaUrlRigaSealed'];
-  uguale('adapter: tolte le azioni delle vecchie pagine', azioniMorte.filter(a => adapter.includes(`case '${a}':`)), []);
+  const { ctx } = caricaBackground({ version: manifest.version });
+  const azioni = vm.runInContext("['aggiungi', ...Object.keys(LETTURE_SUPABASE), ...Object.keys(SCRITTURE_SUPABASE)]", ctx);
+  uguale('adapter: tolte le azioni delle vecchie pagine', azioniMorte.filter(a => azioni.includes(a)), []);
   // Ogni azione rimasta ha almeno una chiamata fuori dall'adapter.
-  const azioni = [...adapter.matchAll(/^\s*case '([^']+)':/gm)].map(m => m[1]);
   const altri = files.filter(f => f !== 'supabase_adapter.js').map(leggi).join('\n');
   uguale('adapter: ogni azione rimasta è chiamata', azioni.filter(a => !new RegExp(`['"\`]${a}['"\`]`).test(altri)), []);
   controlla('niente APRI_URL_WORKER_TAB', !bg.includes("message.type === 'APRI_URL_WORKER_TAB'"));
@@ -61,25 +62,33 @@ const leggi = (f) => fs.readFileSync(path.join(EXT, f), 'utf8');
   controlla('niente User-Agent finto nelle letture senza scheda', !/'User-Agent'/.test(bg));
 
   // ── 3) una sola copia ──
-  const usiCf = (bg.match(/func: _statoCloudflareNellaScheda/g) || []).length;
-  uguale('attese della verifica Cloudflare: una sola funzione, usata 4 volte', usiCf, 4);
-  controlla("errore 1015: frasi da RATE_LIMIT_MARKERS, mai scritte a mano", !/includes\('error 1015'\)/.test(bg));
-  const { ctx } = caricaBackground({ version: manifest.version });
-  // Le pagine mandano i messaggi ai listener del service worker (chrome finto).
-  const risposta = await new Promise((res) => {
-    ctx.chrome.runtime.sendMessage({ type: 'AGGIUNGI_CARTA', azione: 'cerca', codice: 'X' }, (r) => res(r));
-    setTimeout(() => res('nessuna risposta'), 2000);
+  // la scheda nascosta dell'elenco sealed e quella dell'accesso fanno altro: tutte le letture di carte e prodotti passano da _leggiInScheda
+  const leggonoOfferte = files.filter(f => /querySelector(?:All)?\('\.article-row'\)/.test(leggi(f)));
+  uguale('offerte della pagina: si leggono in un posto solo', leggonoOfferte, ['shared.js']);
+  uguale('letture in una scheda: una sola funzione', (bg.match(/=> leggiPaginaShared\(/g) || []).length, 1);
+  // due funzioni con lo stesso nome in due file della stessa pagina: vale l'ultima, e correggere l'altra non serve a niente
+  const scriptDi = (f) => [...leggi(f).matchAll(/<script[^>]*src="([^"]+\.js)"/g)].map(m => m[1]);
+  const insieme = { 'service worker': ['shared.js', 'supabase_adapter.js', 'background.js'], 'scheda di Cardmarket': ['shared.js', 'content.js'] };
+  fs.readdirSync(EXT).filter(f => f.endsWith('.html')).forEach(f => { insieme[f] = scriptDi(f); });
+  const doppie = Object.entries(insieme).flatMap(([dove, qui]) => {
+    const nomi = dichiarate.filter(d => qui.includes(d.split(':')[0])).map(d => d.split(':')[1]);
+    return nomi.filter((n, i) => nomi.indexOf(n) !== i).map(n => `${dove}: ${n}`);
   });
-  controlla("AGGIUNGI_CARTA con un'azione: errore, nessuna carta", risposta && risposta.ok === false && /non gestita/.test(risposta.errore || ''), risposta);
+  uguale('nessun nome dichiarato due volte nella stessa pagina', doppie, []);
+  controlla("errore 1015: frasi da RATE_LIMIT_MARKERS, mai scritte a mano", files.filter(f => /includes\('error 1015'\)/.test(leggi(f))).length === 0);
 
-  // ── 4) il controllo di attesa in una pagina vera ──
-  const statoCf = (htmlPagina) => {
-    const dom = new JSDOM(htmlPagina, { runScripts: 'outside-only' });
-    return dom.window.eval('(' + ctx._statoCloudflareNellaScheda.toString() + ')')(vm.runInContext('CF_TITLES', ctx));
+  // ── 4) che cosa impedisce di leggere la pagina, in una pagina vera ──
+  const blocco = (htmlPagina) => {
+    const { window: w } = new JSDOM(htmlPagina, { runScripts: 'outside-only' });
+    Object.defineProperty(w.HTMLElement.prototype, 'innerText', { get() { return this.textContent; } });
+    w.eval(leggi('shared.js'));
+    return w.bloccoPaginaShared();
   };
-  uguale('pagina della verifica Cloudflare → "cf"', statoCf('<html><head><title>Just a moment...</title></head><body><div id="challenge-running"></div></body></html>'), 'cf');
-  uguale('pagina della carta con offerte → "ok"', statoCf('<html><head><title>Pikachu | Cardmarket</title></head><body><h1>Pikachu (PAF 85)</h1><div class="article-row"></div></body></html>'), 'ok');
-  uguale('Turnstile sulla pagina della carta (h1 con il codice) → "ok"', statoCf('<html><head><title>Carta | Cardmarket</title></head><body><h1>Pikachu (PAF 85)</h1><div class="cf-turnstile"></div></body></html>'), 'ok');
+  uguale('pagina della verifica di Cloudflare', blocco('<html><head><title>Just a moment...</title></head><body><div id="challenge-running"></div></body></html>'), 'cloudflare');
+  uguale('solo il riquadro di Cloudflare, senza carta né offerte: verifica', blocco('<html><head><title>Cardmarket</title></head><body><div class="cf-turnstile"></div></body></html>'), 'cloudflare');
+  uguale('pagina della carta con offerte: niente', blocco('<html><head><title>Pikachu | Cardmarket</title></head><body><h1>Pikachu (PAF 85)</h1><div class="article-row"></div></body></html>'), null);
+  uguale('riquadro di Cloudflare sulla pagina della carta (h1 con il codice): niente', blocco('<html><head><title>Carta | Cardmarket</title></head><body><h1>Pikachu (PAF 85)</h1><div class="cf-turnstile"></div></body></html>'), null);
+  uguale('Error 1015', blocco('<html><head><title>Access denied</title></head><body><h1>Error 1015</h1><p>You are being rate limited</p></body></html>'), 'rate-limit');
 
   chiudi();
 })().catch(e => { console.log('CRASH', e.stack); process.exit(1); });
