@@ -7,7 +7,8 @@ let _logDiagnosticoBuffer = [];
 
 function _logDiagnosticoPagina() {
     if (location.pathname.includes('/akinator/')) return 'ricerca carte';
-    return document.querySelector('.view-section.active')?.id || location.pathname.split('/').pop() || 'index.html';
+    if (document.querySelector('.view-section')) return document.querySelector('.phone-detail-open .view-section.active')?.id || 'home';
+    return location.pathname.split('/').pop() || 'index.html';
 }
 
 function _logDiagnosticoAggiungi(livello, messaggio, extra) {
@@ -66,7 +67,7 @@ function _logDiagnosticoTesto(limite = 40) {
 }
 
 function _logDiagnosticoInfoDispositivo() {
-    return `Pagina: ${document.querySelector('.view-section.active')?.id || '?'}\n` +
+    return `Pagina: ${_logDiagnosticoPagina()}\n` +
         `Browser: ${navigator.userAgent}\n` +
         `Schermo: ${window.innerWidth}×${window.innerHeight}\n` +
         `URL: ${window.location.href}\n` +

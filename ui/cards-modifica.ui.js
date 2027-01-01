@@ -1,37 +1,11 @@
-// Collezione: menu della riga, modifica ed eliminazione della carta, tendine nella riga.
+// Collezione: modifica ed eliminazione della carta, tendine nella scheda.
 
 const LINGUE_CARTE = ['IT', 'EN', 'DE', 'FR', 'ES', 'PT', 'JP', 'KOR', 'CHN', 'CHN-T', 'IND', 'THAI', 'RU'];
 const CONDIZIONI_CARTE = ['MT', 'NM+', 'NM', 'NM-', 'EX+', 'EX', 'EX-', 'GD+', 'GD', 'GD-', 'LP+', 'LP', 'LP-', 'PL+', 'PL', 'PL-', 'PO+', 'PO'];
 // Una carta vecchia può avere un valore fuori elenco: si tiene, in cima.
 const _conValore = (elenco, valore) => (valore && !elenco.includes(valore) ? [valore, ...elenco] : elenco);
 
-function toggleMenuCompatto(id) {
-            const menu = document.getElementById('menuCompatto-' + id);
-            if (menu) menu.style.display = menu.style.display === 'none' ? 'flex' : 'none';
-        }
-
-        function toggleMenuAzioniTabella(id) {
-            const menu = document.getElementById('menuAzioniTabella-' + id);
-            if (!menu) return;
-            const eraAperto = menu.style.display === 'flex';
-            document.querySelectorAll('.menu-azioni-tabella').forEach(m => { m.style.display = 'none'; });
-            menu.style.display = eraAperto ? 'none' : 'flex';
-        }
-
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.menu-azioni-tabella') && !e.target.closest('[onclick*="toggleMenuAzioniTabella"]')) {
-                document.querySelectorAll('.menu-azioni-tabella').forEach(m => { m.style.display = 'none'; });
-            }
-        });
-
-        window.addEventListener('resize', () => {
-            clearTimeout(_resizeTimeout);
-            _resizeTimeout = setTimeout(() => {
-                if (MODI_CON_VISTA_COMPATTA.includes(currentMode)) filterTable();
-            }, 200);
-        });
-
-        function apriModificaCarta(id) {
+function apriModificaCarta(id) {
             const card = carteReali.find(c => String(c.id) === String(id));
             if (!card) return;
             _cartaInModifica = card;

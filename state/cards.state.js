@@ -1,9 +1,7 @@
-// Stato di Collezione e Wishlist: dati, ordinamento, filtri, carta in modifica.
+// Stato di Collezione e Wishlist: dati, filtri, carta in modifica.
 
 let carteReali = [];
         let prodottiSealedReali = [];
-        let _sortColonna = null;
-        let _sortAsc = true;
         let _cartaInModifica = null;
         let _filtriTipo = { carte: true, sealed: true, wishlist: false };
         let _ambitoControlloPrezzi = prefAmbitoPrezziGet();

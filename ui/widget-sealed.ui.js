@@ -101,8 +101,8 @@ function _sealedCalcola() {
 }
 
 async function _sealedApriInserimento() {
-    if (typeof caricaInserimento === 'function' && !(await caricaInserimento())) return;   // liste e scelta dal catalogo
-    switchTab('inserimento', document.getElementById('mNav-inserimento'));
+    if (!(await caricaInserimento())) return;   // liste e scelta dal catalogo
+    await apriDettaglioWidget('inserimento', null);
     impostaTipoInserimento('sealed');
 }
 

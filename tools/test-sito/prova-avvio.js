@@ -48,7 +48,7 @@ const pronto = (pg) => pg.waitForFunction(() => typeof _dopoAvviato !== 'undefin
     })(),
     (async () => {
       const { pg, stato } = await apri(browser);
-      await pg.evaluate(() => { addEventListener('unhandledrejection', e => { throw e.reason; }); prefEntryDraftSet(JSON.stringify([{ name: 'PAL 185', qty: 2 }])); switchTab('inserimento', null); });
+      await pg.evaluate(() => { addEventListener('unhandledrejection', e => { throw e.reason; }); prefEntryDraftSet(JSON.stringify([{ name: 'PAL 185', qty: 2 }])); apriDettaglioWidget('inserimento', null); });
       await pronto(pg);
       controlla('Inserimento aperto subito: file caricati e bozza nelle righe', await pg.evaluate(() => [...document.querySelectorAll('#entryTableBody input')].some(i => i.value === 'PAL 185')) && stato.richiesti.length === DOPO.length);
       uguale('nessun errore JavaScript aprendolo subito', stato.errori, []);

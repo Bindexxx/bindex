@@ -140,7 +140,7 @@ async function supabase(r) {
   finto.errore = false;
 
   // gli eventi
-  await giro(() => { chiudiDettaglioWidget?.(); switchTab('home'); });
+  await giro(() => chiudiDettaglioWidget());
   finto.eventi.length = 0; finto.nuoviTraguardi = ['t_il_tuo_telefono'];
   const dopo = await giro(async () => { _salvaLayoutWidget(); await new Promise(ok => setTimeout(ok, 200)); _salvaLayoutWidget(); });
   uguale('home cambiata due volte: un evento e un controllo', [finto.eventi.map(e => e.action), dopo.filter(c => c === 'POST missioni_valuta').length, await annunci()], [['layout_modificato'], 1, [`traguardo-sbloccato: ${titolo('t_il_tuo_telefono')}`]]);

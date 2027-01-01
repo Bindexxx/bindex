@@ -16,11 +16,11 @@ function _togliAvvisoCarteDaSistemare() {
 function avvisaCarteDaSistemare(userId, righe) {
     _contaCodaErroriLetti(righe.length);
     if (!userId || typeof CSBar === 'undefined' || !CSBar || typeof CSBar.avvisa !== 'function') return;
-    if (!righe.length) { _togliAvvisoCarteDaSistemare(); prefProblemiAvvisatiSet(userId, []); return; }
-    const avvisate = prefProblemiAvvisatiGet(userId);
+    if (!righe.length) { _togliAvvisoCarteDaSistemare(); prefAvvisatiSet(userId, 'problemi', []); return; }
+    const avvisate = prefAvvisatiGet(userId, 'problemi');
     const aperte = righe.filter(r => r && r.id != null).map(r => String(r.id));
     const nuove = righe.filter(r => r && r.id != null && !avvisate.has(String(r.id)));
-    if (!nuove.length) { prefProblemiAvvisatiSet(userId, aperte); return; }   // si tengono solo quelle ancora aperte
+    if (!nuove.length) { prefAvvisatiSet(userId, 'problemi', aperte); return; }   // si tengono solo quelle ancora aperte
     const tot = righe.length;
     const testo = nuove.length === 1
         ? `${nuove[0].nome || 'Una carta'}: l'estensione non l'ha trovata su Cardmarket · tocca per sceglierla`
@@ -29,7 +29,7 @@ function avvisaCarteDaSistemare(userId, righe) {
         _togliAvvisoCarteDaSistemare();
         const id = CSBar.avvisa('carte-da-sistemare', { title: tot === 1 ? '1 carta da sistemare' : `${tot} carte da sistemare`, text: testo });
         // segnate come avvisate solo se la tendina c'era davvero (prima di init non mostra niente)
-        if (id) prefProblemiAvvisatiSet(userId, aperte);
+        if (id) prefAvvisatiSet(userId, 'problemi', aperte);
     } catch (e) { console.error('[carte da sistemare] avviso:', e); }
 }
 
@@ -67,7 +67,6 @@ async function caricaCarteConProblemi() {
 
             const conteggio = (data || []).length;
             avvisaCarteDaSistemare(userId, data || []);
-            _aggiornaPallinoMenu('inserimento', conteggio);
             if (typeof insAggiornaPagina === 'function') insAggiornaPagina();
             pannello.style.display = conteggio > 0 ? 'block' : 'none';
             _correzioniRighe.clear();

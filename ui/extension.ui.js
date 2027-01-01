@@ -60,19 +60,6 @@ function _piattaformaNonWindows() {
             });
         }
 
-        async function apriAppEstensione() {
-            const btn = document.getElementById('btnApriApp');
-            const testoOriginale = btn.innerHTML;
-            btn.disabled = true;
-            const ok = await _mandaAperturaAppAEstensione();
-            if (!ok) {
-                btn.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> <span class="app-launch-btn-text">Non risponde</span>';
-                setTimeout(() => { btn.innerHTML = testoOriginale; btn.disabled = false; }, 2500);
-                return;
-            }
-            btn.disabled = false;
-        }
-
         // Dalla 5.74 dell'estensione "Aiuta il gruppo", "Lavora anche a estensione chiusa" e
         // "Apri l'app quando apri il sito" si cambiano solo nell'app (menu › Impostazioni).
         // Il sito apre l'app sulle Impostazioni; un'estensione più vecchia apre solo l'app.
@@ -128,15 +115,8 @@ function _piattaformaNonWindows() {
 
         async function _aggiornaControlliApriApp() {
             _dentroIlSito = true;
-            const gruppo = document.getElementById('appLaunchGroup');
-            const gruppoImpostazioni = document.getElementById('impostazioniEstensioneGroup');
-            if (!_versioneVecchiaRilevata) {
-                gruppo.style.display = 'none';
-                gruppoImpostazioni.style.display = 'none';
-                return;
-            }
-            gruppo.style.display = 'flex';
-            gruppoImpostazioni.style.display = 'block';
+            document.getElementById('impostazioniEstensioneGroup').style.display = _versioneVecchiaRilevata ? 'block' : 'none';
+            if (!_versioneVecchiaRilevata) return;
 
             _avvisaEstensioneSitoAperto().then((risposta) => {
                 if (risposta && risposta.ok) { prefApriSempreAppTogli(); return; }

@@ -1,19 +1,26 @@
-// Collezione: filtro per tipo, ricerca, evidenziazione, animazione del prezzo.
+// Collezione: ricerca, filtri, animazione del prezzo.
 
-function toggleFiltroTipo(tipo) {
-            _filtriTipo[tipo] = !_filtriTipo[tipo];
-            if (typeof prefFiltroPaginaSet === 'function') prefFiltroPaginaSet('collezione', 'tipo_' + tipo, _filtriTipo[tipo]);
-            document.getElementById('toggleTipo' + tipo.charAt(0).toUpperCase() + tipo.slice(1))
-                .classList.toggle('active', _filtriTipo[tipo]);
-            filterTable();
+const FILTRO_SENZA_CONTENITORE = '__senza__';      // sql/162: il contenitore è a parte dalla location
+
+        // Le voci si riscrivono solo se cambiano: la tendina può essere aperta proprio adesso.
+        function _collVoci(id, voci) {
+            const tendina = document.getElementById(id), scelta = tendina.value;
+            if (voci.length === tendina.options.length && voci.every(([valore], i) => tendina.options[i].value === valore)) return;
+            tendina.replaceChildren(...voci.map(([valore, testo]) => new Option(testo, valore)));
+            tendina.value = scelta;
+            if (tendina.selectedIndex < 0) tendina.value = '';
         }
 
-        function toggleRowHighlight(id) {
-            highlightedRowId = (highlightedRowId === id) ? null : id;
-            filterTable();
+        function _popolaFiltriCollezione() {
+            const location = [...new Set(carteReali.map(c => c.location).filter(Boolean))].sort();
+            const contenitori = [...new Set(carteReali.filter(c => c.tabella === 'carte').map(c => c.locationSecondaria).filter(Boolean))]
+                .sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
+            _collVoci('filterLocation', [['', 'Tutte le Location'], ...location.map(n => [n, n])]);
+            _collVoci('filterContenitore', [['', 'Tutti i contenitori'],
+                ...(contenitori.length ? [[FILTRO_SENZA_CONTENITORE, 'Senza contenitore']] : []), ...contenitori.map(n => [n, '📦 ' + n])]);
         }
 
-        // sql/162: contenitore ('' = tutti, FILTRO_SENZA_CONTENITORE = solo le carte senza)
+        // '' = tutti, FILTRO_SENZA_CONTENITORE = solo le carte senza
         function _filtroContenitoreOk(card, contVal) {
             if (!contVal) return true;
             if (card.tabella !== 'carte') return false;
@@ -21,47 +28,20 @@ function toggleFiltroTipo(tipo) {
             return card.locationSecondaria === contVal;
         }
 
+        // Cerca, filtra e ridisegna la Collezione. Da chiusa non serve: aprendola si ridisegna da sé.
         function filterTable() {
-            const searchVal = document.getElementById('searchInput').value.toLowerCase();
-            let locVal = document.getElementById('filterLocation').value;
-            const langVal = document.getElementById('filterLang').value;
-            const contVal = document.getElementById('filterContenitore')?.value || '';
+            if (!_collAperta()) return;
+            const testo = document.getElementById('searchInput').value.toLowerCase();
+            const [loc, cont, lingua] = ['filterLocation', 'filterContenitore', 'filterLang'].map(id => document.getElementById(id).value);
+            const trovata = c => (c.name.toLowerCase().includes(testo) || c.code.toLowerCase().includes(testo)) && (!lingua || c.lang === lingua);
 
-            const filtered = carteReali.filter(card => {
-                const matchesSearch = card.name.toLowerCase().includes(searchVal) || card.code.toLowerCase().includes(searchVal);
-                const matchesLang = langVal === "" || card.lang === langVal;
-                if (!matchesSearch || !matchesLang) return false;
+            const righe = carteReali.filter(c => trovata(c)
+                && _filtriTipo[c.stato === 'wishlist' ? 'wishlist' : c.tipo === 'sealed' ? 'sealed' : 'carte']
+                && (!loc || c.location === loc) && _filtroContenitoreOk(c, cont));
+            // I prodotti sigillati non hanno né location né contenitore.
+            if (_filtriTipo.sealed && !loc && !cont) righe.push(..._collRigheSealed().filter(trovata));
 
-                if (currentMode === 'wishlist') return card.stato === 'wishlist';
-                if (currentMode === 'scambio') {
-                    return card.stato === 'collezione' && typeof _idsInScambio !== 'undefined' && _idsInScambio.has(String(card.id));
-                }
-                if (currentMode === 'sealed') {
-                    if (card.stato !== 'collezione' || card.tipo !== 'sealed') return false;
-                    return (locVal === "" || card.location === locVal) && _filtroContenitoreOk(card, contVal);
-                }
-                if (currentMode === 'visualizzazione') {
-                    if (card.stato === 'wishlist') { if (!_filtriTipo.wishlist) return false; }
-                    else if (card.tipo === 'sealed') { if (!_filtriTipo.sealed) return false; }
-                    else { if (!_filtriTipo.carte) return false; }
-                    return (locVal === "" || card.location === locVal) && _filtroContenitoreOk(card, contVal);
-                }
-                if (card.stato !== 'collezione') return false;
-                return (locVal === "" || card.location === locVal) && _filtroContenitoreOk(card, contVal);
-            });
-
-            const mostraSealed = currentMode === 'sealed' ||
-                (currentMode === 'visualizzazione' ? _filtriTipo.sealed : (currentMode !== 'wishlist' && currentMode !== 'scambio'));
-            if (mostraSealed && typeof _collRigheSealed === 'function') {
-                _collRigheSealed().forEach(card => {
-                    if (!card.name.toLowerCase().includes(searchVal) && !card.code.toLowerCase().includes(searchVal)) return;
-                    if (langVal !== '' && card.lang !== langVal) return;
-                    if (locVal !== '' || contVal !== '') return;
-                    filtered.push(card);
-                });
-            }
-
-            renderViewTable(filtered);
+            collezioneRender(righe);
         }
 
         function _animaPrezzoCarta(id, direzione) {

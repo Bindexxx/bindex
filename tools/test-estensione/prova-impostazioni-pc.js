@@ -171,7 +171,7 @@ function ambienteApp(versione, store) {
 
     // ui/extension.ui.js in una pagina finta: _aggiornaControlliApriApp con estensione nuova e vecchia
     const prova = async (rispostaSitoAperto, apriSempreSalvato) => {
-      const dom = new JSDOM('<div id="appLaunchGroup"></div><div id="impostazioniEstensioneGroup" style="display:none"></div>', { url: 'https://bindexxx.github.io/bindex/', runScripts: 'outside-only' });
+      const dom = new JSDOM('<div id="impostazioniEstensioneGroup" style="display:none"></div>', { url: 'https://bindexxx.github.io/bindex/', runScripts: 'outside-only' });
       const w = dom.window;
       const inviati = [];
       w.chrome = { runtime: { lastError: undefined, sendMessage: (id, msg, cb) => {

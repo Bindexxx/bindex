@@ -74,36 +74,8 @@ async function apriDettaglioWidget(tabId, evt) {
     }
 
     bustinaFerma();   // la sua finestra sta sopra a tutte le pagine
-    const container = document.querySelector('.container');
-    if (tabId === 'dafare' || tabId === 'match' || tabId === 'chat' || tabId === 'condividi' || tabId === 'missioni' || tabId === 'valore' || tabId === 'variazione' || tabId === 'wishlist' || tabId === 'location' || tabId === 'doppioni' || tabId === 'sealed' || tabId === 'set' || tabId === 'bustina' || tabId === 'scaffali' || tabId === 'richieste' || tabId === 'achievement' || tabId === 'primopiano' || tabId === 'contributi' || tabId === 'prezziagg' || tabId === 'foto' || tabId === 'shop') {
-        document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
-        document.getElementById(tabId)?.classList.add('active');
-        if (tabId === 'dafare') renderPaginaDaFare();
-        if (tabId === 'match') renderPaginaMatch();
-        if (tabId === 'chat') renderPaginaChat();
-        if (tabId === 'condividi') renderPaginaCondividi();
-        if (tabId === 'missioni') renderPaginaMissioni();
-        if (tabId === 'valore') renderPaginaValoreCollezione();
-        if (tabId === 'variazione') renderPaginaVariazioneValore();
-        if (tabId === 'achievement') renderPaginaAchievement();
-        if (tabId === 'contributi') renderPaginaContributi();
-        if (tabId === 'primopiano') renderPaginaPrimoPiano();
-        if (tabId === 'wishlist') renderPaginaWishlist();
-        if (tabId === 'location') renderPaginaLocation();
-        if (tabId === 'doppioni') renderPaginaDoppioni();
-        if (tabId === 'sealed') renderPaginaSealed();
-        if (tabId === 'set') renderPaginaSet();
-        if (tabId === 'bustina') renderPaginaBustina();
-        if (tabId === 'scaffali') apriPaginaScaffali();
-        if (tabId === 'richieste') apriPaginaRichieste();
-        if (tabId === 'prezziagg') renderPaginaPrezziAggiornati();
-        if (tabId === 'foto') renderPaginaFoto();
-        if (tabId === 'shop') renderPaginaShop();
-    } else {
-        switchTab(tabId, null);
-        if (tabId === 'visualizzazione' && typeof collRipristinaLocation === 'function' && collRipristinaLocation()) filterTable();
-        if (tabId === 'impostazioni' && typeof _impostazioniTornaHub === 'function') _impostazioniTornaHub();
-    }
+    const pagina = PAGINE[tabId] ? tabId : 'visualizzazione';      // un nome che non c'è più apre la Collezione
+    document.querySelectorAll('.view-section').forEach(sec => sec.classList.toggle('active', sec.id === pagina));
     document.body.classList.add('phone-detail-open');
     _csbSopraPagina(true);
 
@@ -113,25 +85,21 @@ async function apriDettaglioWidget(tabId, evt) {
         _btnFisico.classList.add('a-schermo-intero');
     }
 
-    if (container) {
-        _impostaOrigineAnimazione(container, evt);
-        container.classList.add('container-visibile');
-        _posizionaContainerNelloSchermo();
-        if (tabId === 'visualizzazione' && typeof collezioneRiallinea === 'function') collezioneRiallinea();
-        if (tabId === 'wishlist' && typeof _wishlistRenderElenco === 'function') _wishlistRenderElenco();
-        if (tabId === 'set' && typeof _setUiRender === 'function') _setUiRender();
-        if (tabId === 'impostazioni' && typeof _impostazioniTornaHub === 'function') _impostazioniTornaHub();
-        requestAnimationFrame(() => container.classList.add('container-aperto'));
-    }
+    const container = document.querySelector('.container');
+    _impostaOrigineAnimazione(container, evt);
+    container.classList.add('container-visibile');
+    _posizionaContainerNelloSchermo();
+    requestAnimationFrame(() => container.classList.add('container-aperto'));
     _cursoreNellaPagina();
     _beep(880, 70);
     _aggiornaTastoFisico();
     if (typeof paRegistra === 'function') paRegistra(tabId);   // pagine aperte (ui/pagine-aperte.ui.js)
-    if (tabId === 'inserimento') caricaInserimento(true).then(ok => { if (ok) insFocusPrimoCampo(); });
 
-    if (tabId === 'binder') {
+    // Per ultima, quando la pagina ha già la sua larghezza: su PC e su telefono si disegna in modo diverso.
+    const caricata = PAGINE[pagina]();
+    if (pagina === 'binder') {      // chi lo apre prosegue da qui, con un binder o una carta: serve l'elenco
         try {
-            await apriWidgetBinders();
+            await caricata;
         } catch (e) {
             console.error('apriDettaglioWidget: errore caricando i binder:', e);
         }

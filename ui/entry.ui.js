@@ -247,7 +247,7 @@ async function caricaSelectLocationComune() {
 
             const userId = await authGetUserId();
             const logTesto = typeof _logDiagnosticoTesto === 'function' ? _logDiagnosticoTesto() : null;
-            const pagina = document.querySelector('.view-section.active')?.id || null;
+            const pagina = _logDiagnosticoPagina();
 
             if (userId) {
                 const { error } = await segnalazioniBugInvia({
