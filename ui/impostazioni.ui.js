@@ -195,8 +195,8 @@ function _impostazioniCompila() {
 }
 
 function _impApriZaino() {
+    _shop.scheda = 'zaino';
     apriDettaglioWidget('shop');
-    setTimeout(() => { if (typeof shopScheda === 'function') shopScheda('zaino'); }, 400);
 }
 
 function _impScorciatoieRender() {

@@ -1,161 +1,135 @@
-// Widget e pagine Valore collezione e Variazione valore.
+// Tessere e pagine Valore collezione e Variazione valore. I sealed contano solo nella seconda, come nei movimenti.
 
-const TTL_STORICO_VALORE_MS = 15 * 60 * 1000;
-let _cacheStoricoValore = { quando: 0, righe: [] };
+// L'istantanea da cui partono gli ultimi n giorni: l'ultima di almeno n giorni fa, o la più vecchia. undefined se non ce
+// n'è prima di oggi: il valore di oggi è sempre quello di adesso (carteNelValore).
+function _valInizio(storico, n) {
+    const oggi = giornoISO(), limite = giornoISO(new Date(Date.now() - n * 86400000));
+    const prima = storico.filter(r => r.giorno < oggi);
+    return prima.filter(r => r.giorno <= limite).pop() || prima[0];
+}
+function _valDa(inizio) {
+    return {
+        variazione: valoreDi(carteNelValore()) - Number(inizio.valore_totale),
+        quando: 'in ' + numeroDi(Math.round((new Date(giornoISO()) - new Date(inizio.giorno)) / 86400000), 'giorno', 'giorni'),
+    };
+}
 
-async function _storicoValoreConCache() {
-    if (Date.now() - _cacheStoricoValore.quando < TTL_STORICO_VALORE_MS) return _cacheStoricoValore.righe;
-    if (typeof storicoValoreUltimiGiorni !== 'function' || typeof authGetUserId !== 'function') return [];
-    try {
-        const userId = await authGetUserId();
-        if (!userId) return [];
-        const { data } = await storicoValoreUltimiGiorni(userId, 30);
-        // Nessun giorno salvato (chi è appena arrivato): si richiede dopo 5 minuti, non a ogni giro della home.
-        if (data) _cacheStoricoValore = { quando: Date.now() - (data.length ? 0 : TTL_STORICO_VALORE_MS - 5 * 60000), righe: data };
-        return data || [];
-    } catch (e) {
-        console.error('[widget variazione_valore]', e);
-        return [];
-    }
+// Per la tessera Variazione: lo storico, e le carte entrate e uscite da allora. Si rilegge ogni 15 minuti, e se le copie
+// sono cambiate. null se non si riesce.
+let _variazioneLetta = null;
+async function _variazioneLeggi() {
+    const copie = copieDi(carteNelValore());
+    if (_variazioneLetta && _variazioneLetta.copie === copie && Date.now() - _variazioneLetta.quando < 15 * 60000) return _variazioneLetta;
+    const userId = await authGetUserId();
+    const storico = await storicoValoreUltimiGiorni(userId, 30);
+    if (storico.error) return null;
+    const inizio = _valInizio(storico.data, 7);
+    const mossi = inizio ? await movimentiEntrateUscite(userId, inizio.registrato_il) : { data: [] };
+    if (mossi.error) { console.error('[variazione valore] movimenti:', mossi.error.message); return null; }
+    _variazioneLetta = { quando: Date.now(), copie, inizio, mossi: mossi.data };
+    return _variazioneLetta;
 }
 
 CATALOGO_WIDGET.valore_collezione = {
         titolo: 'Valore collezione', icona: 'fa-sack-dollar',
         preview: () => {
-            const coll = carteReali.filter(c => c.stato === 'collezione' && !c.esclusoValore);
-            const valore = coll.reduce((t, c) => t + (Number(c.price) || 0) * (Number(c.qty) || 1), 0);
-            const top = coll.slice()
-                .sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0))
-                .slice(0, 3)
-                .map(c => ({ nome: c.name || '—', valore: Number(c.price) || 0, id: c.id, immagine: c.immagine, rarita: c.rarita }));
-            const media = coll.length ? valore / coll.length : 0;
-            return {
-                righe: [formattaEuroTondo(valore)],
-                dati: { valore, media, pezzi: coll.length, top }
-            };
+            const coll = carteNelValore(), valore = valoreDi(coll), pezzi = copieDi(coll);
+            const top = coll.slice().sort((a, b) => b.price - a.price).slice(0, 3)
+                .map(c => ({ nome: c.name || '—', valore: c.price, id: c.id, immagine: c.immagine, rarita: c.rarita }));
+            return { righe: [formattaEuroTondo(valore)], dati: { valore, media: pezzi ? valore / pezzi : 0, pezzi, top } };
         },
         tab: 'valore',
 };
-
-function _variazioneFinestra(righe, n) {
-    const ultimo = righe[righe.length - 1];
-    const limite = new Date(ultimo.giorno); limite.setDate(limite.getDate() - n);
-    let iInizio = 0;
-    for (let i = 0; i < righe.length - 1; i++) {
-        if (new Date(righe[i].giorno) <= limite) iInizio = i;
-    }
-    const inizio = righe[iInizio];
-    const dentro = righe.slice(iInizio + 1);
-    const variazione = (Number(ultimo.valore_totale) || 0) - (Number(inizio.valore_totale) || 0);
-    const aggiunte = dentro.reduce((t, r) => t + (Number(r.valore_aggiunte) || 0), 0);
-    const carteAggiunte = dentro.reduce((t, r) => t + (Number(r.carte_aggiunte) || 0), 0);
-    const pezziInMeno = (Number(inizio.pezzi_totali) || 0) - (Number(ultimo.pezzi_totali) || 0);
-    const giorni = Math.max(1, Math.round((new Date(ultimo.giorno) - new Date(inizio.giorno)) / 86400000));
-    return {
-        variazione, aggiunte, carteAggiunte, giorni,
-        mercato: pezziInMeno > 0 ? null : variazione - aggiunte,
-        pezziInMeno: Math.max(0, pezziInMeno),
-    };
-}
 
 CATALOGO_WIDGET.variazione_valore = {
         titolo: 'Variazione valore', icona: 'fa-arrow-trend-up',
         tagliaDefault: '6x5',
         tab: 'variazione',
         preview: async () => {
-            const righe = await _storicoValoreConCache();
-
-            if (!righe.length) return { righe: ['In raccolta', 'nessun dato ancora'], badge: false, dati: null };
-            if (righe.length < 2) {
-                return {
-                    righe: ['In raccolta', 'serve un secondo giorno'],
-                    badge: false,
-                    dati: { soloUnGiorno: true, valore: Number(righe[0].valore_totale) || 0 },
-                };
-            }
-
-            const c = storicoValoreConfronta(righe);
-            const s7 = _variazioneFinestra(righe, 7);
+            const letta = carteReali.length ? await _variazioneLeggi() : null;
+            if (!letta) return { righe: ['—'], dati: null };
+            const valore = valoreDi(carteNelValore());
+            if (!letta.inizio) return { righe: ['In raccolta', 'serve un secondo giorno'], dati: { valore } };
+            const { variazione, quando } = _valDa(letta.inizio);
+            const escluse = new Set(carteReali.filter(c => c.esclusoValore).map(c => c.id));
+            const gruppo = (si) => letta.mossi.filter(m => si(m.quantita_delta) && !escluse.has(m.oggetto_id))
+                .reduce((t, m) => ({ copie: t.copie + Math.abs(m.quantita_delta), valore: t.valore + Number(m.valore_delta) }), { copie: 0, valore: 0 });
+            const entrate = gruppo(q => q > 0), uscite = gruppo(q => q < 0);
             return {
-                righe: [`${formattaEuroVariazione(s7.variazione)} in ${s7.giorni} giorn${s7.giorni === 1 ? 'o' : 'i'}`],
-                dati: {
-                    ...c,
-                    settimana: s7,
-                    serie: righe.map(r => Number(r.valore_totale) || 0),
-                    valoreOggi: Number(righe[righe.length - 1].valore_totale) || 0,
-                    giorniMisurati: righe.length,
-                },
+                righe: [`${formattaEuroVariazione(variazione)} ${quando}`],
+                dati: { valore, variazione, quando, entrate, uscite, prezzi: variazione - entrate.valore - uscite.valore },
             };
         },
 };
 
+// undefined = ancora da leggere, null = non si riesce. I movimenti sono gli stessi per le due pagine, dal più recente.
+let _valStorico, _movimenti;
+const _MOVIMENTI_LETTI = 1000;
 let _valPeriodo = '30';
-let _valStorico = [];
-let _valMovimenti = [];
+
+async function _movimentiLeggi() {
+    const { data, error } = await movimentiCollezioneListMie(await authGetUserId(), _MOVIMENTI_LETTI);
+    if (error) console.error('[movimenti] lettura:', error.message);
+    _movimenti = error ? _movimenti || null : data;
+}
+// Ci sono anche altri movimenti, più vecchi, dentro il periodo?
+const _movimentiTroncati = (inizio) => _movimenti.length >= _MOVIMENTI_LETTI && (!inizio || new Date(_movimenti.at(-1).avvenuto_il) > inizio);
+
+const _valAttesa = '<div class="val-vuoto"><i class="fa-solid fa-spinner fa-spin"></i> Carico…</div>';
 
 function _valImpostaPeriodo(p) { _valPeriodo = p; _valRender(); }
 
+// I punti del grafico: lo storico del periodo e, in fondo, il valore di adesso.
 function _valSerie() {
-    if (_valPeriodo === 'tutto') return _valStorico;
-    const limite = new Date(); limite.setHours(0, 0, 0, 0); limite.setDate(limite.getDate() - Number(_valPeriodo));
-    return _valStorico.filter(r => new Date(r.giorno) >= limite);
+    const oggi = giornoISO(), da = _valPeriodo === 'tutto' ? '' : giornoISO(new Date(Date.now() - _valPeriodo * 86400000));
+    return [...(_valStorico || []).filter(r => r.giorno >= da && r.giorno < oggi).map(r => ({ giorno: r.giorno, valore: Number(r.valore_totale) })),
+        { giorno: oggi, valore: valoreDi(carteNelValore()) }];
 }
 
-function _valDataBreve(g) { return new Date(g).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }).replace('.', ''); }
+const _valDataBreve = (g) => new Date(g).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }).replace('.', '');
+
+// A che altezza sta ogni punto: 0 in cima, 1 in fondo.
+function _valAltezze(serie) {
+    const v = serie.map(p => p.valore), min = Math.min(...v), max = Math.max(...v), margine = (max - min) * 0.18 || 1;
+    return { min, max, y: (valore) => (max + margine - valore) / (max - min + 2 * margine) };
+}
 
 function _valGraficoHtml(serie) {
-    if (serie.length < 2) {
-        return `<div class="val-grafico-vuoto">${serie.length ? 'Serve un secondo giorno per disegnare l’andamento.' : 'Lo storico del valore si riempie da solo, un punto al giorno.'}</div>`;
-    }
-    const W = 600, H = 200, pad = 6;
-    const v = serie.map(r => Number(r.valore_totale) || 0);
-    let min = Math.min(...v), max = Math.max(...v);
-    if (max === min) { max += 1; min -= 1; }
-    const marg = (max - min) * 0.15; min -= marg; max += marg;
-    const x = i => (i / (v.length - 1)) * W;
-    const y = val => pad + (1 - (val - min) / (max - min)) * (H - 2 * pad);
-    const punti = v.map((val, i) => `${x(i).toFixed(1)},${y(val).toFixed(1)}`);
-    const linea = 'M' + punti.join(' L');
-    const area = `${linea} L${W},${H} L0,${H} Z`;
-    const griglia = [0.25, 0.5, 0.75].map(f => `<line x1="0" x2="${W}" y1="${(H * f).toFixed(1)}" y2="${(H * f).toFixed(1)}" class="val-g-griglia"/>`).join('');
-    const etichette = [max - marg, (max + min) / 2, min + marg].map((val, i) =>
-        `<span style="top:${[8, 46, 84][i]}%">${formattaEuroTondo(val).replace(' €', '')}</span>`).join('');
-    const meta = Math.floor(serie.length / 2);
+    if (serie.length < 2) return '<div class="val-vuoto">Il valore si segna da solo, un punto al giorno: dal secondo giorno qui c’è l’andamento.</div>';
+    const W = 600, H = 200, { min, max, y } = _valAltezze(serie);
+    const linea = 'M' + serie.map((p, i) => `${(i / (serie.length - 1) * W).toFixed(1)},${(y(p.valore) * H).toFixed(1)}`).join(' L');
+    const griglia = [0.25, 0.5, 0.75].map(f => `<line x1="0" x2="${W}" y1="${H * f}" y2="${H * f}" class="val-g-griglia"/>`).join('');
+    const etichette = [max, (max + min) / 2, min].map((v, i) => `<span style="top:${[8, 46, 84][i]}%">${formattaEuroTondo(v).replace(' €', '')}</span>`).join('');
     return `
-        <div class="val-grafico" data-n="${v.length}" onmousemove="_valGraficoPunta(event)" onmouseleave="_valGraficoVia()" ontouchstart="_valGraficoPunta(event)" ontouchmove="_valGraficoPunta(event)">
+        <div class="val-grafico" onmousemove="_valGraficoPunta(event)" onmouseleave="_valGraficoVia()" ontouchstart="_valGraficoPunta(event)" ontouchmove="_valGraficoPunta(event)">
             <div class="val-g-assey">${etichette}</div>
             <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
                 ${griglia}
-                <path d="${area}" class="val-g-area"/>
+                <path d="${linea} L${W},${H} L0,${H} Z" class="val-g-area"/>
                 <path d="${linea}" class="val-g-linea" vector-effect="non-scaling-stroke"/>
             </svg>
             <div class="val-g-cursore" hidden><span class="val-g-punto"></span></div>
             <div class="val-g-tip" hidden></div>
         </div>
-        <div class="val-g-assex"><span>${_valDataBreve(serie[0].giorno)}</span><span class="val-solo-pc">${_valDataBreve(serie[meta].giorno)}</span><span>oggi</span></div>`;
+        <div class="val-g-assex"><span>${_valDataBreve(serie[0].giorno)}</span><span class="val-solo-pc">${_valDataBreve(serie[Math.floor(serie.length / 2)].giorno)}</span><span>oggi</span></div>`;
 }
 
 function _valGraficoPunta(evt) {
-    const box = evt.currentTarget;
-    const serie = _valSerie();
-    if (serie.length < 2) return;
-    const r = box.getBoundingClientRect();
+    const box = evt.currentTarget, serie = _valSerie(), r = box.getBoundingClientRect();
     const cx = (evt.touches ? evt.touches[0].clientX : evt.clientX) - r.left;
     const i = Math.max(0, Math.min(serie.length - 1, Math.round(cx / r.width * (serie.length - 1))));
-    const v = serie.map(s => Number(s.valore_totale) || 0);
-    let min = Math.min(...v), max = Math.max(...v);
-    if (max === min) { max += 1; min -= 1; }
-    const marg = (max - min) * 0.15; min -= marg; max += marg;
-    const px = i / (serie.length - 1) * r.width;
-    const py = (6 / 200 + (1 - (v[i] - min) / (max - min)) * (188 / 200)) * r.height;
+    const px = i / (serie.length - 1) * r.width, py = _valAltezze(serie).y(serie[i].valore) * r.height;
     const cur = box.querySelector('.val-g-cursore'), tip = box.querySelector('.val-g-tip');
     cur.hidden = false; tip.hidden = false;
     cur.style.left = px + 'px';
     cur.querySelector('.val-g-punto').style.top = py + 'px';
-    const prima = i > 0 ? v[i] - v[i - 1] : null;
     const giorno = new Date(serie[i].giorno).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '');
-    tip.innerHTML = `<b>${formattaEuro(v[i])}</b><span>${giorno}</span>` +
-        (prima != null ? `<span class="${prima > 0 ? 'bx-su' : (prima < 0 ? 'bx-giu' : '')}">${prima > 0 ? '▲' : (prima < 0 ? '▼' : '')} ${formattaEuro(Math.abs(prima))} sul giorno prima</span>` : '');
+    let salto = '';
+    if (i) {
+        const prima = serie[i].valore - serie[i - 1].valore;
+        salto = `<span class="${_varSegno(prima)}">${prima > 0 ? '▲ ' : prima < 0 ? '▼ ' : ''}${formattaEuro(Math.abs(prima))} sul punto prima</span>`;
+    }
+    tip.innerHTML = `<b>${formattaEuro(serie[i].valore)}</b><span>${giorno}</span>${salto}`;
     const sx = px > r.width * 0.6;
     tip.style.left = sx ? '' : (px + 12) + 'px';
     tip.style.right = sx ? (r.width - px + 12) + 'px' : '';
@@ -167,58 +141,47 @@ function _valGraficoVia() {
 
 function _valPerLocation() {
     const mappa = new Map();
-    carteReali.filter(c => c.stato === 'collezione' && c.tabella === 'carte' && !c.esclusoValore).forEach(c => {
-        const k = c.location || '?';
-        mappa.set(k, (mappa.get(k) || 0) + (Number(c.price) || 0) * (Number(c.qty) || 1));
-    });
-    const sealed = (typeof prodottiSealedReali !== 'undefined' ? prodottiSealedReali : [])
-        .reduce((t, s) => t + (Number(s.price) || 0) * (Number(s.qty) || 1), 0);
-    if (sealed > 0) mappa.set('Sealed', (mappa.get('Sealed') || 0) + sealed);
-    return [...mappa.entries()].map(([nome, valore]) => ({ nome, valore })).sort((a, b) => b.valore - a.valore);
+    carteNelValore().forEach(c => { const k = c.location || '?'; mappa.set(k, (mappa.get(k) || 0) + c.price * c.qty); });
+    const righe = [...mappa].map(([nome, valore]) => ({ nome, valore })), sealed = valoreDi(prodottiSealedReali);
+    if (sealed) righe.push({ nome: 'Sealed', valore: sealed, nota: 'a parte, non nel totale' });
+    return righe.sort((a, b) => b.valore - a.valore);
 }
 
+const _VAL_MOSSO = { mercato: ['variazione', 'variazioni'], aggiunte: ['carta', 'carte'], scambi: ['scambio', 'scambi'], rimozioni: ['rimozione', 'rimozioni'], manuali: ['modifica', 'modifiche'] };
+
 function _valMossoHtml() {
-    const limite = new Date(); limite.setHours(0, 0, 0, 0); limite.setDate(limite.getDate() - 7);
-    const somme = {};
-    _valMovimenti.filter(m => new Date(m.avvenuto_il) >= limite).forEach(m => {
-        const g = _varGruppoDi(m);
-        somme[g] = somme[g] || { somma: 0, n: 0 };
-        somme[g].n += 1;
-        if (m.valore_delta != null) somme[g].somma += Number(m.valore_delta);
-    });
-    const sotto = { mercato: n => `${n} variazion${n === 1 ? 'e' : 'i'}`, aggiunte: n => `${n} cart${n === 1 ? 'a' : 'e'}`,
-        scambi: n => `${n} scambi${n === 1 ? 'o' : ''}`, rimozioni: n => `${n} rimozion${n === 1 ? 'e' : 'i'}`, manuali: n => `${n} modific${n === 1 ? 'a' : 'he'}` };
-    const righe = _GRUPPI_MOVIMENTO.filter(g => somme[g.id]).map(g => `
+    if (!_movimenti) return _movimenti === null ? nonLetto('i movimenti', 'renderPaginaValoreCollezione()') : _valAttesa;
+    const inizio = new Date(); inizio.setHours(0, 0, 0, 0); inizio.setDate(inizio.getDate() - 7);
+    const somme = _varSomme(_movimenti.filter(m => new Date(m.avvenuto_il) >= inizio));
+    const righe = _GRUPPI_MOVIMENTO.filter(g => somme[g.id].n).map(g => `
         <div class="val-mosso-riga" role="button" tabindex="0" onclick="apriDettaglioWidget('variazione', event)">
             <span class="val-mosso-ico"><i class="fa-solid ${g.icona}"></i></span>
-            <div class="val-mosso-testo"><b>${g.label}</b><span>${sotto[g.id](somme[g.id].n)}</span></div>
+            <div class="val-mosso-testo"><b>${g.label}</b><span>${numeroDi(somme[g.id].n, ..._VAL_MOSSO[g.id])}</span></div>
             <b class="val-mosso-delta ${_varSegno(somme[g.id].somma)}">${formattaEuroVariazione(somme[g.id].somma)}</b>
         </div>`).join('');
-    return righe || '<div class="val-vuoto">Nessun movimento negli ultimi 7 giorni.</div>';
+    return (righe || '<div class="val-vuoto">Nessun movimento negli ultimi 7 giorni.</div>')
+        + (_movimentiTroncati(inizio) ? `<div class="val-vuoto">Contati solo gli ultimi ${_MOVIMENTI_LETTI} movimenti, dal ${_valDataBreve(_movimenti.at(-1).avvenuto_il)}.</div>` : '');
 }
 
 function _valRender() {
-    const container = document.getElementById('valoreContenuto');
-    if (!container) return;
-    const coll = carteReali.filter(c => c.stato === 'collezione' && c.tabella === 'carte' && !c.esclusoValore);
-    const valore = coll.reduce((t, c) => t + (Number(c.price) || 0) * (Number(c.qty) || 1), 0);
-    const media = coll.length ? valore / coll.length : 0;
+    const coll = carteNelValore(), valore = valoreDi(coll), pezzi = copieDi(coll);
 
     let pillola = '';
-    if (_valStorico.length >= 2) {
-        const s7 = _variazioneFinestra(_valStorico, 7);
-        pillola = `<span class="val-pillola ${s7.variazione >= 0 ? 'su' : 'giu'}">${s7.variazione >= 0 ? '▲' : '▼'} ${formattaEuroTondo(Math.abs(s7.variazione))} in ${s7.giorni} giorn${s7.giorni === 1 ? 'o' : 'i'}</span>`;
+    const inizio = _valStorico && _valInizio(_valStorico, 7);
+    if (inizio) {
+        const { variazione, quando } = _valDa(inizio);
+        pillola = `<span class="val-pillola ${variazione >= 0 ? 'su' : 'giu'}">${variazione >= 0 ? '▲' : '▼'} ${formattaEuroTondo(Math.abs(variazione))} ${quando}</span>`;
     }
 
     const loc = _valPerLocation();
     const maxLoc = loc.length ? loc[0].valore : 0;
     const righeLoc = loc.map(l => `
         <div class="val-loc">
-            <div class="val-loc-testa"><b>${escapeHtml(l.nome)}</b><span>${formattaEuro(l.valore)}</span></div>
+            <div class="val-loc-testa"><b>${escapeHtml(l.nome)}${l.nota ? ` <small>· ${l.nota}</small>` : ''}</b><span>${formattaEuro(l.valore)}</span></div>
             <div class="val-loc-pista"><div style="width:${maxLoc > 0 ? Math.max(1.5, l.valore / maxLoc * 100).toFixed(1) : 0}%"></div></div>
         </div>`).join('');
 
-    const top = coll.slice().sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0)).slice(0, 4);
+    const top = coll.slice().sort((a, b) => b.price - a.price).slice(0, 4);
     const righeTop = top.map((c, i) => {
         const src = c.immagine ? (_urlImmagineVisualizzabile(c.immagine, 96) || '') : '';
         const v = c.variazioneNumerica;
@@ -226,7 +189,7 @@ function _valRender() {
         return `
             <div class="val-top${i === 3 ? ' val-solo-pc-flex' : ''}" role="button" tabindex="0" onclick="apriFlipCardHome('${escapeJsAttr(String(c.id))}', { origine: 'top_valore' })">
                 ${src ? `<img class="val-top-fig" src="${src}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<span class="val-top-fig"></span>'}
-                <div class="val-top-testo"><b>${escapeHtml(c.name || '—')}</b><span>${escapeHtml(sotto)}<em class="val-solo-pc"> · ${escapeHtml(c.location || '')}${Number(c.qty) > 1 ? ' · ×' + c.qty : ''}</em></span></div>
+                <div class="val-top-testo"><b>${escapeHtml(c.name || '—')}</b><span>${escapeHtml(sotto)}<em class="val-solo-pc"> · ${escapeHtml(c.location || '')}${c.qty > 1 ? ' · ×' + c.qty : ''}</em></span></div>
                 ${c.location ? `<span class="val-chip val-solo-tel">${escapeHtml(c.location)}</span>` : ''}
                 <div class="val-top-destra"><b>${formattaEuro(c.price)}</b>${v ? `<span class="${v > 0 ? 'bx-su' : 'bx-giu'}">${v > 0 ? '▲ +' : '▼ −'}${formattaEuro(Math.abs(v)).replace(' €', '')}</span>` : ''}</div>
             </div>`;
@@ -234,14 +197,14 @@ function _valRender() {
 
     const tab = (id, t) => `<button type="button" class="val-tab ${_valPeriodo === id ? 'attivo' : ''}" onclick="_valImpostaPeriodo('${id}')">${t}</button>`;
 
-    container.innerHTML = `
+    document.getElementById('valoreContenuto').innerHTML = `
         <div class="val-pagina">
             <div class="val-testa">
                 <div class="val-testa-sx">
                     <span class="page-title">Valore collezione</span>
                     <div class="val-riga-valore">
                         <div class="val-grande">${formattaEuro(valore)}</div>
-                        <div class="val-sotto">${pillola}<span>${coll.length} pezz${coll.length === 1 ? 'o' : 'i'} · media ${formattaEuro(media)}</span></div>
+                        <div class="val-sotto">${pillola}<span>${numeroDi(pezzi, 'pezzo', 'pezzi')}${pezzi ? ` · media ${formattaEuro(valore / pezzi)}` : ''}</span></div>
                     </div>
                 </div>
                 <button type="button" class="val-btn" onclick="apriDettaglioWidget('prezzi', event)">Vai a Prezzi</button>
@@ -250,7 +213,7 @@ function _valRender() {
                 <div class="val-sinistra">
                     <div class="val-scheda">
                         <div class="val-scheda-testa"><b>Andamento</b><div class="val-tabs">${tab('7', '7 g')}${tab('30', '30 g')}${tab('tutto', 'Tutto')}</div></div>
-                        ${_valGraficoHtml(_valSerie())}
+                        ${_valStorico ? _valGraficoHtml(_valSerie()) : _valStorico === null ? nonLetto('lo storico del valore', 'renderPaginaValoreCollezione()') : _valAttesa}
                     </div>
                     ${loc.length ? `<div class="val-scheda"><div class="val-scheda-testa"><b>Per location</b></div><div class="val-loc-griglia">${righeLoc}</div></div>` : ''}
                 </div>
@@ -272,21 +235,9 @@ function _valRender() {
 }
 
 async function renderPaginaValoreCollezione() {
-    const container = document.getElementById('valoreContenuto');
-    if (!container) return;
     _valRender();
-    try {
-        const userId = await authGetUserId();
-        if (!userId) return;
-        const [st, mv] = await Promise.all([
-            storicoValoreUltimiGiorni(userId, 400),
-            movimentiCollezioneListMie(userId, _VAR_LIMITE_MOVIMENTI),
-        ]);
-        _valStorico = st && st.data ? st.data.slice() : [];
-        _valMovimenti = mv && mv.data ? mv.data : [];
-    } catch (e) {
-        console.error('renderPaginaValoreCollezione:', e);
-    }
+    const [storico] = await Promise.all([storicoValoreUltimiGiorni(await authGetUserId(), 400), _movimentiLeggi()]);
+    _valStorico = storico.error ? _valStorico || null : storico.data;
     _valRender();
 }
 
@@ -306,30 +257,28 @@ const _GRUPPI_MOVIMENTO = [
     { id: 'scambi',    label: 'Scambi conclusi',         chip: 'Scambi',           icona: 'fa-right-left' },
     { id: 'manuali',   label: 'Modifiche a mano',        chip: 'Modifiche a mano', icona: 'fa-pen' },
 ];
-const _VAR_LIMITE_MOVIMENTI = 1000;
-
-let _varEventi = [];
-let _varTroncato = false;
 let _varPeriodo = '7';
 let _varFiltro = 'tutti';
 let _varSelId = null;
 
 function _varGruppoDi(m) { return (_ETICHETTE_TIPO_MOVIMENTO[m.tipo_evento] || {}).gruppo || 'manuali'; }
 
-function _varOggetto(m) {
-    if (!m.oggetto_id) return null;
-    if (m.oggetto_tipo === 'sealed') {
-        const s = prodottiSealedReali.find(x => String(x.id) === String(m.oggetto_id));
-        return s ? { tipo: 'sealed', o: s } : null;
-    }
-    const c = carteReali.find(x => String(x.id) === String(m.oggetto_id) && x.tabella === 'carte');
-    return c ? { tipo: 'carta', o: c } : null;
+// Per ogni gruppo: quanti movimenti e quanto valore.
+function _varSomme(eventi) {
+    const somme = Object.fromEntries(_GRUPPI_MOVIMENTO.map(g => [g.id, { somma: 0, n: 0 }]));
+    eventi.forEach(m => { const s = somme[_varGruppoDi(m)]; s.n++; s.somma += Number(m.valore_delta); });
+    return somme;
 }
 
-function _varValoreOggi() {
-    const carte = carteReali.filter(c => c.stato === 'collezione' && !c.esclusoValore).reduce((t, c) => t + (Number(c.price) || 0) * (Number(c.qty) || 1), 0);
-    const sealed = prodottiSealedReali.reduce((t, s) => t + (Number(s.price) || 0) * (Number(s.qty) || 1), 0);
-    return carte + sealed;
+// A ogni movimento si attaccano la sua carta (o sealed) di oggi, se c'è ancora, e le copie che c'erano in quel momento:
+// quelle di oggi, tornando indietro un movimento alla volta.
+function _varAbbina() {
+    const perId = new Map([...carteReali.filter(c => c.tabella === 'carte'), ...prodottiSealedReali].map(x => [x.id, x])), copie = new Map();
+    _movimenti.forEach(m => {
+        m.oggetto = perId.get(m.oggetto_id) || null;
+        m.copie = copie.get(m.oggetto_id) ?? (m.oggetto ? m.oggetto.qty : 0);
+        copie.set(m.oggetto_id, m.copie - m.quantita_delta);
+    });
 }
 
 function _varPeriodoDati() {
@@ -338,22 +287,18 @@ function _varPeriodoDati() {
         inizio = new Date(); inizio.setHours(0, 0, 0, 0);
         inizio.setDate(inizio.getDate() - Number(_varPeriodo));
     }
-    const eventi = inizio ? _varEventi.filter(m => new Date(m.avvenuto_il) >= inizio) : _varEventi.slice();
-    if (!inizio && eventi.length) { inizio = new Date(eventi[eventi.length - 1].avvenuto_il); inizio.setHours(0, 0, 0, 0); }
+    const eventi = inizio ? _movimenti.filter(m => new Date(m.avvenuto_il) >= inizio) : _movimenti;
+    if (!inizio) { inizio = new Date(eventi.at(-1).avvenuto_il); inizio.setHours(0, 0, 0, 0); }
     return { eventi, inizio };
 }
 
+// Il prezzo di prima di un cambio di prezzo, dalle copie di allora. null se non si può sapere.
 function _varPrezzoPrima(m) {
-    if (m.tipo_evento !== 'prezzo_automatico' && m.tipo_evento !== 'prezzo_manuale') return null;
-    if (m.valore_delta == null || m.prezzo_unitario == null) return null;
-    const og = _varOggetto(m);
-    const qty = og && og.tipo === 'carta' ? (Number(og.o.qty) || 1) : null;
-    if (!qty) return null;
-    return { prima: Number(m.prezzo_unitario) - Number(m.valore_delta) / qty, dopo: Number(m.prezzo_unitario), qty };
+    if (!/^prezzo_/.test(m.tipo_evento) || !Number(m.valore_delta) || m.copie < 1) return null;
+    return Number(m.prezzo_unitario) - Number(m.valore_delta) / m.copie;
 }
 
 function _varOra(iso) { return new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); }
-function _varDataBreve(d) { return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }).replace('.', ''); }
 function _varGiornoEtichetta(iso) {
     const d = new Date(iso); const oggi = new Date();
     const k = (x) => x.getFullYear() * 10000 + x.getMonth() * 100 + x.getDate();
@@ -368,17 +313,16 @@ function _varMeta(m) {
     const q = m.quantita_delta != null ? Math.abs(Number(m.quantita_delta)) : null;
     const pz = m.prezzo_unitario != null ? formattaEuro(m.prezzo_unitario) : null;
     const ora = _varOra(m.avvenuto_il);
-    const og = _varOggetto(m);
     switch (m.tipo_evento) {
         case 'prezzo_automatico':
         case 'prezzo_manuale': {
-            const pp = _varPrezzoPrima(m);
+            const prima = _varPrezzoPrima(m);
             const base = m.tipo_evento === 'prezzo_automatico' ? 'Mercato' : 'Prezzo a mano';
-            if (pp) return `${base} · ${formattaEuro(pp.prima)} → ${formattaEuro(pp.dopo)}${pp.qty > 1 ? ` ×${pp.qty}` : ''} · ${ora}`;
+            if (prima !== null) return `${base} · ${formattaEuro(prima)} → ${formattaEuro(m.prezzo_unitario)}${m.copie > 1 ? ` ×${m.copie}` : ''} · ${ora}`;
             return `${base}${pz ? ' · ' + pz : ''} · ${ora}`;
         }
         case 'aggiunta': return `Aggiunta${q ? ` · ×${q}` : ''}${pz ? ' a ' + pz : ''} · ${ora}`;
-        case 'rimozione': return `Rimossa${q ? ` · ×${q}` : ''}${pz ? ' a ' + pz : ''}${og ? '' : ' · non più in collezione'} · ${ora}`;
+        case 'rimozione': return `Rimossa${q ? ` · ×${q}` : ''}${pz ? ' a ' + pz : ''}${m.oggetto ? '' : ' · non più in collezione'} · ${ora}`;
         case 'vendita_scambio': return `Scambio concluso${q ? ` · ×${q}` : ''}${pz ? ' a ' + pz : ''} · ${ora}`;
         case 'variazione_quantita': return `Quantità ${Number(m.quantita_delta) > 0 ? '+' : ''}${m.quantita_delta != null ? m.quantita_delta : ''} · ${ora}`;
         default: return `${(_ETICHETTE_TIPO_MOVIMENTO[m.tipo_evento] || {}).label || m.tipo_evento} · ${ora}`;
@@ -387,18 +331,12 @@ function _varMeta(m) {
 
 function _varMiniatura(m, grande) {
     const info = _ETICHETTE_TIPO_MOVIMENTO[m.tipo_evento] || { icona: 'fa-circle-question' };
-    const og = _varOggetto(m);
-    const dim = grande ? 'var-mini-grande' : '';
-    const src = og && og.o.immagine ? _urlImmagineVisualizzabile(og.o.immagine, grande ? 240 : 96) : '';
-    if (!og || !src) {
-        const cls = og ? '' : ' var-ico-rimossa';
-        return `<span class="var-ico${cls} ${dim}" title="${og ? '' : 'Non più in collezione'}"><i class="fa-solid ${og && og.tipo === 'sealed' ? 'fa-box' : info.icona}"></i></span>`;
-    }
+    const o = m.oggetto, carta = o && m.oggetto_tipo === 'carta', dim = grande ? 'var-mini-grande' : '';
+    const src = o && o.immagine ? _urlImmagineVisualizzabile(o.immagine, grande ? 240 : 96) : '';
+    if (!src) return `<span class="var-ico${o ? '' : ' var-ico-rimossa'} ${dim}" title="${o ? '' : 'Non più in collezione'}"><i class="fa-solid ${o && !carta ? 'fa-box' : info.icona}"></i></span>`;
     const img = `<img class="var-img ${dim}" src="${src}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'var-ico',innerHTML:'<i class=&quot;fa-solid fa-image&quot;></i>'}))">`;
-    if (og.tipo === 'carta') {
-        return `<span class="bx-lente" role="button" tabindex="0" aria-label="Apri la carta" onclick="event.stopPropagation(); apriFlipCardHome('${escapeJsAttr(String(og.o.id))}')" title="Apri la carta">${img}</span>`;
-    }
-    return img;
+    return !carta ? img
+        : `<span class="bx-lente" role="button" tabindex="0" aria-label="Apri la carta" onclick="event.stopPropagation(); apriFlipCardHome('${escapeJsAttr(o.id)}')" title="Apri la carta">${img}</span>`;
 }
 
 function _varImpostaPeriodo(p) { _varPeriodo = p; _varSelId = null; _varRender(); }
@@ -407,37 +345,34 @@ function _varSeleziona(id) {
     _varSelId = id;
     document.querySelectorAll('#variazione .var-riga').forEach(r => r.classList.toggle('sel', r.dataset.mid === String(id)));
     const det = document.getElementById('varDettaglio');
-    const m = _varEventi.find(x => String(x.id) === String(id));
-    if (det && m) det.innerHTML = _varDettaglioHtml(m);
+    const m = _movimenti.find(x => String(x.id) === String(id));
+    if (m) det.innerHTML = _varDettaglioHtml(m);
 }
 
 function _varDettaglioHtml(m) {
     const info = _ETICHETTE_TIPO_MOVIMENTO[m.tipo_evento] || { label: m.tipo_evento, icona: 'fa-circle-question' };
-    const og = _varOggetto(m);
-    const pp = _varPrezzoPrima(m);
+    const o = m.oggetto, carta = m.oggetto_tipo === 'carta' ? o : null;
+    const prima = _varPrezzoPrima(m), dopo = Number(m.prezzo_unitario);
     const delta = m.valore_delta != null ? Number(m.valore_delta) : null;
-    const sub = og && og.tipo === 'carta'
-        ? [og.o.code, og.o.location, `×${og.o.qty}`].filter(Boolean).join(' · ')
-        : (og ? `×${og.o.qty}` : 'Non più in collezione');
+    const sub = o ? [o.code, o.location, `×${o.qty}`].filter(Boolean).join(' · ') : 'Non più in collezione';
     let prezzi = '';
-    if (pp) {
-        const perc = pp.prima ? (pp.dopo - pp.prima) / pp.prima * 100 : null;
-        prezzi = `<div class="var-det-prezzi"><s>${formattaEuro(pp.prima)}</s><i class="fa-solid fa-arrow-right"></i><b>${formattaEuro(pp.dopo)}</b></div>
-            <div class="var-det-delta ${_varSegno(delta)}">${formattaEuroVariazione(delta)}${perc != null && isFinite(perc) ? ` · ${perc > 0 ? '+' : (perc < 0 ? '−' : '')}${Math.abs(perc).toFixed(1).replace('.', ',')}%` : ''}</div>`;
+    if (prima !== null) {
+        const perc = prima > 0 ? (dopo - prima) / prima * 100 : null;
+        prezzi = `<div class="var-det-prezzi"><s>${formattaEuro(prima)}</s><i class="fa-solid fa-arrow-right"></i><b>${formattaEuro(dopo)}</b></div>
+            <div class="var-det-delta ${_varSegno(delta)}">${formattaEuroVariazione(delta)}${perc !== null ? ` · ${perc > 0 ? '+' : '−'}${Math.abs(perc).toFixed(1).replace('.', ',')}%` : ''}</div>`;
     } else {
         prezzi = `<div class="var-det-delta var-det-delta-solo ${_varSegno(delta)}">${delta != null ? formattaEuroVariazione(delta) : '—'}</div>`;
     }
     const righe = [];
     if (m.fonte === 'estensione') righe.push(`<div class="var-det-info"><i class="fa-solid fa-puzzle-piece"></i><div><b>Prezzo aggiornato dall'estensione</b><span>${_varGiornoEtichetta(m.avvenuto_il).toLowerCase()} alle ${_varOra(m.avvenuto_il)}</span></div></div>`);
-    if (og && og.tipo === 'carta') {
-        const tot = _varValoreOggi();
-        const valoreRiga = (Number(og.o.price) || 0) * (Number(og.o.qty) || 1);
-        if (tot > 0 && valoreRiga > 0) righe.push(`<div class="var-det-info"><i class="fa-solid fa-chart-simple"></i><div><b>Pesa il ${Math.round(valoreRiga / tot * 100)}% della collezione</b><span>valore attuale di questa carta: ${formattaEuro(valoreRiga)}</span></div></div>`);
+    if (carta) {
+        const tot = _varValoreOggi(), valoreRiga = carta.price * carta.qty;
+        if (valoreRiga) righe.push(`<div class="var-det-info"><i class="fa-solid fa-chart-simple"></i><div><b>Pesa il ${Math.round(valoreRiga / tot * 100)}% della collezione</b><span>valore attuale di questa carta: ${formattaEuro(valoreRiga)}</span></div></div>`);
     }
-    const bottoni = (og && og.tipo === 'carta') ? `
+    const bottoni = carta ? `
         <div class="var-det-azioni">
-            <button type="button" class="ric-btn ric-btn-pieno" onclick="apriFlipCardHome('${escapeJsAttr(String(og.o.id))}')"><i class="fa-solid fa-expand"></i> Tutto schermo</button>
-            <button type="button" class="ric-btn" onclick="apriModificaCarta('${escapeJsAttr(String(og.o.id))}')"><i class="fa-solid fa-pen"></i> Modifica carta</button>
+            <button type="button" class="ric-btn ric-btn-pieno" onclick="apriFlipCardHome('${escapeJsAttr(carta.id)}')"><i class="fa-solid fa-expand"></i> Tutto schermo</button>
+            <button type="button" class="ric-btn" onclick="apriModificaCarta('${escapeJsAttr(carta.id)}')"><i class="fa-solid fa-pen"></i> Modifica carta</button>
         </div>` : '';
     return `
         <div class="var-det-card">
@@ -455,17 +390,25 @@ function _varDettaglioHtml(m) {
         </div>`;
 }
 
+// Il valore di oggi come lo contano i movimenti: carte e sealed.
+function _varValoreOggi() { return valoreDi(carteNelValore()) + valoreDi(prodottiSealedReali); }
+
 function _varRender() {
     const container = document.getElementById('variazioneContenuto');
-    if (!container) return;
+    const testata = `
+        <div class="page-header">
+            <span class="page-title">Variazione valore</span>
+            <span class="page-azione attiva" role="button" tabindex="0" onclick="apriDettaglioWidget('valore', event)">Vai a Valore</span>
+        </div>`;
+    if (!_movimenti || !_movimenti.length) {
+        container.innerHTML = testata + (_movimenti === undefined ? '<div class="stato-vuoto"><i class="fa-solid fa-spinner fa-spin"></i><br>Carico i movimenti…</div>'
+            : !_movimenti ? nonLetto('i movimenti', 'renderPaginaVariazioneValore()')
+            : '<div class="stato-vuoto">Ancora nessun movimento registrato.<br>Aggiunte, scambi e variazioni di prezzo da qui in poi compariranno qui.</div>');
+        return;
+    }
+    _varAbbina();
     const { eventi, inizio } = _varPeriodoDati();
-
-    const somme = {}; _GRUPPI_MOVIMENTO.forEach(g => { somme[g.id] = { somma: 0, n: 0 }; });
-    let totale = 0;
-    eventi.forEach(m => {
-        const s = somme[_varGruppoDi(m)]; s.n += 1;
-        if (m.valore_delta != null) { s.somma += Number(m.valore_delta); totale += Number(m.valore_delta); }
-    });
+    const somme = _varSomme(eventi), totale = Object.values(somme).reduce((t, s) => t + s.somma, 0);
     const oggi = _varValoreOggi();
     const partenza = oggi - totale;
 
@@ -489,7 +432,7 @@ function _varRender() {
             <div class="var-gradino-testa"><span><i class="fa-solid ${g.icona}"></i> ${g.label} <small>· ${s.n}</small></span><b class="${_varSegno(s.somma)}">${formattaEuroVariazione(s.somma)}</b></div>
             <div class="var-pista"><div class="var-barra ${s.somma >= 0 ? 'var-barra-su' : 'var-barra-giu'}" style="${pos(da, cum)}"></div></div></div>`;
     }).join('');
-    const etichettaInizio = _varPeriodo === 'tutto' ? 'Valore prima dei movimenti' : `Valore il ${inizio ? _varDataBreve(inizio) : ''}`;
+    const etichettaInizio = _varPeriodo === 'tutto' ? 'Valore prima dei movimenti' : `Valore il ${_valDataBreve(inizio)}`;
 
     const conteggio = { tutti: eventi.length };
     _GRUPPI_MOVIMENTO.forEach(g => { conteggio[g.id] = somme[g.id].n; });
@@ -512,23 +455,17 @@ function _varRender() {
     if (!lista.length) html = '<p class="match-vuoto" style="text-align:center; color:var(--text-muted); font-size:0.9rem; padding:1.5rem 0;">Nessun movimento in questo periodo.</p>';
 
     const selM = lista.find(m => String(m.id) === String(_varSelId));
-    const nTxt = eventi.length;
-    const giorni = inizio ? Math.max(1, Math.round((Date.now() - inizio.getTime()) / 86400000)) : 0;
-    const periodoTxt = _varPeriodo === 'tutto' ? (giorni ? `da ${_varDataBreve(inizio)}` : 'da sempre') : `in ${_varPeriodo} giorni`;
+    const periodoTxt = _varPeriodo === 'tutto' ? `dal ${_valDataBreve(inizio)}` : `in ${_varPeriodo} giorni`;
     const tab = (id, t) => `<button type="button" class="match-tabbtn ${_varPeriodo === id ? 'attivo' : ''}" onclick="_varImpostaPeriodo('${id}')">${t}</button>`;
-    const troncato = _varTroncato && (_varPeriodo === 'tutto' || (_varEventi.length && new Date(_varEventi[_varEventi.length - 1].avvenuto_il) > inizio))
-        ? `<div class="pg-sotto" style="margin-top:4px;">Sono mostrati solo gli ultimi ${_VAR_LIMITE_MOVIMENTI} movimenti.</div>` : '';
+    const troncato = _movimentiTroncati(_varPeriodo === 'tutto' ? null : inizio)
+        ? `<div class="pg-sotto" style="margin-top:4px;">Sono contati solo gli ultimi ${_MOVIMENTI_LETTI} movimenti, dal ${_valDataBreve(_movimenti.at(-1).avvenuto_il)}.</div>` : '';
 
-    container.innerHTML = `
-        <div class="page-header">
-            <span class="page-title">Variazione valore</span>
-            <span class="page-azione attiva" role="button" tabindex="0" onclick="apriDettaglioWidget('valore', event)">Vai a Valore</span>
-        </div>
+    container.innerHTML = `${testata}
         <div class="var-pagina">
             <div class="var-testa">
                 <div>
                     <div class="var-grande ${_varSegno(totale)}">${formattaEuroVariazione(totale)}</div>
-                    <div class="pg-sotto">${periodoTxt} &middot; da ${formattaEuro(partenza)} a ${formattaEuro(oggi)} &middot; ${nTxt} moviment${nTxt === 1 ? 'o' : 'i'}</div>
+                    <div class="pg-sotto">${periodoTxt} &middot; da ${formattaEuro(partenza)} a ${formattaEuro(oggi)} &middot; ${numeroDi(eventi.length, 'movimento', 'movimenti')}</div>
                     ${troncato}
                 </div>
                 <div class="match-tabs var-periodi">${tab('7', '7 g')}${tab('30', '30 g')}${tab('tutto', 'Tutto')}</div>
@@ -556,36 +493,8 @@ function _varRender() {
 }
 
 async function renderPaginaVariazioneValore() {
-    const container = document.getElementById('variazioneContenuto');
-    if (!container) return;
-
-    const userId = await authGetUserId();
-    if (!userId) return;
-
-    container.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:1rem 0;"><i class="fa-solid fa-spinner fa-spin"></i> Caricamento...</p>';
-
-    const { data, error } = await movimentiCollezioneListMie(userId, _VAR_LIMITE_MOVIMENTI);
-    if (error) {
-        container.innerHTML = `<p style="text-align:center; color:var(--danger); font-size:0.85rem; padding:1rem 0;">Errore nel caricamento: ${escapeHtml(error.message)}</p>`;
-        return;
-    }
-
-    _varEventi = data || [];
-    _varTroncato = _varEventi.length >= _VAR_LIMITE_MOVIMENTI;
     _varPeriodo = '7'; _varFiltro = 'tutti'; _varSelId = null;
-
-    if (_varEventi.length === 0) {
-        container.innerHTML = `
-            <div class="page-header">
-                <span class="page-title">Variazione valore</span>
-                <span class="page-azione attiva" role="button" tabindex="0" onclick="apriDettaglioWidget('valore', event)">Vai a Valore</span>
-            </div>
-            <p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:2rem 0;">
-                Ancora nessun movimento registrato.<br>
-                <small>Aggiunte, scambi e variazioni di prezzo da qui in poi compariranno qui.</small>
-            </p>
-        `;
-        return;
-    }
+    _varRender();
+    await _movimentiLeggi();
     _varRender();
 }

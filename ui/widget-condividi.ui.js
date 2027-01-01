@@ -11,7 +11,6 @@ CATALOGO_WIDGET.condividi = {
                 dati: { pubbliche: n, private: tutte.length - n, copertine: pubbliche.map(x => ({ nome: x.nome || '', colore: x.colore || null, pubblico: true })) },
             };
         },
-        azione: (dati, punto) => { apriDettaglioWidget('condividi', punto); },
 };
 
 let _condividiElementi = [];

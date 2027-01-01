@@ -229,7 +229,7 @@ async function _pzLeggiRiepilogo() {
     const [{ data, error }, dispositivi] = await Promise.all([ordiniUltimoCompletato(await authGetUserId()), _dispositiviAlLavoro()]);
     if (error) console.error('[controllo prezzi] ultimo controllo:', error.message);
     else _pzUltimo = data[0] || null;
-    _pzAlLavoro = dispositivi > 0;
+    if (dispositivi !== null) _pzAlLavoro = dispositivi > 0;
     _pzDisegnaRiepilogo();
 }
 

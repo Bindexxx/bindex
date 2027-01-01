@@ -8,7 +8,7 @@ CATALOGO_WIDGET.scaffali = {
         const totale = _scaffaliElenco.filter(s => !_scaFisso(s)).length + 2;
         const chiavi = [...new Set(_scaffaliRighe.map(r => r.prodotto_id))], n = chiavi.length;
         return {
-            righe: [`${totale} scaffali${n ? ` · ${n} prodott${n === 1 ? 'o' : 'i'}` : ''}`],
+            righe: [`${totale} scaffali${n ? ` · ${numeroDi(n, 'prodotto', 'prodotti')}` : ''}`],
             dati: { totale, prodotti: n, chiavi },
         };
     },

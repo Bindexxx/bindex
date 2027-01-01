@@ -74,11 +74,12 @@ function toggleSelezionaTutte(checked) {
             });
             if (!sicuro) return;
 
-            const idsPerTabella = {};
+            const idsPerTabella = {}, perId = new Map(carteReali.map(c => [String(c.id), c]));      // com'erano, per i movimenti
             righe.forEach(r => { (idsPerTabella[r.tabella] ||= []).push(r.id); });
 
             for (const [tabella, ids] of Object.entries(idsPerTabella)) {
                 const { error, fatti } = await cardsDeleteBatch(tabella, ids);
+                if (tabella === 'carte') movimentiSegnaRimozione('carta', ids.slice(0, fatti).map(id => perId.get(id)).filter(Boolean));
                 if (error) { mostraAvviso(`❌ Errore nell'eliminazione (${tabella}): ` + error.message + _giaFatte(fatti, 'eliminat')); await caricaCarteReali(); return; }
             }
             svuotaSelezioneMultipla();
@@ -203,9 +204,9 @@ function toggleSelezionaTutte(checked) {
             });
             svuotaSelezioneMultipla();
             if (typeof filterTable === 'function') filterTable();
-            const copie = daMettere.reduce((t, c) => t + (Number(c.qty) || 1), 0);
+            const copie = copieDi(daMettere);
             const saltate = righe.length - daMettere.length;
-            avvisoBreve(`${daMettere.length} cart${daMettere.length === 1 ? 'a' : 'e'} in Scambio (${copie} copi${copie === 1 ? 'a' : 'e'})${saltate ? ` · ${saltate} già dentro o non offribil${saltate === 1 ? 'e' : 'i'}` : ''}.`, { tipo: 'ok' });
+            avvisoBreve(`${numeroDi(daMettere.length, 'carta', 'carte')} in Scambio (${numeroDi(copie, 'copia', 'copie')})${saltate ? ` · ${saltate} già dentro o non offribil${saltate === 1 ? 'e' : 'i'}` : ''}.`, { tipo: 'ok' });
         }
 
         async function spostaLocationSelezionate() {
@@ -252,11 +253,11 @@ function toggleSelezionaTutte(checked) {
                 .filter(Boolean);
             if (carte.length === 0) { mostraAvviso('Le righe della Wishlist non hanno un contenitore.'); return; }
             const n = carte.length;
-            const quante = `${n} cart${n === 1 ? 'a' : 'e'}`;
+            const quante = numeroDi(n, 'carta', 'carte');
             const testo = (valore
                 ? `${quante} nel contenitore "${valore}". La location resta quella di ognuna.`
                 : `Tolgo il contenitore da ${quante}. La location resta quella di ognuna.`)
-                + (righe.length > n ? `\n\n${righe.length - n} righe della Wishlist saltate.` : '');
+                + (righe.length > n ? `\n\n${numeroDi(righe.length - n, 'riga della Wishlist saltata', 'righe della Wishlist saltate')}.` : '');
             if (!(await chiediConferma({ titolo: valore ? 'Mettere nel contenitore?' : 'Togliere il contenitore?', testo, conferma: valore ? 'Metti' : 'Togli' }))) return;
 
             const primaDi = carte.map(c => ({ id: c.id, valore: c.locationSecondaria || '' }));

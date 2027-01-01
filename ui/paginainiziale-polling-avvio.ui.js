@@ -130,12 +130,9 @@ async function _avviaPresenzaLive() {
     } catch (e) { console.error('[presenza] errore avvio:', e); }
 }
 
+// Lo Shop serve da subito: il saldo nella barra, le cornici e i retro sulle carte.
 async function _caricaSaldoEEffettiStatusBar() {
-    try {
-        const { data: saldo, error } = await polvereSaldoLeggi();
-        if (!error) CSBar.setCurrency(saldo);
-        if (typeof shopCaricaEffetti === 'function') shopCaricaEffetti();
-    } catch (e) { console.error('[statusbar] saldo polvere iniziale:', e); }
+    if (await _shopCarica()) CSBar.setCurrency(_shop.saldo);
 }
 
 async function initPhoneShell() {

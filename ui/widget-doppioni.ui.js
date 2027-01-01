@@ -22,7 +22,7 @@ CATALOGO_WIDGET.doppioni = {
     preview: () => {
         const gruppi = _doppioniRaggruppa('carte'), n = gruppi.length;
         return {
-            righe: [n ? `${n} cart${n === 1 ? 'a' : 'e'} in più copie` : 'Nessun doppione'],
+            righe: [n ? `${numeroDi(n, 'carta', 'carte')} in più copie` : 'Nessun doppione'],
             dati: {
                 titoli: n, ..._doppioniInPiu(gruppi),
                 lista: gruppi.slice(0, 3).map(g => ({ nome: g.nome, qty: g.copie, id: g.righe[0].id, immagine: g.immagine, rarita: g.righe[0].rarita })),
@@ -53,7 +53,7 @@ function _doppioniRaggruppa(tipo) {
         const pagine = [...new Set(tutte.map(pagina))].filter(Boolean);
         (pagine.length ? pagine : ['']).forEach((questa, i) => {
             const righe = tutte.filter(r => (pagina(r) || pagine[0] || '') === questa);
-            const copie = righe.reduce((t, r) => t + r.qty, 0), valore = righe.reduce((t, r) => t + r.price * r.qty, 0);
+            const copie = copieDi(righe), valore = valoreDi(righe);
             if (copie < 2) return;
             const { name, code, codice, lang, lingua, cond } = righe[0];
             gruppi.push({
@@ -292,7 +292,7 @@ async function _doppioniSposta(indice, quantita) {
             if (errore) break;
             restano -= copie;
         }
-        if (errore) mostraAvviso(`❌ ${restano < quantita ? `Spostate solo ${quantita - restano} copie su ${quantita}` : 'Copie non spostate'}: ${motivoErrore(errore)}.`);
+        if (errore) mostraAvviso(`❌ ${restano < quantita ? `${numeroDi(quantita - restano, 'copia spostata', 'copie spostate')} su ${quantita}` : 'Copie non spostate'}: ${motivoErrore(errore)}.`);
         _doppioniMostrato = '';
         await (carte ? caricaCarteReali() : _sealedRinfrescaDopoModifica());
         _doppioniAggiorna();

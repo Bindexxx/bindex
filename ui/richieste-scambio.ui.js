@@ -11,6 +11,8 @@ let _scambiIo = null;
 let _scambiDaAprire = null;
 let _richiesteRicevute = [];
 let _richiesteInviate = [];
+let _scambiProposte = [];
+let _scambiNonLetti = false;         // qualcosa dell'ultima lettura non è arrivato: si vede quello di prima
 let _richiesteNick = {};
 
 const MOTIVI_ANNULLAMENTO = {
@@ -58,41 +60,26 @@ function _richiesteAccettaTutto(...dati) { return _scambiUnaAllaVolta(() => _ric
 function _richiesteBloccaOspite(...dati) { return _scambiUnaAllaVolta(() => _richiesteBloccaOspiteOra(...dati)); }
 
 async function apriPaginaRichieste(mantieni) {
-    if (typeof _widgetRichiesteSvuotaCache === 'function') _widgetRichiesteSvuotaCache();
+    _widgetRichiesteSvuotaCache();
     const userId = await authGetUserId();
     if (!userId) return;
     _scambiIo = userId;
 
-    const wrap = document.getElementById('richiesteContenuto');
-    if (wrap && !_scambiVoci.length) wrap.innerHTML = '<p class="match-vuoto"><i class="fa-solid fa-spinner fa-spin"></i> Carico gli scambi…</p>';
+    if (!_scambiVoci.length) document.getElementById('richiesteContenuto').innerHTML = '<p class="match-vuoto"><i class="fa-solid fa-spinner fa-spin"></i> Carico gli scambi…</p>';
 
     await Promise.all([_scambiProva(scadiRichiesteOspite, 'scadiRichiesteOspite'), _scambiProva(scadiProposte, 'scadiProposte')]);
 
-    const [ric, inv, prop] = await Promise.all([
-        richiesteScambioRicevuteList(userId),
-        richiesteScambioInviateList(userId),
-        scambiProposteList(userId),
-    ]);
-    if (ric.error) console.error('apriPaginaRichieste (ricevute):', ric.error.message);
-    if (inv.error) console.error('apriPaginaRichieste (inviate):', inv.error.message);
-    if (prop.error) console.error('apriPaginaRichieste (proposte):', prop.error.message);
-    if (ric.error && inv.error && prop.error) {   // senza rete resta quello che si vedeva
-        if (wrap && !_scambiVoci.length) wrap.innerHTML = '<p class="match-vuoto">Non riesco a leggere gli scambi: controlla la connessione e riprova.</p>';
-        return;
-    }
-
-    _richiesteRicevute = ric.data || [];
-    _richiesteInviate = inv.data || [];
-    _scambiVoci = _scambiCostruisciVoci(prop.data || []);
+    const letti = await Promise.all([richiesteScambioRicevuteList(userId), richiesteScambioInviateList(userId), scambiProposteList(userId)]);
+    letti.forEach(l => { if (l.error) console.error('[scambi] lettura:', l.error.message); });
+    _scambiNonLetti = letti.some(l => l.error);
+    [_richiesteRicevute, _richiesteInviate, _scambiProposte] = [_richiesteRicevute, _richiesteInviate, _scambiProposte].map((prima, i) => letti[i].data || prima);
+    _scambiVoci = _scambiCostruisciVoci();
 
     const ids = [...new Set(_scambiVoci.map(v => v.altro).filter(id => id && !String(id).startsWith('ospite:')))];
-    _richiesteNick = {};
     if (ids.length) {
-        try {
-            const { data, error } = await chatOttieniNicknames(ids);
-            if (error) console.error('apriPaginaRichieste (nickname):', error.message);
-            else (data || []).forEach(n => { if (n.nickname) _richiesteNick[n.owner_id] = n.nickname; });
-        } catch (e) { console.error('apriPaginaRichieste (nickname):', e); }
+        const { data, error } = await chatOttieniNicknames(ids);
+        if (error) console.error('[scambi] nickname:', error.message);
+        else data.forEach(n => { if (n.nickname) _richiesteNick[n.owner_id] = n.nickname; });
     }
 
     if (!mantieni) {
@@ -131,10 +118,10 @@ function _scambiDopoProposta(id) {
     }
 }
 
-function _scambiCostruisciVoci(proposte) {
+function _scambiCostruisciVoci() {
     const io = _scambiIo;
     const voci = [];
-    (proposte || []).forEach(p => {
+    _scambiProposte.forEach(p => {
         if (p.stato_proposta === 'superata') return;
         const mittente = p.richiedente_id === io;
         const righe = p.richieste_scambio_righe || [];
@@ -295,16 +282,14 @@ function _scambiRiepilogoHtml(c) {
 
 function renderPaginaRichieste() {
     const wrap = document.getElementById('richiesteContenuto');
-    if (!wrap) return;
-    const c = _scambiConta();
-    const riep = document.getElementById('richiesteRiepilogo');
-    if (riep) riep.innerHTML = _scambiRiepilogoHtml(c);
+    const c = _scambiConta(), avviso = _scambiNonLetti ? nonLetto('tutti gli scambi', 'apriPaginaRichieste(true)') : '';
+    document.getElementById('richiesteRiepilogo').innerHTML = avviso && !_scambiVoci.length ? '' : _scambiRiepilogoHtml(c);
 
     const tab = (id, icona, testo, n) => `<button type="button" class="match-tabbtn ${_scambiTab === id ? 'attivo' : ''}" onclick="_scambiCambiaTab('${id}')"><i class="fa-solid ${icona}"></i> ${testo} &middot; ${n}</button>`;
     const tabsHtml = `<div class="match-tabs">${tab('fare', 'fa-bell', 'Da fare', c.fare)}${tab('corso', 'fa-hourglass-half', 'In corso', c.corso)}${tab('storico', 'fa-clock-rotate-left', 'Storico', c.storico)}</div>`;
 
     if (!_scambiVoci.length) {
-        wrap.innerHTML = `<div class="ric-layout">${tabsHtml}<div class="stato-vuoto scb-vuoto-pagina"><i class="fa-solid fa-handshake"></i><br>Nessuno scambio ancora.<br>
+        wrap.innerHTML = avviso || `<div class="ric-layout">${tabsHtml}<div class="stato-vuoto scb-vuoto-pagina"><i class="fa-solid fa-handshake"></i><br>Nessuno scambio ancora.<br>
             <span>Da Match o dalla chat scegli cosa ti interessa e premi <b>Proponi</b>: puoi dare carte, sealed, euro o tutti e tre.</span><br>
             <button type="button" class="ric-btn ric-btn-pieno" onclick="apriDettaglioWidget('match')"><i class="fa-solid fa-heart"></i> Vai a Match</button></div></div>`;
         return;
@@ -352,7 +337,7 @@ function renderPaginaRichieste() {
     }).join('') || `<p class="match-vuoto">${VUOTO[_scambiTab]}</p>`;
 
     const sel = voci.find(v => v.id === _scambiSel);
-    wrap.innerHTML = `
+    wrap.innerHTML = `${avviso}
         <div class="ric-layout ${_scambiDettaglioTel ? 'ric-tel-dettaglio' : ''}">
             <div class="ric-master">
                 ${tabsHtml}${filtriHtml}
@@ -652,12 +637,12 @@ function _richiesteDettaglioHtml(g, eRicevute) {
 async function _richiesteConcludiTuttoOra(richiestaId) {
     const righe = _richiesteRicevute.filter(r => String(r.richiesta_id || r.id) === String(richiestaId) && r.stato_riga === 'accettata');
     if (!righe.length) return;
-    const conOspite = !!_richiestaOspite(righe[0]);
+    const uno = righe.length === 1, quali = uno ? 'L’oggetto riservato' : `I ${righe.length} oggetti riservati`;
     if (!(await chiediConferma({
-        titolo: `Concludere ${righe.length} oggetti?`,
-        testo: conOspite
-            ? `Tutti e ${righe.length} gli oggetti riservati escono dalla tua collezione ora. Azione irreversibile.`
-            : `Tutti e ${righe.length} gli oggetti riservati verranno trasferiti ora. Azione irreversibile.\nIl destinatario li troverà nella Location "?" e potrà spostarli dove vuole.`,
+        titolo: `Concludere ${numeroDi(righe.length, 'oggetto', 'oggetti')}?`,
+        testo: _richiestaOspite(righe[0])
+            ? `${quali} ${uno ? 'esce' : 'escono'} dalla tua collezione ora. Azione irreversibile.`
+            : `${quali} ${uno ? 'passa' : 'passano'} ora all’altra persona, nella Location "?": da lì ${uno ? 'lo' : 'li'} sposta dove vuole. Azione irreversibile.`,
         conferma: 'Concludi', pericolo: true,
     }))) return;
     for (const r of righe) {
@@ -671,7 +656,7 @@ async function _richiesteConcludiTuttoOra(richiestaId) {
 async function _richiesteAccettaTuttoOra(richiestaId) {
     const righe = _richiesteRicevute.filter(r => String(r.richiesta_id || r.id) === String(richiestaId) && r.stato_riga === 'in_attesa');
     if (!righe.length) return;
-    if (!(await chiediConferma({ titolo: `Accettare ${righe.length} oggetti?`, testo: 'Diventeranno riservati.', conferma: 'Accetta tutto' }))) return;
+    if (!(await chiediConferma({ titolo: `Accettare ${numeroDi(righe.length, 'oggetto', 'oggetti')}?`, testo: righe.length === 1 ? 'Diventerà riservato.' : 'Diventeranno riservati.', conferma: 'Accetta tutto' }))) return;
     for (const r of righe) {
         const { error } = await accettaRigaRichiesta(r.id);
         if (error) { mostraAvviso('❌ ' + error.message); break; }

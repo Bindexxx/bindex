@@ -6,17 +6,14 @@ CATALOGO_WIDGET.richieste = {
     titolo: 'Scambi', icona: 'fa-handshake',
     preview: async () => {
         const userId = await authGetUserId();
-        if (!userId) return { righe: ['—'], dati: { totale: 0 } };
+        if (!userId) return { righe: ['—'], dati: null };
         if (!_widgetRichiesteCache || Date.now() - _widgetRichiesteCache.quando > 60000) {
-            const [ric, prop] = await Promise.all([
-                richiesteScambioRicevuteList(userId, true),
-                (typeof scambiProposteList === 'function') ? scambiProposteList(userId, true) : Promise.resolve({ data: [] }),
-            ]);
-            if (ric.error) { console.error('[widget-richieste] preview:', ric.error.message); return { righe: ['—'], dati: null }; }
-            // Senza sql/154 la lettura delle proposte fallisce: il widget mostra solo le richieste di prima.
-            if (prop.error) console.warn('[widget-richieste] proposte:', prop.error.message);
-            _widgetRichiesteCache = { quando: Date.now(), righe: ric.data || [], proposte: (prop.error ? [] : prop.data) || [] };
+            const [ric, prop] = await Promise.all([richiesteScambioRicevuteList(userId, true), scambiProposteList(userId, true)]);
+            const errore = ric.error || prop.error;
+            if (errore) console.error('[widget-richieste] lettura:', errore.message);      // resta quello di prima
+            else _widgetRichiesteCache = { quando: Date.now(), righe: ric.data, proposte: prop.data };
         }
+        if (!_widgetRichiesteCache) return { righe: ['—'], dati: null };
         const righe = _widgetRichiesteCache.righe;
         const inAttesa = righe.filter(r => r.stato_riga === 'in_attesa');
         const richiesteDaFare = new Set(inAttesa.map(r => r.richiesta_id || r.id)).size;

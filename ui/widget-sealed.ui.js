@@ -41,15 +41,13 @@ CATALOGO_WIDGET.sealed = {
             const prodotti = prodottiSealedReali;
             if (prodotti.length === 0 && _sealedLetturaFallita) return { righe: ['—'] };
             if (prodotti.length === 0) return { righe: ['Nessun prodotto'], dati: { totale: 0, valore: 0, lista: [] } };
-            const perValore = prodotti.slice().sort((a, b) => (b.price || 0) - (a.price || 0));
-            const inEvidenza = perValore[0];
-            const valore = prodotti.reduce((t, p) => t + (Number(p.price) || 0) * (Number(p.qty) || 1), 0);
+            const perValore = prodotti.slice().sort((a, b) => b.price - a.price);
             return {
-                righe: [`${prodotti.length} prodotti`, inEvidenza.name || ''],
+                righe: [numeroDi(prodotti.length, 'prodotto', 'prodotti'), perValore[0].name],
                 dati: {
-                    totale: prodotti.length, valore,
-                    lista: perValore.slice(0, 3).map(p => ({ nome: p.name || '—', prezzo: Number(p.price) || 0 }))
-                }
+                    totale: prodotti.length, valore: valoreDi(prodotti),
+                    lista: perValore.slice(0, 3).map(p => ({ nome: p.name || '—', prezzo: p.price })),
+                },
             };
         },
         tab: 'sealed',
@@ -391,38 +389,7 @@ async function salvaModificaSealed() {
         return;
     }
 
-    (async () => {
-        const movimenti = [];
-        if (aggiornamento.prezzo != null && aggiornamento.prezzo !== prima.price) {
-            movimenti.push({
-                tipo_evento: 'prezzo_manuale',
-                quantita_delta: null,
-                prezzo_unitario: aggiornamento.prezzo,
-                valore_delta: (aggiornamento.prezzo - prima.price) * prima.qty,
-            });
-        }
-        if (aggiornamento.qty !== prima.qty) {
-            movimenti.push({
-                tipo_evento: 'variazione_quantita',
-                quantita_delta: aggiornamento.qty - prima.qty,
-                prezzo_unitario: aggiornamento.prezzo,
-                valore_delta: (aggiornamento.qty - prima.qty) * (aggiornamento.prezzo || 0),
-            });
-        }
-        if (movimenti.length === 0) return;
-        const userId = await authGetUserId();
-        if (!userId) return;
-        const righe = movimenti.map(m => ({
-            owner_id: userId,
-            oggetto_tipo: 'sealed',
-            oggetto_id: prima.id,
-            nome_snapshot: aggiornamento.nome,
-            fonte: 'sito',
-            ...m,
-        }));
-        const { error: errMov } = await movimentiCollezioneInsertRighe(righe);
-        if (errMov) console.error('Log movimenti (modifica sealed):', errMov.message);
-    })();
+    movimentiSegnaModifica('sealed', { ...prima, name: aggiornamento.nome }, { price: aggiornamento.prezzo || 0, qty: aggiornamento.qty });
 
     if (_sealedInModifica === prima) chiudiModificaSealed();
     await _sealedRinfrescaDopoModifica();
@@ -450,20 +417,7 @@ async function eliminaSealed(id) {
         mostraAvviso('❌ Errore nell\'eliminazione: ' + error.message);
         return;
     }
-    if (prodotto) {
-        (async () => {
-            const userId = await authGetUserId();
-            if (!userId) return;
-            const { error: errMov } = await movimentiCollezioneInsertRighe([{
-                owner_id: userId, tipo_evento: 'rimozione', oggetto_tipo: 'sealed',
-                oggetto_id: id, nome_snapshot: prodotto.name || '',
-                quantita_delta: -(Number(prodotto.qty) || 1), prezzo_unitario: prodotto.price || null,
-                valore_delta: prodotto.price != null ? -(prodotto.price * (Number(prodotto.qty) || 1)) : null,
-                fonte: 'sito',
-            }]);
-            if (errMov) console.error('Log movimenti (eliminazione sealed):', errMov.message);
-        })();
-    }
+    if (prodotto) movimentiSegnaRimozione('sealed', [prodotto]);
     await _sealedRinfrescaDopoModifica();
     cestinoOffriAnnulla('prodotti_sealed', [{ id }], ((prodotto && prodotto.name) ? `"${prodotto.name}"` : 'Prodotto') + ' eliminato.', _sealedRinfrescaDopoModifica);
 }

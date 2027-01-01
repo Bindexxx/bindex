@@ -27,7 +27,7 @@ const STUB = `
     return { error: null };
   }
   async function cardsAzzeraEsitoControllo() { return { error: null }; }
-  async function movimentiCollezioneInsertRighe(r) { window.__movimenti.push(...r); return { error: null }; }
+  const supabaseClient = { from: () => ({ insert: async (r) => { window.__movimenti.push(...r); return { error: null }; } }) };
   async function caricaCarteReali() {}
   function filterTable() {}
   function _animaPrezzoCarta() {}
@@ -64,7 +64,7 @@ const PAGINA = `<!doctype html><html><body>
   await pg.goto('http://prova.local/index.html');
 
   await pg.addScriptTag({ content: STUB });
-  for (const f of ['utils/comuni.js', 'ui/cards-modifica.ui.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/account.ui.js']) {
+  for (const f of ['utils/comuni.js', 'utils/pagination.utils.js', 'data/movimenti.repository.js', 'ui/cards-modifica.ui.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/account.ui.js']) {
     await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
   }
 

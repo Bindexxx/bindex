@@ -184,7 +184,7 @@ function renderLista() {
                         <span class="qty-value">${qtyAttuale}</span>
                         <button class="qty-btn" data-clic="quantitaPiu" data-arg="${p.id}" ${qtyAttuale >= p.qtyDisponibile || bloccata ? 'disabled' : ''}>+</button>
                     </div>
-                    <div class="card-price">${formattaEuro(p.price)}<small>cad.</small></div>
+                    <div class="card-price">${p.price ? `${formattaEuro(p.price)}<small>cad.</small>` : '—'}</div>
                 </div>
             `;
         }).join('');
@@ -224,7 +224,7 @@ function apriImmagineIngrandita(id) {
         ${p.setEspansione ? `<div style="font-size:0.82rem; margin-bottom:0.2rem;">${escapeHtml(p.setEspansione)}</div>` : ''}
         <div style="font-size:0.82rem; margin-bottom:0.2rem;">Lingua: ${escapeHtml(p.lang)} · ${eScambio ? 'Offerte' : 'Quantità'}: ${p.qtyDisponibile}</div>
         ${p.integrita ? `<div style="font-size:0.82rem; margin-bottom:0.2rem;">Confezione: ${escapeHtml(p.integrita)}</div>` : ''}
-        <div style="font-weight:700; font-size:1rem; margin-top:0.5rem; color:var(--primary);">${formattaEuro(p.price)}</div>
+        <div style="font-weight:700; font-size:1rem; margin-top:0.5rem; color:var(--primary);">${p.price ? formattaEuro(p.price) : 'Senza prezzo'}</div>
     `;
 
     document.getElementById('immagineModal').style.display = 'flex';

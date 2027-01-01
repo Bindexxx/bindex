@@ -48,7 +48,7 @@ CATALOGO_WIDGET.inserimento = {
         preview: async () => {
             const n = await _contaCodaErrori();
             const coda = await _widgetInserimentoCoda();
-            if (!coda && !n) return { righe: ['—'] };
+            if (n === null || (!coda && !n)) return { righe: ['—'] };
             const inCoda = coda ? coda.inCoda : 0;
             let stato = n > 0 ? `${n} da correggere` : (inCoda > 0 ? `${inCoda} in coda` : 'tutto inviato');
             return {

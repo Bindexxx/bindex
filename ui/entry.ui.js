@@ -565,10 +565,10 @@ async function caricaSelectLocationComune() {
                 correggere: () => '<span class="ins-pill ko">da correggere</span>', errore: () => '<span class="ins-pill ko">non riuscita</span>' };
             const righe = invio.map(r => `<div class="ins-ultimo-riga"><div><b>${escapeHtml(r.nome || '—')}</b><span>${escapeHtml(r.location || '')}</span></div>${pill[r.stato](r)}</div>`).join('');
             return `
-                <div class="ins-ultimo-testa"><b>Ultimo invio</b><span>${oggi ? 'oggi ' : ''}${quando} · ${totale} cart${totale === 1 ? 'a' : 'e'}</span></div>
+                <div class="ins-ultimo-testa"><b>Ultimo invio</b><span>${oggi ? 'oggi ' : ''}${quando} · ${numeroDi(totale, 'carta', 'carte')}</span></div>
                 <div class="ins-ultimo-pista"><div style="width:${totale ? (fatte / totale * 100).toFixed(0) : 0}%"></div></div>
                 <div class="ins-ultimo-sotto"><span>${fatte} fatt${fatte === 1 ? 'a' : 'e'}${cerca ? ` · ${cerca} in cerca` : ''}${corr ? ` · <b class="ins-ko">${corr} da correggere</b>` : ''}</span><button type="button" class="ins-solo-tel" onclick="insMostraUltimo(this)">Mostra ▾</button></div>
-                <div class="ins-ultimo-lista">${righe}${altre ? `<div class="ins-ultimo-riga"><div><span>… e altre ${altre} carte di questo invio</span></div></div>` : ''}</div>`;
+                <div class="ins-ultimo-lista">${righe}${altre ? `<div class="ins-ultimo-riga"><div><span>… e ${altre === 1 ? 'un’altra carta' : `altre ${altre} carte`} di questo invio</span></div></div>` : ''}</div>`;
         }
 
         function stepEntryQty(btn, delta) {

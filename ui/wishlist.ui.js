@@ -174,7 +174,7 @@ function renderLista() {
                     <span class="qty-value">${qtyAttuale}</span>
                     <button class="qty-btn" data-clic="quantitaPiu" data-arg="${c.id}" ${qtyAttuale >= c.qtyDisponibile ? 'disabled' : ''}>+</button>
                 </div>
-                <div class="card-price">${formattaEuro(c.price)}<small>cad.</small></div>
+                <div class="card-price">${c.price ? `${formattaEuro(c.price)}<small>cad.</small>` : '—'}</div>
             </div>
         `;
     }).join('');

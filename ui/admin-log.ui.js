@@ -79,6 +79,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (csv) csv.addEventListener('click', () => {
     const righe = _logAdminRighe.map(r => [fmtData(r.created_at), _fraseRegistro(r, _nomeUtenteLog), r.action]);
     if (!righe.length) { mostraStatus('Nessuna azione da esportare.', false); return; }
-    _scaricaCSV('registro_admin_' + new Date().toISOString().slice(0, 10) + '.csv', ['Data', 'Azione', 'Codice'], righe);
+    scaricaCsv(`registro_admin_${giornoISO()}.csv`, [['Data', 'Azione', 'Codice'], ...righe]);
   });
 });

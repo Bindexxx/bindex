@@ -111,34 +111,10 @@ async function caricaPreferenzeUtente() {
             const tutto = esiti.flatMap((e, i) => (e.data || []).map(r => ({ ...r, _origine: origini[i] })));
             tutto.forEach(r => { delete r.immagine; });
 
-            let contenuto, mime, estensione;
-            if (formato === 'json') {
-                contenuto = JSON.stringify(tutto, null, 2);
-                mime = 'application/json';
-                estensione = 'json';
-            } else {
-                const colonne = [...new Set(tutto.flatMap(r => Object.keys(r)))];
-                const escapeCsv = (v) => {
-                    if (v === null || v === undefined) return '';
-                    let testo = String(v);
-                    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(testo)) testo = "'" + testo;
-                    const s = testo.replace(/"/g, '""');
-                    return /[",\n]/.test(s) ? `"${s}"` : s;
-                };
-                contenuto = [colonne.join(',')].concat(
-                    tutto.map(r => colonne.map(c => escapeCsv(r[c])).join(','))
-                ).join('\n');
-                mime = 'text/csv';
-                estensione = 'csv';
-            }
-
-            const blob = new Blob([contenuto], { type: mime + ';charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `bindex-export-${new Date().toISOString().slice(0, 10)}.${estensione}`;
-            a.click();
-            URL.revokeObjectURL(url);
+            const nome = `bindex-export-${giornoISO()}.${formato}`;
+            if (formato === 'json') { scaricaFile(nome, JSON.stringify(tutto, null, 2), 'application/json'); return; }
+            const colonne = [...new Set(tutto.flatMap(r => Object.keys(r)))];
+            scaricaCsv(nome, [colonne, ...tutto.map(r => colonne.map(c => r[c]))]);
         }
 
         async function cambiaPassword() {

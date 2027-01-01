@@ -10,24 +10,12 @@ CATALOGO_WIDGET.visualizzazione = {
                 .slice(0, 40)
                 .map(c => ({ id: c.id, nome: c.name || '', immagine: c.immagine, rarita: c.rarita }));
 
-            const GIORNI = 14;
-            const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
-            const serie = new Array(GIORNI).fill(0);
-            collezione.forEach(c => {
-                if (!c.createdAt) return;
-                const d = new Date(c.createdAt); d.setHours(0, 0, 0, 0);
-                const scarto = Math.round((oggi - d) / 86400000);
-                if (scarto >= 0 && scarto < GIORNI) serie[GIORNI - 1 - scarto]++;
-            });
-            const aggiunteRecenti = serie.reduce((a, b) => a + b, 0);
-
-            const valore = collezione.filter(c => !c.esclusoValore).reduce((t, c) => t + (Number(c.price) || 0) * (Number(c.qty) || 1), 0);
-            const nSealed = (typeof prodottiSealedReali !== 'undefined' && Array.isArray(prodottiSealedReali)) ? prodottiSealedReali.length : 0;
-            const nWishlist = carteReali.filter(c => c.tabella === 'wishlist').length;
-
+            const da = new Date(); da.setHours(0, 0, 0, 0); da.setDate(da.getDate() - 13);
+            const aggiunteRecenti = collezione.filter(c => c.createdAt && new Date(c.createdAt) >= da).length;
+            const valore = valoreDi(carteNelValore());
             return {
-                righe: [`${n} carte · ${formattaEuro(valore)}`],
-                dati: { totale: n, valore, nSealed, nWishlist, ultime, serie, aggiunteRecenti },
+                righe: [`${numeroDi(n, 'carta', 'carte')} · ${formattaEuro(valore)}`],
+                dati: { totale: n, valore, nSealed: prodottiSealedReali.length, nWishlist: carteReali.filter(c => c.tabella === 'wishlist').length, ultime, aggiunteRecenti },
             };
         },
 };

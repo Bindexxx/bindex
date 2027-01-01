@@ -1,114 +1,95 @@
-// Widget Prossima azione e pagina Da fare.
+// Widget Centro operativo e pagina Da fare.
 
-let _daFareUltimoStato = {};
+// Le voci dell'ultimo giro (id → testo): quelle che non ci sono più sono state fatte, e la pagina le mostra per 24 ore.
+let _daFareAttive = new Map();
+let _daFareSalvataggio = Promise.resolve();         // un salvataggio alla volta, e la pagina li aspetta
 const FINESTRA_STORICO_DAFARE_MS = 24 * 60 * 60 * 1000;
 
-function _rilevaTransizioniDaFare(segnaliOra) {
-    const idAttiviOra = new Set(segnaliOra.map(s => s.id));
-    Object.keys(_daFareUltimoStato).forEach(id => {
-        if (_daFareUltimoStato[id].attivo && !idAttiviOra.has(id)) {
-            _segnaDaFareRisolto(id, _daFareUltimoStato[id].testo);
-        }
+// nonLette = le voci che stavolta non si sono potute leggere: restano com'erano.
+function _daFareSegnaFatte(segnali, nonLette) {
+    const prima = _daFareAttive, fatte = {};
+    _daFareAttive = new Map(segnali.map(s => [s.id, s.testo]));
+    prima.forEach((testo, id) => {
+        if (nonLette.includes(id)) _daFareAttive.set(id, testo);
+        else if (!_daFareAttive.has(id)) fatte[id] = { testo, risoltoIl: new Date().toISOString() };
     });
-    const nuovoStato = {};
-    segnaliOra.forEach(s => { nuovoStato[s.id] = { attivo: true, testo: s.testo }; });
-    Object.keys(_daFareUltimoStato).forEach(id => {
-        if (!nuovoStato[id]) nuovoStato[id] = { attivo: false, testo: _daFareUltimoStato[id].testo };
-    });
-    _daFareUltimoStato = nuovoStato;
+    if (Object.keys(fatte).length) _daFareSalvataggio = _daFareSalvataggio.then(() => _daFareSalvaFatte(fatte));
 }
 
-async function _segnaDaFareRisolto(id, testo) {
-    try {
-        const userId = await authGetUserId();
-        if (!userId) return;
-        const { data, error } = await userSettingsGet(userId);
-        if (error) { console.error('_segnaDaFareRisolto: lettura fallita:', error.message); return; }
-        let storico = {};
-        try { storico = (data && data.dafare_risolti) ? JSON.parse(data.dafare_risolti) : {}; } catch (_) { storico = {}; }
-        storico[id] = { testo, risoltoIl: new Date().toISOString() };
-        const { error: errScrittura } = await userSettingsUpsertDaFareRisolti(userId, storico);
-        if (errScrittura) console.error('_segnaDaFareRisolto: scrittura fallita:', errScrittura.message);
-    } catch (e) { console.error('_segnaDaFareRisolto:', e); }
+const _daFareLeggiFatte = (preferenze) => {
+    try { return JSON.parse(preferenze.dafare_risolti) || {}; } catch (_) { return {}; }
+};
+async function _daFareSalvaFatte(fatte) {
+    const userId = await authGetUserId();
+    const { data, error } = await userSettingsGet(userId);
+    const esito = error ? { error } : await userSettingsUpsertDaFareRisolti(userId, { ..._daFareLeggiFatte(data), ...fatte });
+    if (esito.error) console.error('[da fare] salvataggio:', esito.error.message);
 }
 
 CATALOGO_WIDGET.suggerimento = {
-        titolo: 'Centro operativo', icona: 'fa-lightbulb',
-        preview: async () => {
-            const segnali = [];
+    titolo: 'Centro operativo', icona: 'fa-lightbulb', tab: 'dafare',
+    preview: async () => {
+        const [scambi, daCorreggere, { dati: oggi }, dispositivi, billSpento] = await Promise.all([
+            _anteprimaWidget('richieste'), _contaCodaErrori(), _anteprimaWidget('missioni'), _dispositiviAlLavoro(), _billSpento(),
+        ]);
+        const scaduti = _elencoPrezziScaduti || [];
+        const match = CATALOGO_WIDGET.match.preview().dati, nMatch = match.scambio + match.wishlist;
+        const sottoObiettivo = carteReali.filter(c => c.tabella === 'wishlist' && c.prezzoObiettivo != null && c.price > 0 && c.price <= c.prezzoObiettivo);
+        const senzaPosto = carteReali.filter(c => c.tabella === 'carte' && c.location === '?');
+        const missioni = oggi && oggi.totali ? {
+            fatte: oggi.fatte, totali: oggi.totali,
+            inPalio: oggi.voci.filter(v => !v.fatta && v.ricompensa && v.ricompensa.tipo === 'polvere').reduce((t, v) => t + (v.ricompensa.quantita || 1), 0),
+        } : null;
+        const mancanti = missioni ? missioni.totali - missioni.fatte : 0;
+        const foto = (lista) => lista.map(c => c.immagine).filter(Boolean).slice(0, 3);
 
-            let righeRichieste = [];
-            try {
-                const richiesteInfo = await _anteprimaWidget('richieste');
-                const daGestire = (richiesteInfo.dati && richiesteInfo.dati.totale) || 0;
-                righeRichieste = (richiesteInfo.dati && richiesteInfo.dati.righeInAttesa) || [];
-                if (daGestire > 0) segnali.push({ id: 'richieste_da_gestire', testo: `${daGestire} scamb${daGestire === 1 ? 'io' : 'i'} da gestire`, stato: 'allerta', tab: 'richieste', immagini: (richiesteInfo.dati.immagini || []).slice(0, 3), righe: righeRichieste, valore: richiesteInfo.dati.valore || 0 });
-            } catch (e) { console.error('[Centro operativo] richieste:', e); }
+        // Le voci, in ordine. tab = la pagina che si apre; gruppo = la sezione (le missioni hanno il loro riquadro).
+        const segnali = [
+            scambi.dati && scambi.dati.totale && {
+                id: 'richieste_da_gestire', gruppo: 'fare', tab: 'richieste', icona: 'fa-handshake', bottone: 'Gestisci', bottoneIcona: 'fa-arrow-right',
+                testo: `${numeroDi(scambi.dati.totale, 'scambio', 'scambi')} da gestire`, sotto: `${scambi.dati.totale === 1 ? 'aspetta' : 'aspettano'} una tua risposta`,
+                immagini: scambi.dati.immagini.slice(0, 3), righe: scambi.dati.righeInAttesa, valore: scambi.dati.valore,
+            },
+            daCorreggere && {
+                id: 'coda_errori', gruppo: 'fare', tab: 'inserimento', icona: 'fa-triangle-exclamation', bottone: 'Correggi', bottoneIcona: 'fa-wrench',
+                testo: `${numeroDi(daCorreggere, 'carta', 'carte')} da correggere`, sotto: `${daCorreggere === 1 ? 'non trovata' : 'non trovate'} su Cardmarket`, quante: daCorreggere,
+            },
+            scaduti.length && {
+                id: 'prezzi_scaduti', gruppo: 'fare', tab: 'prezzi', icona: 'fa-tags', bottone: 'Controlla prezzi', bottoneIcona: 'fa-arrow-right',
+                testo: `${numeroDi(scaduti.length, 'prezzo', 'prezzi')} da aggiornare`, sotto: `mai controllati o più vecchi di ${SOGLIA_GIORNI_PREZZO_SCADUTO} giorni`,
+                immagini: foto(scaduti), quante: scaduti.length,
+            },
+            nMatch && {
+                id: 'match_trovati', gruppo: 'opportunita', tab: 'match', icona: 'fa-heart', bottone: 'Vedi Match',
+                testo: `${numeroDi(nMatch, 'corrispondenza', 'corrispondenze')} nel gruppo`, sotto: 'carte che cerchi o che cercano da te', match,
+            },
+            sottoObiettivo.length && {
+                id: 'wishlist_obiettivo', gruppo: 'opportunita', tab: 'wishlist', icona: 'fa-arrow-trend-down', bottone: 'Vedi Wishlist',
+                testo: `${sottoObiettivo.length} in wishlist sotto obiettivo`, sotto: 'al prezzo che volevi o meno', immagini: foto(sottoObiettivo), carte: sottoObiettivo,
+            },
+            senzaPosto.length && {
+                id: 'elementi_senza_location', gruppo: 'opportunita', tab: 'location', icona: 'fa-circle-question', bottone: 'Sposta', bottoneIcona: 'fa-arrow-right',
+                testo: `${numeroDi(senzaPosto.length, 'carta', 'carte')} ancora in “?”`, sotto: `scegli dove ${senzaPosto.length === 1 ? 'metterla' : 'metterle'}`, immagini: foto(senzaPosto), carte: senzaPosto,
+            },
+            mancanti > 0 && { id: 'missioni_da_fare', gruppo: 'missioni', testo: `${mancanti === 1 ? 'Ti manca' : 'Ti mancano'} ${numeroDi(mancanti, 'missione', 'missioni')} oggi` },
+        ].filter(Boolean);
+        const nonLette = [
+            !scambi.dati && ['richieste_da_gestire', 'gli scambi'],
+            daCorreggere === null && ['coda_errori', 'le carte da correggere'],
+            !nMatch && _matchLetturaFallita && ['match_trovati', 'i Match'],
+            (!oggi || oggi.placeholder) && ['missioni_da_fare', 'le missioni'],
+        ].filter(Boolean);
+        _daFareSegnaFatte(segnali, nonLette.map(([id]) => id));
 
-            const codaErrori = await _contaCodaErrori();
-            if (codaErrori > 0) segnali.push({ id: 'coda_errori', testo: `${codaErrori} cart${codaErrori === 1 ? 'a' : 'e'} da correggere`, stato: 'allerta', tab: 'inserimento', quante: codaErrori });
-
-            const lista = (typeof _elencoPrezziScaduti !== 'undefined' && _elencoPrezziScaduti) ? _elencoPrezziScaduti : [];
-            if (lista.length > 0) segnali.push({ id: 'prezzi_scaduti', testo: `${lista.length} prezz${lista.length === 1 ? 'o' : 'i'} da aggiornare`, stato: 'allerta', tab: 'prezzi', immagini: lista.map(c => c.immagine).filter(Boolean).slice(0, 3), quante: lista.length });
-
-            try {
-                const matchInfo = CATALOGO_WIDGET.match.preview();
-                const nScambio = (matchInfo.dati && matchInfo.dati.scambio) || 0;
-                const nWishlist = (matchInfo.dati && matchInfo.dati.wishlist) || 0;
-                const totaleMatch = nScambio + nWishlist;
-                if (totaleMatch > 0) segnali.push({ id: 'match_trovati', testo: `${totaleMatch} corrispondenz${totaleMatch === 1 ? 'a' : 'e'} nel gruppo`, stato: 'ok', tab: 'match', nScambio, nWishlist });
-            } catch (e) { console.error('[Centro operativo] match:', e); }
-
-            const wishlistSottoTarget = carteReali.filter(c => c.tabella === 'wishlist' && c.prezzoObiettivo != null && c.price > 0 && c.price <= c.prezzoObiettivo);
-            if (wishlistSottoTarget.length > 0) segnali.push({ id: 'wishlist_obiettivo', testo: `${wishlistSottoTarget.length} in wishlist sotto obiettivo`, stato: 'ok', tab: 'wishlist', carte: wishlistSottoTarget });
-
-            const inAttesaLocation = carteReali.filter(c => c.tabella === 'carte' && c.location === '?');
-            if (inAttesaLocation.length > 0) segnali.push({ id: 'elementi_senza_location', testo: `${inAttesaLocation.length} element${inAttesaLocation.length === 1 ? 'o' : 'i'} ancora in "?"`, stato: undefined, tab: 'location', carte: inAttesaLocation });
-
-            let missioni = null;
-            try {
-                const missioniInfo = await _anteprimaWidget('missioni');
-                const d = missioniInfo && missioniInfo.dati;
-                if (d && !d.placeholder && d.totali) {
-                    const inPalio = (d.voci || []).filter(v => !v.fatta && v.ricompensa && v.ricompensa.tipo === 'polvere').reduce((t, v) => t + (v.ricompensa.quantita || 1), 0);
-                    missioni = { fatte: d.fatte, totali: d.totali, inPalio };
-                }
-                const mancanti = missioni ? Math.max(0, missioni.totali - missioni.fatte) : 0;
-                if (mancanti > 0) segnali.push({ id: 'missioni_da_fare', testo: mancanti === 1 ? 'Ti manca 1 missione oggi' : `Ti mancano ${mancanti} missioni oggi`, stato: undefined, tab: 'missioni' });
-            } catch (e) { console.error('[Centro operativo] missioni:', e); }
-
-            const [dispositivi, billSpento] = await Promise.all([_dispositiviAlLavoro(), _billSpento()]);
-            if (dispositivi > 0) segnali.push({ id: 'gruppo_al_lavoro', testo: 'Il gruppo sta lavorando', stato: undefined, tab: 'home' });
-
-            _rilevaTransizioniDaFare(segnali);
-
-            const META = {
-                richieste_da_gestire:    { gruppo: 'fare', icona: 'fa-handshake', sotto: 'aspettano una tua risposta', bottone: 'Gestisci', bottoneIcona: 'fa-arrow-right' },
-                coda_errori:             { gruppo: 'fare', icona: 'fa-triangle-exclamation', sotto: 'non trovate su Cardmarket', bottone: 'Correggi', bottoneIcona: 'fa-wrench' },
-                prezzi_scaduti:          { gruppo: 'fare', icona: 'fa-tags', sotto: `mai controllati o più vecchi di ${typeof SOGLIA_GIORNI_PREZZO_SCADUTO !== 'undefined' ? SOGLIA_GIORNI_PREZZO_SCADUTO : 7} giorni`, bottone: 'Controlla prezzi', bottoneIcona: 'fa-arrow-right' },
-                match_trovati:           { gruppo: 'opportunita', icona: 'fa-heart', sotto: 'carte che cerchi o che cercano da te', bottone: 'Vedi Match' },
-                wishlist_obiettivo:      { gruppo: 'opportunita', icona: 'fa-arrow-trend-down', sotto: 'al prezzo che volevi o meno', immagini: wishlistSottoTarget.map(c => c.immagine).filter(Boolean).slice(0, 3), bottone: 'Vedi Wishlist' },
-                elementi_senza_location: { gruppo: 'opportunita', icona: 'fa-circle-question', sotto: 'scegli dove metterli', immagini: inAttesaLocation.map(c => c.immagine).filter(Boolean).slice(0, 3), bottone: 'Sposta', bottoneIcona: 'fa-arrow-right' },
-            };
-            segnali.forEach(s => {
-                const m = META[s.id] || { gruppo: 'info' };
-                Object.keys(m).forEach(k => { if (s[k] === undefined) s[k] = m[k]; });
-            });
-            const daFare = segnali.filter(s => s.gruppo === 'fare');
-            const opportunita = segnali.filter(s => s.gruppo === 'opportunita');
-            const segnaleMissioni = segnali.find(s => s.id === 'missioni_da_fare') || null;
-            const dati = { segnali, daFare, opportunita, missioni, segnaleMissioni, gruppoAlLavoro: dispositivi > 0, dispositivi, billSpento };
-
-            if (daFare.length === 0 && opportunita.length === 0) return { righe: ['Tutto in ordine'], stato: 'ok', dati };
-            const primo = segnali[0];
-            return {
-                righe: [daFare.length ? `${daFare.length} da fare adesso` : `${opportunita.length} opportunità`],
-                stato: primo.stato,
-                azioni: daFare.length,
-                dati,
-            };
-        },
-        azione: (dati, punto) => { apriDettaglioWidget('dafare', punto); },
+        const daFare = segnali.filter(s => s.gruppo === 'fare'), opportunita = segnali.filter(s => s.gruppo === 'opportunita');
+        return {
+            righe: [daFare.length ? `${daFare.length} da fare adesso` : opportunita.length ? `${opportunita.length} opportunità` : nonLette.length ? '—' : 'Tutto in ordine'],
+            stato: daFare.length ? 'allerta' : 'ok',
+            azioni: daFare.length,
+            provvisoria: nonLette.length > 0,
+            dati: { segnali, daFare, opportunita, missioni, dispositivi, billSpento, nonLette: nonLette.map(([, nome]) => nome).join(', ') },
+        };
+    },
 };
 
 function _daFareMiniature(immagini, totale) {
@@ -161,28 +142,20 @@ function _daFareTesti(s, nickname) {
         return { titolo, sotto: pezzi.join(' · ') };
     }
     if (s.id === 'coda_errori') return { titolo, sotto: `L'estensione non ${s.quante === 1 ? 'l’ha trovata' : 'le ha trovate'} su Cardmarket` };
-    if (s.id === 'match_trovati') {
-        const pezzi = [];
-        if (s.nWishlist) pezzi.push(`${s.nWishlist} che cerchi`);
-        if (s.nScambio) pezzi.push(`${s.nScambio} che cercano da te`);
-        return { titolo, sotto: pezzi.join(' · ') || escapeHtml(s.sotto || '') };
-    }
-    if (s.id === 'wishlist_obiettivo' && (s.carte || []).length === 1) {
+    if (s.id === 'match_trovati') return { titolo, sotto: [s.match.wishlist && `${s.match.wishlist} che cerchi`, s.match.scambio && `${s.match.scambio} che cercano da te`].filter(Boolean).join(' · ') };
+    if (s.id === 'wishlist_obiettivo' && s.carte.length === 1) {
         const c = s.carte[0];
         return { titolo: `${escapeHtml(c.name || 'Una carta')} è sotto il tuo obiettivo`, sotto: `${formattaEuro(c.price)} · obiettivo ${formattaEuro(c.prezzoObiettivo)}` };
     }
-    if (s.id === 'elementi_senza_location') {
-        const n = (s.carte || []).length;
-        return { titolo: `${n} cart${n === 1 ? 'a' : 'e'} ancora in “?”`, sotto: `${_daFareNomi(s.carte)} · scegli dove ${n === 1 ? 'metterla' : 'metterle'}` };
-    }
-    return { titolo, sotto: _daFareNomi(s.carte) || escapeHtml(s.sotto || '') };
+    if (s.id === 'elementi_senza_location') return { titolo, sotto: `${_daFareNomi(s.carte)} · ${s.sotto}` };
+    return { titolo, sotto: _daFareNomi(s.carte) || s.sotto };
 }
 
 function _daFareScheda(s, nickname) {
     const t = _daFareTesti(s, nickname);
     const fare = s.gruppo === 'fare';
     const totaleImg = s.id === 'prezzi_scaduti' ? s.quante : (s.carte ? s.carte.length : (s.righe ? s.righe.length : 0));
-    const btn = s.bottone ? `<button type="button" class="co-btn${fare ? ' co-btn-pieno' : ''}" onclick="event.stopPropagation(); _apriVoceDaFare('${s.tab}', event)">${s.bottoneIcona ? `<i class="fa-solid ${s.bottoneIcona}"></i> ` : ''}${s.bottone}</button>` : '';
+    const btn = s.bottone ? `<button type="button" class="co-btn${fare ? ' co-btn-pieno' : ''}" onclick="apriDettaglioWidget('${s.tab}', event)">${s.bottoneIcona ? `<i class="fa-solid ${s.bottoneIcona}"></i> ` : ''}${s.bottone}</button>` : '';
     return `
         <div class="co-scheda${fare ? ' co-fare' : ''} co-${s.id}">
             <div class="co-ico"><i class="fa-solid ${s.icona || 'fa-circle-info'}"></i></div>
@@ -197,62 +170,33 @@ function _daFareScheda(s, nickname) {
 
 async function renderPaginaDaFare() {
     const container = document.getElementById('daFareLista');
-    if (!container) return;
-    container.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:1rem 0;">Caricamento…</p>';
-    const riepilogoEl = document.getElementById('daFareRiepilogo');
+    container.innerHTML = '<div class="co-vuoto"><i class="fa-solid fa-spinner fa-spin"></i>Carico…</div>';
+    const { dati: d } = await CATALOGO_WIDGET.suggerimento.preview();
+    const { segnali, daFare, opportunita } = d;
+    await _daFareSalvataggio;
 
-    let anteprima;
-    try { anteprima = await CATALOGO_WIDGET.suggerimento.preview(); } catch (e) { console.error('renderPaginaDaFare:', e); anteprima = { dati: { segnali: [], daFare: [], opportunita: [] } }; }
-    const d = anteprima.dati || {};
-    const segnali = d.segnali || [];
-    const daFare = d.daFare || [];
-    const opportunita = d.opportunita || [];
+    const scambi = daFare.find(s => s.id === 'richieste_da_gestire');
+    const persone = scambi ? [...new Set(scambi.righe.map(r => r.richieste_scambio.richiedente_id).filter(Boolean))] : [];
+    const [nomi, preferenze] = await Promise.all([persone.length ? chatOttieniNicknames(persone) : { data: [] }, userSettingsGet(await authGetUserId())]);
+    if (nomi.error) console.error('[da fare] nomi:', nomi.error.message);
+    if (preferenze.error) console.error('[da fare] cose fatte:', preferenze.error.message);
+    const nickname = Object.fromEntries((nomi.data || []).map(n => [n.owner_id, n.nickname]));
+    const fatte = Object.entries(_daFareLeggiFatte(preferenze.data))
+        .filter(([id, v]) => !segnali.some(s => s.id === id) && Date.now() - new Date(v.risoltoIl) < FINESTRA_STORICO_DAFARE_MS)
+        .map(([, v]) => v).sort((x, y) => new Date(y.risoltoIl) - new Date(x.risoltoIl));
 
-    const nickname = {};
-    const rich = daFare.find(s => s.id === 'richieste_da_gestire');
-    const idsRichiedenti = rich ? [...new Set((rich.righe || []).map(r => (r.richieste_scambio || {}).richiedente_id).filter(Boolean))] : [];
-    if (idsRichiedenti.length) {
-        try {
-            const { data, error } = await chatOttieniNicknames(idsRichiedenti);
-            if (error) console.error('renderPaginaDaFare: nickname:', error.message);
-            else (data || []).forEach(n => { if (n.nickname) nickname[n.owner_id] = n.nickname; });
-        } catch (e) { console.error('renderPaginaDaFare: nickname:', e); }
-    }
-
-    let risolti = [];
-    try {
-        const userId = await authGetUserId();
-        if (userId) {
-            const { data, error } = await userSettingsGet(userId);
-            if (!error && data && data.dafare_risolti) {
-                const storico = JSON.parse(data.dafare_risolti) || {};
-                const ora = Date.now();
-                const idAttivi = new Set(segnali.map(s => s.id));
-                risolti = Object.entries(storico)
-                    .filter(([id, v]) => !idAttivi.has(id) && (ora - new Date(v.risoltoIl).getTime()) < FINESTRA_STORICO_DAFARE_MS)
-                    .sort((x, y) => new Date(y[1].risoltoIl) - new Date(x[1].risoltoIl))
-                    .map(([, v]) => v);
-            }
-        }
-    } catch (e) { console.error('renderPaginaDaFare: storico:', e); }
-
-    if (riepilogoEl) {
-        const pezzi = [];
-        pezzi.push(daFare.length
-            ? `<b class="co-rosso">${daFare.length} ${daFare.length === 1 ? 'cosa' : 'cose'} da fare adesso</b>`
-            : '<b class="co-verde">Niente da fare adesso</b>');
-        if (opportunita.length) pezzi.push(`${opportunita.length} opportunità`);
-        pezzi.push('aggiornato ora');
-        riepilogoEl.innerHTML = pezzi.join(' · ');
-    }
+    document.getElementById('daFareRiepilogo').innerHTML = [
+        daFare.length ? `<b class="co-rosso">${numeroDi(daFare.length, 'cosa', 'cose')} da fare adesso</b>` : d.nonLette ? '' : '<b class="co-verde">Niente da fare adesso</b>',
+        opportunita.length ? `${opportunita.length} opportunità` : '',
+    ].filter(Boolean).join(' · ');
 
     const sezione = (icona, titolo, voci) => voci.length ? `
         <div class="co-sez"><i class="fa-solid ${icona}"></i> ${titolo} <span class="co-conta">${voci.length}</span></div>
         <div class="co-elenco${titolo.startsWith('Opportunità') ? ' co-elenco-due' : ''}">${voci.map(s => _daFareScheda(s, nickname)).join('')}</div>` : '';
 
-    const principale = (daFare.length || opportunita.length)
-        ? sezione('fa-bolt', 'Da fare adesso', daFare) + sezione('fa-lightbulb', 'Opportunità e sistemazioni', opportunita)
-        : `<div class="co-vuoto"><i class="fa-solid fa-circle-check"></i>Niente da fare — tutto in ordine.</div>`;
+    const principale = (d.nonLette ? nonLetto(d.nonLette, 'renderPaginaDaFare()') : '')
+        + sezione('fa-bolt', 'Da fare adesso', daFare) + sezione('fa-lightbulb', 'Opportunità e sistemazioni', opportunita)
+        || '<div class="co-vuoto"><i class="fa-solid fa-circle-check"></i>Niente da fare, tutto in ordine.</div>';
 
     let oggi = '';
     if (d.missioni) {
@@ -263,24 +207,23 @@ async function renderPaginaDaFare() {
                 <div class="co-sez co-sez-piccola"><i class="fa-solid fa-calendar-day"></i> Oggi</div>
                 <div class="co-riga-miss"><b>Missioni del giorno</b><span><b>${m.fatte}</b> di ${m.totali}${m.inPalio ? ` · +${m.inPalio} ✧ in palio` : ''}</span></div>
                 <div class="co-barra"><div style="width:${perc}%"></div></div>
-                <button type="button" class="co-btn" onclick="_apriVoceDaFare('missioni', event)"><i class="fa-solid fa-bullseye"></i> Vai alle missioni</button>
+                <button type="button" class="co-btn" onclick="apriDettaglioWidget('missioni', event)"><i class="fa-solid fa-bullseye"></i> Vai alle missioni</button>
             </div>`;
     }
 
-    const nDisp = d.dispositivi || 0;
     const gruppo = `
         <div class="co-riquadro">
             <div class="co-sez co-sez-piccola"><i class="fa-solid fa-users"></i> Il gruppo adesso</div>
-            ${nDisp
-                ? `<div class="co-gruppo"><span class="co-pallino"></span><b>${nDisp} dispositiv${nDisp === 1 ? 'o' : 'i'}</b> al lavoro sui prezzi</div>`
-                : '<div class="co-gruppo co-spento"><span class="co-pallino"></span>Nessuno sta controllando i prezzi adesso</div>'}
+            ${d.dispositivi
+                ? `<div class="co-gruppo"><span class="co-pallino"></span><b>${numeroDi(d.dispositivi, 'dispositivo', 'dispositivi')}</b> al lavoro sui prezzi</div>`
+                : `<div class="co-gruppo co-spento"><span class="co-pallino"></span>${d.dispositivi === null ? 'Non riesco a sapere se qualcuno è al lavoro' : 'Nessuno sta controllando i prezzi adesso'}</div>`}
             ${d.billSpento ? `<div class="co-gruppo co-spento"><span class="co-pallino"></span>${TESTO_BILL_SPENTO}</div>` : ''}
         </div>`;
 
-    const fatto = risolti.length ? `
+    const fatto = fatte.length ? `
         <div class="co-riquadro">
             <div class="co-sez co-sez-piccola"><i class="fa-solid fa-clock-rotate-left"></i> Fatto nelle ultime 24 ore</div>
-            ${risolti.map(v => `<div class="co-fatto"><i class="fa-solid fa-circle-check"></i><s>${escapeHtml(v.testo)}</s><span>${_daFareQuando(v.risoltoIl)}</span></div>`).join('')}
+            ${fatte.map(v => `<div class="co-fatto"><i class="fa-solid fa-circle-check"></i><s>${escapeHtml(v.testo)}</s><span>${_daFareQuando(v.risoltoIl)}</span></div>`).join('')}
         </div>` : '';
 
     container.innerHTML = `
@@ -290,11 +233,3 @@ async function renderPaginaDaFare() {
         </div>`;
 }
 
-function _apriVoceDaFare(tab, evt) {
-    if (tab === 'home') {
-        chiudiDettaglioWidget();
-        setTimeout(_vaiAllaPaginaHome, DURATA_ANIMAZIONE_DETTAGLIO_MS);
-        return;
-    }
-    apriDettaglioWidget(tab, evt);
-}

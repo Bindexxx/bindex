@@ -63,12 +63,9 @@ function apriModificaCarta(id) {
         }
 
         async function salvaModificaCarta() {
-            if (!_cartaInModifica) return;
-            const isWishlist = _cartaInModifica.tabella === 'wishlist';
-            const idCartaModificata = _cartaInModifica.id;
-            const prezzoPrecedente = _cartaInModifica.price;
-            const qtyPrecedente = _cartaInModifica.qty;
-            const nomePrecedente = _cartaInModifica.name;
+            const prima = _cartaInModifica;        // mentre salva la finestra si può chiudere, o aprire su un'altra carta
+            if (!prima) return;
+            const isWishlist = prima.tabella === 'wishlist';
 
             const aggiornamento = {
                 nome: document.getElementById('editNome').value.trim(),
@@ -80,7 +77,7 @@ function apriModificaCarta(id) {
                 note: document.getElementById('editNote').value.trim() || null,
             };
             const linkScritto = document.getElementById('editLink').value.trim();
-            const linkPrecedente = _cartaInModifica.link && _cartaInModifica.link !== '#' ? _cartaInModifica.link : '';
+            const linkPrecedente = prima.link && prima.link !== '#' ? prima.link : '';
             if (linkScritto !== linkPrecedente) {
                 let linkPulito = null;
                 try {
@@ -92,7 +89,7 @@ function apriModificaCarta(id) {
                     return;
                 }
                 aggiornamento.url = linkPulito;
-                if (!isWishlist && _cartaInModifica.esitoControllo) {
+                if (!isWishlist && prima.esitoControllo) {
                     aggiornamento.esito_controllo = null;
                     aggiornamento.esito_controllo_il = null;
                 }
@@ -102,8 +99,8 @@ function apriModificaCarta(id) {
                 const contenitore = document.getElementById('editLocation2').value.trim();
                 aggiornamento.location_secondaria = (contenitore && contenitore !== '?') ? contenitore : null;
                 aggiornamento.sigillata_originale = document.getElementById('editSigillata').checked;
-                if (_cartaInModifica.esitoControllo
-                    && (aggiornamento.lingua !== _cartaInModifica.lang || aggiornamento.condizione !== _cartaInModifica.cond)) {
+                if (prima.esitoControllo
+                    && (aggiornamento.lingua !== prima.lang || aggiornamento.condizione !== prima.cond)) {
                     aggiornamento.esito_controllo = null;
                     aggiornamento.esito_controllo_il = null;
                 }
@@ -116,7 +113,7 @@ function apriModificaCarta(id) {
             btn.disabled = true;
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvataggio...';
 
-            const { error } = await cardsUpdateRecord(isWishlist, _cartaInModifica.id, aggiornamento);
+            const { error } = await cardsUpdateRecord(isWishlist, prima.id, aggiornamento);
 
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-check"></i> Salva Modifiche';
@@ -126,44 +123,11 @@ function apriModificaCarta(id) {
                 return;
             }
 
-            if (!isWishlist) {
-                (async () => {
-                    const userId = await authGetUserId();
-                    if (!userId) return;
-                    const righe = [];
-                    if (aggiornamento.prezzo != null && prezzoPrecedente != null && aggiornamento.prezzo !== prezzoPrecedente) {
-                        righe.push({
-                            owner_id: userId, tipo_evento: 'prezzo_manuale', oggetto_tipo: 'carta',
-                            oggetto_id: idCartaModificata, nome_snapshot: aggiornamento.nome || nomePrecedente || '',
-                            quantita_delta: null, prezzo_unitario: aggiornamento.prezzo,
-                            valore_delta: (aggiornamento.prezzo - prezzoPrecedente) * (Number(aggiornamento.qty) || 1),
-                            fonte: 'sito',
-                        });
-                    }
-                    if (aggiornamento.qty !== qtyPrecedente) {
-                        righe.push({
-                            owner_id: userId, tipo_evento: 'variazione_quantita', oggetto_tipo: 'carta',
-                            oggetto_id: idCartaModificata, nome_snapshot: aggiornamento.nome || nomePrecedente || '',
-                            quantita_delta: aggiornamento.qty - qtyPrecedente, prezzo_unitario: aggiornamento.prezzo,
-                            valore_delta: (aggiornamento.qty - qtyPrecedente) * (Number(aggiornamento.prezzo) || 0),
-                            fonte: 'sito',
-                        });
-                    }
-                    if (righe.length) {
-                        const { error: errMov } = await movimentiCollezioneInsertRighe(righe);
-                        if (errMov) console.error('Log movimenti (modifica carta, modale):', errMov.message);
-                    }
-                })();
-            }
+            if (!isWishlist) movimentiSegnaModifica('carta', { ...prima, name: aggiornamento.nome }, { price: aggiornamento.prezzo || 0, qty: aggiornamento.qty });
 
-            const direzionePrezzo = (aggiornamento.prezzo != null && prezzoPrecedente != null)
-                ? (aggiornamento.prezzo > prezzoPrecedente ? 'su' : (aggiornamento.prezzo < prezzoPrecedente ? 'giu' : null))
-                : null;
-
-            chiudiModificaCarta();
+            if (_cartaInModifica === prima) chiudiModificaCarta();
             await caricaCarteReali();
-            if (typeof _pzDisegnaEsiti === 'function') _pzDisegnaEsiti();
-            if (direzionePrezzo) _animaPrezzoCarta(idCartaModificata, direzionePrezzo);
+            _animaPrezzoCarta(prima.id, prima.price, aggiornamento.prezzo);
         }
 
         // Dalla wishlist alla collezione. La lingua e la condizione della wishlist sono quelle che si cercavano: si chiedono quelle vere.
@@ -207,17 +171,7 @@ function apriModificaCarta(id) {
                 }
 
                 const nuovaCarta = righeInserite && righeInserite[0];
-                if (nuovaCarta) {
-                    movimentiCollezioneInsertRighe([{
-                        owner_id: userId, tipo_evento: 'aggiunta', oggetto_tipo: 'carta',
-                        oggetto_id: nuovaCarta.id, nome_snapshot: card.name || '',
-                        quantita_delta: card.qty, prezzo_unitario: card.price || null,
-                        valore_delta: card.price != null ? card.price * (Number(card.qty) || 1) : null,
-                        fonte: 'sito',
-                    }]).then(({ error: errMov }) => {
-                        if (errMov) console.error('Log movimenti (segna ottenuta):', errMov.message);
-                    });
-                }
+                if (nuovaCarta) movimentiSegnaAggiunta('carta', [{ ...card, id: nuovaCarta.id }]);
 
                 const { error: errDelete } = await wishlistDelete(card.id);
                 if (errDelete) {
@@ -247,20 +201,7 @@ function apriModificaCarta(id) {
                 return;
             }
 
-            if (!isWishlist) {
-                (async () => {
-                    const userId = await authGetUserId();
-                    if (!userId) return;
-                    const { error: errMov } = await movimentiCollezioneInsertRighe([{
-                        owner_id: userId, tipo_evento: 'rimozione', oggetto_tipo: 'carta',
-                        oggetto_id: id, nome_snapshot: card.name || '',
-                        quantita_delta: -(Number(card.qty) || 1), prezzo_unitario: card.price || null,
-                        valore_delta: card.price != null ? -(card.price * (Number(card.qty) || 1)) : null,
-                        fonte: 'sito',
-                    }]);
-                    if (errMov) console.error('Log movimenti (eliminazione carta):', errMov.message);
-                })();
-            }
+            if (!isWishlist) movimentiSegnaRimozione('carta', [card]);
 
             await caricaCarteReali();
             if (isWishlist) avvisoBreve(`"${card.name}" tolta dalla wishlist.`, { tipo: 'ok' });
@@ -351,7 +292,6 @@ function apriModificaCarta(id) {
                 if (errEsito) console.error('[esito controllo] azzeramento:', errEsito.message);
             }
             await caricaCarteReali();
-            if (typeof _pzDisegnaEsiti === 'function') _pzDisegnaEsiti();
             return true;
         }
 
@@ -425,44 +365,15 @@ function apriModificaCarta(id) {
 
         // Scrive un campo a testo/numero della scheda (con il movimento per prezzo e quantità); true se è andata.
         async function _salvaCampoInline(id, tabella, campo, valore, valoreAttuale, etichetta) {
-
-            const cardPrima = carteReali.find(c => String(c.id) === String(id));
-
+            const prima = { ...carteReali.find(c => String(c.id) === String(id)) };
             const { error } = await cardsUpdateCampo(tabella, id, campo, valore);
             if (error) { mostraAvviso(`❌ Errore nel salvare "${etichetta}": ` + error.message); return false; }
 
-            if (tabella === 'carte' && (campo === 'prezzo' || campo === 'qty') && cardPrima) {
-                (async () => {
-                    const userId = await authGetUserId();
-                    if (!userId) return;
-                    const riga = campo === 'prezzo' ? {
-                        tipo_evento: 'prezzo_manuale',
-                        quantita_delta: null,
-                        prezzo_unitario: valore,
-                        valore_delta: (Number(valore) - Number(valoreAttuale || 0)) * (Number(cardPrima.qty) || 1),
-                    } : {
-                        tipo_evento: 'variazione_quantita',
-                        quantita_delta: Number(valore) - Number(valoreAttuale || 0),
-                        prezzo_unitario: cardPrima.price,
-                        valore_delta: (Number(valore) - Number(valoreAttuale || 0)) * (Number(cardPrima.price) || 0),
-                    };
-                    const { error: errMov } = await movimentiCollezioneInsertRighe([{
-                        owner_id: userId,
-                        oggetto_tipo: 'carta',
-                        oggetto_id: id,
-                        nome_snapshot: cardPrima.name || '',
-                        fonte: 'sito',
-                        ...riga,
-                    }]);
-                    if (errMov) console.error('Log movimenti (modifica campo inline):', errMov.message);
-                })();
+            if (tabella === 'carte' && prima.id) {
+                movimentiSegnaModifica('carta', prima, { price: campo === 'prezzo' ? Number(valore) || 0 : prima.price, qty: campo === 'qty' ? Number(valore) : prima.qty });
             }
 
-            const direzionePrezzo = campo === 'prezzo'
-                ? (valore > valoreAttuale ? 'su' : (valore < valoreAttuale ? 'giu' : null))
-                : null;
-
             await caricaCarteReali();
-            if (direzionePrezzo) _animaPrezzoCarta(id, direzionePrezzo);
+            if (campo === 'prezzo') _animaPrezzoCarta(id, valoreAttuale, valore);
             return true;
         }

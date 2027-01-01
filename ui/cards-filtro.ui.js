@@ -44,9 +44,9 @@ const FILTRO_SENZA_CONTENITORE = '__senza__';      // sql/162: il contenitore è
             collezioneRender(righe);
         }
 
-        function _animaPrezzoCarta(id, direzione) {
-            if (!direzione || _animazioniRidotte()) return;
-            const classe = direzione === 'su' ? 'prezzo-flash-su' : 'prezzo-flash-giu';
+        function _animaPrezzoCarta(id, prima, dopo) {
+            if (prima == null || dopo == null || prima === dopo || _animazioniRidotte()) return;
+            const classe = dopo > prima ? 'prezzo-flash-su' : 'prezzo-flash-giu';
             ['prezzoCella-' + id, 'prezzoCellaCompatta-' + id].forEach(elId => {
                 const el = document.getElementById(elId);
                 if (!el) return;

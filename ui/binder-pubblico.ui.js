@@ -145,7 +145,7 @@ function renderLista() {
                         <span class="qty-value">${qtyAttuale}</span>
                         <button class="qty-btn" data-clic="quantitaPiu" data-arg="${c.id}" ${qtyAttuale >= c.qtyDisponibile || bloccata ? 'disabled' : ''}>+</button>
                     </div>
-                    <div class="card-price">${formattaEuro(c.price)}<small>cad.</small></div>
+                    <div class="card-price">${c.price ? `${formattaEuro(c.price)}<small>cad.</small>` : '—'}</div>
                 </div>
             `;
         }
@@ -161,7 +161,7 @@ function renderLista() {
                         ${c.varianti ? `<span class="badge">✨ ${escapeHtml(c.varianti)}</span>` : ''}
                     </div>
                 </div>
-                <div class="card-price">${formattaEuro(c.price)}</div>
+                <div class="card-price">${c.price ? formattaEuro(c.price) : '—'}</div>
             </div>
         `;
     }).join('');
@@ -261,7 +261,7 @@ async function _renderSleeve(card) {
         testoVariazione = card.varianti;
     }
     _cbdScrivi('variazione', testoVariazione);
-    _cbdScrivi('price', formattaEuro(card.price));
+    _cbdScrivi('price', card.price ? formattaEuro(card.price) : '—');
 
     Object.keys(DEFAULT_STATE_CARD_BACK).forEach(chiave => {
         const campo = document.getElementById('cbdField-' + chiave);

@@ -14,8 +14,8 @@ const SHOP_EFFETTO_IN_ARRIVO = ['sfere', 'scaffali', 'tema'];
 let _shop = {
     articoli: [], possessi: new Map(), acquisti: [], saldo: null,
     scheda: 'negozio', categoria: 'tutto', selId: null, foglioId: null,
-    destinatari: null, regaloA: '', inCorso: false, errore: '', caricato: false,
-    movimenti: null, altri: null, filtroMov: 'tutti', mioId: null,
+    destinatari: null, regaloA: '', errore: '', caricato: false,
+    movimenti: null, altri: null, movimentiNonLetti: false, filtroMov: 'tutti', mioId: null,
 };
 
 let _shopEffetti = { cornice: null, retro: [] };
@@ -31,20 +31,18 @@ function _shopNuovo(a) {
 }
 function _shopEstetico(a) { return a.categoria !== 'bustine' && a.categoria !== 'altro'; }
 
+// Legge tutto lo Shop, anche per gli effetti sulle carte. false se non riesce: resta quello che c'era.
 async function _shopCarica() {
     const userId = await authGetUserId();
     if (!userId) return false;
-    _shop.mioId = userId;
-    const [art, pos, acq, saldo] = await Promise.all([
-        shopArticoliLeggi(), shopPossessiLeggi(userId), shopAcquistiMieiLeggi(), polvereSaldoLeggi(),
-    ]);
-    if (art.error) { _shop.errore = 'Lo Shop non è ancora pronto (manca sql/91).'; console.error('[shop]', art.error); return false; }
-    _shop.articoli = art.data || [];
-    _shop.possessi = new Map((pos.data || []).map(p => [String(p.articolo_id), p]));
-    _shop.acquisti = acq.data || [];
-    if (!saldo.error) _shop.saldo = Number(saldo.data) || 0;
-    _shop.caricato = true;
-    _shop.errore = '';
+    const lette = await Promise.all([shopArticoliLeggi(), shopPossessiLeggi(userId), shopAcquistiMieiLeggi(), polvereSaldoLeggi()]);
+    const guasta = lette.find(x => x.error);
+    if (guasta) { console.error('[shop] lettura:', guasta.error.message); return false; }
+    const [articoli, possessi, acquisti, saldo] = lette.map(x => x.data);
+    Object.assign(_shop, {
+        mioId: userId, articoli, acquisti, possessi: new Map(possessi.map(p => [String(p.articolo_id), p])),
+        saldo: Number(saldo) || 0, caricato: true, errore: '',
+    });
     _shopCalcolaEffetti();
     return true;
 }
@@ -58,15 +56,8 @@ function _shopCalcolaEffetti() {
     };
 }
 
-async function shopCaricaEffetti() {
-    try { await _shopCarica(); } catch (e) { console.warn('[shop] effetti:', e); }
-}
-
-async function renderPaginaShop(scheda) {
-    if (scheda) _shop.scheda = scheda;
-    const box = document.getElementById('shopContenuto');
-    if (!box) return;
-    if (!_shop.caricato) box.innerHTML = '<p class="sh-vuoto">Carico lo Shop…</p>';
+async function renderPaginaShop() {
+    if (!_shop.caricato) document.getElementById('shopContenuto').innerHTML = '<p class="sh-vuoto">Carico lo Shop…</p>';
     await _shopCarica();
     if (_shop.scheda === 'movimenti') await _shopCaricaMovimenti();
     _shopDisegna();
@@ -80,18 +71,16 @@ function shopScheda(s) {
 function shopCategoria(c) { _shop.categoria = c; _shop.selId = null; _shopDisegna(); }
 
 function _shopDisegna() {
-    const box = document.getElementById('shopContenuto');
-    if (!box) return;
     const pc = _shopEPC();
     const schede = [['negozio', 'fa-store', 'Negozio'], ['zaino', 'fa-briefcase', 'Zaino'], ['movimenti', 'fa-clock-rotate-left', 'Movimenti']]
         .map(([id, ic, t]) => `<button type="button" class="sh-scheda${_shop.scheda === id ? ' attiva' : ''}" onclick="shopScheda('${id}')"><i class="fa-solid ${ic}"></i> ${t}</button>`).join('');
     const saldo = `<div class="sh-saldo" title="La tua Polvere"><b>${_shop.saldo == null ? '—' : _shopNum(_shop.saldo)}</b><i class="fa-solid fa-wand-magic-sparkles"></i></div>`;
     let corpo = '';
-    if (!_shop.caricato) corpo = `<p class="sh-vuoto">${escapeHtml(_shop.errore || 'Lo Shop non è disponibile.')}</p>`;
+    if (!_shop.caricato) corpo = nonLetto('lo Shop', 'renderPaginaShop()');
     else if (_shop.scheda === 'zaino') corpo = _shopZaino();
     else if (_shop.scheda === 'movimenti') corpo = _shopMovimenti(pc);
     else corpo = _shopNegozio(pc);
-    box.innerHTML = `
+    document.getElementById('shopContenuto').innerHTML = `
         <div class="sh-testa">
             <div class="sh-testa-titolo"><h2>Shop</h2><p class="sh-solo-pc">spendi la tua Polvere: skin, cornici, sticker per il retro, bustine</p></div>
             <div class="sh-schede sh-solo-pc">${schede}</div>
@@ -171,11 +160,16 @@ function shopApri(id) {
     else { _shop.foglioId = id; }
     const a = _shop.articoli.find(x => String(x.id) === String(id));
     if (a && a.regalabile && !_shop.destinatari) {
-        shopDestinatariRegalo().then(({ data }) => { _shop.destinatari = data || []; _shopDisegna(); });
+        shopDestinatariRegalo().then(({ data, error }) => {
+            if (error) return console.error('[shop] a chi si può regalare:', error.message);
+            _shop.destinatari = data;
+            _shopDisegna();
+        });
     }
     _shopDisegna();
 }
 function shopChiudiFoglio() { _shop.foglioId = null; _shopDisegna(); }
+const _shopErrore = () => (_shop.errore ? `<p class="sh-errore" role="alert">${escapeHtml(_shop.errore)}</p>` : '');
 
 function _shopDettaglio(a) {
     const pos = _shop.possessi.get(String(a.id));
@@ -184,7 +178,7 @@ function _shopDettaglio(a) {
     const limiteRaggiunto = a.limite_utente != null && miei >= a.limite_utente;
     let azione;
     if (pos) {
-        azione = `<button type="button" class="sh-btn-primario${pos.attivo ? ' spento' : ''}" onclick="shopAttivaArticolo('${a.id}', ${!pos.attivo})" ${_shop.inCorso ? 'disabled' : ''}>
+        azione = `<button type="button" class="sh-btn-primario${pos.attivo ? ' spento' : ''}" onclick="shopAttivaArticolo('${a.id}', ${!pos.attivo})" ${eInCorso('shop') ? 'disabled' : ''}>
             ${pos.attivo ? '<i class="fa-solid fa-xmark"></i> Togli' : '<i class="fa-solid fa-check"></i> Usa'}</button>
             <p class="sh-piccolo">È già tuo: lo trovi nello Zaino, senza spendere di nuovo.</p>`;
     } else if (!_shopInVendita(a)) {
@@ -199,7 +193,7 @@ function _shopDettaglio(a) {
                 ${(_shop.destinatari || []).map(d => `<option value="${escapeHtml(d.user_id)}"${_shop.regaloA === d.user_id ? ' selected' : ''}>🎁 ${escapeHtml(d.nickname)}</option>`).join('')}
             </select></label>` : '';
         azione = `${regalo}
-            <button type="button" class="sh-btn-primario" onclick="shopCompraArticolo('${a.id}')" ${manca > 0 || _shop.inCorso ? 'disabled' : ''}>
+            <button type="button" class="sh-btn-primario" onclick="shopCompraArticolo('${a.id}')" ${manca > 0 || eInCorso('shop') ? 'disabled' : ''}>
                 <i class="fa-solid fa-wand-magic-sparkles"></i> ${_shop.regaloA ? 'Regala' : 'Compra'} per ${_shopNum(a.prezzo)} ✧</button>
             <p class="sh-piccolo">${manca > 0 ? `ti mancano ${_shopNum(manca)} ✧` : `ti restano ${_shopNum(saldo - a.prezzo)} ✧${_shopEstetico(a) ? ' · si applica subito, lo trovi nello Zaino' : (a.categoria === 'bustine' ? ' · la trovi nella Bustina' : '')}`}</p>`;
     }
@@ -211,7 +205,7 @@ function _shopDettaglio(a) {
         <p class="sh-det-desc">${escapeHtml(a.descrizione || _shopCat(a.categoria).sotto)}</p>
         ${a.stato === 'a_tempo' ? `<p class="sh-piccolo">In vendita fino al ${new Date(a.fino_al).toLocaleString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>` : ''}
         ${nota}
-        ${_shop.errore ? `<p class="sh-errore">${escapeHtml(_shop.errore)}</p>` : ''}
+        ${_shopErrore()}
         ${azione}`;
 }
 
@@ -223,33 +217,40 @@ function _shopFoglio() {
 }
 
 async function shopCompraArticolo(id) {
-    if (_shop.inCorso) return;
-    _shop.inCorso = true; _shop.errore = ''; _shopDisegna();
-    try {
-        const { data, error } = await shopCompra(id, _shop.regaloA || null);
-        if (error) { _shop.errore = error.message || 'Acquisto non riuscito'; return; }
-        if (data && data.saldo != null) {
-            _shop.saldo = Number(data.saldo);
-            if (typeof CSBar !== 'undefined') CSBar.setCurrency(_shop.saldo);
-            if (typeof _widgetPolvereSaldo !== 'undefined') { _widgetPolvereSaldo.valore = _shop.saldo; }
-        }
-        _shop.regaloA = '';
-        _shop.movimenti = null;
-        await _shopCarica();
-    } catch (e) {
-        _shop.errore = 'Acquisto non riuscito: riprova.'; console.error('[shop] compra:', e);
-    } finally { _shop.inCorso = false; _shopDisegna(); }
+    await unoPerVolta('shop', async () => {
+        const a = _shop.articoli.find(x => x.id === id), per = (_shop.destinatari || []).find(d => d.user_id === _shop.regaloA);
+        if (!(await chiediConferma({
+            titolo: per ? `Regalare «${a.nome}» a ${per.nickname}?` : `Comprare «${a.nome}»?`,
+            testo: `Costa ${_shopNum(a.prezzo)} ✧, te ne restano ${_shopNum(_shop.saldo - a.prezzo)}.`,
+            conferma: per ? 'Regala' : 'Compra',
+        }))) return;
+        await _shopManda(() => shopCompra(id, per && per.user_id), ({ saldo }) => {
+            Object.assign(_shop, { saldo, regaloA: '', movimenti: null });
+            _widgetPolvereSaldo.valore = saldo;
+            CSBar.setCurrency(saldo);
+        });
+    });
+    _shopDisegna();
 }
 
 async function shopAttivaArticolo(id, attivo) {
-    if (_shop.inCorso) return;
-    _shop.inCorso = true; _shop.errore = '';
-    try {
-        const { error } = await shopAttiva(id, attivo);
-        if (error) { _shop.errore = error.message || 'Non riuscito'; return; }
-        await _shopCarica();
-    } catch (e) { console.error('[shop] attiva:', e); }
-    finally { _shop.inCorso = false; _shopDisegna(); }
+    await unoPerVolta('shop', () => _shopManda(() => shopAttiva(id, attivo)));
+    _shopDisegna();
+}
+
+// Manda un comando, coi pulsanti spenti fino alla risposta, e rilegge lo Shop. Se poi non si rilegge lo dice la pagina:
+// quello che hai appena comprato non deve sembrare ancora da comprare.
+async function _shopManda(comando, fatto) {
+    _shop.errore = '';
+    _shopDisegna();
+    const { data, error } = await comando();
+    if (error) {
+        console.error('[shop] comando:', error.message);
+        _shop.errore = error.code ? error.message : 'Non riuscito: controlla la connessione.';
+        return;
+    }
+    if (fatto) fatto(data);
+    if (!(await _shopCarica())) _shop.caricato = false;
 }
 
 function _shopZaino() {
@@ -261,10 +262,11 @@ function _shopZaino() {
             return `<div class="sh-zaino-riga">
                 <span class="sh-anteprima mini">${_shopAnteprima(a)}</span>
                 <span class="sh-zaino-testo"><b>${escapeHtml(a.nome)}</b><span>${p.attivo ? '<span class="sh-in-uso">In uso</span>' : 'non in uso'}${SHOP_EFFETTO_IN_ARRIVO.includes(a.categoria) ? ' · effetto in arrivo' : ''}</span></span>
-                <button type="button" class="sh-btn${p.attivo ? '' : ' primario'}" onclick="shopAttivaArticolo('${a.id}', ${!p.attivo})">${p.attivo ? 'Togli' : 'Usa'}</button>
+                <button type="button" class="sh-btn${p.attivo ? '' : ' primario'}" onclick="shopAttivaArticolo('${a.id}', ${!p.attivo})" ${eInCorso('shop') ? 'disabled' : ''}>${p.attivo ? 'Togli' : 'Usa'}</button>
             </div>`;
         }).join('')}</div>`).join('');
     return `<div class="sh-pannello">
+        ${_shopErrore()}
         ${gruppi || '<p class="sh-vuoto">Lo Zaino è vuoto: quello che compri nel Negozio finisce qui.</p>'}
         <div class="sh-zaino-extra">
             <button type="button" class="sh-btn" onclick="apriDettaglioWidget('bustina')"><i class="fa-solid fa-box-open"></i> Bustine: aprile dalla Bustina</button>
@@ -273,11 +275,10 @@ function _shopZaino() {
 }
 
 async function _shopCaricaMovimenti() {
-    try {
-        const [mov, altri] = await Promise.all([polvereMovimentiLeggi(), ricompenseAltreLeggi()]);
-        _shop.movimenti = mov.error ? [] : (mov.data || []);
-        _shop.altri = altri.error ? [] : (altri.data || []);
-    } catch (e) { console.error('[shop] movimenti:', e); _shop.movimenti = []; _shop.altri = []; }
+    _shop.movimentiNonLetti = false;
+    const [mov, altri] = await Promise.all([polvereMovimentiLeggi(), ricompenseAltreLeggi()]), error = mov.error || altri.error;
+    if (error) { console.error('[shop] movimenti:', error.message); _shop.movimentiNonLetti = true; }
+    else Object.assign(_shop, { movimenti: mov.data, altri: altri.data });
 }
 
 function _shopFonteMovimento(r) {
@@ -302,7 +303,7 @@ function _shopFonteMovimento(r) {
 function shopFiltroMovimenti(f) { _shop.filtroMov = f; _shopDisegna(); }
 
 function _shopMovimenti(pc) {
-    if (!_shop.movimenti) return '<p class="sh-vuoto">Carico i movimenti…</p>';
+    if (!_shop.movimenti) return _shop.movimentiNonLetti ? nonLetto('i movimenti', "shopScheda('movimenti')") : '<p class="sh-vuoto">Carico i movimenti…</p>';
     const righe = _shop.movimenti.map(r => Object.assign({ r }, _shopFonteMovimento(r)));
     const lun = new Date(); lun.setHours(0, 0, 0, 0); lun.setDate(lun.getDate() - ((lun.getDay() + 6) % 7));
     const settimana = righe.filter(x => x.r.quantita > 0 && x.fonte !== 'shop' && new Date(x.r.ottenuto_il) >= lun).reduce((t, x) => t + x.r.quantita, 0);

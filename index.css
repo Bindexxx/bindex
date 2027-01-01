@@ -841,7 +841,6 @@
         .ball-ui .ball-clic { cursor: pointer; border-radius: 8px; }
         .ball-ui .ball-clic:active { background: color-mix(in srgb, var(--primary) 14%, transparent); }
 
-        .ball-ui .ball-spark { width: 100%; height: 34px; display: block; }
 
         .ball-ui .ball-stat-griglia { display: flex; gap: 8px; }
         .ball-ui .ball-stat {
@@ -991,7 +990,6 @@
         }
         .ball-ui .wf-largo .ball-slot-blocco:has(> .ball-strip-fill) > .ball-strip-fill { display: flex; }
         .ball-ui .wf-largo .ball-slot-blocco:has(> .ball-strip-fill) > .ball-k-lab { display: block; }
-        .ball-ui .wf-largo .ball-spark { height: 22px; }
         .ball-ui .wf-largo .ball-k-big { font-size: 21px; }
 
         .ball-ui .wf-alto .ball-testa { flex-direction: column; gap: 8px; }
@@ -1005,7 +1003,6 @@
         .ball-ui .wf-grande .ball-k-mid { font-size: 20px; }
         .ball-ui .wf-grande .ball-k-lab { font-size: 12px; }
         .ball-ui .wf-grande .ball-k-big { font-size: 30px; }
-        .ball-ui .wf-grande .ball-spark { height: 52px; }
         .ball-ui .wf-alto,
         .ball-ui .wf-grande { align-items: stretch; justify-content: space-between; }
 
