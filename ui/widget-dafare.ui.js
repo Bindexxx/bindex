@@ -56,7 +56,7 @@ CATALOGO_WIDGET.suggerimento = {
             },
             scaduti.length && {
                 id: 'prezzi_scaduti', gruppo: 'fare', tab: 'prezzi', icona: 'fa-tags', bottone: 'Controlla prezzi', bottoneIcona: 'fa-arrow-right',
-                testo: `${numeroDi(scaduti.length, 'prezzo', 'prezzi')} da aggiornare`, sotto: `mai controllati o più vecchi di ${SOGLIA_GIORNI_PREZZO_SCADUTO} giorni`,
+                testo: `${numeroDi(scaduti.length, 'prezzo', 'prezzi')} da aggiornare`, sotto: `mai ${scaduti.length === 1 ? 'controllato o più vecchio' : 'controllati o più vecchi'} di ${SOGLIA_GIORNI_PREZZO_SCADUTO} giorni`,
                 immagini: foto(scaduti), quante: scaduti.length,
             },
             nMatch && {
@@ -111,11 +111,13 @@ function _daFareQuando(iso) {
     return `${d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })} ${ora}`;
 }
 
-function _daFareNomi(carte) {
-    const nomi = (carte || []).map(c => c.name).filter(Boolean);
-    if (!nomi.length) return '';
-    return escapeHtml(nomi.slice(0, 2).join(', ')) + (nomi.length > 2 ? ` e altre ${nomi.length - 2}` : '');
+// «Pikachu, Mew», «Pikachu, Mew e un'altra», «Pikachu, Mew e altre 4».
+function _daFareElenco(nomi, uno, piu) {
+    const resto = nomi.length - 2;
+    return escapeHtml(nomi.slice(0, 2).join(', ')) + (resto > 1 ? ` e ${piu} ${resto}` : resto === 1 ? ` e ${uno}` : '');
 }
+
+const _daFareNomi = (carte) => _daFareElenco((carte || []).map(c => c.name).filter(Boolean), 'un\'altra', 'altre');
 
 function _daFareTesti(s, nickname) {
     const titolo = escapeHtml(s.testo);
@@ -125,7 +127,7 @@ function _daFareTesti(s, nickname) {
         const persone = [...new Set(righe.map(_chiRiga).filter(Boolean))];
         const oggetti = righe.map(r => (r.snapshot || {}).nome || (r.snapshot || {}).codice).filter(Boolean);
         const pezzi = [];
-        if (oggetti.length) pezzi.push(escapeHtml(oggetti.slice(0, 2).join(', ')) + (oggetti.length > 2 ? ` e altri ${oggetti.length - 2}` : ''));
+        if (oggetti.length) pezzi.push(_daFareElenco(oggetti, 'un altro', 'altri'));
         if (s.valore > 0) pezzi.push(formattaEuro(s.valore));
         pezzi.push(persone.length > 1 ? `da ${persone.length} persone` : 'aspetta una tua risposta');
         if (persone.length === 1) {
@@ -137,7 +139,7 @@ function _daFareTesti(s, nickname) {
                 const proposte = new Set(righe.filter(r => r._proposta).map(r => r.richiesta_id)).size;
                 return { titolo: `${chi} aspetta te per ${proposte === 1 ? 'uno scambio' : `${proposte} scambi`}`, sotto: pezzi.join(' · ') };
             }
-            return { titolo: `${chi} ti ha chiesto ${righe.length} oggett${righe.length === 1 ? 'o' : 'i'}`, sotto: pezzi.join(' · ') };
+            return { titolo: `${chi} ti ha chiesto ${numeroDi(righe.length, 'oggetto', 'oggetti')}`, sotto: pezzi.join(' · ') };
         }
         return { titolo, sotto: pezzi.join(' · ') };
     }

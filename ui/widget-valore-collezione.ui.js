@@ -51,8 +51,7 @@ CATALOGO_WIDGET.variazione_valore = {
             const valore = valoreDi(carteNelValore());
             if (!letta.inizio) return { righe: ['In raccolta', 'serve un secondo giorno'], dati: { valore } };
             const { variazione, quando } = _valDa(letta.inizio);
-            const escluse = new Set(carteReali.filter(c => c.esclusoValore).map(c => c.id));
-            const gruppo = (si) => letta.mossi.filter(m => si(m.quantita_delta) && !escluse.has(m.oggetto_id))
+            const gruppo = (si) => _movimentiNelValore(letta.mossi).filter(m => si(m.quantita_delta))
                 .reduce((t, m) => ({ copie: t.copie + Math.abs(m.quantita_delta), valore: t.valore + Number(m.valore_delta) }), { copie: 0, valore: 0 });
             const entrate = gruppo(q => q > 0), uscite = gruppo(q => q < 0);
             return {
@@ -71,6 +70,11 @@ async function _movimentiLeggi() {
     const { data, error } = await movimentiCollezioneListMie(await authGetUserId(), _MOVIMENTI_LETTI);
     if (error) console.error('[movimenti] lettura:', error.message);
     _movimenti = error ? _movimenti || null : data;
+}
+// Quello che succede alle carte dei binder fuori dal valore non lo cambia.
+function _movimentiNelValore(lista) {
+    const fuori = new Set(carteReali.filter(c => c.esclusoValore).map(c => c.id));
+    return lista.filter(m => !fuori.has(m.oggetto_id));
 }
 // Ci sono anche altri movimenti, più vecchi, dentro il periodo?
 const _movimentiTroncati = (inizio) => _movimenti.length >= _MOVIMENTI_LETTI && (!inizio || new Date(_movimenti.at(-1).avvenuto_il) > inizio);
@@ -152,7 +156,7 @@ const _VAL_MOSSO = { mercato: ['variazione', 'variazioni'], aggiunte: ['carta', 
 function _valMossoHtml() {
     if (!_movimenti) return _movimenti === null ? nonLetto('i movimenti', 'renderPaginaValoreCollezione()') : _valAttesa;
     const inizio = new Date(); inizio.setHours(0, 0, 0, 0); inizio.setDate(inizio.getDate() - 7);
-    const somme = _varSomme(_movimenti.filter(m => new Date(m.avvenuto_il) >= inizio));
+    const somme = _varSomme(_movimentiNelValore(_movimenti).filter(m => new Date(m.avvenuto_il) >= inizio));
     const righe = _GRUPPI_MOVIMENTO.filter(g => somme[g.id].n).map(g => `
         <div class="val-mosso-riga" role="button" tabindex="0" onclick="apriDettaglioWidget('variazione', event)">
             <span class="val-mosso-ico"><i class="fa-solid ${g.icona}"></i></span>
@@ -287,8 +291,8 @@ function _varPeriodoDati() {
         inizio = new Date(); inizio.setHours(0, 0, 0, 0);
         inizio.setDate(inizio.getDate() - Number(_varPeriodo));
     }
-    const eventi = inizio ? _movimenti.filter(m => new Date(m.avvenuto_il) >= inizio) : _movimenti;
-    if (!inizio) { inizio = new Date(eventi.at(-1).avvenuto_il); inizio.setHours(0, 0, 0, 0); }
+    const eventi = _movimentiNelValore(_movimenti).filter(m => !inizio || new Date(m.avvenuto_il) >= inizio);
+    if (!inizio) { inizio = new Date(_movimenti.at(-1).avvenuto_il); inizio.setHours(0, 0, 0, 0); }
     return { eventi, inizio };
 }
 
@@ -366,7 +370,7 @@ function _varDettaglioHtml(m) {
     const righe = [];
     if (m.fonte === 'estensione') righe.push(`<div class="var-det-info"><i class="fa-solid fa-puzzle-piece"></i><div><b>Prezzo aggiornato dall'estensione</b><span>${_varGiornoEtichetta(m.avvenuto_il).toLowerCase()} alle ${_varOra(m.avvenuto_il)}</span></div></div>`);
     if (carta) {
-        const tot = _varValoreOggi(), valoreRiga = carta.price * carta.qty;
+        const tot = valoreCarteESealed(), valoreRiga = carta.price * carta.qty;
         if (valoreRiga) righe.push(`<div class="var-det-info"><i class="fa-solid fa-chart-simple"></i><div><b>Pesa il ${Math.round(valoreRiga / tot * 100)}% della collezione</b><span>valore attuale di questa carta: ${formattaEuro(valoreRiga)}</span></div></div>`);
     }
     const bottoni = carta ? `
@@ -390,9 +394,6 @@ function _varDettaglioHtml(m) {
         </div>`;
 }
 
-// Il valore di oggi come lo contano i movimenti: carte e sealed.
-function _varValoreOggi() { return valoreDi(carteNelValore()) + valoreDi(prodottiSealedReali); }
-
 function _varRender() {
     const container = document.getElementById('variazioneContenuto');
     const testata = `
@@ -409,7 +410,7 @@ function _varRender() {
     _varAbbina();
     const { eventi, inizio } = _varPeriodoDati();
     const somme = _varSomme(eventi), totale = Object.values(somme).reduce((t, s) => t + s.somma, 0);
-    const oggi = _varValoreOggi();
+    const oggi = valoreCarteESealed();
     const partenza = oggi - totale;
 
     const gr = _GRUPPI_MOVIMENTO.filter(g => somme[g.id].n > 0);

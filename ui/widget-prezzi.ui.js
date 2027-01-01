@@ -7,14 +7,10 @@ function _cardeConAllertaPrezzo() {
 CATALOGO_WIDGET.prezzi = {
         titolo: 'Controllo prezzi', icona: 'fa-chart-line',
         preview: () => {
-            const lista = (typeof _elencoPrezziScaduti !== 'undefined' && _elencoPrezziScaduti) ? _elencoPrezziScaduti : [];
-            const inCollezione = carteReali.filter(c => c.stato === 'collezione');
-            const conPrezzo = inCollezione.filter(c => c.price != null).length;
-            const valore = inCollezione.reduce((tot, c) => tot + (Number(c.price) || 0) * (Number(c.qty) || 1), 0);
+            const lista = _elencoPrezziScaduti;
             const dati = {
                 scaduti: lista.length,
-                totale: Math.max(conPrezzo, lista.length),
-                valore,
+                totale: carteReali.filter(c => c.tabella === 'carte').length,
                 lista: lista.slice(0, 3).map(v => ({ nome: v.name || '—', quando: v.ultimoTesto || '' }))
             };
             if (lista.length === 0) return { righe: ['tutti aggiornati'], stato: 'ok', dati };

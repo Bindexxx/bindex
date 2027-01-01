@@ -21,7 +21,7 @@ async function provaProprietario() {
     authGetUserId: async () => U, mostraAvviso: (t) => avvisi.push(t), avvisoBreve: (t) => avvisi.push(t),
     creaRichiestaPendente: async (u, tipo, dati) => { richieste.push([tipo, dati.nome_proposto]); return { error: null }; },
     richiestePendentiConta: async (u, tipo, dati) => ({ count: richieste.filter(r => r[1] === dati.nome_proposto).length }),
-    escapeHtml: (t) => String(t).replace(/</g, '&lt;'), escapeJsAttr: (t) => t, CATALOGO_WIDGET: {}, QRCode: function () {}, missioniQrGeneratoRegistra: async () => {},
+    valoreDi: () => 0, escapeHtml: (t) => String(t).replace(/</g, '&lt;'), escapeJsAttr: (t) => t, CATALOGO_WIDGET: {}, QRCode: function () {}, missioniQrGeneratoRegistra: async () => {},
     supabaseClient: { from: () => { let nuovo; const q = { update: (x) => { nuovo = x; scritture.push(x); return q; }, eq: () => q, select: () => q, then: (ok) => ok({ data: [nuovo], error: null }) }; return q; } },
   });
   for (const f of ['data/binder.repository.js', 'data/scaffali.repository.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/binder-design.ui.js', 'ui/widget-condividi.ui.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), c, { filename: f });

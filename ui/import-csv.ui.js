@@ -90,18 +90,6 @@ function _importCsvMappaAuto(intest) {
     });
 }
 
-function _importCsvGia(nome) {
-    const n = String(nome || '').toLowerCase();
-    if (n.length < 3 || typeof carteReali === 'undefined' || !Array.isArray(carteReali)) return null;
-    const uguali = carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione' &&
-        ((c.name && c.name.toLowerCase() === n) || (c.code && c.name && n.includes(c.code.toLowerCase()) && n.includes(c.name.toLowerCase().split(' ')[0]))));
-    if (!uguali.length) return null;
-    return {
-        qty: uguali.reduce((t, c) => t + (Number(c.qty) || 1), 0),
-        dove: [...new Set(uguali.map(c => c.location).filter(Boolean))].join(', '),
-    };
-}
-
 function _importCsvValuta() {
     const s = _impCsv;
     const col = (campo) => s.mappa.indexOf(campo);
@@ -150,7 +138,7 @@ function _importCsvValuta() {
         let stato = 'ok', nota = '';
         if (!nome) { stato = 'saltata'; nota = 'senza nome: saltata'; }
         else {
-            const gia = dest === 'collezione' && s.tipo !== 'sealed' ? _importCsvGia(nome) : null;
+            const gia = dest === 'collezione' && s.tipo !== 'sealed' ? _insGiaInCollezione(nome) : null;
             if (gia) { stato = 'gia'; nota = `già in collezione${gia.dove ? ' (' + gia.dove + ')' : ''} → diventerebbe ×${gia.qty + qty}`; }
             else if (avvisi.length) { stato = 'avviso'; nota = avvisi.join(' · '); }
             else if (delCatalogo) nota = 'trovato nel catalogo sealed';

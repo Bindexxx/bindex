@@ -453,17 +453,16 @@ async function caricaSelectLocationComune() {
             const loc2 = _destinazioneInserimento === 'wishlist' ? '' : (comune2 || tr.querySelector('td.ins-td-loc2 select')?.value || '');
             if (loc2 && loc2 !== '?') parti.push('📦 ' + loc2);
             tr.querySelector('.ins-sommario').textContent = parti.join(' · ');
-            const gia = tr.querySelector('.ins-gia');
-            const n = nome.toLowerCase();
-            const uguali = n.length >= 3 && typeof carteReali !== 'undefined'
-                ? carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione' &&
-                    ((c.name && c.name.toLowerCase() === n) || (c.code && n.includes(c.code.toLowerCase()) && c.name && n.includes(c.name.toLowerCase().split(' ')[0]))))
-                : [];
-            if (uguali.length) {
-                const tot = uguali.reduce((t, c) => t + (Number(c.qty) || 1), 0);
-                const dove = [...new Set(uguali.map(c => c.location).filter(Boolean))].join(', ');
-                gia.innerHTML = `<i class="fa-solid fa-circle-info"></i> hai già ×${tot}${dove ? ' in ' + escapeHtml(dove) : ''}`;
-            } else gia.innerHTML = '';
+            const gia = _insGiaInCollezione(nome);
+            tr.querySelector('.ins-gia').innerHTML = gia ? `<i class="fa-solid fa-circle-info"></i> hai già ×${gia.qty}${gia.dove ? ' in ' + escapeHtml(gia.dove) : ''}` : '';
+        }
+
+        // Le copie che hai già di quello che c'è scritto: il nome, o nome e codice insieme. null se nessuna.
+        function _insGiaInCollezione(testo) {
+            const n = testo.toLowerCase();
+            const uguali = n.length < 3 ? [] : carteReali.filter(c => c.tabella === 'carte' && c.name
+                && (c.name.toLowerCase() === n || (c.code && n.includes(c.code.toLowerCase()) && n.includes(c.name.toLowerCase().split(' ')[0]))));
+            return uguali.length ? { qty: copieDi(uguali), dove: [...new Set(uguali.map(c => c.location).filter(Boolean))].join(', ') } : null;
         }
 
         function insApriRiga(btn) {

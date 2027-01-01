@@ -5246,7 +5246,7 @@
         #prezzi .pz-stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 16px; }
         #prezzi .pz-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 10px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         #prezzi .pz-box > span { font-size: 0.74rem; color: var(--text-muted); }
-        #prezzi .pz-box > b { font-size: 1rem; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+        #prezzi .pz-box > b { font-size: clamp(0.8rem, 4.1cqi, 1rem); color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
         #prezzi .pz-box small { font-size: 0.72rem; color: var(--text-muted); }
         #prezzi .pz-esiti { display: flex; align-items: center; gap: 10px; margin: -6px 0 16px; padding: 10px 12px; border-radius: 16px; background: var(--danger-bg); border: 1px solid var(--border-color); font-size: 0.8rem; color: var(--text-dark); }
         #prezzi .pz-esiti > i { color: var(--danger); flex-shrink: 0; }
