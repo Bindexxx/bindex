@@ -1,4 +1,4 @@
-// Widget Prezzi e Prezzi aggiornati.
+// Le tessere dei prezzi nella home e la pagina Prezzi aggiornati. Il controllo prezzi è in ui/prices.ui.js.
 
 function _cardeConAllertaPrezzo() {
     return carteReali.filter(c => c.tabella === 'wishlist' && c.prezzoObiettivo != null && c.price > 0 && c.price <= c.prezzoObiettivo);
@@ -41,8 +41,8 @@ CATALOGO_WIDGET.prezzi_recenti = {
 };
 
 let _pagPeriodo = 'oggi';
-let _pagCache = {};
-let _pagUltimoControllo = null;
+let _pagCache = {};                 // periodo → prezzo di allora di ogni carta cambiata; null = non si è potuto leggere
+let _pagUltimoControllo;            // undefined = non letto, null = mai fatto
 
 function _pagDaISO(periodo) {
     const d = new Date();
@@ -59,13 +59,9 @@ async function renderPaginaPrezziAggiornati() {
     _pagSelId = null;
     _pagInvariateAperte = false;
     c.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:1rem 0;">Caricamento…</p>';
-    try {
-        const userId = await authGetUserId();
-        if (userId) {
-            const { data } = await ordiniUltimoCompletato(userId);
-            _pagUltimoControllo = data && data[0] ? data[0].completato_il : null;
-        }
-    } catch (e) { console.error('[prezzi aggiornati] ultimo controllo:', e); }
+    const { data, error } = await ordiniUltimoCompletato(await authGetUserId());
+    if (error) console.error('[prezzi aggiornati] ultimo controllo:', error.message);
+    else _pagUltimoControllo = data[0]?.completato_il || null;
     await _pagCarica();
 }
 
@@ -74,15 +70,8 @@ async function _pagCarica() {
     const inVista = () => _pagPeriodo === periodo && _pagCache === cache;   // intanto se ne può scegliere un altro
     if (!cache[periodo]) {
         const { data, error } = await variazioniPrezziDa(_pagDaISO(periodo));
-        if (error) {
-            console.error('[prezzi aggiornati] variazioni:', error.message);
-            const c = inVista() && document.getElementById('prezziaggContenuto');
-            if (c) c.innerHTML = '<div class="stato-vuoto"><i class="fa-solid fa-triangle-exclamation"></i><br>Non riesco a leggere le variazioni. Riprova più tardi.</div>';
-            return;
-        }
-        const mappa = new Map();
-        (data || []).forEach(r => { if (r.tabella === 'carte') mappa.set(String(r.oggetto_id), Number(r.prezzo_base)); });
-        cache[periodo] = mappa;
+        if (error) console.error('[prezzi aggiornati] variazioni:', error.message);
+        cache[periodo] = error ? null : new Map(data.filter(r => r.tabella === 'carte').map(r => [String(r.oggetto_id), Number(r.prezzo_base)]));
     }
     if (inVista()) _pagDisegna();
 }
@@ -152,12 +141,13 @@ async function _pagDettaglio() {
         </div>`;
     box.innerHTML = `<div class="pa-det">${testa}<div class="pa-det-titolo"><b>Prezzo nel tempo</b><span>ultimi 30 giorni</span></div><div class="pa-det-grafico pa-det-carico">Carico lo storico…</div></div>`;
     const idRichiesto = r.id;
-    let righe = [];
-    try {
-        const { data } = await storicoPrezziGrafico(r.id, 'carte');
-        righe = data || [];
-    } catch (e) { console.error('[prezzi aggiornati] storico carta:', e); }
+    const { data: righe, error } = await storicoPrezziGrafico(r.id, 'carte');
     if (String(_pagSelId) !== String(idRichiesto)) return;
+    if (error) {
+        console.error('[prezzi aggiornati] storico carta:', error.message);
+        box.querySelector('.pa-det-grafico').outerHTML = nonLetto('lo storico', '_pagDettaglio()');
+        return;
+    }
     const da = Date.now() - 30 * 86400000;
     const ultimi = righe.filter(x => new Date(x.registrato_il).getTime() >= da);
     const serie = ultimi.length >= 2 ? ultimi : righe.slice(-30);
@@ -184,7 +174,7 @@ async function _pagDettaglio() {
 function _pagDisegna() {
     const c = document.getElementById('prezziaggContenuto');
     if (!c) return;
-    const mappa = _pagCache[_pagPeriodo] || new Map();
+    const letti = _pagCache[_pagPeriodo], mappa = letti || new Map();
     const eur = (v) => formattaEuro(v);
     const inizio = new Date(_pagDaISO(_pagPeriodo));
     const collezione = carteReali.filter(r => r.stato === 'collezione' && r.tabella === 'carte');
@@ -252,21 +242,21 @@ function _pagDisegna() {
             <div class="pa-testa">
                 <div class="pa-testa-sx">
                     <span class="page-title">Prezzi aggiornati</span>
-                    <span class="pa-quando pa-solo-pc">${quando ? `ultimo controllo ${quando}` : 'nessun controllo completato ancora'}${nControllate ? ` · ${nControllate} carte` : ''}</span>
+                    <span class="pa-quando pa-solo-pc">${[quando ? `ultimo controllo ${quando}` : _pagUltimoControllo === null ? 'nessun controllo completato ancora' : '', nControllate ? numeroDi(nControllate, 'carta', 'carte') : ''].filter(Boolean).join(' · ')}</span>
                 </div>
                 ${quando ? `<span class="pa-quando pa-solo-tel">${quando}</span>` : ''}
                 <div class="pa-tabs pa-solo-pc">${tab('oggi', 'Oggi')}${tab('7', '7 giorni')}${tab('30', '30 giorni')}</div>
                 <button type="button" class="pa-btn pa-solo-pc" onclick="apriDettaglioWidget('prezzi', event)">Vai a Prezzi</button>
             </div>
-            <div class="pa-stat">
+            ${letti ? `<div class="pa-stat">
                 <div><b>${nControllate}</b><span>controllate</span></div>
                 <div><b class="pa-su">${salite.length}</b><span>salite</span></div>
                 <div><b class="pa-giu">${scese.length}</b><span>scese</span></div>
                 <div class="pa-solo-pc-blocco"><b>${invariate.length}</b><span>invariate</span></div>
                 <div class="pa-solo-pc-blocco"><b class="${effetto > 0 ? 'pa-su' : (effetto < 0 ? 'pa-giu' : '')}">${effetto ? formattaEuroVariazione(effetto) : eur(0)}</b><span>effetto sul valore</span></div>
-            </div>
+            </div>` : ''}
             <div class="pa-tabs pa-solo-tel">${tab('oggi', 'Oggi')}${tab('7', '7 giorni')}${tab('30', '30 giorni')}</div>
-            ${righe.length === 0 && !invariate.length
+            ${!letti ? nonLetto('le variazioni', '_pagCarica()') : righe.length === 0 && !invariate.length
                 ? '<div class="stato-vuoto"><i class="fa-solid fa-clock-rotate-left"></i><br>Nessun prezzo è cambiato in questo periodo.</div>'
                 : `<div class="pa-layout">
                     <div class="pa-colonne">
@@ -277,270 +267,4 @@ function _pagDisegna() {
                 </div>`}
         </div>`;
     _pagDettaglio();
-}
-
-async function prezziAvviaSelezionati() {
-    const coll = document.getElementById('pzCollezione')?.checked;
-    const wish = document.getElementById('pzWishlist')?.checked;
-    const seal = document.getElementById('pzSealed')?.checked;
-    const esito = document.getElementById('pzEsito');
-    if (!coll && !wish && !seal) {
-        if (esito) esito.textContent = 'Spunta almeno un riquadro da controllare.';
-        return;
-    }
-    if (esito) esito.textContent = '';
-    const btn = document.getElementById('pzAvvia');
-    if (btn) btn.disabled = true;
-    try {
-        const lavori = [];
-        if (coll) lavori.push(triggerExtensionPriceCheck());
-        if (wish) lavori.push(triggerExtensionPriceCheckWishlist());
-        if (seal) lavori.push(triggerExtensionPriceCheckSealed());
-        await Promise.all(lavori);
-        const n = [coll, wish, seal].filter(Boolean).length;
-        if (esito) esito.textContent = n === 1 ? 'Controllo avviato.' : `${n} controlli avviati insieme.`;
-    } catch (e) {
-        console.error('[prezzi] avvio controlli:', e);
-        if (esito) esito.textContent = 'Errore nell\'avvio del controllo.';
-    } finally {
-        if (btn) btn.disabled = false;
-        prezziCaricaControlli();
-    }
-}
-
-const _PZ_TIPI_CONTROLLO = {
-    controlla_prezzi: ['Collezione', 'fa-layer-group'],
-    controlla_prezzi_wishlist: ['Wishlist', 'fa-bookmark'],
-    controlla_prezzi_sealed: ['Sealed', 'fa-box'],
-};
-const _PZ_STATI_CONTROLLO = {
-    completato: ['Completato', 'ok'],
-    errore: ['Non riuscito', 'ko'],
-    in_corso: ['In corso', 'att'],
-    annullato: ['Annullato', 'ko'],
-};
-let _pzControlliRighe = [];
-
-function _pzQuandoBreve(iso) {
-    const d = new Date(iso);
-    const oggi = new Date(); const ieri = new Date(); ieri.setDate(oggi.getDate() - 1);
-    const ora = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-    if (Date.now() - d.getTime() < 15 * 60000) return 'ora';
-    if (d.toDateString() === oggi.toDateString()) return ora;
-    if (d.toDateString() === ieri.toDateString()) return `ieri ${ora}`;
-    return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }).replace('.', '') + ` ${ora}`;
-}
-
-async function prezziCaricaControlli() {
-    prezziAggiornaScelta();
-    prezziRiepilogo();
-    const cont = document.getElementById('pzControlli');
-    if (!cont) return;
-    const userId = await authGetUserId();
-    if (!userId) { cont.innerHTML = '<p class="pz-nota">Accedi per vedere i tuoi controlli.</p>'; return; }
-    const { data, error } = await ordiniControlliRecentiUtente(userId, 7);
-    if (error) { cont.innerHTML = `<p class="pz-nota">Non riesco a leggere i controlli: ${escapeHtml(error.message)}</p>`; return; }
-    _pzControlliRighe = data || [];
-    if (_pzControlliRighe.length === 0) { cont.innerHTML = '<p class="pz-nota">Nessun controllo negli ultimi 7 giorni.</p>'; return; }
-    const sottoStato = {
-        completato: () => 'completato',
-        errore: o => o.errore_msg ? escapeHtml(o.errore_msg) : 'non riuscito',
-        in_corso: () => 'in corso · un dispositivo sta leggendo Cardmarket',
-        annullato: () => 'annullato da te',
-    };
-    const iconaStato = { completato: 'fa-check', errore: 'fa-xmark', in_corso: 'fa-spinner', annullato: 'fa-ban' };
-    cont.innerHTML = _pzControlliRighe.map(o => {
-        const [nome] = _PZ_TIPI_CONTROLLO[o.tipo] || [o.tipo];
-        const [, classe] = _PZ_STATI_CONTROLLO[o.stato] || ['In attesa', 'att'];
-        const sotto = (sottoStato[o.stato] || (() => 'in attesa che un dispositivo lo prenda'))(o);
-        const ico = iconaStato[o.stato] || 'fa-hourglass-half';
-        const riprova = (o.stato === 'pending' || o.stato === 'in_corso')
-            ? `<button type="button" class="pz-riprova" onclick="prezziAnnullaControllo('${o.id}')">Annulla</button>`
-            : (o.stato === 'errore' || o.stato === 'annullato')
-            ? `<button type="button" class="pz-riprova" onclick="prezziRiprovaControllo('${o.id}')">Riprova</button>` : `<span class="pz-quando">${_pzQuandoBreve(o.completato_il || o.creato_il)}</span>`;
-        return `<div class="pz-controllo"><span class="pz-controllo-ico ${classe}"><i class="fa-solid ${ico}"></i></span><div class="pz-controllo-info"><b>${nome}</b><span>${sotto}</span></div>${riprova}</div>`;
-    }).join('');
-}
-
-function _pzCarteColl() { return carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione'); }
-
-function prezziAggiornaScelta() {
-    const coll = document.getElementById('pzCollezione');
-    if (!coll) return;
-    prezziMostraDiChi();
-    const wish = document.getElementById('pzWishlist'), seal = document.getElementById('pzSealed');
-    const carte = _pzCarteColl();
-    const nLoc = new Set(carte.map(c => c.location).filter(Boolean)).size;
-    const wl = carteReali.filter(c => c.tabella === 'wishlist');
-    const sealed = typeof prodottiSealedReali !== 'undefined' ? prodottiSealedReali : [];
-    const nScaf = document.querySelectorAll('.checkboxScaffalePrezziSealed').length;
-    const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
-    set('pzContaColl', `${carte.length} carte · ${nLoc} location`);
-    set('pzContaWish', `${wl.length} carte`);
-    set('pzContaSealed', `${sealed.length} prodott${sealed.length === 1 ? 'o' : 'i'}${nScaf ? ` · ${nScaf} scaffal${nScaf === 1 ? 'e' : 'i'}` : ''}`);
-    document.querySelectorAll('#prezzi .pz-opz').forEach(l => l.classList.toggle('attivo', !!l.querySelector('input:checked')));
-    const bc = document.getElementById('pzBloccoColl'), bs = document.getElementById('pzBloccoSealed');
-    if (bc) bc.style.display = coll.checked ? '' : 'none';
-    if (bs) bs.style.display = seal && seal.checked ? '' : 'none';
-    const locSel = _locationSelezionate();
-    const tl = document.getElementById('btnToggleTutteLocation'); if (tl) { tl.textContent = 'Tutte'; tl.classList.toggle('attivo', locSel.length === 0); }
-    const ts = document.getElementById('btnToggleTutteScaffaliSealed'); if (ts) { ts.textContent = 'Tutti'; ts.classList.toggle('attivo', _scaffaliSelezionatiSealed().length === 0); }
-    let n = 0;
-    if (coll.checked) n += locSel.length ? carte.filter(c => locSel.includes(c.location)).length : carte.length;
-    if (wish && wish.checked) n += wl.length;
-    const nSealed = seal && seal.checked ? sealed.length : 0;
-    const testo = document.getElementById('pzAvviaTesto');
-    if (testo) {
-        if (!n && !nSealed) testo.textContent = 'Scegli cosa controllare';
-        else if (!nSealed) testo.textContent = `Controlla ${n} cart${n === 1 ? 'a' : 'e'}`;
-        else if (!n) testo.textContent = `Controlla ${nSealed} prodott${nSealed === 1 ? 'o' : 'i'}`;
-        else testo.textContent = `Controlla ${n + nSealed} oggetti`;
-    }
-}
-
-function prezziLocationTutte() {
-    document.querySelectorAll('.checkboxLocationPrezzi').forEach(cb => { cb.checked = false; });
-    prezziAggiornaScelta();
-}
-function prezziScaffaliTutti() {
-    document.querySelectorAll('.checkboxScaffalePrezziSealed').forEach(cb => { cb.checked = false; });
-    prezziAggiornaScelta();
-}
-function prezziMostraDiChi() {
-    const el = document.getElementById('pzDiChiTesto');
-    if (el) el.textContent = _ambitoControlloPrezzi === 'gruppo' ? 'tutto il gruppo' : 'solo le tue carte';
-    const sel = document.getElementById('pzSoglia');
-    if (sel && document.activeElement !== sel) {
-        const s = prefSogliaPrezziGet();
-        sel.value = s ? String(s) : '';
-    }
-}
-
-async function prezziRiepilogo() {
-    const box = document.getElementById('pzStat');
-    if (!box) return;
-    const carte = _pzCarteColl();
-    const scadute = _aggiornaElencoPrezziScaduti();
-    _pzDisegnaEsiti(carte);
-    const disegna = (ultimo, frecce, attivi) => {
-        box.innerHTML = `
-            <div class="pz-box"><span>Ultimo<em class="pz-solo-pc"> controllo</em></span><b>${ultimo || '—'}</b>${frecce || ''}</div>
-            <div class="pz-box"><span>Da aggiornare</span><b class="${scadute.length ? 'pz-allerta' : ''}">${scadute.length} cart${scadute.length === 1 ? 'a' : 'e'}</b>
-                ${scadute.length ? `<a class="pz-link-sotto" role="button" tabindex="0" onclick="apriModalePrezziScaduti()"><em class="pz-solo-tel">vedi</em><em class="pz-solo-pc">mai controllate o più vecchie di ${SOGLIA_GIORNI_PREZZO_SCADUTO} giorni</em></a>` : '<small>tutte aggiornate</small>'}</div>
-            <div class="pz-box"><span><em class="pz-solo-tel">Pronti</em><em class="pz-solo-pc">Chi sta controllando adesso</em></span>
-                <b>${attivi == null ? '…' : (attivi ? '<i class="pz-pallino on"></i> al lavoro' : '<i class="pz-pallino"></i> nessuno')}</b>
-                <small><em class="pz-solo-tel">${attivi ? 'del gruppo' : 'al momento'}</em><em class="pz-solo-pc">${attivi ? 'un dispositivo del gruppo' : 'parte con l’estensione aperta'}</em></small></div>`;
-    };
-    disegna(null, '', null);
-    let ultimoTxt = null, frecce = '', attivi = null;
-    try {
-        const userId = await authGetUserId();
-        const [{ data }, presenza] = await Promise.all([
-            userId ? ordiniUltimoCompletato(userId) : Promise.resolve({ data: [] }),
-            _dispositiviAlLavoro(),
-        ]);
-        attivi = !!presenza;
-        const quando = data && data[0] ? data[0].completato_il : null;
-        if (quando) {
-            ultimoTxt = _pzQuandoBreve(quando).replace(/^ieri /, 'ieri, ');
-            const { data: varz } = await variazioniPrezziDa(new Date(new Date(quando).getTime() - 60000).toISOString());
-            const base = new Map((varz || []).filter(r => r.tabella === 'carte').map(r => [String(r.oggetto_id), Number(r.prezzo_base)]));
-            let su = 0, giu = 0;
-            carte.forEach(c => { const b = base.get(String(c.id)); if (b == null) return; const d = (Number(c.price) || 0) - b; if (d > 0.005) su++; else if (d < -0.005) giu++; });
-            frecce = `<small><span class="pz-su">▲ ${su}</span> <span class="pz-giu">▼ ${giu}</span></small>`;
-        }
-    } catch (e) { console.error('[controllo prezzi] riepilogo:', e); }
-    disegna(ultimoTxt, frecce, attivi);
-}
-
-function _pzCarteConEsito(carte) {
-    return (carte || _pzCarteColl()).filter(c => c.esitoControllo && !/^Timeout/i.test(c.esitoControllo))
-        .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'it'));
-}
-
-function _pzDisegnaEsiti(carte) {
-    const el = document.getElementById('pzEsiti');
-    if (!el) return;
-    const n = _pzCarteConEsito(carte).length;
-    el.innerHTML = n ? `
-        <div class="pz-esiti">
-            <i class="fa-solid fa-triangle-exclamation"></i>
-            <span><b>${n} cart${n === 1 ? 'a' : 'e'} senza prezzo</b> · il controllo non l${n === 1 ? "'ha" : 'e ha'} trovat${n === 1 ? 'a' : 'e'} su Cardmarket</span>
-            <button type="button" class="pz-riprova" onclick="prezziApriEsiti()">Sistema</button>
-        </div>` : '';
-}
-
-function prezziApriEsiti() {
-    const lista = document.getElementById('esitiPrezziLista');
-    if (!lista) return;
-    const carte = _pzCarteConEsito();
-    lista.innerHTML = carte.length === 0
-        ? '<p style="text-align:center; color:var(--text-muted); padding:1rem 0;">Nessuna carta da sistemare.</p>'
-        : carte.map(c => {
-            const link = urlEsternoSicuro(c.link);
-            const quando = c.esitoControlloIl ? new Date(c.esitoControlloIl).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
-            return `
-                <div style="display:flex; align-items:center; gap:0.6rem; padding:0.55rem 0; border-bottom:1px solid var(--border-color);">
-                    <div style="flex:1; min-width:0; text-align:left;">
-                        <div style="font-size:0.85rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><strong>${escapeHtml(c.name)}</strong> <code style="font-size:0.72rem;">${escapeHtml(c.code)}</code></div>
-                        <div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(c.lang || '—')} · ${escapeHtml(c.cond || '—')}${c.location ? ' · ' + escapeHtml(c.location) : ''}</div>
-                        <div style="font-size:0.72rem; color:var(--danger);">${escapeHtml(c.esitoControllo)}${quando ? ' · ' + quando : ''}</div>
-                    </div>
-                    ${link ? `<a href="${link}" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="flex-shrink:0; padding:0.4rem 0.6rem;" title="Apri su Cardmarket"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}
-                    <button type="button" class="btn-secondary" style="flex-shrink:0; font-size:0.75rem; padding:0.4rem 0.7rem;" onclick="prezziSistemaCarta('${escapeJsAttr(String(c.id))}')"><i class="fa-solid fa-pen"></i> Sistema</button>
-                </div>`;
-        }).join('');
-    document.getElementById('esitiPrezziModal').style.display = 'flex';
-}
-
-function prezziChiudiEsiti() {
-    const m = document.getElementById('esitiPrezziModal');
-    if (m) m.style.display = 'none';
-}
-
-function prezziSistemaCarta(id) {
-    prezziChiudiEsiti();
-    apriModificaCarta(id);
-}
-
-async function prezziAnnullaControllo(ordineId) {
-    const o = _pzControlliRighe.find(x => String(x.id) === String(ordineId));
-    if (!o) return;
-    const testo = o.stato === 'in_corso'
-        ? 'Un dispositivo lo sta già eseguendo: si ferma il prima possibile.'
-        : 'Nessun dispositivo lo eseguirà.';
-    if (!(await chiediConferma({ titolo: 'Annullare il controllo?', testo, conferma: 'Annulla controllo', annulla: 'Indietro', pericolo: true }))) return;
-    const esito = document.getElementById('pzEsito');
-    const { error } = await ordiniAnnulla(o.id);
-    if (esito) {
-        esito.textContent = !error ? 'Controllo annullato.'
-            : /ORDINE_NON_ANNULLABILE/.test(error.message) ? 'Questo controllo è già chiuso: niente da annullare.'
-            : 'Non sono riuscito ad annullare: ' + error.message;
-    }
-    prezziCaricaControlli();
-}
-
-async function prezziRiprovaControllo(ordineId) {
-    const o = _pzControlliRighe.find(x => String(x.id) === String(ordineId));
-    if (!o) return;
-    const userId = await authGetUserId();
-    if (!userId) return;
-    const esito = document.getElementById('pzEsito');
-    let error = null;
-    if (o.tipo === 'controlla_prezzi') {
-        const { data: priv, error: errPriv } = await ordiniLocationPrivateLeggi(o.id);
-        if (errPriv) {
-            if (esito) esito.textContent = 'Non sono riuscito a riprovare: ' + errPriv.message;
-            return;
-        }
-        const locations = priv && Array.isArray(priv.locations) ? priv.locations
-            : (o.parametri && Array.isArray(o.parametri.locations) ? o.parametri.locations : []);
-        ({ error } = await ordiniCreaControlloPrezzi(locations, !!(o.parametri && o.parametri.aiutaGruppo), o.parametri && o.parametri.sogliaVariazione));
-    } else {
-        const payload = { tipo: o.tipo, creato_da: userId };
-        if (o.parametri) payload.parametri = o.parametri;
-        ({ error } = await ordiniInsert(payload));
-    }
-    if (esito) esito.textContent = error ? ('Non sono riuscito a riprovare: ' + error.message) : 'Controllo rimesso in coda.';
-    prezziCaricaControlli();
 }

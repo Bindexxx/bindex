@@ -236,13 +236,6 @@ function _impBadgeCambia(valore) {
     if (typeof _impSincronizzaControlli === 'function') _impSincronizzaControlli();
 }
 
-function _impAmbitoPrezziCambia(valore) {
-    prefAmbitoPrezziSet(valore);
-    _impostaAmbitoControlloPrezzi(valore);
-    _impostaAmbitoControlloPrezziSealed(valore);
-    if (typeof prezziMostraDiChi === 'function') prezziMostraDiChi();
-}
-
 function _impBannerCambia(valore) { prefBannerSet(valore); }
 
 function _impApplicaBannerPos() {

@@ -104,7 +104,7 @@ async function supabase(r) {
   await attesa(500);
   const prezzi = await pg.evaluate(async () => {
     const home = _elencoPrezziScaduti.length;
-    await prezziRiepilogo();
+    await _pzLeggiRiepilogo();
     return {
       home, pagina: Number(/(\d+) cart/.exec(document.getElementById('pzStat').textContent)[1]), conFoto: _elencoPrezziScaduti.every(c => 'immagine' in c),
       mai: _elencoPrezziScaduti.filter(c => c.ultimoTesto === 'mai controllata').length,

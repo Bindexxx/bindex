@@ -268,6 +268,7 @@
             filterTable();
             _aggiornaElencoPrezziScaduti();
             _doppioniAggiorna();
+            prezziAggiorna();
             if (typeof renderWidgetHome === 'function' && typeof _editModeWidget !== 'undefined' && !_editModeWidget
                 && !document.body.classList.contains('phone-detail-open')) {
                 renderWidgetHome({ daSola: daCache || leggero });

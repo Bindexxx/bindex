@@ -17,6 +17,11 @@ function formattaEuroVariazione(v) {
     return (n > 0 ? '+' : '−') + formattaEuro(Math.abs(n));
 }
 
+// "1 carta", "12 carte"
+function numeroDi(n, uno, piu) {
+    return `${n} ${n === 1 ? uno : piu}`;
+}
+
 // Un importo scritto a mano, in numero: «12,50», «12.5», «1.250», «1.250,50 €», «1,250.50». null se non è un numero.
 // Con un punto solo, seguito da tre cifre, il punto separa le migliaia.
 function euroDaTesto(testo) {

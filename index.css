@@ -3022,7 +3022,7 @@
         .cd-qr img, .cd-qr canvas { display: block; }
         .cd-det-azioni { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
         .cd-link { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--card-bg); }
-        .cd-link i { color: var(--text-muted); }
+        .cd-link > i { color: var(--text-muted); }
         .cd-link input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--text-dark); font-size: 0.8rem; outline: none; padding: 6px 0; }
         .cd-bottoni { display: flex; flex-wrap: wrap; gap: 8px; }
         .cd-btn {
@@ -5259,7 +5259,7 @@
         #prezzi .pz-link-sotto { background: none; border: 0; padding: 0; font-family: inherit; font-weight: inherit; line-height: inherit; font-size: 0.74rem; color: var(--primary-text, var(--primary)); text-decoration: underline; cursor: pointer; }
         #prezzi .pz-su { color: #2e7d32; font-weight: 700; }
         #prezzi .pz-giu { color: #d32f2f; font-weight: 700; }
-        #prezzi .pz-pallino { width: 10px; height: 10px; border-radius: 50%; background: #b9b6c4; display: inline-block; }
+        #prezzi .pz-pallino { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: #b9b6c4; }
         #prezzi .pz-pallino.on { background: #2e7d32; }
         #prezzi .pz-layout, #prezzi .pz-sx, #prezzi .pz-dx { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
         #prezzi .pz-scheda-cosa { background: none; border: 0; padding: 0; }
@@ -5278,10 +5278,8 @@
         #prezzi .pz-etichetta { font-size: 0.72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); margin: 0 2px 8px; }
         #prezzi .pz-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
         #prezzi .pz-chips::-webkit-scrollbar { display: none; }
-        #prezzi .pz-chips-lista { display: flex; gap: 6px; }
         #prezzi .pz-chip { flex: 0 0 auto; display: inline-flex; align-items: center; font: inherit; font-size: 0.8rem; font-weight: 700; padding: 7px 12px; border-radius: 999px; white-space: nowrap; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); cursor: pointer; }
-        #prezzi .pz-chip input { display: none; }
-        #prezzi .pz-chip.attivo, #prezzi label.pz-chip:has(input:checked) { background: var(--primary-light); border-color: var(--primary); color: var(--primary-text, var(--primary)); }
+        #prezzi .pz-chip.attivo { background: var(--primary-light); border-color: var(--primary); color: var(--primary-text, var(--primary)); }
         #prezzi .pz-nota { font-size: 0.78rem; color: var(--text-muted); margin: 8px 2px 0; }
         #prezzi .pz-select { width: 100%; max-width: 360px; }
         #prezzi .pz-centro { text-align: center; }
@@ -5298,8 +5296,8 @@
         #prezzi .pz-controllo-ico.att { background: rgba(184,134,11,0.16); color: #b8860b; }
         #prezzi .pz-controllo-ico .fa-spinner { animation: fa-spin 1.4s linear infinite; }
         #prezzi .pz-controllo-info { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 0.9rem; }
-        #prezzi .pz-controllo-info b { color: var(--text-dark); }
-        #prezzi .pz-controllo-info span { font-size: 0.76rem; color: var(--text-muted); }
+        #prezzi .pz-controllo-info > b { color: var(--text-dark); }
+        #prezzi .pz-controllo-info > span { font-size: 0.76rem; color: var(--text-muted); }
         #prezzi .pz-quando { font-size: 0.76rem; color: var(--text-muted); white-space: nowrap; align-self: flex-start; }
         #prezzi .pz-riprova { font: inherit; font-size: 0.8rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); cursor: pointer; }
 
@@ -5317,7 +5315,6 @@
             #prezzi .pz-opz { flex: 1; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px; }
             #prezzi .pz-opz input { position: absolute; top: 10px; right: 10px; }
             #prezzi .pz-chips { flex-wrap: wrap; overflow: visible; }
-            #prezzi .pz-chips-lista { flex-wrap: wrap; }
         }
 
         #wishlist { container-type: inline-size; }

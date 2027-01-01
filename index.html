@@ -302,24 +302,18 @@
                         <div class="pz-scheda pz-scheda-cosa">
                             <div class="pz-titolo">Cosa controllo</div>
                             <div class="pz-cosa">
-                                <label class="pz-opz"><input type="checkbox" id="pzCollezione" checked onchange="prezziAggiornaScelta()"><span class="pz-ico"><i class="fa-solid fa-layer-group"></i></span><span class="pz-opz-testo"><b>Collezione</b><small id="pzContaColl"></small></span></label>
-                                <label class="pz-opz"><input type="checkbox" id="pzWishlist" checked onchange="prezziAggiornaScelta()"><span class="pz-ico"><i class="fa-solid fa-heart"></i></span><span class="pz-opz-testo"><b>Wishlist</b><small id="pzContaWish"></small></span></label>
-                                <label class="pz-opz"><input type="checkbox" id="pzSealed" onchange="prezziAggiornaScelta()"><span class="pz-ico"><i class="fa-solid fa-box"></i></span><span class="pz-opz-testo"><b>Sealed</b><small id="pzContaSealed"></small></span></label>
+                                <label class="pz-opz"><input type="checkbox" id="pzCollezione" checked onchange="_pzDisegnaAvvio()"><span class="pz-ico"><i class="fa-solid fa-layer-group"></i></span><span class="pz-opz-testo"><b>Collezione</b><small id="pzContaColl"></small></span></label>
+                                <label class="pz-opz"><input type="checkbox" id="pzWishlist" checked onchange="_pzDisegnaAvvio()"><span class="pz-ico"><i class="fa-solid fa-heart"></i></span><span class="pz-opz-testo"><b>Wishlist</b><small id="pzContaWish"></small></span></label>
+                                <label class="pz-opz"><input type="checkbox" id="pzSealed" onchange="_pzDisegnaAvvio()"><span class="pz-ico"><i class="fa-solid fa-box"></i></span><span class="pz-opz-testo"><b>Sealed</b><small id="pzContaSealed"></small></span></label>
                             </div>
 
                             <div class="pz-blocco" id="pzBloccoColl">
                                 <div class="pz-etichetta"><span>Location della collezione</span></div>
-                                <div class="pz-chips">
-                                    <button type="button" class="pz-chip pz-chip-tutte attivo" id="btnToggleTutteLocation" onclick="prezziLocationTutte()">Tutte</button>
-                                    <div id="listaLocationCheckbox" class="pz-chips-lista" onchange="prezziAggiornaScelta()"><span class="pz-nota">Caricamento location...</span></div>
-                                </div>
+                                <div class="pz-chips" id="pzLocation"></div>
                             </div>
                             <div class="pz-blocco" id="pzBloccoSealed">
                                 <div class="pz-etichetta"><span>Scaffali dei sealed</span></div>
-                                <div class="pz-chips">
-                                    <button type="button" class="pz-chip pz-chip-tutte attivo" id="btnToggleTutteScaffaliSealed" onclick="prezziScaffaliTutti()">Tutti</button>
-                                    <div id="listaScaffaliCheckboxSealed" class="pz-chips-lista" onchange="prezziAggiornaScelta()"><span class="pz-nota">Caricamento scaffali...</span></div>
-                                </div>
+                                <div class="pz-chips" id="pzScaffali"></div>
                             </div>
 
                             <div class="pz-blocco">
@@ -337,22 +331,11 @@
 
                             <div class="pz-blocco">
                                 <p class="pz-nota">Controllo: <b id="pzDiChiTesto">solo le tue carte</b> · <button type="button" class="pz-link-sotto" onclick="apriDettaglioWidget('impostazioni'); setTimeout(() => _impostazioniApri('account'), 50);">cambia in Impostazioni</button></p>
-                                <div style="display:none;">
-                                    <button type="button" id="btnAmbitoSoloMie"></button>
-                                    <button type="button" id="btnAmbitoGruppo"></button>
-                                    <button type="button" id="btnAmbitoSoloMieSealed" class="active"></button>
-                                    <button type="button" id="btnAmbitoGruppoSealed"></button>
-                                </div>
                             </div>
 
                             <button type="button" class="pz-avvia" id="pzAvvia" onclick="prezziAvviaSelezionati()"><i class="fa-solid fa-paper-plane"></i> <span id="pzAvviaTesto">Controlla</span></button>
                             <p class="pz-nota pz-centro pz-solo-pc">Parte un ordine per ogni tipo: lo esegue il primo dispositivo del gruppo con l'estensione aperta.</p>
-                            <p class="pz-stato pz-centro" id="pzEsito"></p>
-                            <div class="pz-avanzamento">
-                                <p class="pz-stato" id="prezziSubtext"></p>
-                                <p class="pz-stato" id="prezziWishlistSubtext"></p>
-                                <p class="pz-stato" id="prezziSealedSubtext"></p>
-                            </div>
+                            <p class="pz-stato pz-centro" id="pzEsito" role="status"></p>
                         </div>
                     </div>
                     <div class="pz-dx">
@@ -362,12 +345,6 @@
                             <button type="button" class="pz-secondario" onclick="apriDettaglioWidget('prezziagg', event)"><i class="fa-solid fa-chart-line"></i> Vedi i prezzi cambiati</button>
                         </div>
                     </div>
-                </div>
-
-                <div style="display:none;">
-                    <button id="btnControllaPrezzi" onclick="triggerExtensionPriceCheck()"></button>
-                    <button id="btnControllaPrezziWishlist" onclick="triggerExtensionPriceCheckWishlist()"></button>
-                    <button id="btnControllaPrezziSealed" onclick="triggerExtensionPriceCheckSealed()"></button>
                 </div>
             </div>
         </div>
@@ -886,7 +863,7 @@
                         <div class="imp-voce">
                             <span class="imp-ico"><i class="fa-solid fa-tags"></i></span>
                             <div class="imp-voce-testo"><h4>Controllo prezzi: di chi</h4><p class="imp-solo-pc">Si sceglie una volta sola: quali carte controlla un ordine che lanci tu (vale per Collezione e Sealed)</p></div>
-                            <select class="filter-select imp-select" id="impAmbitoPrezzi" aria-label="Controllo prezzi: di chi" onchange="_impAmbitoPrezziCambia(this.value)">
+                            <select class="filter-select imp-select" id="impAmbitoPrezzi" aria-label="Controllo prezzi: di chi" onchange="prefAmbitoPrezziSet(this.value)">
                                 <option value="soloMie">Solo le mie</option>
                                 <option value="gruppo">Tutto il gruppo</option>
                             </select>

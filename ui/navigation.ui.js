@@ -9,11 +9,7 @@ const PAGINE = {
         caricaCarteConProblemi();
         insFocusPrimoCampo();
     },
-    prezzi: () => {
-        if (!_locationCaricate) caricaListaLocationCheckbox();
-        if (!_scaffaliSealedCaricati) caricaListaScaffaliCheckboxSealed();
-        prezziCaricaControlli();
-    },
+    prezzi: () => apriPaginaPrezzi(),
     achievement: () => renderPaginaAchievement(),
     binder: () => apriWidgetBinders(),
     bustina: () => renderPaginaBustina(),
