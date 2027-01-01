@@ -46,9 +46,9 @@ let _ricercaContenitori = { quando: 0, binder: [], scaffali: [] };
         }
 
         function _etichettaSezione(card) {
-            if (card.tabella === 'wishlist') return { testo: 'Wishlist', bg: 'var(--bg-success)', colore: 'var(--success)' };
+            if (card.tabella === 'wishlist') return { testo: 'Wishlist', bg: 'var(--success-bg)', colore: 'var(--success)' };
             if (card.tipo === 'sealed') return { testo: 'Sealed', bg: 'var(--primary-light)', colore: 'var(--primary)' };
-            if (typeof _idsInScambio !== 'undefined' && _idsInScambio.has(String(card.id))) return { testo: 'Scambio', bg: 'var(--bg-accent, var(--primary-light))', colore: 'var(--primary)' };
+            if (typeof _idsInScambio !== 'undefined' && _idsInScambio.has(String(card.id))) return { testo: 'Scambio', bg: 'var(--primary-light)', colore: 'var(--primary)' };
             return { testo: 'Collezione', bg: 'var(--bg-color)', colore: 'var(--text-muted)' };
         }
 

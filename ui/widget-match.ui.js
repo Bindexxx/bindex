@@ -3,11 +3,10 @@
 CATALOGO_WIDGET.match = {
         titolo: 'Match trovati', icona: 'fa-handshake',
         preview: () => {
-            const scambio = typeof _numNuoviMatchScambio !== 'undefined' ? _numNuoviMatchScambio : 0;
-            const wishlist = typeof _numNuoviMatchWishlist !== 'undefined' ? _numNuoviMatchWishlist : 0;
+            const scambio = _numNuoviMatchScambio, wishlist = _numNuoviMatchWishlist;
             const totale = scambio + wishlist;
             const dati = { scambio, wishlist };
-            if (totale === 0) return { righe: [(typeof _matchLetturaFallita !== 'undefined' && _matchLetturaFallita) ? '—' : 'Nessuna novità'], dati };
+            if (totale === 0) return { righe: [_matchLetturaFallita ? '—' : 'Nessuna novità'], dati };
             return { righe: [`${totale} corrispondenz${totale === 1 ? 'a nuova' : 'e nuove'}`], stato: 'ok', azioni: totale, dati };
         },
         azione: (dati, evt) => { apriDettaglioWidget('match', evt); },
@@ -55,23 +54,23 @@ async function renderPaginaMatch() {
     };
     const righe = [];
     (dataScambio || []).forEach(m => righe.push({
-        chiave: `${m.mia_carta_id}_${m.altra_wishlist_id}`, lato: 'hai', tipo: 'carta', ownerAltro: m.altro_owner_id,
+        chiave: matchChiave('trova_match_scambio_wishlist', m), lato: 'hai', tipo: 'carta', ownerAltro: m.altro_owner_id,
         ...daCarta(m.mia_carta_id), nome: m.mio_nome || daCarta(m.mia_carta_id).nome,
         prezzo: Number(m.mio_prezzo) || 0, obiettivo: m.altro_prezzo_obiettivo, oggettoId: m.mia_carta_id,
     }));
     (dataWishlist || []).forEach(m => righe.push({
-        chiave: `${m.mia_wishlist_id}_${m.altra_carta_id}`, lato: 'cerchi', tipo: 'carta', ownerAltro: m.altro_owner_id,
+        chiave: matchChiave('trova_match_wishlist_scambio', m), lato: 'cerchi', tipo: 'carta', ownerAltro: m.altro_owner_id,
         ...daCarta(m.mia_wishlist_id), nome: m.mio_nome || daCarta(m.mia_wishlist_id).nome,
         prezzo: Number(m.altro_prezzo) || 0, obiettivo: m.mio_prezzo_obiettivo, oggettoId: m.altra_carta_id,
         disponibili: m.altra_disponibili,
     }));
     (dataScambioSealed || []).forEach(m => righe.push({
-        chiave: `s_${m.mio_prodotto_id}_${m.altra_wishlist_sealed_id}`, lato: 'hai', tipo: 'sealed', ownerAltro: m.altro_owner_id,
+        chiave: matchChiave('trova_match_scambio_wishlist_sealed', m), lato: 'hai', tipo: 'sealed', ownerAltro: m.altro_owner_id,
         nome: m.mio_nome || '', code: '', lang: '', cond: '', img: null,
         prezzo: Number(m.mio_prezzo) || 0, obiettivo: m.altro_prezzo_obiettivo, oggettoId: m.mio_prodotto_id,
     }));
     (dataWishlistSealed || []).forEach(m => righe.push({
-        chiave: `s_${m.mia_wishlist_sealed_id}_${m.altro_prodotto_id}`, lato: 'cerchi', tipo: 'sealed', ownerAltro: m.altro_owner_id,
+        chiave: matchChiave('trova_match_wishlist_scambio_sealed', m), lato: 'cerchi', tipo: 'sealed', ownerAltro: m.altro_owner_id,
         nome: m.mio_nome || '', code: '', lang: '', cond: '', img: null,
         prezzo: Number(m.altro_prezzo) || 0, obiettivo: m.mio_prezzo_obiettivo, oggettoId: m.altro_prodotto_id,
         disponibili: m.altra_disponibili,
@@ -100,9 +99,8 @@ async function renderPaginaMatch() {
     const nuovi = new Set(righe.filter(r => !nascosti.has(r.chiave) && !visti.has(r.chiave)).map(r => r.chiave));
     _matchDati = { righe, nicknameMap, nuovi, nascosti };
 
-    const daSegnare = righe.filter(r => !nascosti.has(r.chiave)).map(r => r.chiave);
-    if (daSegnare.length) {
-        _segnaMatchVisti(daSegnare);
+    if (righe.length) {
+        _segnaMatchVisti(righe.map(r => r.chiave));
         if (typeof aggiornaBadgeMatch === 'function') aggiornaBadgeMatch().catch(e => console.error('aggiornaBadgeMatch:', e));
     }
 
