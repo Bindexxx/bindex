@@ -7,7 +7,7 @@ let _logDiagnosticoBuffer = [];
 
 function _logDiagnosticoPagina() {
     if (location.pathname.includes('/akinator/')) return 'ricerca carte';
-    if (document.querySelector('.view-section')) return document.querySelector('.phone-detail-open .view-section.active')?.id || 'home';
+    if (document.querySelector('.view-section')) return document.querySelector('.view-section.active')?.id || 'home';
     return location.pathname.split('/').pop() || 'index.html';
 }
 

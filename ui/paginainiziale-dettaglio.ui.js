@@ -135,6 +135,7 @@ function chiudiDettaglioWidget() {
     clearTimeout(_chiusuraDettaglioTimeout);
     _chiusuraDettaglioTimeout = setTimeout(() => {
         if (container) container.classList.remove('container-visibile');
+        document.querySelector('.view-section.active')?.classList.remove('active');      // sulla home non c'è nessuna pagina aperta
         const btnFisico = document.getElementById('btnFisicoTelefono');
         const frameBox = document.getElementById('phoneFrameBox');
         if (btnFisico && frameBox && btnFisico.parentElement !== frameBox) {

@@ -344,7 +344,7 @@ function apriModificaCarta(id) {
         // Scrive un campo scelto da una tendina della scheda; true se è andata.
         async function _salvaSelectInline(tabella, id, campo, valore) {
             const { error } = await cardsUpdateCampo(tabella, id, campo, valore);
-            if (error) { mostraAvviso(`❌ Errore nel salvare: ` + error.message); filterTable(); return false; }
+            if (error) { mostraAvviso(`❌ Errore nel salvare: ` + error.message); return false; }
             const carta = carteReali.find(c => String(c.id) === String(id));
             if (tabella === 'carte' && (campo === 'lingua' || campo === 'condizione') && carta && carta.esitoControllo) {
                 const { error: errEsito } = await cardsAzzeraEsitoControllo(id);
@@ -366,15 +366,18 @@ function apriModificaCarta(id) {
                 if (opt === valoreAttuale) o.selected = true;
                 select.appendChild(o);
             });
+            // Lasciata così, o se il valore nuovo non si salva, torna quello di prima.
+            let daScegliere = true;
+            const rimetti = () => { daScegliere = false; if (select.isConnected) select.replaceWith(elemento); };
             select.onclick = (e) => e.stopPropagation();
-            select.onblur = () => filterTable();
+            select.onblur = () => { if (daScegliere) rimetti(); };
             select.onchange = async () => {
                 const nuovo = select.value;
-                if (nuovo === valoreAttuale) { filterTable(); return; }
+                if (nuovo === valoreAttuale) { rimetti(); return; }
+                daScegliere = false;
                 // Si salva subito, senza "Salvare la modifica?": hai già scelto il valore (30/11/2026).
                 // L'avviso ha "Annulla" per rimettere quello di prima.
-                const ok = await _salvaSelectInline(tabella, id, campo, nuovo);
-                if (!ok) return;
+                if (!(await _salvaSelectInline(tabella, id, campo, nuovo))) { rimetti(); return; }
                 const nome = _ETICHETTE_CAMPI_INLINE[campo] || campo;
                 avvisoBreve(`${nome}: ${nuovo || etichettaVuota}`, { tipo: 'ok', azione: { etichetta: 'Annulla', fn: async () => {
                     if (await _salvaSelectInline(tabella, id, campo, valoreAttuale ?? '')) avvisoBreve(`${nome}: di nuovo ${valoreAttuale || etichettaVuota}`, { tipo: 'info' });

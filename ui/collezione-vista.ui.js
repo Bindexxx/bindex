@@ -88,7 +88,7 @@ async function collApriCon(filtri, evt) {
 }
 
 function _collAperta() {
-    return document.body.classList.contains('phone-detail-open') && document.getElementById('visualizzazione').classList.contains('active');
+    return document.getElementById('visualizzazione').classList.contains('active');
 }
 
 function _collEPC() {
