@@ -4,7 +4,7 @@ const DURATA_ANIMAZIONE_DETTAGLIO_MS = 300;
 let _chiusuraDettaglioTimeout = null;
 
 function _impostaOrigineAnimazione(container, evt) {
-    const rect = _rettangoloPaginaSottoBarra() || { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const rect = _rettangoloPaginaSottoBarra();
     const x = (evt && evt.clientX ? evt.clientX : rect.left + rect.width / 2) - rect.left;
     const y = (evt && evt.clientY ? evt.clientY : rect.top + rect.height / 2) - rect.top;
     container.style.setProperty('--pokeball-x', x + 'px');
@@ -68,12 +68,8 @@ function _chiudiFinestreDellaPagina() {
 async function apriDettaglioWidget(tabId, evt) {
     clearTimeout(_chiusuraDettaglioTimeout);
 
-    const wip = (typeof _wipVerifica === 'function') ? (_wipVerifica('widget', tabId) || _wipVerifica('pagina', tabId)) : null;
-    if (wip) {
-        const ehAdmin = (typeof _impostazioniControllaAdmin === 'function') ? await _impostazioniControllaAdmin() : false;
-        const procedi = await _wipMostraBlocco(wip, ehAdmin);
-        if (!procedi) return;
-    }
+    const wip = _wipVerifica('widget', tabId) || _wipVerifica('pagina', tabId);
+    if (wip && !await _wipMostraBlocco(wip, await _impostazioniControllaAdmin())) return;
 
     bustinaFerma();   // la sua finestra sta sopra a tutte le pagine
     _chiudiFinestreDellaPagina();
@@ -96,7 +92,7 @@ async function apriDettaglioWidget(tabId, evt) {
     _cursoreNellaPagina();
     _beep(880, 70);
     _aggiornaTastoFisico();
-    if (typeof paRegistra === 'function') paRegistra(tabId);   // pagine aperte (ui/pagine-aperte.ui.js)
+    paRegistra(tabId);   // pagine aperte (ui/pagine-aperte.ui.js)
 
     // Per ultima, quando la pagina ha già la sua larghezza: su PC e su telefono si disegna in modo diverso.
     const caricata = PAGINE[pagina]();

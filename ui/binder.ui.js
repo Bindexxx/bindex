@@ -59,11 +59,10 @@ function _calcolaStatBinder(binder) {
 
 function _bindersCopertinaHtml(binder, copertinaUrl, grande) {
     const nome = escapeHtml(binder.nome || '');
-    const colore = (typeof _binderColore === 'function') ? _binderColore(binder) : '#7F77DD';
     const pubblico = binder.stato_pubblicazione === 'pubblico';
     const sfondo = `<i class="bn-icona fa-solid ${_iconaFallbackBinder(binder.tipo)}"></i>` +
         (copertinaUrl ? `<img class="bn-foto" src="${copertinaUrl}" alt="" loading="lazy" onerror="this.remove();">` : '');
-    return `<div class="bn-cop${grande ? ' bn-cop-grande' : ''}${copertinaUrl ? ' con-foto' : ''}" style="--bn-colore:${colore}">
+    return `<div class="bn-cop${grande ? ' bn-cop-grande' : ''}${copertinaUrl ? ' con-foto' : ''}" style="--bn-colore:${_binderColore(binder)}">
         <span class="bn-dorso"></span>${sfondo}
         ${pubblico ? '<b class="bn-globo fa-solid fa-globe" title="Pubblico"></b>' : ''}
         <span class="bn-etichetta">${nome}</span>
@@ -260,7 +259,6 @@ async function impostaPubblicazioneBinderAttivo(pubblico) {
     binder.condivisibile = pubblico;
     _aggiornaControlliRinominaPubblicazioneCondivisione(binder);
     _binderSincronizzaTesta();
-    _widgetBinderCache = null;
     if (pubblico) _avvisaNomeNonVisto(binder, 'binder');
     await caricaNomeBinderAttivoStato();
 }
@@ -294,9 +292,8 @@ function _binderColoreDisegnaScelte() {
     const binder = _bindersElenco.find(b => String(b.id) === String(_binderAttivo));
     if (!binder) { box.innerHTML = ''; return; }
     const attuale = (binder.colore || '').toLowerCase();
-    const tinte = (typeof _BALL_TAVOLOZZA !== 'undefined') ? _BALL_TAVOLOZZA : [];
     box.innerHTML = `<button type="button" class="bn-colore-btn bn-colore-auto${attuale ? '' : ' attivo'}" onclick="binderSceltaColore(null)">Automatico</button>` +
-        tinte.map(t => `<button type="button" class="bn-colore-btn${attuale === t.toLowerCase() ? ' attivo' : ''}" style="background:${t}" aria-label="Colore ${t}" onclick="binderSceltaColore('${t}')"></button>`).join('');
+        _BALL_TAVOLOZZA.map(t => `<button type="button" class="bn-colore-btn${attuale === t.toLowerCase() ? ' attivo' : ''}" style="background:${t}" aria-label="Colore ${t}" onclick="binderSceltaColore('${t}')"></button>`).join('');
 }
 
 async function binderSceltaColore(colore) {
@@ -314,7 +311,6 @@ async function binderSceltaColore(colore) {
     binder.colore = colore || null;
     if (msg) msg.textContent = '';
     _binderColoreDisegnaScelte();
-    _widgetBinderCache = null;
 }
 
 function chiudiImpostazioniBinderAttivo() {
@@ -340,7 +336,7 @@ function _binderSleeveApriEditor() {
     zona.style.display = 'block';
     if (normale) normale.style.display = 'none';
     if (tabs) tabs.style.display = 'none';
-    if (typeof _cardBackRescale === 'function') _cardBackRescale();
+    _cardBackRescale();
 }
 
 function _binderSleeveChiudiEditor() {
@@ -756,15 +752,7 @@ function _libroClickCarta(id) {
     apriFlipCardHome(id, { binderId: _binderAttivo, nascondiVaiAlBinder: true });
 }
 
-async function bindersApriCondividi(binderId) {
-    if (typeof apriDettaglioWidget !== 'function') return;
-    apriDettaglioWidget('condividi', null);
-    const key = 'b:' + binderId;
-    for (let i = 0; i < 30; i++) {
-        if (typeof _condividiElementi !== 'undefined' && Array.isArray(_condividiElementi) && _condividiElementi.find(e => e.key === key)) {
-            if (typeof _condividiScegli === 'function') _condividiScegli(key);
-            return;
-        }
-        await new Promise(r => setTimeout(r, 100));
-    }
+function bindersApriCondividi(binderId) {
+    _condividiDaAprire = 'b:' + binderId;
+    apriDettaglioWidget('condividi');
 }

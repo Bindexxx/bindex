@@ -36,7 +36,7 @@ async function caricaProdottiSealedReali() {
 }
 
 CATALOGO_WIDGET.sealed = {
-        titolo: 'Sealed', icona: 'fa-box-archive',
+        titolo: 'Sealed', icona: 'fa-box-archive', emblema: 'regalo',
         preview: () => {
             const prodotti = prodottiSealedReali;
             if (prodotti.length === 0 && _sealedLetturaFallita) return { righe: ['—'] };
@@ -50,7 +50,6 @@ CATALOGO_WIDGET.sealed = {
                 },
             };
         },
-        tab: 'sealed',
 };
 
 let _sealedProdottiComputati = [];

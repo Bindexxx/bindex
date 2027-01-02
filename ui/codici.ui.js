@@ -61,20 +61,11 @@ async function codiciRiscattaDaCampo() {
         _codiciMessaggio(`Codice riscattato!${data.descrizione ? ' ' + data.descrizione + '.' : ''}${premi ? ' ' + premi : ''}`, 'ok');
         if (input) input.value = '';
         codiciAggiorna();
-        _codiciAggiornaPolvere(data.ricompense);
+        if ((data.ricompense || []).some(r => r.tipo === 'polvere')) aggiornaSaldoPolvere();
     } finally {
         _codiciRiscattoInCorso = false;
         if (btn) btn.disabled = false;
     }
-}
-
-function _codiciAggiornaPolvere(ricompense) {
-    if (!Array.isArray(ricompense) || !ricompense.some(r => r && r.tipo === 'polvere')) return;
-    if (typeof _widgetPolvereSaldo !== 'undefined' && _widgetPolvereSaldo) _widgetPolvereSaldo.quando = 0;
-    if (typeof polvereSaldoLeggi !== 'function') return;
-    polvereSaldoLeggi().then(({ data, error }) => {
-        if (!error && typeof CSBar !== 'undefined') CSBar.setCurrency(data);
-    }).catch(() => {   });
 }
 
 function codiciAggiorna() {

@@ -1,13 +1,13 @@
 // Widget e pagina Match trovati.
 
 CATALOGO_WIDGET.match = {
-        titolo: 'Match trovati', icona: 'fa-handshake',
+        titolo: 'Match trovati', icona: 'fa-handshake', emblema: 'scambio', breve: 'Match',
         preview: () => {
             const scambio = _numNuoviMatchScambio, wishlist = _numNuoviMatchWishlist;
             const totale = scambio + wishlist;
             const dati = { scambio, wishlist };
-            if (totale === 0) return { righe: [_matchLetturaFallita ? '—' : 'Nessuna novità'], dati };
-            return { righe: [`${totale} corrispondenz${totale === 1 ? 'a nuova' : 'e nuove'}`], stato: 'ok', azioni: totale, dati };
+            if (!totale) return { righe: [_matchLetturaFallita ? '—' : 'Nessuna novità'], dati };
+            return { righe: [numeroDi(totale, 'corrispondenza nuova', 'corrispondenze nuove')], stato: 'ok', azioni: totale, dati };
         },
 };
 

@@ -110,6 +110,7 @@ async function _bustinaTocca() {
     const giro = _bustinaGiro, trema = new Promise(fatto => setTimeout(fatto, 1500));
 
     const { data, error } = await bustinaApri();
+    if (data && data.polvere_totale) aggiornaSaldoPolvere();      // i doppioni
     if (giro !== _bustinaGiro) {
         if (!error) _bustinaAvvisaCarte(data);
         return;

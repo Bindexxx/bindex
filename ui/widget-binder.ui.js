@@ -1,21 +1,19 @@
 // Widget Binders.
 
-let _widgetBinderCache = null;
-const _WIDGET_BINDER_CACHE_MS = 60000;
+// Le chiedono insieme due tessere, questa e Condividi: si leggono una volta sola.
+let _widgetBinderInArrivo = null;
+function _widgetBinderLeggi() {
+    _widgetBinderInArrivo ||= _widgetBinderLeggiOra().finally(() => { _widgetBinderInArrivo = null; });
+    return _widgetBinderInArrivo;
+}
 
-async function _widgetBinderLeggi() {
-    if (_widgetBinderCache && Date.now() - _widgetBinderCache.quando < _WIDGET_BINDER_CACHE_MS) return _widgetBinderCache;
+async function _widgetBinderLeggiOra() {
     const userId = await authGetUserId();
     if (!userId) return null;
     const [rb, rl] = await Promise.all([bindersQueryTutti(userId), locationsList(userId)]);
     if (rb.error) { console.error('[widget-binder] binders:', rb.error.message); return null; }
     if (rl.error) console.error('[widget-binder] location:', rl.error.message);
-    _widgetBinderCache = {
-        quando: Date.now(),
-        binders: rb.data || [],
-        nomiLocation: (rl.data || []).map(l => l.nome).filter(Boolean),
-    };
-    return _widgetBinderCache;
+    return { binders: rb.data, nomiLocation: (rl.data || []).map(l => l.nome) };
 }
 
 const _WIDGET_BINDER_ORDINE = { scambio: 0, wishlist: 1, extra: 2, location: 3 };
@@ -23,10 +21,10 @@ const _WIDGET_BINDER_ORDINE = { scambio: 0, wishlist: 1, extra: 2, location: 3 }
 const _WIDGET_BINDER_ICONE = { scambio: 'fa-right-left', wishlist: 'fa-heart', extra: 'fa-star' };
 
 CATALOGO_WIDGET.binder = {
-    titolo: 'Binders', icona: 'fa-layer-group',
+    titolo: 'Binders', icona: 'fa-layer-group', emblema: 'album',
     preview: async () => {
         const d = await _widgetBinderLeggi();
-        if (!d) return { righe: ['—'], dati: null };
+        if (!d) return { righe: ['—'] };
         const tipi = new Set(d.binders.map(b => b.tipo));
         const materializzate = new Set(d.binders.filter(b => b.tipo === 'location').map(b => b.location_valore));
         const mancanti = d.nomiLocation.filter(n => !materializzate.has(n)).length

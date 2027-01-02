@@ -27,7 +27,7 @@ async function _daFareSalvaFatte(fatte) {
 }
 
 CATALOGO_WIDGET.suggerimento = {
-    titolo: 'Centro operativo', icona: 'fa-lightbulb', tab: 'dafare',
+    titolo: 'Centro operativo', icona: 'fa-lightbulb', emblema: 'lampadina', breve: 'Da fare', tab: 'dafare',
     preview: async () => {
         const [scambi, daCorreggere, { dati: oggi }, dispositivi, billSpento] = await Promise.all([
             _anteprimaWidget('richieste'), _contaCodaErrori(), _anteprimaWidget('missioni'), _dispositiviAlLavoro(), _billSpento(),
@@ -36,7 +36,7 @@ CATALOGO_WIDGET.suggerimento = {
         const match = CATALOGO_WIDGET.match.preview().dati, nMatch = match.scambio + match.wishlist;
         const sottoObiettivo = carteReali.filter(c => c.tabella === 'wishlist' && c.prezzoObiettivo != null && c.price > 0 && c.price <= c.prezzoObiettivo);
         const senzaPosto = carteReali.filter(c => c.tabella === 'carte' && c.location === '?');
-        const missioni = oggi && oggi.totali ? {
+        const missioni = oggi ? {
             fatte: oggi.fatte, totali: oggi.totali,
             inPalio: oggi.voci.filter(v => !v.fatta && v.ricompensa && v.ricompensa.tipo === 'polvere').reduce((t, v) => t + (v.ricompensa.quantita || 1), 0),
         } : null;
@@ -77,7 +77,7 @@ CATALOGO_WIDGET.suggerimento = {
             !scambi.dati && ['richieste_da_gestire', 'gli scambi'],
             daCorreggere === null && ['coda_errori', 'le carte da correggere'],
             !nMatch && _matchLetturaFallita && ['match_trovati', 'i Match'],
-            (!oggi || oggi.placeholder) && ['missioni_da_fare', 'le missioni'],
+            !oggi && ['missioni_da_fare', 'le missioni'],
         ].filter(Boolean);
         _daFareSegnaFatte(segnali, nonLette.map(([id]) => id));
 
@@ -86,7 +86,6 @@ CATALOGO_WIDGET.suggerimento = {
             righe: [daFare.length ? `${daFare.length} da fare adesso` : opportunita.length ? `${opportunita.length} opportunità` : nonLette.length ? '—' : 'Tutto in ordine'],
             stato: daFare.length ? 'allerta' : 'ok',
             azioni: daFare.length,
-            provvisoria: nonLette.length > 0,
             dati: { segnali, daFare, opportunita, missioni, dispositivi, billSpento, nonLette: nonLette.map(([, nome]) => nome).join(', ') },
         };
     },

@@ -66,11 +66,10 @@ async function _fotoPulisciOrfane() {
 }
 
 CATALOGO_WIDGET.foto = {
-    titolo: 'Foto carte', icona: 'fa-camera',
-    tab: 'foto',
+    titolo: 'Foto carte', icona: 'fa-camera', emblema: 'fotocamera',
     tagliaDefault: '6x4',
     preview: async () => {
-        if (!await _fotoCarica()) return { righe: ['—'], dati: null };
+        if (!await _fotoCarica()) return { righe: ['—'] };
         const totale = _fotoCarteMie().length, daFare = _fotoDaFare(), fatte = totale - daFare.length;
         return {
             righe: [totale ? `${fatte} / ${totale} con foto` : 'Nessuna carta'],
@@ -85,8 +84,6 @@ CATALOGO_WIDGET.foto = {
 // ── Chi apre la pagina da un altro posto ──
 
 function fotoAvviaSessioneDaTessera(evt) {
-    evt.stopPropagation();
-    if (_editModeWidget) return;
     _fotoPoi = () => fotoAvviaSessione();
     apriDettaglioWidget('foto', evt);
 }

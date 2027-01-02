@@ -5,21 +5,16 @@ function _cardeConAllertaPrezzo() {
 }
 
 CATALOGO_WIDGET.prezzi = {
-        titolo: 'Controllo prezzi', icona: 'fa-chart-line',
+        titolo: 'Controllo prezzi', icona: 'fa-chart-line', emblema: 'cartellino', breve: 'Prezzi',
         preview: () => {
-            const lista = _elencoPrezziScaduti;
-            const dati = {
-                scaduti: lista.length,
-                totale: carteReali.filter(c => c.tabella === 'carte').length,
-                lista: lista.slice(0, 3).map(v => ({ nome: v.name || '—', quando: v.ultimoTesto || '' }))
-            };
-            if (lista.length === 0) return { righe: ['tutti aggiornati'], stato: 'ok', dati };
+            const lista = _elencoPrezziScaduti, dati = { scaduti: lista.length, totale: carteReali.filter(c => c.tabella === 'carte').length };
+            if (!lista.length) return { righe: ['tutti aggiornati'], stato: 'ok', dati };
             return { righe: [`${lista.length} da aggiornare`, lista[0].name || ''], stato: 'allerta', azioni: lista.length, dati };
         },
 };
 
 CATALOGO_WIDGET.prezzi_recenti = {
-        titolo: 'Prezzi aggiornati', icona: 'fa-clock-rotate-left',
+        titolo: 'Prezzi aggiornati', icona: 'fa-clock-rotate-left', emblema: 'orologio', breve: 'Controlli',
         tagliaDefault: '6x5',
         preview: () => {
             const lista = _ultimiPrezziAggiornati(5).map(({ carta: c, letto }) => ({
@@ -27,11 +22,9 @@ CATALOGO_WIDGET.prezzi_recenti = {
                 nome: c.name || '—',
                 variante: c.variation || '',
                 quando: new Date(letto).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }),
-                immagine: c.immagine,
-                rarita: c.rarita,
             }));
             if (!lista.length) return { righe: ['Nessun controllo ancora'], dati: { lista } };
-            return { righe: lista.slice(0, 3).map(r => `${r.nome} · ${r.quando}`), badge: false, dati: { lista } };
+            return { righe: lista.slice(0, 3).map(r => `${r.nome} · ${r.quando}`), dati: { lista } };
         },
         tab: 'prezziagg',
 };

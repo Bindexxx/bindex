@@ -64,12 +64,11 @@ const BILL = '00000000-0000-4000-8000-0000000000bb', ADA = '00000000-0000-4000-8
   rotte();
   uguale('…letta', await tessera('richieste'), ['2 da gestire', true]);
   rotte('richieste_scambio');
-  await pg.evaluate(() => { _widgetRichiesteCache.quando = 0; });
   uguale('…poi non riletta: resta quella di prima', await tessera('richieste'), ['2 da gestire', true]);
   rotte();
 
   // ── Da fare
-  const rileggi = () => pg.evaluate(() => { _contaCodaErroriRecente = null; _dispositiviRecente = null; _widgetRichiesteSvuotaCache(); homeRileggi('missioni', 'richieste'); });
+  const rileggi = () => pg.evaluate(() => { _contaCodaErroriRecente = null; _dispositiviRecente = null; homeRileggi('missioni', 'richieste'); });
   const daFare = async () => { await rileggi(); await pg.evaluate(() => renderPaginaDaFare()); return { riepilogo: await testo('#daFareRiepilogo'), voci: await testi('#daFareLista .co-tit'), fatte: await testi('#daFareLista .co-fatto s'), avviso: (await testo('#daFareLista .stato-vuoto')).replace(' Riprova', '') }; };
   await pg.evaluate(() => apriDettaglioWidget('dafare', null));
   await attendi('#daFareLista', 'Il gruppo adesso');

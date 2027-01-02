@@ -54,7 +54,7 @@ function _paSalva() {
 
 // Il widget che rappresenta una pagina: quello in home se c'è, se no il primo del catalogo.
 function _paWidgetDi(tab) {
-    const corrisponde = (id) => { const d = CATALOGO_WIDGET[id]; return d && !d.decorativo && !d.azione && (d.tab || id) === tab; };
+    const corrisponde = (id) => { const d = CATALOGO_WIDGET[id]; return d && !d.azione && (d.tab || id) === tab; };
     const inHome = Array.isArray(_layoutWidget) ? _layoutWidget.find(w => w.visibile && corrisponde(w.id)) : null;
     if (inHome) return inHome.id;
     return Object.keys(CATALOGO_WIDGET).find(corrisponde) || null;
@@ -90,7 +90,7 @@ function paRegistra(tab) {
 }
 
 function _paVoci() {
-    return _paCarica().filter(x => CATALOGO_WIDGET[x.w] && !CATALOGO_WIDGET[x.w].bloccato);
+    return _paCarica().filter(x => CATALOGO_WIDGET[x.w]);
 }
 
 function _paPaginaAperta() {
@@ -136,18 +136,8 @@ function paChiudiTutte() {
     paAggiorna();
 }
 
-function _paNome(idWidget) {
-    return (typeof _ballTITOLI_BREVI !== 'undefined' && _ballTITOLI_BREVI[idWidget]) || CATALOGO_WIDGET[idWidget].titolo;
-}
-
-function _paPalla(idWidget) {
-    const def = CATALOGO_WIDGET[idWidget];
-    const aspetto = (typeof _ballASPETTO !== 'undefined' && _ballASPETTO[idWidget]) || { emblema: 'piu', colore: null };
-    if (typeof BALL_ATTIVA !== 'undefined' && BALL_ATTIVA && typeof _ballSvg === 'function') {
-        return _ballSvg(aspetto.emblema, aspetto.colore, null);
-    }
-    return `<i class="fa-solid ${def.icona || 'fa-circle'}"></i>`;
-}
+const _paNome = (idWidget) => CATALOGO_WIDGET[idWidget].breve || CATALOGO_WIDGET[idWidget].titolo;
+const _paPalla = (idWidget) => _ballSvg(CATALOGO_WIDGET[idWidget].emblema);
 
 // ───────── Telefono o PC ─────────
 function _paModo() {
@@ -164,8 +154,7 @@ function _paMiniatura(voce, larghezza, altezza) {
     box.style.width = larghezza + 'px';
     box.style.height = altezza + 'px';
     const sez = voce.s && _paViste.has(voce.tab) ? document.getElementById(voce.s) : null;
-    const pagina = typeof _rettangoloPaginaSottoBarra === 'function' ? _rettangoloPaginaSottoBarra() : null;
-    const W = pagina && pagina.width ? pagina.width : window.innerWidth;
+    const W = _rettangoloPaginaSottoBarra().width;
     if (!sez) {
         box.classList.add('pa-mini-vuota');
         box.innerHTML = `<span class="pa-mini-palla">${_paPalla(voce.w)}</span>`;
@@ -189,8 +178,8 @@ function _paMiniatura(voce, larghezza, altezza) {
 }
 
 function _paProporzione() {
-    const pagina = typeof _rettangoloPaginaSottoBarra === 'function' ? _rettangoloPaginaSottoBarra() : null;
-    return pagina && pagina.width && pagina.height ? pagina.height / pagina.width : window.innerHeight / window.innerWidth;
+    const pagina = _rettangoloPaginaSottoBarra();
+    return pagina.height / pagina.width;
 }
 
 // ───────── Tasti in basso: telefono ◁ ▢, PC barra delle applicazioni ─────────
@@ -278,8 +267,7 @@ function _paDisegnaBarra(barra, tasto) {
     const voci = _paVoci();
     const aperta = _paPaginaAperta();
     const tv = !!document.getElementById('paAttivitaVista');
-    const tema = typeof _ballTemaAttivo === 'function' ? _ballTemaAttivo().calotta : '';
-    const chiave = JSON.stringify([voci.map(x => x.tab), aperta, tv, tema, Math.round(tasto.offsetWidth)]);
+    const chiave = JSON.stringify([voci.map(x => x.tab), aperta, tv, _ballTemaAttivo().calotta, Math.round(tasto.offsetWidth)]);
     if (barra.dataset.chiave === chiave) return;
     barra.dataset.chiave = chiave;
     const lato = tasto.offsetWidth || 48;

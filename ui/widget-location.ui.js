@@ -38,7 +38,7 @@ function _locGruppi(carte, nomeDi, nomi = []) {
 }
 
 CATALOGO_WIDGET.location = {
-    titolo: 'Location', icona: 'fa-map-pin',
+    titolo: 'Location', icona: 'fa-map-pin', emblema: 'pin',
     preview: () => {
         const gruppi = _locGruppi(carteInCollezione(), _locationDi), voci = gruppi.filter(g => !_locInAttesa(g.nome));
         const inAttesa = gruppi.find(g => g.nome === '?')?.n || 0, totale = voci.length;
@@ -48,7 +48,6 @@ CATALOGO_WIDGET.location = {
             dati: { voci, totale, inAttesa },
         };
     },
-    tab: 'location',
 };
 
 // ── Lettura ──

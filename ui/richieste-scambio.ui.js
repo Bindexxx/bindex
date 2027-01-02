@@ -60,7 +60,7 @@ function _richiesteAccettaTutto(...dati) { return _scambiUnaAllaVolta(() => _ric
 function _richiesteBloccaOspite(...dati) { return _scambiUnaAllaVolta(() => _richiesteBloccaOspiteOra(...dati)); }
 
 async function apriPaginaRichieste(mantieni) {
-    _widgetRichiesteSvuotaCache();
+    homeRileggi('richieste');
     const userId = await authGetUserId();
     if (!userId) return;
     _scambiIo = userId;

@@ -153,7 +153,7 @@ let _ricercaContenitori = { quando: 0, binder: [], scaffali: [] };
             if (document.querySelector('.avviso-fondo')) return;
             const modale = document.getElementById('ricercaGlobaleModal');
             if (!modale || modale.style.display === 'flex') return;
-            if (typeof _editModeWidget !== 'undefined' && _editModeWidget) return;
+            if (_editModeWidget) return;
             e.preventDefault();
             apriRicercaGlobale();
         });

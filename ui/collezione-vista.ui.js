@@ -370,7 +370,7 @@ function collCambiaSelezioneTel(id) {
             timer = null;
             _collPressioneLunga = true;
             setTimeout(() => { _collPressioneLunga = false; }, 800);
-            _vibraSeSupportato(15);
+            CSBar.vibra(15);
             collCambiaSelezioneTel(el.dataset.collId);
         }, 500);
     }, { passive: true });

@@ -1,10 +1,9 @@
 // Widget Inserimento.
 
 const _WIDGET_INSERIMENTO_RIGHE = 50;
-let _widgetInserimentoCache = null;   // { quando, contateIl, dati }
+let _widgetInserimentoCache = null;   // { contateIl, dati }
 async function _widgetInserimentoCoda() {
     const prima = _widgetInserimentoCache;
-    if (prima && Date.now() - prima.quando < 30000) return prima.dati;
     const userId = await authGetUserId();
     if (!userId) return null;
     const { data, error } = await codaCarteUltimeRighe(userId, _WIDGET_INSERIMENTO_RIGHE);
@@ -13,10 +12,7 @@ async function _widgetInserimentoCoda() {
     const tutte = righe.length < _WIDGET_INSERIMENTO_RIGHE;   // la coda è tutta qui: i numeri si contano senza altre letture
     // Coda finita e nessuna carta nuova: i numeri sono quelli di prima (si ricontano comunque ogni 5 minuti).
     if (!tutte && prima && prima.dati.inCoda === 0 && prima.dati.ultimoInvio && prima.dati.ultimoInvio.quando === righe[0].creato_il
-        && Date.now() - prima.contateIl < 290000) {
-        prima.quando = Date.now();
-        return prima.dati;
-    }
+        && Date.now() - prima.contateIl < 290000) return prima.dati;
     const conta = async (bastano, opz, daRighe) => {
         if (bastano) return daRighe();
         const { count, error: e } = await codaCarteConta(userId, opz);
@@ -39,12 +35,12 @@ async function _widgetInserimentoCoda() {
         ultimoInvio = { quante, quando: righe[0].creato_il, trovate, errori, inCorso };
     }
     const dati = { inCoda, ultimoInvio };
-    _widgetInserimentoCache = { quando: Date.now(), contateIl: Date.now(), dati };
+    _widgetInserimentoCache = { contateIl: Date.now(), dati };
     return dati;
 }
 
 CATALOGO_WIDGET.inserimento = {
-        titolo: 'Inserimento', icona: 'fa-id-card',
+        titolo: 'Inserimento', icona: 'fa-id-card', emblema: 'piu', breve: 'Inserisci',
         preview: async () => {
             const n = await _contaCodaErrori();
             const coda = await _widgetInserimentoCoda();

@@ -1,177 +1,118 @@
-// Widget Achievement (sola lettura).
+// Achievement: il widget, la pagina e il riquadro che compare quando se ne ottiene uno. Gli sblocchi li scrive il database.
 
 CATALOGO_WIDGET.achievement = {
-    titolo: 'Achievement', icona: 'fa-trophy',
-    tab: 'achievement',
+    titolo: 'Achievement', icona: 'fa-trophy', emblema: 'coppa',
     preview: async () => {
-        const userId = await authGetUserId();
-        if (!userId) return { righe: ['—'], dati: {} };
-        const { data: sbloccati, error: errSb } = await missioniTraguardiRiscossiIdTotale(userId);
-        if (errSb) return { righe: ['—'], dati: {} };
-        const totale = CATALOGO_TRAGUARDI.length;
-        const posseduti = (sbloccati || []).length;
+        const userId = await authGetUserId(), { data, error } = userId ? await missioniTraguardiRiscossiIdTotale(userId) : {};
+        if (!data || error) return { righe: ['—'] };
         const rarita = _achievementRaritaCalcolata();
-        const ultime = (sbloccati || []).slice()
-            .sort((a, b) => String(b.riscosso_il || '').localeCompare(String(a.riscosso_il || '')))
-            .slice(0, 5)
-            .map(s => {
-                const t = CATALOGO_TRAGUARDI.find(x => x.id === s.traguardo_id);
-                return { id: s.traguardo_id, titolo: t ? t.titolo : s.traguardo_id, rarita: rarita[s.traguardo_id] || 'comune', quando: s.riscosso_il };
-            });
+        const sbloccati = data.map(s => ({ ...CATALOGO_TRAGUARDI.find(t => t.id === s.traguardo_id), quando: s.riscosso_il })).filter(t => t.id);
+        const ultime = [...sbloccati].sort((a, b) => b.quando.localeCompare(a.quando)).slice(0, 5)
+            .map(({ id, titolo, quando }) => ({ titolo, quando, rarita: rarita[id] }));
+        const totale = CATALOGO_TRAGUARDI.length, posseduti = sbloccati.length;
         return { righe: [`${posseduti} di ${totale}`], dati: { totale, posseduti, ultime } };
     },
 };
 
 const ACHIEVEMENT_VETRINA_MAX = 3;
+const _ACHIEVEMENT_RARITA = { leggendaria: 'Leggendarie', rara: 'Rare', comune: 'Comuni' };
+const _ACHIEVEMENT_SCHEDE = { tutti: 'Tutti', ottenuti: 'Ottenuti', non_ottenuti: 'Da ottenere' };
+const _ACHIEVEMENT_ICONE = {
+    inserimento: 'fa-layer-group', prezzi: 'fa-tag', meta: 'fa-crown',
+    costanza: 'fa-fire', social: 'fa-user-group', home: 'fa-mobile-screen-button',
+};
 
-let _achievementTabAttiva = 'tutti';
-let _achievementCatalogo = [];
-let _achievementSbloccatiSet = new Set();
-let _achievementSbloccatiData = {};
-let _achievementVetrinaIds = [];
+// scheda: una di quelle sopra, oppure «vetrina» (i tre in evidenza). ottenuti: id → quando.
+const _achievement = { scheda: 'tutti', catalogo: [], ottenuti: new Map(), vetrina: [] };
 
-const _ACHIEVEMENT_RARITA_LABEL = { leggendaria: 'Leggendarie', rara: 'Rare', comune: 'Comuni' };
-const _ACHIEVEMENT_RARITA_ORDINE = ['leggendaria', 'rara', 'comune'];
+// Fra i traguardi che contano la stessa cosa il più difficile è leggendario e quello prima raro; uno da solo è raro.
+function _achievementRaritaCalcolata() {
+    const gruppi = {}, rarita = {};
+    CATALOGO_TRAGUARDI.forEach(t => (gruppi[t.metrica] ||= []).push(t));
+    Object.values(gruppi).forEach(gruppo => gruppo.sort((a, b) => b.valore - a.valore).forEach((t, i) => {
+        rarita[t.id] = gruppo.length === 1 ? 'rara' : ['leggendaria', 'rara'][i] || 'comune';
+    }));
+    return rarita;
+}
 
-async function _achievementCaricaCatalogoUnito() {
-    const { data: curati, error } = await achievementCatalogoList();
-    if (error) console.warn('[achievement] catalogo curato non disponibile, uso solo calcolato:', error.message);
-    return _achievementCostruisciCatalogo(curati || []);
+// Con il titolo e la rarità scelti dall'admin, dove ci sono.
+async function _achievementCatalogo() {
+    const { data, error } = await achievementCatalogoList(), rarita = _achievementRaritaCalcolata();
+    if (error) console.warn('[achievement] catalogo dell\'admin non letto, uso il nostro:', error.message);
+    return CATALOGO_TRAGUARDI.map(t => {
+        const scelto = (data || []).find(a => a.id === t.id) || { titolo: t.titolo, rarita: rarita[t.id] };
+        return { id: t.id, categoria: t.categoria, titolo: scelto.titolo, rarita: scelto.rarita };
+    });
 }
 
 async function renderPaginaAchievement() {
     const container = document.getElementById('achievementContenuto');
-    if (!container) return;
     container.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:2rem 0;"><i class="fa-solid fa-spinner fa-spin"></i> Caricamento...</p>';
-
     const userId = await authGetUserId();
     if (!userId) return;
-
-    const [catalogoUnito, { data: sbloccati, error: errSb }, vetrina] = await Promise.all([
-        _achievementCaricaCatalogoUnito(),
+    const [catalogo, { data, error }, vetrina] = await Promise.all([
+        _achievementCatalogo(),
         missioniTraguardiRiscossiIdTotale(userId),
         _achievementLeggiVetrina(userId),
     ]);
-
-    if (errSb) {
-        container.innerHTML = '<p style="text-align:center; color:var(--danger); padding:2rem 0;">Errore nel caricamento.</p>';
-        return;
-    }
-
-    _achievementCatalogo = catalogoUnito;
-    _achievementSbloccatiSet = new Set((sbloccati || []).map(s => s.traguardo_id));
-    _achievementSbloccatiData = {};
-    (sbloccati || []).forEach(s => { _achievementSbloccatiData[s.traguardo_id] = s.riscosso_il; });
-    _achievementVetrinaIds = vetrina || [];
-
-    _achievementTabAttiva = 'tutti';
-    _achievementRenderPagina();
+    if (error) { container.innerHTML = nonLetto('gli achievement', 'renderPaginaAchievement()'); return; }
+    Object.assign(_achievement, { scheda: 'tutti', catalogo, ottenuti: new Map(data.map(s => [s.traguardo_id, s.riscosso_il])), vetrina: vetrina || [] });
+    _achievementDisegna();
 }
 
-function _achievementRenderPagina() {
-    const container = document.getElementById('achievementContenuto');
-    if (!container) return;
-    const totale = _achievementCatalogo.length;
-    const ottenuti = _achievementCatalogo.filter(a => _achievementSbloccatiSet.has(a.id)).length;
-    const perc = totale ? Math.round((ottenuti / totale) * 100) : 0;
-    const inEvidenza = _achievementTabAttiva === 'vetrina';
-    const filtri = [['tutti', 'Tutti'], ['ottenuti', 'Ottenuti'], ['non_ottenuti', 'Da ottenere']]
-        .map(([id, et]) => `<button type="button" class="ach-filtro${_achievementTabAttiva === id ? ' attivo' : ''}" data-atab="${id}" onclick="_achievementImpostaTab('${id}')">${et}</button>`).join('');
-    container.innerHTML = `
+function _achievementDisegna() {
+    const { scheda, catalogo, ottenuti } = _achievement, totale = catalogo.length, quanti = catalogo.filter(a => ottenuti.has(a.id)).length;
+    const perc = Math.round((quanti / totale) * 100), inEvidenza = scheda === 'vetrina';
+    const schede = Object.entries(_ACHIEVEMENT_SCHEDE).map(([id, nome]) =>
+        `<button type="button" class="ach-filtro${scheda === id ? ' attivo' : ''}" data-atab="${id}" onclick="_achievementApriScheda('${id}')">${nome}</button>`).join('');
+    document.getElementById('achievementContenuto').innerHTML = `
         <div class="page-header">
             <span class="page-title">Achievement</span>
-            <button type="button" class="ach-btn-evidenza${inEvidenza ? ' attiva' : ''}" onclick="_achievementImpostaTab('${inEvidenza ? 'tutti' : 'vetrina'}')" title="Gli achievement che mostri in evidenza (massimo ${ACHIEVEMENT_VETRINA_MAX})"><i class="fa-solid fa-star"></i> In evidenza</button>
+            <button type="button" class="ach-btn-evidenza${inEvidenza ? ' attiva' : ''}" onclick="_achievementApriScheda('${inEvidenza ? 'tutti' : 'vetrina'}')" title="Gli achievement che mostri in evidenza (massimo ${ACHIEVEMENT_VETRINA_MAX})"><i class="fa-solid fa-star"></i> In evidenza</button>
         </div>
         <div class="ach-riepilogo">
-            <div class="ach-riepilogo-testa"><b>${ottenuti} su ${totale} ottenuti</b><span>${perc}%</span></div>
+            <div class="ach-riepilogo-testa"><b>${quanti} su ${totale} ottenuti</b><span>${perc}%</span></div>
             <div class="pg-barra-track"><div class="pg-barra-fill" style="width:${perc}%"></div></div>
         </div>
-        <div class="ach-filtri">${filtri}</div>
-        <div id="achievementListaWrap"></div>
-    `;
-    _achievementRenderLista();
+        <div class="ach-filtri">${schede}</div>
+        ${_achievementElenco()}`;
 }
 
-function _achievementImpostaTab(tab) {
-    _achievementTabAttiva = tab;
-    _achievementRenderPagina();
+function _achievementApriScheda(scheda) {
+    _achievement.scheda = scheda;
+    _achievementDisegna();
 }
 
-const _ACHIEVEMENT_ICONA_CATEGORIA = {
-    inserimento: 'fa-layer-group', prezzi: 'fa-tag', meta: 'fa-crown',
-    costanza: 'fa-fire', social: 'fa-user-group', home: 'fa-mobile-screen-button',
-};
-const _ACHIEVEMENT_RARITA_SING = { leggendaria: 'leggendaria', rara: 'rara', comune: 'comune' };
-let _achievementCategorie = null;
-function _achievementIcona(id) {
-    if (!_achievementCategorie) {
-        _achievementCategorie = {};
-        (typeof CATALOGO_TRAGUARDI !== 'undefined' ? CATALOGO_TRAGUARDI : []).forEach(t => { _achievementCategorie[t.id] = t.categoria; });
+function _achievementElenco() {
+    const { scheda, catalogo, ottenuti, vetrina } = _achievement;
+    const griglia = (voci) => `<div class="ach-griglia">${voci.map(_achievementTessera).join('')}</div>`;
+    const nessuno = (testo) => `<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:2rem 0;">${testo}</p>`;
+    if (scheda === 'vetrina') {
+        const scelti = catalogo.filter(a => vetrina.includes(a.id));
+        return `<p class="ach-nota">In evidenza ${scelti.length} su ${ACHIEVEMENT_VETRINA_MAX}. Tocca un achievement ottenuto (anche da "Tutti") per metterlo o toglierlo.</p>`
+            + (scelti.length ? griglia(scelti) : nessuno('Nessun achievement in evidenza.'));
     }
-    return _ACHIEVEMENT_ICONA_CATEGORIA[_achievementCategorie[id]] || 'fa-trophy';
+    return Object.entries(_ACHIEVEMENT_RARITA).map(([rarita, nome]) => {
+        const tutti = catalogo.filter(a => a.rarita === rarita), presi = tutti.filter(a => ottenuti.has(a.id));
+        const voci = [...(scheda === 'non_ottenuti' ? [] : presi), ...(scheda === 'ottenuti' ? [] : tutti.filter(a => !ottenuti.has(a.id)))];
+        return voci.length ? `<div class="ach-sezione r-${rarita}"><b>${nome}</b><span>${presi.length}/${tutti.length}</span></div>${griglia(voci)}` : '';
+    }).join('') || nessuno(scheda === 'ottenuti' ? 'Nessun achievement ottenuto ancora.' : 'Li hai ottenuti tutti!');
 }
 
-function _achievementCard(a) {
-    const rar = _ACHIEVEMENT_RARITA_SING[a.rarita] ? a.rarita : 'comune';
-    const sbloccato = _achievementSbloccatiSet.has(a.id);
-    if (!sbloccato) {
-        return `<div class="ach-tessera chiusa r-${rar}" title="Achievement non ancora sbloccato (${_ACHIEVEMENT_RARITA_SING[rar]})">
+function _achievementTessera({ id, categoria, titolo, rarita }) {
+    const { ottenuti, vetrina } = _achievement, scelto = vetrina.includes(id), nome = escapeHtml(titolo);
+    if (!ottenuti.has(id)) {
+        return `<div class="ach-tessera chiusa r-${rarita}" title="Achievement non ancora sbloccato (${rarita})">
             <span class="ach-icona"><i class="fa-solid fa-lock"></i></span>
-            <b>???</b><small>${_ACHIEVEMENT_RARITA_SING[rar]}</small>
+            <b>???</b><small>${rarita}</small>
         </div>`;
     }
-    const inVetrina = _achievementVetrinaIds.includes(a.id);
-    const dataSbloccato = _achievementSbloccatiData[a.id] ? new Date(_achievementSbloccatiData[a.id]).toLocaleDateString('it-IT') : '';
-    const titoloAttr = escapeHtml(a.titolo);
-    return `<div class="ach-tessera aperta r-${rar}" role="button" tabindex="0" aria-pressed="${!!inVetrina}" onclick="_achievementToggleVetrina('${a.id}')" title="${titoloAttr} — sbloccato il ${dataSbloccato}${inVetrina ? ' (in evidenza, tocca per togliere)' : ' (tocca per mettere in evidenza)'}">
-        ${inVetrina ? '<i class="fa-solid fa-star ach-stella"></i>' : ''}
-        <span class="ach-icona"><i class="fa-solid ${_achievementIcona(a.id)}"></i></span>
-        <b>${titoloAttr}</b><small>${_ACHIEVEMENT_RARITA_SING[rar]}</small>
+    const quando = new Date(ottenuti.get(id)).toLocaleDateString('it-IT');
+    return `<div class="ach-tessera aperta r-${rarita}" role="button" tabindex="0" aria-pressed="${scelto}" onclick="_achievementToggleVetrina('${id}')" title="${nome} — sbloccato il ${quando}${scelto ? ' (in evidenza, tocca per togliere)' : ' (tocca per mettere in evidenza)'}">
+        ${scelto ? '<i class="fa-solid fa-star ach-stella"></i>' : ''}
+        <span class="ach-icona"><i class="fa-solid ${_ACHIEVEMENT_ICONE[categoria] || 'fa-trophy'}"></i></span>
+        <b>${nome}</b><small>${rarita}</small>
     </div>`;
-}
-
-function _achievementListaPerRarita(filtro) {
-    let html = '';
-    _ACHIEVEMENT_RARITA_ORDINE.forEach(rar => {
-        const tutte = _achievementCatalogo.filter(a => a.rarita === rar);
-        const voci = tutte.filter(filtro);
-        if (voci.length === 0) return;
-        const sbloccatiN = tutte.filter(a => _achievementSbloccatiSet.has(a.id)).length;
-        voci.sort((x, y) => (_achievementSbloccatiSet.has(y.id) ? 1 : 0) - (_achievementSbloccatiSet.has(x.id) ? 1 : 0));
-        html += `<div class="ach-sezione r-${rar}"><b>${_ACHIEVEMENT_RARITA_LABEL[rar]}</b><span>${sbloccatiN}/${tutte.length}</span></div>
-            <div class="ach-griglia">${voci.map(_achievementCard).join('')}</div>`;
-    });
-    return html;
-}
-
-function _achievementRenderLista() {
-    const wrap = document.getElementById('achievementListaWrap');
-    if (!wrap) return;
-
-    if (_achievementTabAttiva === 'vetrina') {
-        const selezionati = _achievementCatalogo.filter(a => _achievementVetrinaIds.includes(a.id));
-        const nota = `<p class="ach-nota">In evidenza ${selezionati.length} su ${ACHIEVEMENT_VETRINA_MAX}. Tocca un achievement ottenuto (anche da "Tutti") per metterlo o toglierlo.</p>`;
-        if (selezionati.length === 0) {
-            wrap.innerHTML = nota + '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:2rem 0;">Nessun achievement in evidenza.</p>';
-            return;
-        }
-        wrap.innerHTML = nota + `<div class="ach-griglia">${selezionati.map(_achievementCard).join('')}</div>`;
-        return;
-    }
-
-    if (_achievementTabAttiva === 'ottenuti') {
-        const html = _achievementListaPerRarita(a => _achievementSbloccatiSet.has(a.id));
-        wrap.innerHTML = html || '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:2rem 0;">Nessun achievement ottenuto ancora.</p>';
-        return;
-    }
-
-    if (_achievementTabAttiva === 'non_ottenuti') {
-        const html = _achievementListaPerRarita(a => !_achievementSbloccatiSet.has(a.id));
-        wrap.innerHTML = html || '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:2rem 0;">Li hai ottenuti tutti!</p>';
-        return;
-    }
-
-    wrap.innerHTML = _achievementListaPerRarita(() => true);
 }
 
 // null = non si è potuta leggere
@@ -182,77 +123,38 @@ async function _achievementLeggiVetrina(userId) {
 }
 
 async function _achievementToggleVetrina(id) {
-    if (!_achievementSbloccatiSet.has(id)) return;
     await unoPerVolta('vetrina', async () => {
-        const userId = await authGetUserId();
-        if (!userId) return;
-
         // Si riparte da quella salvata: se non si legge non si scrive, o si perderebbe il resto.
-        const vetrina = await _achievementLeggiVetrina(userId);
+        const userId = await authGetUserId(), vetrina = userId && await _achievementLeggiVetrina(userId);
         if (vetrina) {
             const nuova = vetrina.includes(id) ? vetrina.filter(x => x !== id) : [...vetrina, id];
             if (nuova.length > ACHIEVEMENT_VETRINA_MAX) {
-                mostraAvviso(`La Vetrina può contenere al massimo ${ACHIEVEMENT_VETRINA_MAX} achievement — togline uno prima di aggiungerne un altro.`);
+                mostraAvviso(`In evidenza ce ne stanno al massimo ${ACHIEVEMENT_VETRINA_MAX}: togline uno prima di aggiungerne un altro.`);
                 return;
             }
             const { error } = await userSettingsUpsertAchievementVetrina(userId, nuova);
-            if (!error) { _achievementVetrinaIds = nuova; _achievementRenderLista(); return; }
+            if (!error) { _achievement.vetrina = nuova; _achievementDisegna(); return; }
         }
         mostraAvviso('❌ Vetrina non salvata: controlla la connessione e riprova.');
     });
 }
 
-async function _achievementNotificaSblocco(traguardo) {
-    let rarita = 'comune', titolo = traguardo.titolo;
-    try {
-        const { data: curati } = await achievementCatalogoList();
-        const c = (curati || []).find(a => a.id === traguardo.id);
-        if (c) {
-            rarita = c.rarita; titolo = c.titolo;
-        } else if (typeof _achievementRaritaCalcolata === 'function') {
-            rarita = _achievementRaritaCalcolata()[traguardo.id] || 'comune';
-        }
-    } catch (e) {
-        console.error('[achievement] lookup rarità per popup:', e);
-    }
-    _achievementMostraOverlaySblocco(titolo, rarita);
+// ── Il riquadro di un traguardo appena ottenuto ──
+
+let _achievementSbloccoTimer = null;
+
+async function _achievementNotificaSblocco({ id }) {
+    const { titolo, rarita } = (await _achievementCatalogo()).find(a => a.id === id);
+    document.getElementById('achievementPopupTitolo').textContent = titolo;
+    document.getElementById('achievementPopupCard').className = 'achievement-popup-card rarita-' + rarita;
+    const colori = ['#F2C230', 'var(--primary)', '#2E9E5F', '#ffffff'], caso = (quanto) => Math.random() * quanto;
+    document.getElementById('achievementPopupConfetti').innerHTML = Array.from({ length: 18 }, (_, i) =>
+        `<span class="achievement-popup-confetto" style="left:${caso(100)}%; background:${colori[i % colori.length]}; animation-delay:${caso(0.3)}s; --rot:${caso(360)}deg"></span>`).join('');
+    document.getElementById('achievementSbloccatoOverlay').classList.add('mostrato');
+    clearTimeout(_achievementSbloccoTimer);
+    _achievementSbloccoTimer = setTimeout(_achievementChiudiSblocco, 3200);
 }
 
-let _achievementPopupTimeout = null;
-
-function _achievementMostraOverlaySblocco(titolo, rarita) {
-    const overlay = document.getElementById('achievementSbloccatoOverlay');
-    const card = document.getElementById('achievementPopupCard');
-    const titoloEl = document.getElementById('achievementPopupTitolo');
-    const confettiWrap = document.getElementById('achievementPopupConfetti');
-    if (!overlay || !card || !titoloEl) return;
-
-    titoloEl.textContent = titolo;
-    card.className = 'achievement-popup-card rarita-' + (rarita || 'comune');
-
-    if (confettiWrap) {
-        confettiWrap.innerHTML = '';
-        const colori = ['#F2C230', 'var(--primary)', '#2E9E5F', '#ffffff'];
-        for (let i = 0; i < 18; i++) {
-            const pezzo = document.createElement('span');
-            pezzo.className = 'achievement-popup-confetto';
-            pezzo.style.left = (Math.random() * 100) + '%';
-            pezzo.style.background = colori[i % colori.length];
-            pezzo.style.animationDelay = (Math.random() * 0.3) + 's';
-            pezzo.style.setProperty('--rot', (Math.random() * 360) + 'deg');
-            confettiWrap.appendChild(pezzo);
-        }
-    }
-
-    overlay.classList.add('mostrato');
-    overlay.onclick = _achievementChiudiOverlaySblocco;
-
-    clearTimeout(_achievementPopupTimeout);
-    _achievementPopupTimeout = setTimeout(_achievementChiudiOverlaySblocco, 3200);
-}
-
-function _achievementChiudiOverlaySblocco() {
-    const overlay = document.getElementById('achievementSbloccatoOverlay');
-    if (overlay) overlay.classList.remove('mostrato');
-    clearTimeout(_achievementPopupTimeout);
+function _achievementChiudiSblocco() {
+    document.getElementById('achievementSbloccatoOverlay').classList.remove('mostrato');
 }

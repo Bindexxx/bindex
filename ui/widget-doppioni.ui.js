@@ -18,7 +18,7 @@ let _doppioniPartenza = null;                       // la posizione da cui se ne
 let _doppioniDestinazioni = [];
 
 CATALOGO_WIDGET.doppioni = {
-    titolo: 'Doppioni', icona: 'fa-clone', tab: 'doppioni',
+    titolo: 'Doppioni', icona: 'fa-clone', emblema: 'doppie',
     preview: () => {
         const gruppi = _doppioniRaggruppa('carte'), n = gruppi.length;
         return {

@@ -50,7 +50,6 @@
                         <button class="profilo-menu-logout" id="profiloMenuLogout"><i class="fa-solid fa-right-from-bracket"></i> Esci</button>
                     </div>
                 </div>
-                <div id="phonePushBanner"><i class="fa-solid fa-bell"></i><span id="phonePushBannerTesto"></span></div>
 
                 <div id="achievementSbloccatoOverlay" class="achievement-popup-overlay">
                     <div class="achievement-popup-card" id="achievementPopupCard">
@@ -63,19 +62,14 @@
 
                 <div id="phonePagineWrap">
                     <div id="phoneWidgetHomeWrap" class="phone-pagina">
+                        <!-- solo mentre si modifica la home -->
                         <div class="phone-home-header">
-                            <div class="logo">
-                                <img src="favicon.ico" alt="Favicon">
-                                <span class="logo-text">Bindex</span>
-                            </div>
-                            <button type="button" class="btn-aggiungi-widget-home" onclick="_apriPickerAggiungiWidget()">
-                                <i class="fa-solid fa-plus"></i><span>Aggiungi widget</span>
-                            </button>
-                            <button id="btnModificaWidgetHome" class="btn-modifica-widget-home" onclick="toggleModificaWidgetHome()" title="Personalizza i widget">
-                                <i class="fa-solid fa-pen"></i><span>Modifica</span>
-                            </button>
+                            <button type="button" class="btn-aggiungi-widget-home" onclick="_apriPickerAggiungiWidget()"><i class="fa-solid fa-plus"></i><span>Aggiungi widget</span></button>
+                            <button type="button" id="btnModificaWidgetHome" class="btn-modifica-widget-home" onclick="toggleModificaWidgetHome()"><i class="fa-solid fa-check"></i><span>Fatto</span></button>
                         </div>
-                        <div id="phoneWidgetPagine"></div>
+                        <!-- una pagina vuota c'è sempre: il primo disegno ne prende le misure -->
+                        <div id="phoneWidgetPagine"><div class="widget-pagina"><div class="widget-griglia ball-ui"></div></div></div>
+                        <div id="phoneWidgetPuntini"></div>
                     </div>
                 </div>
             </div>
@@ -103,7 +97,7 @@
         <div class="modal-content" style="max-width: 480px;" onclick="event.stopPropagation()">
             <button class="close-modal-btn" onclick="_chiudiRicercaCartaVetrina()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
             <h3 style="font-weight: 800; margin-bottom: 0.8rem;"><i class="fa-solid fa-star" style="color: var(--primary);"></i> Scegli la carta della Vetrina</h3>
-            <input type="text" id="vetrinaRicercaInput" placeholder="Cerca per nome o codice..." oninput="_filtraRicercaCartaVetrina(this.value)" style="width:100%; margin-bottom:0.6rem;">
+            <input type="text" id="vetrinaRicercaInput" placeholder="Cerca per nome o codice..." oninput="_vetrinaCerca(this.value)" style="width:100%; margin-bottom:0.6rem;">
             <div id="vetrinaRicercaLista" style="max-height:50vh; overflow-y:auto;"></div>
         </div>
     </div>
@@ -326,7 +320,7 @@
                             </div>
 
                             <div class="pz-blocco">
-                                <p class="pz-nota">Controllo: <b id="pzDiChiTesto">solo le tue carte</b> · <button type="button" class="pz-link-sotto" onclick="apriDettaglioWidget('impostazioni'); setTimeout(() => _impostazioniApri('account'), 50);">cambia in Impostazioni</button></p>
+                                <p class="pz-nota">Controllo: <b id="pzDiChiTesto">solo le tue carte</b> · <button type="button" class="pz-link-sotto" onclick="_apriImpostazioniSu('account')">cambia in Impostazioni</button></p>
                             </div>
 
                             <button type="button" class="pz-avvia" id="pzAvvia" onclick="prezziAvviaSelezionati()"><i class="fa-solid fa-paper-plane"></i> <span id="pzAvviaTesto">Controlla</span></button>
@@ -644,7 +638,7 @@
                         <label class="imp-voce">
                             <span class="imp-ico"><i class="fa-solid fa-moon"></i></span>
                             <div class="imp-voce-testo"><h4>Tema scuro</h4><p class="imp-solo-pc">Attiva il tema scuro</p></div>
-                            <span class="switch"><input type="checkbox" id="darkModeToggle" onchange="toggleDarkMode(this.checked); _scorciatoieAggiorna(); _impAnteprime()"><span class="slider"></span></span>
+                            <span class="switch"><input type="checkbox" id="darkModeToggle" onchange="toggleDarkMode(this.checked); _impSincronizzaControlli()"><span class="slider"></span></span>
                         </label>
                         <label class="imp-voce">
                             <span class="imp-ico"><i class="fa-solid fa-palette"></i></span>
@@ -695,7 +689,7 @@
                         </div>
                     </div>
                     </div>
-                    <aside class="imp-lato"><div class="imp-lato-testa"><b>Anteprima</b><span>si aggiorna mentre cambi</span></div><div class="imp-anteprima" id="impAnteprimaAspetto"></div><p class="imp-nota" id="impAnteprimaAspettoNota"></p></aside>
+                    <aside class="imp-lato"><div class="imp-lato-testa"><b>Anteprima</b><span>si aggiorna mentre cambi</span></div><div class="imp-anteprima ball-ui" id="impAnteprimaAspetto"></div><p class="imp-nota" id="impAnteprimaAspettoNota"></p></aside>
                 </section>
 
                 <section class="imp-gruppo" id="impostazioniPagina-home" data-gruppo="home">
@@ -747,7 +741,7 @@
                         </div>
                     </div>
                     </div>
-                    <aside class="imp-lato"><div class="imp-lato-testa"><b>Anteprima</b><span>la tua home</span></div><div class="imp-anteprima" id="impAnteprimaHome"></div><p class="imp-nota">Con "Scritte" spente restano le sfere nude; il badge mostra un numero o solo un pallino.</p></aside>
+                    <aside class="imp-lato"><div class="imp-lato-testa"><b>Anteprima</b><span>la tua home</span></div><div class="imp-anteprima ball-ui" id="impAnteprimaHome"></div><p class="imp-nota">Con "Scritte" spente restano le sfere nude; il badge mostra un numero o solo un pallino.</p></aside>
                 </section>
 
                 <section class="imp-gruppo" id="impostazioniPagina-animazioni" data-gruppo="animazioni">
@@ -757,12 +751,12 @@
                         <label class="imp-voce">
                             <span class="imp-ico"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
                             <div class="imp-voce-testo"><h4>Animazioni dei widget</h4><p class="imp-solo-pc">Movimento delle Poké Ball: cattura all'apertura e richiami quando c'è qualcosa da fare</p></div>
-                            <span class="switch"><input type="checkbox" id="chkAnimWidget" onchange="toggleAnimWidget(this.checked); _scorciatoieAggiorna()"><span class="slider"></span></span>
+                            <span class="switch"><input type="checkbox" id="chkAnimWidget" onchange="toggleAnimWidget(this.checked); _impSincronizzaControlli()"><span class="slider"></span></span>
                         </label>
                         <label class="imp-voce" id="rigaAnimCattura">
                             <span class="imp-ico"><i class="fa-solid fa-bullseye"></i></span>
                             <div class="imp-voce-testo"><h4>Animazione di cattura</h4><p class="imp-solo-pc">La sequenza completa quando apri un widget (circa 2 secondi e mezzo). Spenta, i widget si aprono subito</p></div>
-                            <span class="switch"><input type="checkbox" id="chkAnimCattura" onchange="toggleAnimCattura(this.checked)"><span class="slider"></span></span>
+                            <span class="switch"><input type="checkbox" id="chkAnimCattura" onchange="prefAnimCatturaSet(this.checked)"><span class="slider"></span></span>
                         </label>
                         <label class="imp-voce">
                             <span class="imp-ico"><i class="fa-solid fa-person-walking"></i></span>
@@ -771,7 +765,7 @@
                         </label>
                     </div>
                     </div>
-                    <aside class="imp-lato"><div class="imp-lato-testa"><b>Prova</b><span>senza aprire nulla</span></div><div class="imp-anteprima imp-prova-cattura" id="impProvaCattura"></div><button type="button" class="btn-main" onclick="_impProvaCattura()"><i class="fa-solid fa-play"></i> Riproduci la cattura</button><p class="imp-nota">Valgono solo su questo dispositivo.</p></aside>
+                    <aside class="imp-lato"><div class="imp-lato-testa"><b>Prova</b><span>senza aprire nulla</span></div><div class="imp-anteprima imp-prova-cattura ball-ui" id="impProvaCattura"></div><button type="button" class="btn-main" onclick="_impProvaCattura()"><i class="fa-solid fa-play"></i> Riproduci la cattura</button><p class="imp-nota">Valgono solo su questo dispositivo.</p></aside>
                 </section>
 
                 <section class="imp-gruppo" id="impostazioniPagina-notifiche" data-gruppo="notifiche">
@@ -1973,7 +1967,6 @@
     <script src="ui/widget-render-condiviso.ui.js"></script>
     <script src="ui/widget-render-tessere-grandi.ui.js"></script>
     <script src="ui/widget-render-corpi.ui.js"></script>
-    <script src="ui/widget-funzioni-condivise.ui.js"></script>
     <script src="ui/widget-binder.ui.js"></script>
     <script src="ui/widget-bustina-utils.ui.js"></script>
     <script src="ui/widget-bustina.ui.js"></script>
@@ -2012,17 +2005,12 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
-            const savedDark = prefDarkModeGet();
-            if (savedDark) {
-                document.getElementById('darkModeToggle').checked = true;
-                document.body.classList.add('dark-mode');
-            }
+            document.body.classList.toggle('dark-mode', prefDarkModeGet());
             applicaColoriTema();
             applicaDiametroWidget();
             applicaDiametroBinder();
             applicaDiametroAchievement();
             sincronizzaColoriConSupabase();
-            document.getElementById('riduciAnimazioniToggle').checked = _animazioniRidotte();
 
             const ingresso = controlloIngressoCardsync();
 

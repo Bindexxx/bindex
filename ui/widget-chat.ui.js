@@ -43,16 +43,19 @@ function _chatContieneLinkEsterno(testo) {
 }
 
 CATALOGO_WIDGET.chat = {
-    titolo: 'Chat', icona: 'fa-comment',
+    titolo: 'Chat', icona: 'fa-comment', emblema: 'fumetto',
     preview: () => {
-        if (_chatUtenteVietato) return { righe: ['Non disponibile'], dati: { totale: 0, conversazioni: [], vietato: true } };
-        const totale = _numChatNonLetti || 0;
-        const conversazioni = _chatUltimeConversazioni || [];
-        const dati = { totale, conversazioni };
-        if (totale === 0) return { righe: [_chatLetturaFallita ? '—' : 'Nessun messaggio'], dati };
-        return { righe: [`${totale} messagg${totale === 1 ? 'io' : 'i'} nuov${totale === 1 ? 'o' : 'i'}`], stato: 'ok', azioni: totale, dati };
+        if (_chatUtenteVietato) return { righe: ['Non disponibile'] };
+        const totale = _numChatNonLetti, dati = { totale, conversazioni: _chatUltimeConversazioni };
+        if (!totale) return { righe: [_chatLetturaFallita ? '—' : 'Nessun messaggio'], dati };
+        return { righe: [numeroDi(totale, 'messaggio nuovo', 'messaggi nuovi')], stato: 'ok', azioni: totale, dati };
     },
 };
+
+async function _chatDaTessera(ownerAltro, nome, evt) {
+    await apriDettaglioWidget('chat', evt);
+    if (paginaAperta('chat')) apriChat(ownerAltro, nome);
+}
 
 async function renderPaginaChat() {
     const container = document.getElementById('chatInboxLista');

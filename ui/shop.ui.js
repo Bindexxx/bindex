@@ -226,7 +226,6 @@ async function shopCompraArticolo(id) {
         }))) return;
         await _shopManda(() => shopCompra(id, per && per.user_id), ({ saldo }) => {
             Object.assign(_shop, { saldo, regaloA: '', movimenti: null });
-            _widgetPolvereSaldo.valore = saldo;
             CSBar.setCurrency(saldo);
         });
     });

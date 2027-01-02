@@ -21,7 +21,7 @@ let _bustinaDaVedere = null;    // la bustina appena aperta, finché non si sono
 let _bustinaConto = null;       // il timer del conto alla rovescia
 
 CATALOGO_WIDGET.bustina = {
-    titolo: 'Bustina', icona: 'fa-gift',
+    titolo: 'Bustina', icona: 'fa-gift', emblema: 'bustina',
     preview: async () => {
         const { data, error } = await bustinaStatoLeggi();
         if (error) throw error;

@@ -1,36 +1,18 @@
-// Disegno comune dei widget.
-
-const BALL_ATTIVA = true;
+// La Pokéball dei widget: disegno, animazioni e richiami.
 
 const _ballTEMPI = { lancio: 300, scosse: 1500, click: 720 };
 const _ballAMPIEZZA = [19, 14, 10];
 
 const _ballVIEWBOX = '16 22 96 96';
 
-let _ballPaletteWidget = false;
+const _ballTemaAttivo = () => derivaPaletteBall(prefColorePrincipaleGet(), prefColoreSecondarioGet(), document.body.classList.contains('dark-mode'));
 
-function _ballTemaAttivo() {
-    const scuro = document.body.classList.contains('dark-mode');
-    const principale = (typeof prefColorePrincipaleGet === 'function' && prefColorePrincipaleGet()) || TEMA_COLORE_PRINCIPALE_DEFAULT;
-    const secondario = (typeof prefColoreSecondarioGet === 'function' && prefColoreSecondarioGet()) || TEMA_COLORE_SECONDARIO_DEFAULT;
-    return derivaPaletteBall(principale, secondario, scuro);
-}
-
-function _ballMiscela(hex, target, q) {
-    let h = String(hex).replace('#', '');
-    if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
-    let r = parseInt(h.substring(0,2),16), g = parseInt(h.substring(2,4),16), b = parseInt(h.substring(4,6),16);
-    r = Math.round(r + (target-r)*q); g = Math.round(g + (target-g)*q); b = Math.round(b + (target-b)*q);
-    return `rgb(${r},${g},${b})`;
-}
-const _ballSchiarisci = (h, q) => _ballMiscela(h, 255, q);
-const _ballScurisci   = (h, q) => _ballMiscela(h, 0, q);
-
+// Gli emblemi, uno per widget (campo «emblema» del catalogo).
 function _ballEmbBordo(c) {
-    return ` stroke="${_ballScurisci(c, 0.5)}" stroke-width="1.6" stroke-linejoin="round"`;
+    return ` stroke="${_temaScurisci(c, 0.5)}" stroke-width="1.6" stroke-linejoin="round"`;
 }
 function _ballEmbLinea(c, d, w) {
-    return `<path d="${d}" fill="none" stroke="${_ballScurisci(c, 0.5)}" stroke-width="${w + 2.6}" stroke-linecap="round" stroke-linejoin="round"/>` +
+    return `<path d="${d}" fill="none" stroke="${_temaScurisci(c, 0.5)}" stroke-width="${w + 2.6}" stroke-linecap="round" stroke-linejoin="round"/>` +
            `<path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 const _ballEMBLEMI = {
@@ -60,8 +42,6 @@ const _ballEMBLEMI = {
         `<path d="M12 6.2c1.8-4 6.4-3.6 5.9-.6-.4 2.1-3.5 1.7-5.9.6z"${_ballEmbBordo(c)}/>` +
         `<rect x="1.8" y="5.6" width="20.4" height="4.6" rx="1.6"${_ballEmbBordo(c)}/>` +
         `<rect x="10.4" y="5.6" width="3.2" height="15.7" fill="${c}"/>`,
-    ingranaggio: (c) => `<path d="M12 1.8l1.7 2.7 3.2-.7.5 3.2 3 1.3-1.6 2.8 1.6 2.8-3 1.3-.5 3.2-3.2-.7L12 22.2l-1.7-2.7-3.2.7-.5-3.2-3-1.3L5.2 13 3.6 10.2l3-1.3.5-3.2 3.2.7z"${_ballEmbBordo(c)}/>` +
-        `<circle cx="12" cy="12" r="3.7" fill="${c}"/>`,
     persone: (c) => `<circle cx="17.2" cy="8.6" r="3.4"${_ballEmbBordo(c)}/>` +
         `<path d="M13.4 20.6c0-3.2 1.9-5.4 4.6-5.4 2.6 0 4.4 2 4.4 5.4z"${_ballEmbBordo(c)}/>` +
         `<circle cx="8.6" cy="7.4" r="4.3"${_ballEmbBordo(c)}/>` +
@@ -116,30 +96,26 @@ const _ballEMBLEMI = {
         `<circle cx="12" cy="13.2" r="4.6" fill="${c}"/><circle cx="12" cy="13.2" r="2.6"/>`
 };
 
-let _ballContatore = 0;
-
-const _ballCache = new Map();
-
-function _ballSvgCache(emblema, coloreWidget, etichetta) {
-    const pal = _ballTemaAttivo();
-    const chiave = [emblema, _ballPaletteWidget ? coloreWidget : pal.calotta, pal.pancia[0], etichetta || ''].join('|');
-    if (!_ballCache.has(chiave)) _ballCache.set(chiave, _ballSvg(emblema, coloreWidget, etichetta));
+// La stessa sfera ha sempre lo stesso disegno, finché non cambiano i colori: una tessera che non cambia non si riscrive.
+let _ballCache = new Map(), _ballCacheTema = '';
+function _ballSvgCache(emblema, etichetta) {
+    const tema = JSON.stringify(_ballTemaAttivo()), chiave = `${emblema}|${etichetta}`;
+    if (tema !== _ballCacheTema) {
+        _ballCache = new Map();
+        _ballCacheTema = tema;
+    }
+    if (!_ballCache.has(chiave)) _ballCache.set(chiave, _ballSvg(emblema, etichetta));
     return _ballCache.get(chiave);
 }
-function _ballSvutaCache() { _ballCache.clear(); }
 
-function _ballSvg(emblema, coloreWidget, etichetta) {
+let _ballContatore = 0;      // per dare a ogni disegno id suoi
+function _ballSvg(emblema, etichetta) {
     const u = 'b' + (++_ballContatore);
-    const emblemaFn = _ballEMBLEMI[emblema] || _ballEMBLEMI.piu;
-    const pal = _ballTemaAttivo();
-    const colore = _ballPaletteWidget ? (coloreWidget || pal.calotta) : pal.calotta;
-    const p = pal.pancia;
+    const { calotta: colore, pancia: p } = _ballTemaAttivo();
 
     let inciso = '';
     if (etichetta) {
-        const testo = String(etichetta).toUpperCase()
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const n = testo.length || 1;
+        const testo = etichetta.toUpperCase(), n = testo.length;
         const arcoUtile = 84;
         const corpoBase = n <= 6 ? 15 : (n <= 9 ? 14 : 13);
         const fs = Math.max(6.5, Math.min(corpoBase, arcoUtile / (n * 0.64)));
@@ -157,9 +133,9 @@ function _ballSvg(emblema, coloreWidget, etichetta) {
     return `<svg class="ball-svg" viewBox="${_ballVIEWBOX}">` +
       '<defs>' +
         `<linearGradient id="t-${u}" x1="0.2" y1="0" x2="0.8" y2="1">` +
-          `<stop offset="0" stop-color="${_ballSchiarisci(colore, .34)}"/>` +
+          `<stop offset="0" stop-color="${_temaSchiarisci(colore, .34)}"/>` +
           `<stop offset="0.55" stop-color="${colore}"/>` +
-          `<stop offset="1" stop-color="${_ballScurisci(colore, .3)}"/></linearGradient>` +
+          `<stop offset="1" stop-color="${_temaScurisci(colore, .3)}"/></linearGradient>` +
         `<linearGradient id="f-${u}" x1="0.3" y1="0" x2="0.7" y2="1">` +
           `<stop offset="0" stop-color="${p[0]}"/><stop offset="0.6" stop-color="${p[1]}"/>` +
           `<stop offset="1" stop-color="${p[2]}"/></linearGradient>` +
@@ -182,7 +158,7 @@ function _ballSvg(emblema, coloreWidget, etichetta) {
         '<rect x="0" y="64.7" width="128" height="10.6" fill="#17171a"/>' +
         '<rect x="0" y="65.7" width="128" height="2" fill="#fff" opacity="0.13"/>' +
         '<g transform="translate(64 43.5) scale(1.42) translate(-12 -12)" fill="#ffffff" opacity="0.97">' +
-          emblemaFn(colore) +
+          _ballEMBLEMI[emblema](colore) +
         '</g>' +
         `<circle cx="64" cy="70" r="48" fill="url(#s-${u})"/>` +
         '<ellipse cx="42" cy="41" rx="13.5" ry="7.5" transform="rotate(-34 42 41)" fill="#fff" opacity="0.26"/>' +
@@ -214,90 +190,26 @@ const _ballCORIANDOLI = [
     { size: 3, color: '#ffffff', dx: -14, dy:  30, ritardo: 30 }
 ];
 
-function _ballParticelle() {
-    let out = '';
-    _ballSTELLE.forEach(s => {
-        out += `<span class="pkdx-star" style="top:${s.top}%; left:${s.left}%; width:${s.size}px; height:${s.size}px; background:${s.color};"></span>`;
-    });
-    _ballCORIANDOLI.forEach(s => {
-        out += `<span class="pkdx-conf" style="top:56.25%; left:50%; margin:${-s.size/2}px 0 0 ${-s.size/2}px; width:${s.size}px; height:${s.size}px; background:${s.color};"></span>`;
-    });
-    return out;
+const _ballPARTICELLE = [
+    ..._ballSTELLE.map(s => `<span class="pkdx-star" style="top:${s.top}%; left:${s.left}%; width:${s.size}px; height:${s.size}px; background:${s.color};"></span>`),
+    ..._ballCORIANDOLI.map(s => `<span class="pkdx-conf" style="top:56.25%; left:50%; margin:${-s.size/2}px 0 0 ${-s.size/2}px; width:${s.size}px; height:${s.size}px; background:${s.color};"></span>`),
+].join('');
+
+// La sfera di una tessera, col numero delle cose da fare. Ferma: senza i pezzi che servono alle animazioni.
+function _ballSfera(svg, badge, ferma) {
+    if (ferma) return `<div class="pkdx-icon-wrap"><div class="pkdx-ball"><div class="pkdx-ball-body">${svg}</div></div>${badge}</div>`;
+    return `<div class="pkdx-icon-wrap"><div class="pkdx-ball">
+            <span class="pkdx-ball-glow"></span>
+            <span class="pkdx-dust"></span>
+            <span class="ball-shadow"></span>
+            <span class="pkdx-avviso"><i class="a1">!</i><i class="a2">!</i><i class="a3">!</i></span>
+            <div class="pkdx-ball-body">${svg}</div>
+            <div class="ball-glass"><div class="ball-sweep"></div></div>
+            <span class="pkdx-lock-ring"></span>
+            <span class="pkdx-lock-ring ring-2"></span>
+            ${_ballPARTICELLE}
+        </div>${badge}</div>`;
 }
-
-const _ballTITOLI_BREVI = {
-    variazione_valore: 'Variazione',
-    primo_piano: 'In primo piano',
-    carte_recenti: 'Recenti',
-    prezzi_recenti: 'Controlli',
-    visualizzazione: 'Collezione',
-    contributi: 'Contributi',
-    richieste: 'Scambi',
-    chat: 'Chat',
-    achievement: 'Achievement',
-    scaffali: 'Scaffali',
-    inserimento: 'Inserisci',
-    prezzi: 'Prezzi',
-    binder: 'Binders',
-    sealed: 'Sealed',
-    ultima_carta: 'Vetrina',
-    carta_del_giorno: 'Del giorno',
-    gruppo_attivo: 'Gruppo',
-    location: 'Location',
-    suggerimento: 'Da fare',
-    orologio: 'Orologio',
-    aggiungi_carta: 'Aggiungi',
-    condividi: 'Condividi',
-    match: 'Match',
-    estensione: 'Estensione',
-    valore_collezione: 'Valore',
-    doppioni: 'Doppioni',
-    wishlist_obiettivi: 'Wishlist',
-    traguardi: 'Traguardi',
-    lingue: 'Lingue',
-    set_completamento: 'Set',
-    bustina: 'Bustina',
-    polvere: 'Polvere',
-    missioni: 'Missioni',
-    foto: 'Foto carte'
-};
-
-const _ballASPETTO = {
-    variazione_valore:{ emblema: 'trend',       colore: '#3FA45B' },
-    primo_piano:      { emblema: 'corona',      colore: '#D4A017' },
-    carte_recenti:    { emblema: 'cartaNuova',  colore: '#3B7DD8' },
-    prezzi_recenti:   { emblema: 'orologio',    colore: '#F2C230' },
-    visualizzazione:  { emblema: 'carte',       colore: '#3B7DD8' },
-    inserimento:      { emblema: 'piu',         colore: '#D4342C' },
-    prezzi:           { emblema: 'cartellino',  colore: '#F2C230' },
-    binder:           { emblema: 'album',       colore: '#7F77DD' },
-    scaffali:         { emblema: 'mensole',     colore: '#7F77DD' },
-    sealed:           { emblema: 'regalo',      colore: '#D6538F' },
-    ultima_carta:     { emblema: 'stella',      colore: '#4EA9A4' },
-    carta_del_giorno: { emblema: 'polvere',     colore: '#E8763C' },
-    gruppo_attivo:    { emblema: 'persone',     colore: '#5AA8D8' },
-    location:         { emblema: 'pin',         colore: '#639922' },
-    suggerimento:     { emblema: 'lampadina',   colore: '#F2C230' },
-    orologio:         { emblema: 'orologio',    colore: '#8A8A93' },
-    aggiungi_carta:   { emblema: 'piu',         colore: '#639922' },
-    condividi:        { emblema: 'nodi',        colore: '#4B9AA6' },
-    match:            { emblema: 'scambio',     colore: '#D6538F' },
-    richieste:        { emblema: 'vassoio',     colore: '#4B9AA6' },
-    chat:             { emblema: 'fumetto',     colore: '#5AA8D8' },
-    contributi:       { emblema: 'persone',     colore: '#5AA8D8' },
-    achievement:      { emblema: 'coppa',       colore: '#D4A017' },
-    estensione:       { emblema: 'puzzle',      colore: '#7A7F8A' },
-    valore_collezione:{ emblema: 'monete',      colore: '#C8892B' },
-    doppioni:         { emblema: 'doppie',      colore: '#8A6FD0' },
-    wishlist_obiettivi:{ emblema: 'cuore',      colore: '#D6538F' },
-    traguardi:        { emblema: 'polvere',     colore: '#F2C230' },
-    lingue:           { emblema: 'album',       colore: '#4B9AA6' },
-    set_completamento:{ emblema: 'griglia',     colore: '#3B7DD8' },
-    bustina:          { emblema: 'bustina',     colore: '#D6538F' },
-    polvere:          { emblema: 'polvere',     colore: '#7F77DD' },
-    missioni:         { emblema: 'bandiera',    colore: '#639922' },
-    foto:             { emblema: 'fotocamera',  colore: '#7F77DD' }
-};
 
 function _ballFotogrammiScosse() {
     const a = _ballAMPIEZZA;
@@ -324,44 +236,25 @@ const _ballLAMPEGGI = [
 ];
 
 function _ballAttendi(ms) { return new Promise(r => setTimeout(r, ms)); }
-function _ballAnimaFinito(el, f, o) {
-    const a = el.animate(f, o);
-    return a.finished || new Promise(r => { a.onfinish = r; });
-}
+const _ballAnimaFinito = (el, f, o) => el.animate(f, o).finished;
 
 function _ballAnimazioniAttive() { return prefAnimWidgetGet() && !prefRiduciAnimazioniGet(); }
-function _ballCatturaAttiva() { return _ballAnimazioniAttive() && prefAnimCatturaGet(); }
 
-async function _ballGiocaCattura(tile) {
-    if (!_ballCatturaAttiva()) return;
-
-    const ball = tile.querySelector('.pkdx-ball');
-
-    if (!ball) {
-        const thumb = tile.querySelector('.widget-tile-thumb');
-        if (!thumb) return;
-        await _ballAnimaFinito(thumb, [
-            { transform: 'scale(1) rotate(0deg)' },
-            { transform: 'scale(1.12) rotate(-4deg)', offset: 0.35 },
-            { transform: 'scale(1.06) rotate(3deg)', offset: 0.65 },
-            { transform: 'scale(1) rotate(0deg)' }
-        ], { duration: 420, easing: 'cubic-bezier(.3,.8,.35,1)' });
-        return;
-    }
-
+// Come nel gioco: la sfera cade, si scuote tre volte e si chiude. Quelle ferme, e le tessere con una foto, si aprono subito.
+async function _ballGiocaCattura(tile, comunque = _ballAnimazioniAttive() && prefAnimCatturaGet()) {
+    const ball = tile.querySelector('.pkdx-ball'), shadow = ball && ball.querySelector('.ball-shadow');
+    if (!shadow || !comunque) return;
     const body   = ball.querySelector('.pkdx-ball-body');
     const glow   = ball.querySelector('.pkdx-ball-glow');
     const dust   = ball.querySelector('.pkdx-dust');
-    const shadow = ball.querySelector('.ball-shadow');
     const sweep  = ball.querySelector('.ball-sweep');
     const flash  = ball.querySelector('.ball-flash');
     const btn    = ball.querySelector('.btn-flash');
     const rings  = ball.querySelectorAll('.pkdx-lock-ring');
     const stars  = ball.querySelectorAll('.pkdx-star');
     const confs  = ball.querySelectorAll('.pkdx-conf');
-    if (!body || !shadow) return;
 
-    const lato = ball.offsetWidth || 90;
+    const lato = ball.offsetWidth;
     const k = lato / 112;
     const spazioSopra = ball.getBoundingClientRect().top - tile.getBoundingClientRect().top;
     const salto = Math.max(4, Math.min(lato * 0.23, spazioSopra - 2));
@@ -372,7 +265,7 @@ async function _ballGiocaCattura(tile) {
         { transform: 'scale(1, 1)', opacity: 0.26 }
     ], { duration: _ballTEMPI.lancio, easing: 'cubic-bezier(.3,.7,.4,1)' });
 
-    if (dust) dust.animate([
+    dust.animate([
         { opacity: 0, transform: 'scale(.4)', offset: 0 },
         { opacity: 0, transform: 'scale(.4)', offset: 0.5 },
         { opacity: 0.8, transform: 'scale(.7)', offset: 0.62 },
@@ -386,9 +279,9 @@ async function _ballGiocaCattura(tile) {
         { transform: 'translateY(0) scale(1, 1)' }
     ], { duration: _ballTEMPI.lancio, easing: 'cubic-bezier(.35,.65,.35,1)' });
 
-    _vibraSeSupportato([18, 320, 18, 320, 18]);
-    if (glow) glow.animate(_ballLAMPEGGI, { duration: _ballTEMPI.scosse, easing: 'linear' });
-    if (btn) btn.animate(_ballLAMPEGGI, { duration: _ballTEMPI.scosse, easing: 'linear' });
+    CSBar.vibra([18, 320, 18, 320, 18]);
+    glow.animate(_ballLAMPEGGI, { duration: _ballTEMPI.scosse, easing: 'linear' });
+    btn.animate(_ballLAMPEGGI, { duration: _ballTEMPI.scosse, easing: 'linear' });
 
     shadow.animate([
         { transform: 'translateX(0) scaleX(1)' },
@@ -407,11 +300,11 @@ async function _ballGiocaCattura(tile) {
 
     await _ballAnimaFinito(body, _ballFotogrammiScosse(), { duration: _ballTEMPI.scosse, easing: 'ease-in-out' });
 
-    _vibraSeSupportato(20);
-    if (flash) flash.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.12 }, { opacity: 0 }],
+    CSBar.vibra(20);
+    flash.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.12 }, { opacity: 0 }],
         { duration: _ballTEMPI.click, easing: 'ease-out' });
 
-    if (sweep) sweep.animate([
+    sweep.animate([
         { opacity: 0, transform: 'rotate(18deg) translateX(0px)' },
         { opacity: 1, transform: `rotate(18deg) translateX(${50*k}px)`, offset: 0.4 },
         { opacity: 0, transform: `rotate(18deg) translateX(${130*k}px)` }
@@ -425,8 +318,7 @@ async function _ballGiocaCattura(tile) {
     });
 
     stars.forEach((stella, i) => {
-        const s = _ballSTELLE[i]; if (!s) return;
-        const sx = s.dx * k * 2.4, sy = s.dy * k * 2.4;
+        const s = _ballSTELLE[i], sx = s.dx * k * 2.4, sy = s.dy * k * 2.4;
         stella.animate([
             { opacity: 0, transform: 'scale(.2) rotate(0deg) translate(0px,0px)' },
             { opacity: 1, transform: `scale(1.1) rotate(45deg) translate(${sx*0.35}px,${sy*0.35}px)`, offset: 0.3 },
@@ -435,8 +327,7 @@ async function _ballGiocaCattura(tile) {
     });
 
     confs.forEach((conf, j) => {
-        const c = _ballCORIANDOLI[j]; if (!c) return;
-        const cx = c.dx * k * 2.4, cy = c.dy * k * 2.4;
+        const c = _ballCORIANDOLI[j], cx = c.dx * k * 2.4, cy = c.dy * k * 2.4;
         conf.animate([
             { opacity: 0, transform: 'scale(.4) translate(0px,0px)' },
             { opacity: 1, transform: `scale(1) translate(${cx*0.4}px,${cy*0.4}px)`, offset: 0.25 },
@@ -452,133 +343,70 @@ async function _ballGiocaCattura(tile) {
     await _ballAttendi(70);
 }
 
-function _ballMostraAvviso(ball, forte, durata) {
-    if (!ball) return;
-    const segni = ball.querySelectorAll('.pkdx-avviso i');
-    if (!segni.length) return;
-    const quali = forte ? [0, 1, 2] : [1];
-    const ritardi = forte ? [90, 0, 150] : [0];
-    quali.forEach((idx, k) => {
-        segni[idx].animate([
-            { opacity: 0, transform: 'translateY(35%) scale(.3)' },
-            { opacity: 1, transform: 'translateY(-12%) scale(1.18)', offset: .2 },
-            { opacity: 1, transform: 'translateY(0) scale(1)', offset: .34 },
-            { opacity: 1, transform: 'translateY(0) scale(1)', offset: .68 },
-            { opacity: 0, transform: 'translateY(-30%) scale(.8)' }
-        ], { duration: durata + 320, delay: ritardi[k], easing: 'cubic-bezier(.25,.9,.35,1)' });
-    });
+// I richiami: ogni tanto la sfera di chi ha qualcosa da dire si scuote, con dei punti esclamativi e un alone.
+function _ballChiedeAttenzione(id, { stato, dati }) {
+    if (id === 'match' || id === 'chat') return stato === 'ok' ? 'forte' : null;
+    if (id === 'estensione') return dati && !dati.rilevata ? 'normale' : null;
+    if (stato !== 'allerta') return null;
+    return id === 'inserimento' || id === 'prezzi' ? 'forte' : 'normale';
 }
-
-function _ballScuoti(body, forte) {
-    if (!body) return;
-    const a = forte ? 9 : 5;
-    _ballMostraAvviso(body.parentNode, forte, forte ? 900 : 750);
-
-    const ombra = body.parentNode && body.parentNode.querySelector('.ball-shadow');
-    if (ombra) ombra.animate([
-        { transform: 'translateX(0) scaleX(1)' },
-        { transform: `translateX(${a*0.22}px) scaleX(.9)`, offset: .25 },
-        { transform: `translateX(${-a*0.2}px) scaleX(.92)`, offset: .55 },
-        { transform: 'translateX(0) scaleX(1)' }
-    ], { duration: forte ? 900 : 750, easing: 'ease-in-out' });
-
-    body.animate([
-        { transform: 'rotate(0deg)' },
-        { transform: `rotate(${-a}deg)`, offset: .25 },
-        { transform: `rotate(${a * .9}deg)`, offset: .55 },
-        { transform: `rotate(${-a * .4}deg)`, offset: .8 },
-        { transform: 'rotate(0deg)' }
-    ], { duration: forte ? 900 : 750, easing: 'ease-in-out' });
-}
-
-function _ballAccendiAlone(tile, forte) {
-    const alone = tile.querySelector('.tile-alone');
-    if (!alone) return;
-    alone.animate([
-        { opacity: 0 }, { opacity: forte ? .5 : .3, offset: .3 }, { opacity: 0 }
-    ], { duration: forte ? 1100 : 900, easing: 'ease-in-out' });
-}
-
-function _ballChiedeAttenzione(id, anteprima) {
-    if (!anteprima) return null;
-    if (id === 'match') return (anteprima.stato === 'ok' && /[1-9]/.test(anteprima.righe[0] || '')) ? 'forte' : null;
-    if (id === 'chat') return (anteprima.stato === 'ok' && /[1-9]/.test(anteprima.righe[0] || '')) ? 'forte' : null;
-    if (id === 'estensione') return anteprima.rilevata === false ? 'normale' : null;
-    if (anteprima.stato !== 'allerta') return null;
-    return (id === 'inserimento' || id === 'prezzi') ? 'forte' : 'normale';
-}
-
-let _ballAttenzioni = {};
-const _BALL_INTERVALLO_SEMAFORO_MS = 5200;
-let _ballSemaforoInterval = null;
 
 function _ballGiraSemaforo() {
-    if (!BALL_ATTIVA || !_ballAnimazioniAttive()) return;
-    if (document.hidden) return;
-    if (_editModeWidget || document.body.classList.contains('phone-detail-open')) return;
-
+    if (document.hidden || !_ballAnimazioniAttive() || !_homeInVista()) return;
     let ritardo = 0;
-    Object.keys(_ballAttenzioni).forEach(id => {
-        const livello = _ballAttenzioni[id];
+    _pagineHome.flat().forEach(w => {
+        const livello = _ballChiedeAttenzione(w.id, _anteprimeHome.get(w.instanceId) || _TESSERA_IN_ATTESA);
         if (!livello) return;
-        const tile = document.querySelector(`.widget-tile[data-widget-id="${id}"]`);
-        if (!tile) return;
-        const forte = livello === 'forte';
         setTimeout(() => {
-            _ballScuoti(tile.querySelector('.pkdx-ball-body'), forte);
-            _ballAccendiAlone(tile, forte);
+            const tessera = document.querySelector(`#phoneWidgetPagine [data-widget-id="${w.instanceId}"]`);
+            if (tessera) _ballRichiama(tessera, livello === 'forte');
         }, ritardo);
         ritardo += 260;
     });
 }
 
-function _ballAvviaSemaforo() {
-    if (_ballSemaforoInterval) clearInterval(_ballSemaforoInterval);
-    _ballSemaforoInterval = setInterval(_ballGiraSemaforo, _BALL_INTERVALLO_SEMAFORO_MS);
+function _ballRichiama(tessera, forte) {
+    const a = forte ? 9 : 5, durata = forte ? 900 : 750;
+    const anima = (pezzo, fotogrammi, altro) => {
+        const el = tessera.querySelector(pezzo);
+        if (el) el.animate(fotogrammi, { duration: durata, easing: 'ease-in-out', ...altro });
+    };
+    Object.entries(forte ? { a1: 90, a2: 0, a3: 150 } : { a2: 0 }).forEach(([segno, delay]) => anima('.pkdx-avviso .' + segno, [
+        { opacity: 0, transform: 'translateY(35%) scale(.3)' },
+        { opacity: 1, transform: 'translateY(-12%) scale(1.18)', offset: .2 },
+        { opacity: 1, transform: 'translateY(0) scale(1)', offset: .34 },
+        { opacity: 1, transform: 'translateY(0) scale(1)', offset: .68 },
+        { opacity: 0, transform: 'translateY(-30%) scale(.8)' }
+    ], { duration: durata + 320, delay, easing: 'cubic-bezier(.25,.9,.35,1)' }));
+    anima('.ball-shadow', [
+        { transform: 'translateX(0) scaleX(1)' },
+        { transform: `translateX(${a * 0.22}px) scaleX(.9)`, offset: .25 },
+        { transform: `translateX(${-a * 0.2}px) scaleX(.92)`, offset: .55 },
+        { transform: 'translateX(0) scaleX(1)' }
+    ]);
+    anima('.pkdx-ball-body', [
+        { transform: 'rotate(0deg)' },
+        { transform: `rotate(${-a}deg)`, offset: .25 },
+        { transform: `rotate(${a * .9}deg)`, offset: .55 },
+        { transform: `rotate(${-a * .4}deg)`, offset: .8 },
+        { transform: 'rotate(0deg)' }
+    ]);
+    anima('.tile-alone', [{ opacity: 0 }, { opacity: forte ? .5 : .3, offset: .3 }, { opacity: 0 }], { duration: forte ? 1100 : 900 });
 }
 
-function _ballOsservaTema() {
-    if (!window.MutationObserver) return;
-    const rilevanti = ['dark-mode', 'theme-verde', 'theme-pokemon'];
-    const leggi = () => rilevanti.filter(c => document.body.classList.contains(c)).join(',');
-    let ultimo = leggi();
-    new MutationObserver(() => {
-        const ora = leggi();
-        if (ora === ultimo) return;
-        ultimo = ora;
-        _ballSvutaCache();
-        renderWidgetHome();
-    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-}
-
-function toggleAnimWidget(attive) {
-    prefAnimWidgetSet(attive);
-    const riga = document.getElementById('rigaAnimCattura');
-    if (riga) riga.style.opacity = attive ? '1' : '0.45';
-    _ballApplicaClasseAnimazioni();
-    renderWidgetHome();
-}
-
+// Le scelte di Impostazioni.
 function _ballApplicaClasseAnimazioni() {
     const ridotte = prefRiduciAnimazioniGet();
     document.body.classList.toggle('senza-anim-widget', !prefAnimWidgetGet() || ridotte);
     document.body.classList.toggle('riduci-animazioni', ridotte);
 }
-function toggleAnimCattura(attiva) { prefAnimCatturaSet(attiva); }
-function toggleScritteBall(attive) { prefScritteBallSet(attive); _ballSvutaCache(); renderWidgetHome(); }
-function toggleBadgeWidget(attivo) { prefBadgeWidgetSet(attivo); renderWidgetHome(); }
 
-function _ballSincronizzaToggleImpostazioni() {
-    const coppie = [
-        ['chkAnimWidget', prefAnimWidgetGet()],
-        ['chkAnimCattura', prefAnimCatturaGet()],
-        ['chkScritteBall', prefScritteBallGet()],
-        ['chkBadgeWidget', prefBadgeWidgetGet()]
-    ];
-    coppie.forEach(([id, valore]) => {
-        const el = document.getElementById(id);
-        if (el) el.checked = valore;
-    });
-    const riga = document.getElementById('rigaAnimCattura');
-    if (riga) riga.style.opacity = prefAnimWidgetGet() ? '1' : '0.45';
+function toggleAnimWidget(attive) {
+    prefAnimWidgetSet(attive);
+    _ballApplicaClasseAnimazioni();
+}
+
+function toggleScritteBall(attive) {
+    prefScritteBallSet(attive);
+    homeRidisegna();
 }

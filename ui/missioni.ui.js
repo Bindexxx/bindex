@@ -61,7 +61,7 @@ const MOTORE_MISSIONI = {
 
     async valutaEAssegna() {
         // Quanti widget diversi ha la home, per "Panoramica completa" (null = non ancora letta).
-        const quantiWidget = _layoutWidget && new Set(_layoutWidget.filter(w => w.visibile && CATALOGO_WIDGET[w.id] && !CATALOGO_WIDGET[w.id].bloccato).map(w => w.id)).size;
+        const quantiWidget = _layoutWidget && new Set(_layoutWidget.filter(w => w.visibile).map(w => w.id)).size;
         const giorno = this.giornoDiRoma();
         const { data, error } = await missioniValuta(quantiWidget);
         if (error) throw error;
@@ -82,34 +82,18 @@ const MOTORE_MISSIONI = {
     },
 };
 
-async function _missioniNotificaCompletamenti(nuoveMissioni, nuoviTraguardi) {
-    if (!(nuoveMissioni && nuoveMissioni.length) && !(nuoviTraguardi && nuoviTraguardi.length)) return;
-    if (typeof homeRileggi === 'function') homeRileggi();   // le tessere Missioni, Achievement e Polvere
+function _missioniNotificaCompletamenti(missioni, traguardi) {
+    if (!missioni.length && !traguardi.length) return;
+    homeRileggi();   // le tessere Missioni, Achievement e Polvere
 
-    if (typeof CSBar !== 'undefined') {
-        const elenco = (voci) => {
-            const t = voci.map(v => v.titolo).filter(Boolean);
-            return t.length <= 2 ? t.join(' e ') : t.slice(0, 2).join(', ') + ` e ${t.length - 2 === 1 ? 'un\'altra' : 'altre ' + (t.length - 2)}`;
-        };
-        const missioni = nuoveMissioni || [], traguardi = nuoviTraguardi || [];
-        if (missioni.length >= 3) CSBar.avvisa('missione-completata', { text: `${missioni.length} missioni completate: ${elenco(missioni)}` });
-        else missioni.forEach(m => CSBar.avvisa('missione-completata', { text: m.titolo }));
-        if (traguardi.length >= 3) CSBar.avvisa('traguardo-sbloccato', { text: `${traguardi.length} traguardi sbloccati: ${elenco(traguardi)}` });
-        else traguardi.forEach(t => CSBar.avvisa('traguardo-sbloccato', { text: t.titolo }));
-    }
-
-    if (typeof _beep === 'function') _beep(1200, 90);
-
-    if (typeof CSBar !== 'undefined') {
-        try {
-            const { data: saldo, error } = await polvereSaldoLeggi();
-            if (!error) CSBar.setCurrency(saldo);
-        } catch (e) { console.error('[missioni] aggiornamento saldo polvere:', e); }
-    }
-
-    if (nuoviTraguardi && nuoviTraguardi.length && typeof _achievementNotificaSblocco === 'function') {
-        nuoviTraguardi.forEach((t, i) => {
-            setTimeout(() => _achievementNotificaSblocco(t), i * 3500);
-        });
-    }
+    const avvisa = (tipo, voci, nome, unAltro, altri) => {
+        if (voci.length < 3) { voci.forEach(v => CSBar.avvisa(tipo, { text: v.titolo })); return; }
+        const resto = voci.length === 3 ? unAltro : `${altri} ${voci.length - 2}`;
+        CSBar.avvisa(tipo, { text: `${voci.length} ${nome}: ${voci[0].titolo}, ${voci[1].titolo} e ${resto}` });
+    };
+    avvisa('missione-completata', missioni, 'missioni completate', 'un\'altra', 'altre');
+    avvisa('traguardo-sbloccato', traguardi, 'traguardi sbloccati', 'un altro', 'altri');
+    _beep(1200, 90);
+    traguardi.forEach((t, i) => setTimeout(_achievementNotificaSblocco, i * 3500, t));
+    aggiornaSaldoPolvere();
 }

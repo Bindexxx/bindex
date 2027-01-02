@@ -26,9 +26,7 @@ function toggleDarkMode(isDark) {
             if (inputPrincipale) inputPrincipale.value = principale;
             if (inputSecondario) inputSecondario.value = secondario;
 
-            if (typeof renderWidgetHome === 'function' && typeof _layoutWidget !== 'undefined' && _layoutWidget) {
-                renderWidgetHome();
-            }
+            homeRidisegna();
         }
 
         function setColorePrincipale(hex) {
@@ -111,11 +109,7 @@ function toggleDarkMode(isDark) {
             }
 
             clearTimeout(_ritardoRenderDiametro);
-            _ritardoRenderDiametro = setTimeout(() => {
-                if (typeof renderWidgetHome === 'function' && typeof _layoutWidget !== 'undefined' && _layoutWidget) {
-                    renderWidgetHome();
-                }
-            }, RITARDO_RENDER_DIAMETRO_MS);
+            _ritardoRenderDiametro = setTimeout(homeRidisegna, RITARDO_RENDER_DIAMETRO_MS);
         }
 
         function setDiametroWidget(px) {
@@ -217,6 +211,5 @@ function toggleDarkMode(isDark) {
 
         function toggleRiduciAnimazioni(ridotte) {
             prefRiduciAnimazioniSet(ridotte);
-            if (typeof _ballApplicaClasseAnimazioni === 'function') _ballApplicaClasseAnimazioni();
-            if (typeof renderWidgetHome === 'function' && typeof _layoutWidget !== 'undefined' && _layoutWidget) renderWidgetHome();
+            _ballApplicaClasseAnimazioni();
         }

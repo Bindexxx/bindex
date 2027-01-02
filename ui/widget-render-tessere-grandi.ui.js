@@ -1,150 +1,53 @@
-// Componenti comuni delle tessere grandi.
+// Pezzi comuni delle tessere grandi.
 
-function _ballAzioneRiga(evt, tipo, valore, origine) {
-    if (evt) evt.stopPropagation();
-    if (_editModeWidget) return;
-    _vibraSeSupportato(8);
-    switch (tipo) {
-        case 'carta':
-            if (typeof apriFlipCardHome === 'function') apriFlipCardHome(valore, origine ? { origine } : {});
-            break;
+// Un tocco dentro la tessera vale per quello che si tocca, e subito: senza l'animazione della Pokéball.
+function _ballTocco(evt) {
+    evt.stopPropagation();
+    _tesseraToccata = null;
+    CSBar.vibra(8);
+}
+const _ballTocca = (azione) => ` role="button" tabindex="0" onclick="_ballTocco(event); ${azione}"`;
+const _ballPulsante = (testo, azione) => `<button type="button" class="ball-azione" onclick="_ballTocco(event); ${azione}">${testo}</button>`;
 
-        case 'tab':
-            apriDettaglioWidget(valore, evt);
-            break;
+const _ballNota = (testo, classe = '') => `<span class="ball-k-lab ${classe}">${testo}</span>`;
+const _ballPill = (testo, acceso) => `<span class="ball-pill${acceso ? ' acceso' : ''}">${testo}</span>`;
 
-        case 'chat-conversazione':
-            apriDettaglioWidget('chat', evt);
-            if (typeof apriChat === 'function' && typeof DURATA_ANIMAZIONE_DETTAGLIO_MS !== 'undefined') {
-                setTimeout(() => apriChat(valore, origine || 'Utente'), DURATA_ANIMAZIONE_DETTAGLIO_MS + 50);
-            }
-            break;
+// Il dato principale, accanto alla Pokéball. Tono: «su» verde, «giu» rosso, «attento» giallo, «ball-attesa» grigio.
+const _ballNumero = (numero, sotto, tono = '') => `<div class="ball-k-big ${tono}">${numero}</div>${_ballNota(sotto)}`;
+const _ballTesto = (testo, sotto, tono = '') => `<div class="ball-k-mid ${tono}">${testo}</div>${_ballNota(sotto)}`;
 
-        case 'prezzi-scaduti':
-            if (typeof apriModalePrezziScaduti === 'function') apriModalePrezziScaduti();
-            else apriDettaglioWidget('prezzi', evt);
-            break;
+const _ballRiga = (nome, dato, azione) => `<div class="ball-riga${azione ? ' ball-clic' : ''}"${azione ? _ballTocca(azione) : ''}><span class="ball-nome">${nome}</span><span class="ball-dato">${dato}</span></div>`;
+const _ballBarra = (percento) => `<div class="ball-barra-out"><div class="ball-barra-in" style="width:${Math.max(0, Math.min(100, percento))}%"></div></div>`;
+const _ballRigaBarra = (nome, dato, percento, azione, tono = '') => `<div class="ball-riga-set ${tono}${azione ? ' ball-clic' : ''}"${azione ? _ballTocca(azione) : ''}>${_ballRiga(nome, dato)}${_ballBarra(percento)}</div>`;
+const _ballConteggi = (...voci) => `<div class="ball-stat-griglia">${voci.map(([quanti, cosa]) => `<div class="ball-stat"><b>${quanti}</b><span>${cosa}</span></div>`).join('')}</div>`;
 
-        case 'location':
-            collApriCon({ location: valore }, evt);
-            break;
-    }
+const _ballFotine = (immagini) => immagini.map(u => `<img src="${_urlImmagineVisualizzabile(u, 64) || ''}" alt="" onerror="this.remove();">`).join('');
+
+const _ballApriCarta = (id, origine = '') => `apriFlipCardHome('${escapeJsAttr(id)}', { origine: '${origine}' })`;
+
+// Una carta in piccolo: la foto o, se manca, il colore del nome. sopra: quello che ci sta scritto (copie, variazione).
+function _ballMiniCarta({ nome, immagine, rarita }, azione, sopra = '') {
+    const titolo = escapeHtml(nome), url = _urlImmagineVisualizzabile(immagine, 128);
+    return `<span class="ball-mini${rarita ? ' r-' + rarita : ''}" style="background:linear-gradient(150deg, ${_ballTintaDaNome(nome)}, rgba(0,0,0,.35))" title="${titolo}" aria-label="${titolo}"${_ballTocca(azione)}>
+            <i></i><u></u>${url ? `<img src="${url}" alt="" loading="lazy" onerror="this.remove();">` : ''}${sopra}
+        </span>`;
 }
 
-function _ballTintaDaNome(nome) {
-    let h = 0;
-    const t = String(nome || '');
-    for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 360;
-    return `hsl(${h}, 52%, 58%)`;
-}
-
-function _ballMiniCarta(c, badge, origine) {
-    const titolo = String(c.nome || '').replace(/"/g, '&quot;');
-    const clic = `role="button" tabindex="0" aria-label="${titolo}" onclick="_ballAzioneRiga(event,'carta','${c.id}','${origine || ''}')"`;
-    const badgeHtml = badge ? `<b class="ball-mini-badge">${badge}</b>` : '';
-
-    const speciale = c.rarita && /ultra|secret/i.test(String(c.rarita));
-    const anello = (c.rarita === 'rara' || c.rarita === 'ultra_rara' || c.rarita === 'secret') ? ' r-' + c.rarita : '';
-    const classi = 'ball-mini' + anello + (speciale ? ' holo' : '');
-
-    if (c.immagine) {
-        const url = _urlImmagineVisualizzabile(c.immagine, 96) || '';
-        return `<span class="${classi}" style="background:linear-gradient(150deg, ${_ballTintaDaNome(c.nome)}, rgba(0,0,0,.35))" title="${titolo}" ${clic}>
-                    <i></i><u></u>
-                    <img src="${url}" alt="" onerror="this.remove();">
-                    ${badgeHtml}
-                </span>`;
-    }
-    return `<span class="${classi}" style="background:linear-gradient(150deg, ${_ballTintaDaNome(c.nome)}, rgba(0,0,0,.35))" title="${titolo}" ${clic}><i></i><u></u>${badgeHtml}</span>`;
-}
-
-function _ballRigaBarra(nome, dato, percento, azione) {
-    const p = Math.max(0, Math.min(100, percento));
-    const clic = azione ? ` role="button" tabindex="0" onclick="${azione}" class="ball-riga-set ball-clic"` : ' class="ball-riga-set"';
-    return `<div${clic}>
-        <div class="ball-riga"><span class="ball-nome">${nome}</span><span class="ball-dato">${dato}</span></div>
-        <div class="ball-barra-out"><div class="ball-barra-in" style="width:${p}%"></div></div>
-    </div>`;
-}
+const _ballCifra = (testo, massimo) => String(testo).split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) % massimo, 0);
+const _ballTintaDaNome = (nome) => `hsl(${_ballCifra(nome, 360)}, 52%, 58%)`;
 
 const _BALL_TAVOLOZZA = ['#7c4dff', '#e0457b', '#1f88c9', '#e6a100', '#2f8f6b', '#9a5a2a', '#5aa8d8', '#8a8f98'];
-function _ballColoreDaChiave(k) {
-    let h = 0;
-    const t = String(k == null ? '' : k);
-    for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
-    return _BALL_TAVOLOZZA[h % _BALL_TAVOLOZZA.length];
+// Il colore scelto per il binder, o uno fisso preso dal nome.
+function _binderColore({ colore, nome, tipo }) {
+    return /^#[0-9a-f]{6}$/i.test(colore) ? colore : _BALL_TAVOLOZZA[_ballCifra(nome || tipo || '', 2 ** 32) % _BALL_TAVOLOZZA.length];
 }
-function _binderColore(binder) {
-    const c = binder && binder.colore;
-    if (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) return c;
-    return _ballColoreDaChiave((binder && (binder.nome || binder.tipo)) || '');
-}
-function _ballCopertine(voci, riempi) {
-    const esc = (t) => (typeof escapeHtml === 'function' ? escapeHtml(t) : String(t));
-    if (riempi) {
-        return '<div class="ball-cov ball-cov-fill">' + voci.map(v =>
-            `<span class="ball-cov-v"><i style="background:${(v.colore && /^#[0-9a-fA-F]{6}$/.test(v.colore)) ? v.colore : _ballColoreDaChiave(v.nome)}" title="${esc(v.nome)}">${v.icona ? `<em class="fa-solid ${v.icona}"></em>` : ''}${v.pubblico ? '<b class="fa-solid fa-globe"></b>' : ''}</i><small>${esc(v.nome)}</small></span>`
-        ).join('') + '</div>';
-    }
-    return '<div class="ball-cov">' + voci.map(v =>
-        `<i style="background:${(v.colore && /^#[0-9a-fA-F]{6}$/.test(v.colore)) ? v.colore : _ballColoreDaChiave(v.nome)}" title="${esc(v.nome)}">${v.icona ? `<em class="fa-solid ${v.icona}"></em>` : ''}${v.pubblico ? '<b class="fa-solid fa-globe"></b>' : ''}</i>`
-    ).join('') + '</div>';
-}
-
-function _ballRipiano(n, chiavi) {
-    const quante = Math.min(7, n || 0);
-    const altezze = [26, 20, 24, 18, 26, 22, 20];
-    let scatole = '';
-    for (let i = 0; i < quante; i++) {
-        const tinta = _BALL_TAVOLOZZA[i % _BALL_TAVOLOZZA.length];
-        scatole += `<b style="left:${10 + i * 26}px;height:${altezze[i]}px;background:${tinta}"></b>`;
-    }
-    return `<div class="ball-ripiano">${scatole}</div>`;
-}
+const _ballCopertina = (v) => `<i style="background:${_binderColore(v)}" title="${escapeHtml(v.nome)}">${v.icona ? `<em class="fa-solid ${v.icona}"></em>` : ''}${v.pubblico ? '<b class="fa-solid fa-globe"></b>' : ''}</i>`;
 
 function _ballQuando(iso) {
-    const d = new Date(iso);
-    if (isNaN(d)) return '';
-    const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
-    const giorno = new Date(d); giorno.setHours(0, 0, 0, 0);
-    const diff = Math.round((oggi - giorno) / 86400000);
-    if (diff === 0) return 'oggi';
-    if (diff === 1) return 'ieri';
-    return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
-}
-
-function _ballPill(testo, acceso) {
-    return `<span class="ball-pill${acceso ? ' acceso' : ''}">${testo}</span>`;
-}
-
-function _ballPulsante(testo, azione) {
-    return `<button type="button" class="ball-azione" onclick="${azione}">${testo}</button>`;
-}
-
-function _ballCorpoFotoCarta(d) {
-    if (!d || !d.immagine) return '';
-    const url = _urlImmagineVisualizzabile(d.immagine, 300) || '';
-    if (!url) return '';
-
-    const esc = (t) => (typeof escapeHtml === 'function' ? escapeHtml(t) : String(t));
-    const eur = (v) => formattaEuro(v);
-    const coloreVar = d.variazioneNumerica > 0 ? 'var(--success)'
-        : (d.variazioneNumerica < 0 ? 'var(--danger)' : 'var(--text-muted)');
-
-    const ombra = 'text-shadow:0 1px 3px rgba(0,0,0,.6);';
-    return `
-        <div class="ball-foto-carta" style="position:relative; width:100%; flex:1 1 0; min-height:0; container-type:size;">
-            <div class="ball-foto-carta-c" style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); height:min(100cqh, calc(100cqw * 88 / 63)); aspect-ratio:63 / 88; border-radius:6% / 4.3%; overflow:hidden; background:transparent; container-type:size; box-shadow:0 4px 14px rgba(0,0,0,.25);">
-                <img src="${url}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain;" onerror="this.style.display='none'; this.parentElement.style.background='linear-gradient(150deg, ${_ballTintaDaNome(d.nome)}, rgba(0,0,0,.35))';">
-                <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 55%, rgba(0,0,0,.85) 100%);"></div>
-                <div style="position:absolute; left:0; right:0; bottom:0; padding:6cqw 7cqw; color:#fff; min-width:0;">
-                    <div style="font-weight:800; font-size:clamp(0.6rem, 8cqw, 0.95rem); line-height:1.15; ${ombra} overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(d.nome || '')}</div>
-                    ${d.codice ? `<div style="font-size:clamp(0.5rem, 6cqw, 0.72rem); opacity:.85; margin-top:0.05rem; ${ombra}">${esc(d.codice)}</div>` : ''}
-                    <div style="display:flex; align-items:baseline; gap:0.5rem; margin-top:0.2rem;">
-                        ${d.prezzo != null ? `<span style="font-weight:700; font-size:clamp(0.6rem, 8cqw, 0.95rem); ${ombra}">${eur(d.prezzo)}</span>` : ''}
-                        ${d.variazione ? `<span style="font-size:clamp(0.5rem, 6.5cqw, 0.75rem); font-weight:700; color:${coloreVar}; ${ombra}">${esc(d.variazione)}</span>` : ''}
-                    </div>
-                </div>
-            </div>
-        </div>`;
+    if (!iso) return '';
+    const giorno = new Date(iso), ieri = new Date();
+    ieri.setDate(ieri.getDate() - 1);
+    if (giornoISO(giorno) === giornoISO()) return 'oggi';
+    if (giornoISO(giorno) === giornoISO(ieri)) return 'ieri';
+    return giorno.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
 }

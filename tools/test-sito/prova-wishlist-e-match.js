@@ -80,7 +80,7 @@ const LINK = 'https://www.cardmarket.com/it/Pokemon/Products/Singles/Obsidian-Fl
 
   // ── vetrina degli achievement
   const vetrina = () => JSON.parse(db.preferenze_utente[0].achievement_vetrina);
-  await pg.evaluate(async () => { await renderPaginaAchievement(); _achievementSbloccatiSet = new Set(['uno', 'due', 'tre']); await _achievementToggleVetrina('tre'); });
+  await pg.evaluate(async () => { await renderPaginaAchievement(); await _achievementToggleVetrina('tre'); });
   uguale('vetrina che non si legge: non si scrive sopra', [vetrina(), (await avvisi()).some((t) => /Vetrina non salvata/.test(t))], [['uno', 'due'], true]);
   guasto = false;
   await pg.evaluate(() => _achievementToggleVetrina('tre'));

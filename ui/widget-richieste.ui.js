@@ -1,26 +1,23 @@
 // Widget Scambi (id interno 'richieste'): richieste di prima da gestire e proposte a due vie (sql/154).
 
-let _widgetRichiesteCache = null;
+let _widgetRichiesteLette = null;      // { righe, proposte }: se una lettura non riesce restano quelle di prima
 
 CATALOGO_WIDGET.richieste = {
-    titolo: 'Scambi', icona: 'fa-handshake',
+    titolo: 'Scambi', icona: 'fa-handshake', emblema: 'vassoio',
     preview: async () => {
         const userId = await authGetUserId();
-        if (!userId) return { righe: ['—'], dati: null };
-        if (!_widgetRichiesteCache || Date.now() - _widgetRichiesteCache.quando > 60000) {
-            const [ric, prop] = await Promise.all([richiesteScambioRicevuteList(userId, true), scambiProposteList(userId, true)]);
-            const errore = ric.error || prop.error;
-            if (errore) console.error('[widget-richieste] lettura:', errore.message);      // resta quello di prima
-            else _widgetRichiesteCache = { quando: Date.now(), righe: ric.data, proposte: prop.data };
-        }
-        if (!_widgetRichiesteCache) return { righe: ['—'], dati: null };
-        const righe = _widgetRichiesteCache.righe;
+        if (!userId) return { righe: ['—'] };
+        const [ric, prop] = await Promise.all([richiesteScambioRicevuteList(userId, true), scambiProposteList(userId, true)]);
+        const errore = ric.error || prop.error;
+        if (errore) console.error('[widget-richieste] lettura:', errore.message);
+        else _widgetRichiesteLette = { righe: ric.data, proposte: prop.data };
+        if (!_widgetRichiesteLette) return { righe: ['—'] };
+        const { righe, proposte } = _widgetRichiesteLette;
         const inAttesa = righe.filter(r => r.stato_riga === 'in_attesa');
         const richiesteDaFare = new Set(inAttesa.map(r => r.richiesta_id || r.id)).size;
 
         // Proposte che aspettano me: da accettare, cambiare o rifiutare, o accettate senza il mio Fatto.
         // Le loro righe vanno in righeInAttesa come quelle di prima, con chi aspetta in richieste_scambio.
-        const proposte = _widgetRichiesteCache.proposte;
         const daFare = [], inCorso = [];
         proposte.forEach(p => {
             const mittente = p.richiedente_id === userId;
@@ -49,5 +46,3 @@ CATALOGO_WIDGET.richieste = {
         };
     },
 };
-
-function _widgetRichiesteSvuotaCache() { _widgetRichiesteCache = null; }

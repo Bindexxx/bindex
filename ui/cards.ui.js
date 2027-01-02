@@ -159,10 +159,7 @@
                 if (document.hidden) { _ricaricaCarteAlRitorno = true; return; }
                 caricaCarteReali();
             }, attesa);
-            if (_carteNonCaricate() && typeof renderWidgetHome === 'function' && typeof _editModeWidget !== 'undefined' && !_editModeWidget
-                && !document.body.classList.contains('phone-detail-open')) {
-                renderWidgetHome();
-            }
+            if (_carteNonCaricate()) renderWidgetHome({ daSola: true });
         }
 
         function _carteErroreRisolto() {
@@ -271,10 +268,7 @@
             _doppioniAggiorna();
             prezziAggiorna();
             _locDisegna();
-            if (typeof renderWidgetHome === 'function' && typeof _editModeWidget !== 'undefined' && !_editModeWidget
-                && !document.body.classList.contains('phone-detail-open')) {
-                renderWidgetHome({ daSola: daCache || leggero });
-            }
+            if (_homeInVista()) renderWidgetHome({ daSola: daCache || leggero });
         }
 
         let _eventiRealtimeCarte = [];

@@ -379,7 +379,7 @@ async function _propostaInvia() {
     const id = esito.data, nome = st.nomeAltro, dopo = st.dopoInvio, cambiata = !!st.sostituisce;
     _propostaChiudi();
     avvisoBreve(cambiata ? `✅ Proposta cambiata: ${nome} trova la nuova in Scambi.` : `✅ Proposta inviata a ${nome}.`, { tipo: 'ok' });
-    _widgetRichiesteSvuotaCache();
+    homeRileggi('richieste');
     if (dopo) { try { dopo(id); } catch (e) { console.error('apriPropostaScambio (dopo l\'invio):', e); } }
     if (typeof _scambiDopoProposta === 'function') _scambiDopoProposta(id);
 }

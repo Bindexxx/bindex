@@ -1,20 +1,21 @@
 // Pagina Condividi, e il QR dal binder o dallo scaffale aperto.
 
 CATALOGO_WIDGET.condividi = {
-        titolo: 'Condividi', icona: 'fa-share-nodes',
+        titolo: 'Condividi', icona: 'fa-share-nodes', emblema: 'nodi',
         preview: async () => {
             const [b, scaffaliLetti] = await Promise.all([_widgetBinderLeggi(), _scaffaliLeggi()]);
-            if (!b || !scaffaliLetti) return { righe: ['Cosa vuoi condividere?'] };
+            if (!b || !scaffaliLetti) return { righe: ['—'] };
             const tutte = [...b.binders, ..._scaffaliElenco], pubbliche = tutte.filter(x => x.stato_pubblicazione === 'pubblico'), n = pubbliche.length;
             return {
                 righe: [n ? `${n} cos${n === 1 ? 'a pubblica' : 'e pubbliche'}` : 'Niente di pubblico'],
-                dati: { pubbliche: n, private: tutte.length - n, copertine: pubbliche.map(x => ({ nome: x.nome || '', colore: x.colore || null, pubblico: true })) },
+                dati: { pubbliche: n, private: tutte.length - n, copertine: pubbliche.map(({ nome, tipo, colore }) => ({ nome, tipo, colore, pubblico: true })) },
             };
         },
 };
 
 let _condividiElementi = [];
 let _condividiSelKey = null;
+let _condividiDaAprire = null;      // chi apre la pagina su un binder lo scrive qui
 let _condividiNick = null;
 let _condividiQrEl = null;
 
@@ -39,8 +40,7 @@ function _condividiElSfondo(el) {
     if (el.kind === 'scaffale') return 'linear-gradient(150deg, #8a6cf0, #5c3fd1)';
     if (el.tipo === 'wishlist') return 'linear-gradient(150deg, #e0568a, #a82255)';
     if (el.tipo === 'scambio') return 'linear-gradient(150deg, #3b8fd1, #15639b)';
-    const tinta = (typeof _ballTintaDaNome === 'function') ? _ballTintaDaNome(el.nome) : 'hsl(150, 52%, 40%)';
-    return `linear-gradient(150deg, ${tinta}, rgba(0,0,0,.4))`;
+    return `linear-gradient(150deg, ${_ballTintaDaNome(el.nome)}, rgba(0,0,0,.4))`;
 }
 
 function _condividiCoverHtml(el, piccola) {
@@ -66,6 +66,8 @@ async function renderPaginaCondividi() {
     if (!container) return;
     container.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:1rem 0;">Caricamento…</p>';
     chiudiCondividiPannelloShare();
+    const chiesto = _condividiDaAprire;
+    _condividiDaAprire = null;
 
     const userId = await authGetUserId();
     const [binderLetti, scaffaliLetti, nick] = await Promise.all([
@@ -131,6 +133,7 @@ async function renderPaginaCondividi() {
             <div class="cd-pane" id="condividiDettaglio"></div>
         </div>`;
 
+    if (chiesto && paginaAperta('condividi')) { _condividiScegli(chiesto); return; }
     const sel = _condividiElementi.find(e => e.key === _condividiSelKey);
     const pane = document.getElementById('condividiDettaglio');
     if (sel && pane) _condividiRenderDettaglio(sel, pane, false, false);
@@ -233,7 +236,7 @@ async function _condividiRenderDettaglio(el, dest, foglio, conta) {
     const chi = _condividiNick
         ? `<b>Compari come “${escapeHtml(_condividiNick)}”</b><span>il tuo nickname, mai l’email</span>`
         : `<b>Compari senza nome</b><span>imposta un nickname nelle Impostazioni per farti riconoscere</span>`;
-    const scuro = (typeof prefDarkModeGet === 'function' && prefDarkModeGet());
+    const scuro = prefDarkModeGet();
     const nativo = !!navigator.share;
 
     dest.innerHTML = `

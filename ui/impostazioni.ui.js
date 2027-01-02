@@ -31,10 +31,6 @@ function _impostazioniApri(pagina) {
 }
 
 function _impostazioniAlMostrare(gruppo) {
-    if (gruppo === 'notifiche') {
-        const checkbox = document.getElementById('suoniAppToggle');
-        if (checkbox && typeof prefSuoniWidgetGet === 'function') checkbox.checked = prefSuoniWidgetGet();
-    }
     if (gruppo === 'profilo') {
         if (typeof fotoProfiloRenderImpostazioni === 'function') fotoProfiloRenderImpostazioni();
         if (typeof _nicknameCaricaSeVuoto === 'function') _nicknameCaricaSeVuoto();
@@ -190,31 +186,28 @@ function _impostazioniTornaHub() {
     }
     document.querySelectorAll('#impostazioni .imp-voce.espandibile.aperta').forEach(v => v.classList.remove('aperta'));
     _impostazioniVociPremibili();
-    _impostazioniAlMostrare('notifiche');
 }
 
-const _IMP_ANTEPRIMA_HOME = ['valore_collezione', 'prezzi_recenti', 'missioni', 'chat', 'match', 'wishlist_obiettivi'];
-
 function _impostazioniCompila() {
-    const badge = document.getElementById('impBadgeStile');
-    if (badge) badge.value = !prefBadgeWidgetGet() ? 'nascosto' : prefBadgeStileGet();
-    const banner = document.getElementById('impBanner');
-    if (banner) banner.value = prefBannerGet();
-    const ambitoPrezzi = document.getElementById('impAmbitoPrezzi');
-    if (ambitoPrezzi) ambitoPrezzi.value = prefAmbitoPrezziGet();
-    const pos = document.getElementById('impBannerPos');
-    if (pos) pos.value = prefBannerPosGet();
-    const suono = document.getElementById('impSuono');
-    if (suono && typeof CSBar !== 'undefined') {
-        suono.innerHTML = CSBar.getSounds().map(([id, nome]) => `<option value="${id}">${nome}</option>`).join('');
-        suono.value = CSBar.getSound();
-    }
-    const vib = document.getElementById('impVibrazione');
-    if (vib && typeof CSBar !== 'undefined') vib.checked = CSBar.getVibration();
-    const rigaVib = vib && vib.closest('label');
-    if (rigaVib) rigaVib.style.display = _vibrazioneSupportata() ? '' : 'none';
+    document.getElementById('impSuono').innerHTML = CSBar.getSounds().map(([id, nome]) => `<option value="${id}">${nome}</option>`).join('');
+    document.getElementById('impVibrazione').closest('label').style.display = _vibrazioneSupportata() ? '' : 'none';
     _impScorciatoieRender();
+    _impSincronizzaControlli();
+}
+
+// I comandi e le anteprime come sono adesso: aprendo la pagina, e dopo una scorciatoia della tendina.
+function _impSincronizzaControlli() {
+    Object.entries({
+        darkModeToggle: prefDarkModeGet(), suoniAppToggle: prefSuoniWidgetGet(), impVibrazione: CSBar.getVibration(), chkScritteBall: prefScritteBallGet(),
+        chkAnimWidget: prefAnimWidgetGet(), chkAnimCattura: prefAnimCatturaGet(), riduciAnimazioniToggle: prefRiduciAnimazioniGet(),
+    }).forEach(([id, acceso]) => { document.getElementById(id).checked = acceso; });
+    Object.entries({
+        impBadgeStile: prefBadgeWidgetGet() ? prefBadgeStileGet() : 'nascosto', impBanner: prefBannerGet(), impBannerPos: prefBannerPosGet(),
+        impAmbitoPrezzi: prefAmbitoPrezziGet(), impSuono: CSBar.getSound(),
+    }).forEach(([id, scelta]) => { document.getElementById(id).value = scelta; });
+    document.getElementById('rigaAnimCattura').style.opacity = prefAnimWidgetGet() ? '' : '0.45';
     _impAnteprime();
+    _scorciatoieAggiorna();
 }
 
 function _impApriZaino() {
@@ -250,13 +243,11 @@ function _impApplicaBadgeStile() {
 }
 
 function _impBadgeCambia(valore) {
-    if (valore === 'nascosto') toggleBadgeWidget(false);
-    else {
-        prefBadgeStileSet(valore);
-        _impApplicaBadgeStile();
-        toggleBadgeWidget(true);
-    }
-    if (typeof _impSincronizzaControlli === 'function') _impSincronizzaControlli();
+    prefBadgeWidgetSet(valore !== 'nascosto');
+    if (valore !== 'nascosto') prefBadgeStileSet(valore);
+    _impApplicaBadgeStile();
+    homeRidisegna();
+    _impSincronizzaControlli();
 }
 
 function _impBannerCambia(valore) { prefBannerSet(valore); }
@@ -272,96 +263,44 @@ function _impBannerPosCambia(valore) {
 }
 
 function _impProvaBanner() {
-    if (typeof CSBar !== 'undefined') CSBar.provaBanner({ title: 'Irene ti ha scritto', text: 'Ce l\'hai ancora il Moonbreon?', icon: '●' });
+    CSBar.provaBanner({ title: 'Irene ti ha scritto', text: 'Ce l\'hai ancora il Moonbreon?', icon: '●' });
 }
 
-function _impSuonoCambia(valore) {
-    if (typeof CSBar !== 'undefined') CSBar.setSound(valore);
-}
+function _impSuonoCambia(valore) { CSBar.setSound(valore); }
 
-function _impProvaSuono() {
-    if (typeof CSBar !== 'undefined') CSBar.playSound();
-}
+function _impProvaSuono() { CSBar.playSound(); }
 
 function _impVibrazioneCambia(on) {
-    if (typeof CSBar !== 'undefined') CSBar.setVibration(on);
+    CSBar.setVibration(on);
     _scorciatoieAggiorna();
 }
 
-let _impSvgContatore = 0;
-function _impSvgIdUnici(svg) {
-    const suffisso = '-i' + (++_impSvgContatore);
-    return String(svg).replace(/\bid="([^"]+)"/g, (m, id) => `id="${id}${suffisso}"`)
-        .replace(/url\(#([^)]+)\)/g, (m, id) => `url(#${id}${suffisso})`)
-        .replace(/href="#([^"]+)"/g, (m, id) => `href="#${id}${suffisso}"`);
-}
+// ── Le anteprime ──
 
-function _impBallHtml(id, opz) {
-    const o = opz || {};
-    if (typeof _ballSvgCache !== 'function') return '';
-    const asp = (typeof _ballASPETTO !== 'undefined' && _ballASPETTO[id]) || { emblema: 'piu', colore: null };
-    const def = (typeof CATALOGO_WIDGET !== 'undefined' && CATALOGO_WIDGET[id]) || { titolo: '' };
-    const inciso = o.scritte && prefScritteBallGet() ? ((typeof _ballTITOLI_BREVI !== 'undefined' && _ballTITOLI_BREVI[id]) || def.titolo) : null;
-    const badge = o.badge != null && prefBadgeWidgetGet() ? `<div class="widget-badge">${o.badge}</div>` : '';
-    return `<div class="imp-ball" data-id="${id}">
-        <div class="pkdx-icon-wrap"><div class="pkdx-ball">
-            <span class="pkdx-ball-glow"></span>
-            <span class="pkdx-dust"></span>
-            <span class="ball-shadow"></span>
-            <div class="pkdx-ball-body">${_impSvgIdUnici(_ballSvgCache(asp.emblema, asp.colore, inciso))}</div>
-            <div class="ball-glass"><div class="ball-sweep"></div></div>
-            <span class="pkdx-lock-ring"></span>
-            <span class="pkdx-lock-ring ring-2"></span>
-            ${typeof _ballParticelle === 'function' ? _ballParticelle() : ''}
-        </div>${badge}</div>
-        ${o.etichetta ? `<span class="imp-ball-nome">${escapeHtml(def.titolo || '')}</span>` : ''}
-    </div>`;
+function _impSfera(id, scritta = '', badge = 0) {
+    return _ballSfera(_ballSvg(CATALOGO_WIDGET[id].emblema, scritta), badge && prefBadgeWidgetGet() ? `<div class="widget-badge">${badge}</div>` : '');
 }
 
 function _impAnteprime() {
-    if (typeof _ballSvutaCache === 'function') _ballSvutaCache();
-    const aspetto = document.getElementById('impAnteprimaAspetto');
-    if (aspetto) {
-        const misura = parseInt(document.getElementById('temaDiametroWidget')?.value, 10) || 90;
-        aspetto.classList.add('ball-ui');
-        aspetto.style.setProperty('--imp-ball', misura + 'px');
-        aspetto.innerHTML = ['missioni', 'chat', 'match'].map(id => _impBallHtml(id, {})).join('');
-        const nota = document.getElementById('impAnteprimaAspettoNota');
-        const testo = document.getElementById('temaDiametroAnteprimaTesto');
-        if (nota) nota.textContent = `Sfere da ${misura} px. ${testo ? testo.textContent : ''}`.trim();
-    }
-    const home = document.getElementById('impAnteprimaHome');
-    if (home) {
-        home.classList.add('ball-ui');
-        const badge = [null, 3, 1, 2, 1, null];
-        home.innerHTML = _IMP_ANTEPRIMA_HOME.map((id, i) => _impBallHtml(id, { scritte: true, badge: badge[i], etichetta: true })).join('');
-    }
+    const misura = document.getElementById('temaDiametroWidget').value, aspetto = document.getElementById('impAnteprimaAspetto');
+    aspetto.style.setProperty('--imp-ball', misura + 'px');
+    aspetto.innerHTML = ['missioni', 'chat', 'match'].map(id => `<div class="imp-ball">${_impSfera(id)}</div>`).join('');
+    document.getElementById('impAnteprimaAspettoNota').textContent = `Sfere da ${misura} px. ${document.getElementById('temaDiametroAnteprimaTesto').textContent}`;
+
+    document.getElementById('impAnteprimaHome').innerHTML = Object.entries({ valore_collezione: 0, prezzi_recenti: 3, missioni: 1, chat: 2, match: 1, wishlist_obiettivi: 0 }).map(([id, badge]) => {
+        const { titolo, breve } = CATALOGO_WIDGET[id];
+        return `<div class="imp-ball">${_impSfera(id, prefScritteBallGet() ? breve || titolo : '', badge)}<span class="imp-ball-nome">${titolo}</span></div>`;
+    }).join('');
+
     const prova = document.getElementById('impProvaCattura');
-    if (prova && !prova.dataset.inCorso) {
-        prova.classList.add('ball-ui');
-        prova.innerHTML = _impBallHtml('missioni', {});
-    }
+    if (!prova.dataset.inCorso) prova.innerHTML = `<div class="imp-ball">${_impSfera('missioni')}</div>`;
 }
 
+// Si vede anche se le animazioni sono spente: è fatta per provarla.
 async function _impProvaCattura() {
     const prova = document.getElementById('impProvaCattura');
-    if (!prova || prova.dataset.inCorso || typeof _ballGiocaCattura !== 'function') return;
-    _impAnteprime();
-    const tile = prova.querySelector('.imp-ball');
-    if (!tile) return;
+    if (prova.dataset.inCorso) return;
     prova.dataset.inCorso = '1';
-    const anim = prefAnimWidgetGet(), cattura = prefAnimCatturaGet(), ridotte = prefRiduciAnimazioniGet();
-    try {
-        if (ridotte) { prefRiduciAnimazioniSet(false); _ballApplicaClasseAnimazioni(); }
-        if (!anim) prefAnimWidgetSet(true);
-        if (!cattura) prefAnimCatturaSet(true);
-        await _ballGiocaCattura(tile);
-    } catch (e) {
-        console.error('[impostazioni] prova cattura:', e);
-    } finally {
-        prefAnimWidgetSet(anim);
-        prefAnimCatturaSet(cattura);
-        if (ridotte) { prefRiduciAnimazioniSet(true); _ballApplicaClasseAnimazioni(); }
-        delete prova.dataset.inCorso;
-    }
+    await _ballGiocaCattura(prova.firstElementChild, true);
+    delete prova.dataset.inCorso;
 }

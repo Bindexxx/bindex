@@ -5,12 +5,12 @@ function setPercentuale(p) {
 }
 
 CATALOGO_WIDGET.set_completamento = {
-    titolo: 'Set', icona: 'fa-layer-group',
+    titolo: 'Set', icona: 'fa-layer-group', emblema: 'griglia', tab: 'set',
     preview: () => {
         const r = setMCalcolaTutti();
         if (r.daCaricare.length) {
             setMCaricaRighe(r.daCaricare)
-                .then(caricate => { if (caricate) setMRidisegnaHome(); })
+                .then(caricate => { if (caricate) renderWidgetHome({ daSola: true }); })
                 .catch(e => console.error('Set — caricamento righe:', e));
         }
 
@@ -28,18 +28,14 @@ CATALOGO_WIDGET.set_completamento = {
             righe: [riga],
             dati: {
                 prima,
-                top: perAvanzamento.slice(0, 4),
-                nInCorso: g.inCorso.length,
+                top: perAvanzamento.slice(0, 3),
                 nCompletati: g.completati.length,
-                nNonIniziati: g.nonIniziati.length,
-                nNascosti: g.nascosti.length,
                 notifica: nv,
                 senzaCatalogo: _setM.conteggi.size === 0,
                 vuoto: r.voci.length === 0
             }
         };
     },
-    tab: 'set',
 };
 
 const _SET_SCHEDE = [

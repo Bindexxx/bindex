@@ -1,17 +1,12 @@
 // Widget Contributi al gruppo.
 
 CATALOGO_WIDGET.contributi = {
-        titolo: 'Contributi', icona: 'fa-hands-helping',
+        titolo: 'Contributi', icona: 'fa-hands-helping', emblema: 'persone',
         tagliaDefault: '6x4',
-        tab: 'contributi',
         preview: async () => {
             const d = await _contributiLeggi();
-            if (!d) return { righe: ['—'], dati: null };
-            const perc = d.gruppo ? Math.round((d.miei / d.gruppo) * 100) : null;
-            return {
-                righe: [perc != null ? `${perc}% dei controlli` : `${d.miei} cart${d.miei === 1 ? 'a' : 'e'} per il gruppo`],
-                dati: d,
-            };
+            if (!d) return { righe: ['—'] };
+            return { righe: [d.gruppo ? `${Math.round(d.miei / d.gruppo * 100)}% dei controlli` : `${numeroDi(d.miei, 'carta', 'carte')} per il gruppo`], dati: d };
         },
 };
 

@@ -1,24 +1,38 @@
-// Home: cornice, sfondo e barra di stato.
+// Home: la cornice del telefono, lo spazio delle pagine, i suoni.
 
+let _resizeCorniceTimeout = null;
 function _gestisciResizeCornice() {
-    if (document.body.classList.contains('phone-detail-open')) {
-        requestAnimationFrame(_posizionaContainerNelloSchermo);
-    } else if (_layoutWidget) {
-        renderWidgetHome();
-    }
-}
-function _gestisciResizeCorniceDebounced() {
     clearTimeout(_resizeCorniceTimeout);
-    _resizeCorniceTimeout = setTimeout(_gestisciResizeCornice, 100);
+    _resizeCorniceTimeout = setTimeout(() => {
+        if (document.body.classList.contains('phone-detail-open')) _posizionaContainerNelloSchermo();
+        else homeRidisegna();
+    }, 100);
+}
+
+// Lo spazio di una pagina: lo schermo del telefono sotto la barra di stato.
+function _rettangoloPaginaSottoBarra() {
+    const schermo = document.getElementById('phoneScreen'), r = schermo.getBoundingClientRect(), stile = getComputedStyle(schermo);
+    const barra = document.querySelector('.csb-bar')?.getBoundingClientRect();
+    const alto = barra && barra.height > 0 && barra.bottom > r.top && barra.bottom < r.top + r.height / 2 ? barra.bottom - r.top : 0;
+    return {
+        top: r.top + alto, left: r.left, width: r.width, height: r.height - alto,
+        borderRadius: alto ? `0 0 ${stile.borderBottomRightRadius} ${stile.borderBottomLeftRadius}` : stile.borderRadius,
+    };
+}
+
+function _posizionaContainerNelloSchermo() {
+    const container = document.querySelector('.container'), r = _rettangoloPaginaSottoBarra();
+    container.style.top = r.top + 'px';
+    container.style.left = r.left + 'px';
+    container.style.width = r.width + 'px';
+    container.style.height = r.height + 'px';
+    container.style.borderRadius = r.borderRadius;
+    document.documentElement.style.setProperty('--sotto-barra', r.top + 'px');   // le finestre partono da qui
 }
 
 async function _aggiornaPokeballStatoEstensione() {
-    let versione = null;
-    try {
-        if (typeof _chiediVersioneEstensione === 'function') versione = await _chiediVersioneEstensione();
-    } catch (_) { versione = null; }
-    const schermo = document.getElementById('phoneScreen');
-    if (schermo) schermo.classList.toggle('csb-solo-supabase', !versione);
+    const versione = await _chiediVersioneEstensione();
+    document.getElementById('phoneScreen').classList.toggle('csb-solo-supabase', !versione);
 }
 
 let _phoneAudioCtx = null;
@@ -36,47 +50,10 @@ function _beep(frequenza, durataMs) {
         osc.start();
         gain.gain.exponentialRampToValueAtTime(0.0001, _phoneAudioCtx.currentTime + durataMs / 1000);
         osc.stop(_phoneAudioCtx.currentTime + durataMs / 1000 + 0.02);
-    } catch (_) {   }
+    } catch (_) { /* senza suono */ }
 }
 
 function toggleSuoniWidgetHome() {
-    const nuovoStato = !prefSuoniWidgetGet();
-    prefSuoniWidgetSet(nuovoStato);
-    const checkbox = document.getElementById('suoniAppToggle');
-    if (checkbox) checkbox.checked = nuovoStato;
-    if (nuovoStato) _beep(660, 60);
-}
-
-let _contatoriNotifichePrecedenti = null;
-
-async function _controllaNotifichePush() {
-    const codaErrori = await _contaCodaErrori();
-    if (codaErrori === null) return;
-    const prezziScaduti = (_elencoPrezziScaduti || []).length;
-    const attuali = { codaErrori, prezziScaduti };
-
-    if (_contatoriNotifichePrecedenti) {
-        if (attuali.codaErrori > _contatoriNotifichePrecedenti.codaErrori) {
-            _mostraNotificaPush('Nuova carta da correggere in Inserimento');
-        } else if (attuali.prezziScaduti > _contatoriNotifichePrecedenti.prezziScaduti) {
-            _mostraNotificaPush('Nuovi prezzi da aggiornare');
-        }
-    }
-    _contatoriNotifichePrecedenti = attuali;
-}
-
-function _mostraNotificaPush(testo) {
-    const banner = document.getElementById('phonePushBanner');
-    const testoEl = document.getElementById('phonePushBannerTesto');
-    const schermo = document.getElementById('phoneScreen');
-    if (!banner || !testoEl) return;
-    testoEl.textContent = testo;
-    banner.classList.add('mostrata');
-    if (schermo) schermo.classList.add('glow-notifica');
-    _vibraSeSupportato(15);
-    _beep(660, 90);
-    setTimeout(() => {
-        banner.classList.remove('mostrata');
-        if (schermo) schermo.classList.remove('glow-notifica');
-    }, 4000);
+    prefSuoniWidgetSet(!prefSuoniWidgetGet());
+    _beep(660, 60);
 }

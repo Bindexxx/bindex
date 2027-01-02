@@ -1,29 +1,27 @@
 // Widget e pagina Wishlist.
 
 CATALOGO_WIDGET.wishlist_obiettivi = {
-        titolo: 'Wishlist', icona: 'fa-heart',
+        titolo: 'Wishlist', icona: 'fa-heart', emblema: 'cuore', tab: 'wishlist',
         preview: () => {
-            const desiderate = carteReali.filter(c => c.tabella === 'wishlist' || c.stato === 'wishlist');
-            const conObiettivo = desiderate.filter(c => c.prezzoObiettivo != null && c.prezzoObiettivo > 0);
+            const desiderate = carteReali.filter(c => c.tabella === 'wishlist');
+            const conObiettivo = desiderate.filter(c => c.prezzoObiettivo > 0);
             const raggiunte = conObiettivo.filter(c => c.price > 0 && c.price <= c.prezzoObiettivo);
-            if (desiderate.length === 0) return { righe: ['Wishlist vuota'], dati: { totale: 0, raggiunte: 0, conObiettivo: 0, lista: [] } };
+            if (desiderate.length === 0) return { righe: ['Wishlist vuota'], dati: { totale: 0, raggiunte: 0, lista: [] } };
             return {
                 righe: [raggiunte.length > 0 ? `${raggiunte.length} sotto obiettivo` : numeroDi(desiderate.length, 'carta desiderata', 'carte desiderate')],
                 stato: raggiunte.length > 0 ? 'ok' : undefined,
                 dati: {
                     totale: desiderate.length,
-                    conObiettivo: conObiettivo.length,
                     raggiunte: raggiunte.length,
                     lista: (raggiunte.length ? raggiunte : conObiettivo).slice(0, 3).map(c => ({
                         nome: c.name || '—',
-                        prezzo: Number(c.price) || 0,
-                        obiettivo: Number(c.prezzoObiettivo) || 0,
+                        prezzo: c.price,
+                        obiettivo: c.prezzoObiettivo,
                         id: c.id
                     }))
                 }
             };
         },
-        tab: 'wishlist',
 };
 
 let _wishlistCarteComputate = [];

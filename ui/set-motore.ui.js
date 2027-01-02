@@ -555,7 +555,7 @@ async function setMotoreAggiorna(opts) {
         const firma = setMFirma(r);
         if (notifiche > 0 || (opts && opts.render && firma !== _setM.firmaRender)) {
             _setM.firmaRender = firma;
-            setMRidisegnaHome();
+            renderWidgetHome({ daSola: true });
         }
     } catch (e) {
         console.error('Set — motore:', e);
@@ -572,13 +572,6 @@ function setMFirma(r) {
         g.completati.length, g.nonIniziati.length, g.nascosti.length,
         nv ? nv.sigla + nv.soglia : ''
     ].join('|');
-}
-
-function setMRidisegnaHome() {
-    if (typeof renderWidgetHome !== 'function') return;
-    if (document.body.classList.contains('phone-detail-open')) return;
-    if (typeof _editModeWidget !== 'undefined' && _editModeWidget) return;
-    renderWidgetHome({ daSola: true });
 }
 
 function setAvviaMotore() {

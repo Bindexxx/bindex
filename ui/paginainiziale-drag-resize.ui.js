@@ -1,291 +1,149 @@
-// Home: spostamento e ridimensionamento delle tessere.
+// Home in modifica: il menu delle tessere, lo spostamento e il ridimensionamento.
 
-let _dragState = null;
-let _resizeState = null;
-let _peekTimeout = null;
-let _riordinoInCorso = false;
-let _listenerChiusuraMenuSpostaAgganciato = false;
+let _menuSpostaWidgetApertoId = null;
+
+// La tessera che si sta tenendo: { w, dito, x, y, r, ridimensiona, attesa, fantasma, posti, sopra }.
+// Gli ascolti stanno sul contenitore delle pagine, così le tessere si possono riscrivere anche mentre se ne trascina una.
+let _presa = null;
 
 function _toggleMenuSpostaWidget(instanceId, e) {
-    if (e) e.stopPropagation();
+    e.stopPropagation();      // un clic altrove, anche su una voce, chiude il menu
     _menuSpostaWidgetApertoId = _menuSpostaWidgetApertoId === instanceId ? null : instanceId;
-    _aggiornaMenuSpostaWidget();
+    _segnaModifica();
 }
+
 function _chiudiMenuSpostaWidget() {
     if (!_menuSpostaWidgetApertoId) return;
     _menuSpostaWidgetApertoId = null;
-    _aggiornaMenuSpostaWidget();
+    _segnaModifica();
 }
-function _aggiornaMenuSpostaWidget() {
-    document.querySelectorAll('.widget-menu-sposta').forEach(m => {
-        m.classList.toggle('aperto', m.id === 'menuSposta_' + _menuSpostaWidgetApertoId);
+
+// Dopo ogni disegno: il menu aperto e la tessera che si sta tenendo. Il contenuto delle tessere non risponde ai clic.
+function _segnaModifica() {
+    const id = _presa && _presa.w.instanceId;
+    document.querySelectorAll('#phoneWidgetPagine .in-modifica-widget .widget-tile').forEach(t => {
+        const sua = t.dataset.widgetId === id;
+        t.classList.toggle('widget-tile-nascosta', !!(sua && _presa.fantasma));
+        t.classList.toggle('widget-tile-resizing', !!(sua && _presa.ridimensiona));
+        t.querySelector('.widget-menu-sposta').classList.toggle('aperto', t.dataset.widgetId === _menuSpostaWidgetApertoId);
+        [...t.children].forEach(el => { el.inert = !el.matches('.widget-edit-controls, .widget-menu-sposta, .widget-resize-handle'); });
     });
 }
 
-function _attivaDragEResize() {
-    if (!_listenerChiusuraMenuSpostaAgganciato) {
-        document.addEventListener('click', _chiudiMenuSpostaWidget);
-        _listenerChiusuraMenuSpostaAgganciato = true;
-    }
-    document.querySelectorAll('.widget-tile[data-widget-id]').forEach(tile => {
-        tile.addEventListener('pointerdown', _onWidgetPointerDown);
-    });
-    document.querySelectorAll('.widget-resize-handle').forEach(handle => {
-        handle.addEventListener('pointerdown', _onResizeHandlePointerDown);
-    });
-}
-
-function _onResizeHandlePointerDown(e) {
-    e.stopPropagation();
+function _prendiTessera(e) {
+    const tessera = e.target.closest('.in-modifica-widget .widget-tile');
+    if (!tessera || _presa || e.button || e.target.closest('.widget-edit-controls, .widget-menu-sposta')) return;
     e.preventDefault();
-    const id = e.currentTarget.dataset.widgetId;
-    const tile = document.querySelector(`.widget-tile[data-widget-id="${id}"]`);
-    const grid = tile ? tile.closest('.widget-griglia') : null;
-    const w = _layoutWidget.find(x => x.instanceId === id);
-    if (!tile || !grid || !w) return;
-    const tileRect = tile.getBoundingClientRect();
-    const gridStyle = getComputedStyle(grid);
-    const gap = parseFloat(gridStyle.columnGap) || 0;
-    const rowGap = parseFloat(gridStyle.rowGap) || 0;
-
-    const colonneVere = _misuraPaginaWidget().colonne;
-    const numColonneGriglia = Math.max(colonneVere, COLONNE_GRIGLIA_WIDGET);
-    const larghezzaGriglia = grid.clientWidth
-        - (parseFloat(gridStyle.paddingLeft) || 0)
-        - (parseFloat(gridStyle.paddingRight) || 0);
-    const cellW = Math.max(1, (larghezzaGriglia + gap) / numColonneGriglia - gap);
-
-    const _ta = _tagliaEffettiva(w, _misuraPaginaWidget());
-    const rowSpanAttuale = _ta.row;
-    const cellH = (tileRect.height - rowGap * (rowSpanAttuale - 1)) / rowSpanAttuale;
-
-    _resizeState = {
-        id, originLeft: tileRect.left, originTop: tileRect.top,
-        cellW, cellH, gap, rowGap,
-        maxColSpan: Math.max(1, numColonneGriglia),
-        maxRowSpan: (() => {
-            const wrap = grid.closest('.widget-pagina') || document.getElementById('phoneWidgetHomeWrap') || grid.parentElement;
-            const hVisibile = wrap ? wrap.getBoundingClientRect().height : 0;
-            const cellHTot = cellH + rowGap;
-            if (!hVisibile || cellHTot <= 0) return RIGHE_MAX_WIDGET;
-            return Math.max(1, Math.min(RIGHE_MAX_WIDGET, Math.floor((hVisibile + rowGap) / cellHTot)));
-        })(),
+    e.currentTarget.setPointerCapture(e.pointerId);
+    _presa = {
+        w: _layoutWidget.find(x => x.instanceId === tessera.dataset.widgetId),
+        dito: e.pointerId, x: e.clientX, y: e.clientY, r: tessera.getBoundingClientRect(),
+        ridimensiona: !!e.target.closest('.widget-resize-handle'),
     };
-    tile.classList.add('widget-tile-resizing');
-    window.addEventListener('pointermove', _onResizeHandlePointerMove);
-    window.addEventListener('pointerup', _onResizeHandlePointerUp, { once: true });
-    window.addEventListener('pointercancel', _onResizeHandlePointerUp, { once: true });
+    if (!_presa.ridimensiona) _presa.attesa = setTimeout(_mostraPeek, 480);
+    _segnaModifica();
 }
 
-function _onResizeHandlePointerMove(e) {
-    if (!_resizeState) return;
-    const { id, originLeft, originTop, cellW, cellH, gap, rowGap, maxColSpan, maxRowSpan } = _resizeState;
-
-    const distX = e.clientX - originLeft + gap / 2;
-    const distY = e.clientY - originTop + rowGap / 2;
-    const colSpanGrezzo = Math.round(distX / (cellW + gap));
-    const rowSpanGrezzo = Math.round(distY / (cellH + rowGap));
-
-    const w = _layoutWidget.find(x => x.instanceId === id);
-    if (!w) return;
-
-    const vuoleMini = false;
-    let colSpan = Math.max(1, Math.min(maxColSpan, colSpanGrezzo));
-    let rowSpan = Math.max(1, Math.min(maxRowSpan, rowSpanGrezzo));
-    ({ col: colSpan, row: rowSpan } = _correggiTagliaZonaIcona(colSpan, rowSpan));
-    const nuovaTaglia = `${colSpan}x${rowSpan}`;
-
-    if (w.size !== nuovaTaglia || w.mini !== vuoleMini) {
-        w.size = nuovaTaglia;
-        w.mini = vuoleMini;
-        _salvaLayoutWidget();
-        renderWidgetHome();
-        const nuovaTile = document.querySelector(`.widget-tile[data-widget-id="${id}"]`);
-        if (nuovaTile) nuovaTile.classList.add('widget-tile-resizing');
-    }
+function _muoviTessera(e) {
+    if (!_presa || e.pointerId !== _presa.dito) return;
+    if (_presa.ridimensiona) _ridimensionaTessera(e);
+    else _trascinaTessera(e);
 }
 
-function _onResizeHandlePointerUp() {
-    if (_resizeState) {
-        const tile = document.querySelector(`.widget-tile[data-widget-id="${_resizeState.id}"]`);
-        if (tile) tile.classList.remove('widget-tile-resizing');
-    }
-    _resizeState = null;
-    window.removeEventListener('pointermove', _onResizeHandlePointerMove);
-    window.removeEventListener('pointerup', _onResizeHandlePointerUp);
-    window.removeEventListener('pointercancel', _onResizeHandlePointerUp);
-}
-
-function _onWidgetPointerDown(e) {
-    if (e.target.closest('.widget-edit-controls') || e.target.closest('.widget-resize-handle')) return;
-    const tile = e.currentTarget;
-    const id = tile.dataset.widgetId;
-
-    _peekTimeout = setTimeout(() => { _mostraPeek(id, tile); _vibraSeSupportato(8); }, 480);
-
-    const rect = tile.getBoundingClientRect();
-    _dragState = {
-        id, startX: e.clientX, startY: e.clientY,
-        rectLeft: rect.left, rectTop: rect.top, rectWidth: rect.width, rectHeight: rect.height,
-        iniziato: false, ghost: null,
-    };
-    window.addEventListener('pointermove', _onWidgetPointerMove);
-    window.addEventListener('pointerup', _onWidgetPointerUp, { once: true });
-    window.addEventListener('pointercancel', _onWidgetPointerUp, { once: true });
-}
-
-function _avviaDragVero(tile) {
-    clearTimeout(_peekTimeout);
+function _lasciaTessera(e) {
+    if (!_presa || e.pointerId !== _presa.dito) return;
+    const { w, attesa, fantasma } = _presa;
+    _presa = null;
+    clearTimeout(attesa);
     _nascondiPeek();
-    _dragState.iniziato = true;
-    _vibraSeSupportato(12);
-
-    const ghost = tile.cloneNode(true);
-    ghost.classList.add('widget-tile-ghost');
-    ghost.style.position = 'fixed';
-    ghost.style.left = _dragState.rectLeft + 'px';
-    ghost.style.top = _dragState.rectTop + 'px';
-    ghost.style.width = _dragState.rectWidth + 'px';
-    ghost.style.height = _dragState.rectHeight + 'px';
-    ghost.style.margin = '0';
-    ghost.style.pointerEvents = 'none';
-    document.body.appendChild(ghost);
-    _dragState.ghost = ghost;
-
-    tile.classList.add('widget-tile-nascosta');
+    if (fantasma) {
+        fantasma.remove();
+        CSBar.vibra(6);
+    }
+    _segnaModifica();
+    _vaiAllaPaginaDi(w);      // cambiando misura o posto può essere finita in un'altra pagina
 }
 
-function _onWidgetPointerMove(e) {
-    if (!_dragState) return;
-    const dx = e.clientX - _dragState.startX;
-    const dy = e.clientY - _dragState.startY;
-
-    if (!_dragState.iniziato) {
-        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        const tileAttuale = document.querySelector(`.widget-tile[data-widget-id="${_dragState.id}"]`);
-        if (!tileAttuale) { _dragState = null; return; }
-        _avviaDragVero(tileAttuale);
-    }
-
-    _dragState.ghost.style.transform = `translate(${dx}px, ${dy}px) scale(1.05)`;
-
-    if (_riordinoInCorso) return;
-    const sotto = document.elementFromPoint(e.clientX, e.clientY);
-    const tileSotto = sotto ? sotto.closest('.widget-tile[data-widget-id]') : null;
-    if (tileSotto && tileSotto.dataset.widgetId !== _dragState.id) {
-        const idA = _dragState.id;
-        const idB = tileSotto.dataset.widgetId;
-        const visibili = _layoutWidget.filter(w => w.visibile);
-        const idxA = _layoutWidget.indexOf(visibili.find(w => w.instanceId === idA));
-        const idxB = _layoutWidget.indexOf(visibili.find(w => w.instanceId === idB));
-        if (idxA < 0 || idxB < 0) return;
-        _riordinoInCorso = true;
-        _riordinaConAnimazione(idxA, idxB)
-            .catch(e => console.error('[home] spostamento:', e))
-            .finally(() => { _riordinoInCorso = false; });
-    }
-}
-
-async function _riordinaConAnimazione(idxA, idxB) {
-    const primaRect = {};
-    document.querySelectorAll('.widget-tile[data-widget-id]').forEach(t => {
-        primaRect[t.dataset.widgetId] = t.getBoundingClientRect();
+function _ridimensionaTessera(e) {
+    const { w, r } = _presa, misura = _misuraPaginaWidget(), colonne = Math.max(misura.colonne, COLONNE_GRIGLIA_WIDGET);
+    const celle = (lato, passo, massimo) => Math.max(1, Math.min(massimo, Math.round((lato + misura.spazio / 2) / passo)));
+    const size = _testoTaglia({
+        col: celle(e.clientX - r.left, (misura.larghezza + misura.spazio) / colonne, colonne),
+        row: celle(e.clientY - r.top, misura.cella + misura.spazio, misura.righe),
     });
-
-    [_layoutWidget[idxA], _layoutWidget[idxB]] = [_layoutWidget[idxB], _layoutWidget[idxA]];
+    if (size === w.size) return;
+    w.size = size;
     _salvaLayoutWidget();
-    await renderWidgetHome();
+    _disegnaHome();
+}
 
-    const idTrascinato = _dragState ? _dragState.id : null;
-    document.querySelectorAll('.widget-tile[data-widget-id]').forEach(t => {
-        const id = t.dataset.widgetId;
-        if (id === idTrascinato) { t.classList.add('widget-tile-nascosta'); return; }
-        const prima = primaRect[id];
-        if (!prima) return;
-        const dopo = t.getBoundingClientRect();
-        const spostX = prima.left - dopo.left;
-        const spostY = prima.top - dopo.top;
-        if (spostX || spostY) {
-            t.style.transition = 'none';
-            t.style.transform = `translate(${spostX}px, ${spostY}px)`;
-            requestAnimationFrame(() => {
-                t.style.transition = 'transform 0.22s ease';
-                t.style.transform = '';
-            });
-        }
+function _trascinaTessera(e) {
+    const dx = e.clientX - _presa.x, dy = e.clientY - _presa.y;
+    if (!_presa.fantasma) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        _sollevaTessera();
+    }
+    _presa.fantasma.style.transform = `translate(${dx}px, ${dy}px) scale(1.05)`;
+
+    // Uno scambio solo per ogni tessera su cui si passa: ci vuole un'altra tessera sotto il dito perché ne parta un altro.
+    const sopra = _tesseraSotto(e);
+    if (sopra === _presa.sopra) return;
+    _presa.sopra = sopra;
+    if (!sopra || sopra === _presa.w.instanceId) return;
+    const prima = _presa.posti;
+    _scambiaWidget(_presa.w, _layoutWidget.find(x => x.instanceId === sopra));
+    _presa.posti = _postiTessere();
+    _presa.sopra = _tesseraSotto(e);
+    if (_ballAnimazioniAttive()) _faiScivolare(prima);
+}
+
+// La tessera si stacca: la sua copia segue il dito e al suo posto resta il vuoto.
+function _sollevaTessera() {
+    clearTimeout(_presa.attesa);
+    _nascondiPeek();
+    CSBar.vibra(12);
+    const { w, r } = _presa, fantasma = document.createElement('div');
+    fantasma.className = 'widget-fantasma ball-ui in-modifica-widget';
+    fantasma.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    fantasma.append(document.querySelector(`#phoneWidgetPagine [data-widget-id="${w.instanceId}"]`).cloneNode(true));
+    document.body.append(fantasma);
+    _presa.fantasma = fantasma;
+    _presa.posti = _postiTessere();
+    _segnaModifica();
+}
+
+// Il posto delle tessere della pagina che si vede, misurato prima che si muovano: durante le animazioni non farebbe testo.
+function _postiTessere() {
+    const pagina = document.getElementById('phoneWidgetPagine').children[_paginaWidgetCorrente];
+    return new Map([...pagina.querySelectorAll('.widget-tile')].map(t => [t.dataset.widgetId, t.getBoundingClientRect()]));
+}
+
+function _tesseraSotto({ clientX: x, clientY: y }) {
+    const [id] = [..._presa.posti].find(([, r]) => x >= r.left && x < r.right && y >= r.top && y < r.bottom) || [null];
+    return id;
+}
+
+function _faiScivolare(prima) {
+    const { w, posti } = _presa;
+    document.querySelectorAll('#phoneWidgetPagine .widget-tile').forEach(t => {
+        const da = prima.get(t.dataset.widgetId), a = posti.get(t.dataset.widgetId);
+        if (!da || !a || t.dataset.widgetId === w.instanceId) return;
+        const dx = da.left - a.left, dy = da.top - a.top;
+        if (dx || dy) t.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'ease' });
     });
 }
 
-function _onWidgetPointerUp() {
-    clearTimeout(_peekTimeout);
-    _nascondiPeek();
-    if (_dragState && _dragState.iniziato) {
-        _vibraSeSupportato(6);
-        if (_dragState.ghost) _dragState.ghost.remove();
-        const tile = document.querySelector(`.widget-tile[data-widget-id="${_dragState.id}"]`);
-        if (tile) tile.classList.remove('widget-tile-nascosta');
-    }
-    _dragState = null;
-    window.removeEventListener('pointermove', _onWidgetPointerMove);
-    window.removeEventListener('pointerup', _onWidgetPointerUp);
-    window.removeEventListener('pointercancel', _onWidgetPointerUp);
-}
-
-function _mostraPeek(instanceId, tileEl) {
-    const w = _layoutWidget.find(x => x.instanceId === instanceId);
-    const def = w && CATALOGO_WIDGET[w.id];
-    if (!def) return;
-    const overlay = document.getElementById('widgetPeekOverlay');
-    const rect = tileEl.getBoundingClientRect();
-    overlay.innerHTML = `<div class="widget-tile-titolo"><i class="fa-solid ${def.icona}"></i> ${def.titolo}</div><div class="widget-tile-righe" id="widgetPeekRighe">Caricamento…</div>`;
-    overlay.style.left = Math.max(8, Math.min(window.innerWidth - 228, rect.left)) + 'px';
-    overlay.style.top = Math.max(8, rect.top - 10) + 'px';
-    overlay.style.display = 'block';
-
-    Promise.resolve(def.preview(w)).then(anteprima => {
-        const el = document.getElementById('widgetPeekRighe');
-        if (el) el.innerHTML = (anteprima.righe || []).map(r => `<span>${escapeHtml(r)}</span>`).join('<br>');
-    }).catch(() => {});
+// Tenendo premuta una tessera si legge per intero quello che dice.
+function _mostraPeek() {
+    const { w, r } = _presa, def = CATALOGO_WIDGET[w.id], { righe } = _anteprimeHome.get(w.instanceId) || _TESSERA_IN_ATTESA;
+    const riquadro = document.getElementById('widgetPeekOverlay');
+    riquadro.innerHTML = `<div class="widget-tile-titolo"><i class="fa-solid ${def.icona}"></i> ${def.titolo}</div><div class="widget-tile-righe">${righe.map(escapeHtml).join('<br>')}</div>`;
+    riquadro.style.left = Math.max(8, Math.min(window.innerWidth - 228, r.left)) + 'px';
+    riquadro.style.top = Math.max(8, r.top - 10) + 'px';
+    riquadro.style.display = 'block';
+    CSBar.vibra(8);
 }
 
 function _nascondiPeek() {
-    const overlay = document.getElementById('widgetPeekOverlay');
-    if (overlay) overlay.style.display = 'none';
-}
-
-function _rettangoloSchermoCornice() {
-    const schermo = document.getElementById('phoneScreen');
-    if (!schermo) return null;
-    const rect = schermo.getBoundingClientRect();
-    const raggio = getComputedStyle(schermo).borderRadius;
-    return { top: rect.top, left: rect.left, width: rect.width, height: rect.height, borderRadius: raggio };
-}
-
-function _rettangoloPaginaSottoBarra() {
-    const r = _rettangoloSchermoCornice();
-    if (!r) return null;
-    const schermo = document.getElementById('phoneScreen');
-    const barra = document.querySelector('.csb-bar');
-    let alto = 0;
-    if (barra) {
-        const rb = barra.getBoundingClientRect();
-        if (rb.height > 0 && rb.bottom > r.top && rb.bottom < r.top + r.height / 2) alto = rb.bottom - r.top;
-    }
-    const cs = schermo ? getComputedStyle(schermo) : null;
-    return {
-        top: r.top + alto, left: r.left, width: r.width, height: r.height - alto,
-        borderRadius: alto && cs ? `0 0 ${cs.borderBottomRightRadius} ${cs.borderBottomLeftRadius}` : r.borderRadius,
-    };
-}
-
-function _posizionaContainerNelloSchermo() {
-    const container = document.querySelector('.container');
-    const r = _rettangoloPaginaSottoBarra();
-    if (!container || !r) return;
-    container.style.top = r.top + 'px';
-    container.style.left = r.left + 'px';
-    container.style.width = r.width + 'px';
-    container.style.height = r.height + 'px';
-    container.style.borderRadius = r.borderRadius;
-    document.documentElement.style.setProperty('--sotto-barra', r.top + 'px');   // le finestre partono da qui
+    document.getElementById('widgetPeekOverlay').style.display = 'none';
 }

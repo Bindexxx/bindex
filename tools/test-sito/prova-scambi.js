@@ -195,7 +195,7 @@ const RETE_BLOCCATA = /Failed to load resource|net::ERR_|WebSocket|ERR_BLOCKED|s
   const ultima = (nome) => (reg.rpc[nome] || []).slice(-1)[0];
 
   // 2. Widget Scambi: 1 richiesta di prima + 2 proposte da gestire, 1 in corso
-  const anteprima = await pg.evaluate(async () => { _widgetRichiesteSvuotaCache(); const p = await CATALOGO_WIDGET.richieste.preview(); return { totale: p.dati.totale, riservate: p.dati.riservate, righe: p.righe, titolo: CATALOGO_WIDGET.richieste.titolo }; });
+  const anteprima = await pg.evaluate(async () => { const p = await CATALOGO_WIDGET.richieste.preview(); return { totale: p.dati.totale, riservate: p.dati.riservate, righe: p.righe, titolo: CATALOGO_WIDGET.richieste.titolo }; });
   uguale('widget: da gestire e in corso', anteprima, { totale: 3, riservate: 1, righe: ['3 da gestire'], titolo: 'Scambi' });
 
   // 3. Pagina Scambi

@@ -131,9 +131,9 @@ const MISSIONE = { title: 'Missione completata', text: 'Apri 3 widget', icon: 'â
     // suono, vibrazione e scorciatoie
     uguale('il suono si cambia dalla tendina, e Impostazioni lo sa', await pg.evaluate(() => { document.querySelector('.csb-sound-btn').click(); _impostazioniCompila(); return [document.querySelector('.csb-sound-btn').textContent.trim(), CSBar.getSound(), document.getElementById('impSuono').selectedOptions[0].textContent]; }), ['â™ªCristallo', 'cristallo', 'Cristallo']);
     const vibra = (che) => pg.evaluate((che) => { window.vibrate = []; eval(che); return window.vibrate.length; }, che);
-    uguale('la vibrazione accesa', await vibra('_vibraSeSupportato(12)'), 1);
+    uguale('la vibrazione accesa', await vibra('CSBar.vibra(12)'), 1);
     await pg.evaluate(() => document.querySelector('[data-quick="vibrazione"]').click());
-    uguale('spenta dalla scorciatoia: non vibra niente, e Impostazioni lo sa', [await vibra('_vibraSeSupportato(12); CSBar.vibra(5); CSBar.provaBanner({ title: "x", text: "y", icon: "z" })'), await pg.evaluate(() => [CSBar.getVibration(), document.getElementById('impVibrazione').checked])], [0, [false, false]]);
+    uguale('spenta dalla scorciatoia: non vibra niente, e Impostazioni lo sa', [await vibra('CSBar.vibra(12); CSBar.provaBanner({ title: "x", text: "y", icon: "z" })'), await pg.evaluate(() => [CSBar.getVibration(), document.getElementById('impVibrazione').checked])], [0, [false, false]]);
     uguale('riaccesa da Impostazioni si sente', await vibra('_impVibrazioneCambia(true)'), 1);
     await pg.evaluate(() => document.getElementById('suoniAppToggle').click());
     uguale('le scorciatoie seguono Impostazioni', await accese(), { vibrazione: true, suoni: false });

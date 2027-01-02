@@ -12,33 +12,25 @@ async function _widgetEstensioneUltimaVersione() {
 }
 
 function _widgetEstensioneApriIstruzioni(aggiornamento) {
-    if (typeof _editModeWidget !== 'undefined' && _editModeWidget) return;
-    if (typeof _piattaformaNonWindows === 'function' && _piattaformaNonWindows()) { apriDettaglioWidget('impostazioni', null); return; }
-    _versioneVecchiaRilevata = !!aggiornamento;
+    if (_piattaformaNonWindows()) { apriDettaglioWidget('impostazioni', null); return; }
+    _versioneVecchiaRilevata = aggiornamento;
     if (_widgetEstensioneUltima.versione) _ultimaVersioneRichiesta = _widgetEstensioneUltima.versione;
     _apriPannelloCardsync();
     mostraIstruzioniInstallazione();
 }
 
 CATALOGO_WIDGET.estensione = {
-        titolo: 'Estensione', icona: 'fa-link',
+        titolo: 'Estensione', icona: 'fa-link', emblema: 'puzzle',
         preview: async () => {
             const versione = await _chiediVersioneEstensione();
-            if (!versione) return { righe: ['non rilevata'], rilevata: false, dati: { rilevata: false } };
+            if (!versione) return { righe: ['non rilevata'], dati: { rilevata: false } };
             const [aiutaGruppo, ultima] = await Promise.all([_chiediAiutaGruppoEstensione(), _widgetEstensioneUltimaVersione()]);
-            const aggiornamento = !!(ultima && typeof versioneMaggioreSito === 'function' && versioneMaggioreSito(ultima, versione));
+            const aggiornamento = !!ultima && versioneMaggioreSito(ultima, versione);
             return {
                 righe: [aggiornamento ? `aggiornamento disponibile: v${ultima}` : `attiva · v${versione}`],
                 stato: aiutaGruppo ? 'ok' : undefined,
-                rilevata: true,
-                dati: { rilevata: true, versione, aiutaGruppo: !!aiutaGruppo, ultima, aggiornamento },
+                dati: { rilevata: true, versione, aiutaGruppo, ultima, aggiornamento },
             };
         },
-        azione: async (dati, evt) => {
-            if (dati && dati.rilevata) {
-                await _mandaAperturaAppAEstensione();
-            } else {
-                apriDettaglioWidget('impostazioni', evt);
-            }
-        },
+        azione: ({ dati }, evt) => (dati.rilevata ? _mandaAperturaAppAEstensione() : apriDettaglioWidget('impostazioni', evt)),
 };

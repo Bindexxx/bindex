@@ -4,14 +4,9 @@ const _ballLIBRERIA_MANUALE = {
     ASC: { nome: 'Ascesa Eroica', base: 217, totale: 295 }
 };
 
-let _ballLIBRERIA_SET = Object.assign(
-    {},
-    _ballLIBRERIA_MANUALE,
-    (typeof CARDSYNC_SET_LIBRARY !== 'undefined' && CARDSYNC_SET_LIBRARY) ? CARDSYNC_SET_LIBRARY : {}
-);
+let _ballLIBRERIA_SET = { ..._ballLIBRERIA_MANUALE, ...CARDSYNC_SET_LIBRARY };
 
 async function _ballCaricaLibreriaDaDb() {
-    if (typeof setEspansioniLeggiTutte !== 'function') return;
     try {
         const righe = await setEspansioniLeggiTutte();
         if (!righe || !righe.length) return;
@@ -31,7 +26,7 @@ async function _ballCaricaLibreriaDaDb() {
     } catch (e) {
         console.error('Libreria set da DB:', e);
     } finally {
-        if (typeof setAvviaMotore === 'function') setAvviaMotore();
+        setAvviaMotore();
     }
 }
 

@@ -31,23 +31,21 @@ async function _variazioneLeggi() {
 }
 
 CATALOGO_WIDGET.valore_collezione = {
-        titolo: 'Valore collezione', icona: 'fa-sack-dollar',
+        titolo: 'Valore collezione', icona: 'fa-sack-dollar', emblema: 'monete', breve: 'Valore', tab: 'valore',
         preview: () => {
             const coll = carteNelValore(), valore = valoreDi(coll), pezzi = copieDi(coll);
             const top = coll.slice().sort((a, b) => b.price - a.price).slice(0, 3)
-                .map(c => ({ nome: c.name || '—', valore: c.price, id: c.id, immagine: c.immagine, rarita: c.rarita }));
+                .map(c => ({ nome: c.name || '—', id: c.id, immagine: c.immagine, rarita: c.rarita }));
             return { righe: [formattaEuroTondo(valore)], dati: { valore, media: pezzi ? valore / pezzi : 0, pezzi, top } };
         },
-        tab: 'valore',
 };
 
 CATALOGO_WIDGET.variazione_valore = {
-        titolo: 'Variazione valore', icona: 'fa-arrow-trend-up',
+        titolo: 'Variazione valore', icona: 'fa-arrow-trend-up', emblema: 'trend', breve: 'Variazione', tab: 'variazione',
         tagliaDefault: '6x5',
-        tab: 'variazione',
         preview: async () => {
             const letta = carteReali.length ? await _variazioneLeggi() : null;
-            if (!letta) return { righe: ['—'], dati: null };
+            if (!letta) return { righe: ['—'] };
             const valore = valoreDi(carteNelValore());
             if (!letta.inizio) return { righe: ['In raccolta', 'serve un secondo giorno'], dati: { valore } };
             const { variazione, quando } = _valDa(letta.inizio);

@@ -67,9 +67,7 @@ async function primoPianoCaricaBaseline() {
         _ppBaseline = { pronta: false, da: null, mappa: new Map() };
         _ppBaselineAvviata = false;
     } finally {
-        if (typeof renderWidgetHome === 'function' && !document.body.classList.contains('phone-detail-open') && !(typeof _editModeWidget !== 'undefined' && _editModeWidget)) {
-            renderWidgetHome({ daSola: true });
-        }
+        renderWidgetHome({ daSola: true });
     }
 }
 
@@ -143,86 +141,43 @@ function _ppCategorie(max) {
 }
 
 CATALOGO_WIDGET.primo_piano = {
-        titolo: 'In primo piano', icona: 'fa-crown',
+        titolo: 'In primo piano', icona: 'fa-crown', emblema: 'corona',
         tagliaDefault: '6x8',
         preview: () => {
             const cat = _ppCategorie(PRIMO_PIANO_MAX_TILE);
             const top = cat.perValore[0];
             if (!top) return { righe: ['Nessuna carta ancora'], dati: cat };
-            const righe = [`${top.nome}`, formattaEuro(top.prezzo)];
-            if (cat.su[0]) righe.push(`↑ ${cat.su[0].nome}`);
-            return {
-                righe,
-                badge: false,
-                dati: cat,
-            };
+            return { righe: [top.nome, formattaEuro(top.prezzo), ...(cat.su[0] ? [`↑ ${cat.su[0].nome}`] : [])], dati: cat };
         },
-        azione: (dati) => {
-            const cat = dati && (dati.dati || dati);
-            const primo = cat && cat.perValore && cat.perValore[0];
-            if (primo && typeof apriFlipCardHome === 'function') apriFlipCardHome(primo.id);
-        },
+        azione: ({ dati: { perValore: [prima] } }) => { if (prima) apriFlipCardHome(prima.id); },
 };
 
-function _primoPianoCorpo(d) {
-    if (!d) return { inline: '', blocco: '' };
-    const top = (d.perValore && d.perValore[0]) || null;
-    const inline = top
-        ? `<div class="ball-k-big ball-k-mono">${_ppEur(top.prezzo)}</div><span class="ball-k-lab">${_ppEsc(top.nome)} · la più preziosa</span>`
-        : '<div class="ball-k-mid">—</div><span class="ball-k-lab">nessuna carta ancora</span>';
-
-    const categorie = [
-        ['valore', 'Valore più alto', d.perValore],
-        ['su', _ppTitoloOscillazione('su'), d.su],
-        ['giu', _ppTitoloOscillazione('giu'), d.giu],
-        ['box', 'Box di maggior valore', d.box],
-    ].filter(c => c[2] && c[2].length);
-
-    if (!categorie.length) return { inline, blocco: '' };
-
-    const html = categorie.map(([cat, titolo, voci]) =>
-        `<div class="pp-gruppo" data-cat="${cat}">` +
-            `<div class="pp-titolo" role="button" tabindex="0" onclick="_ppApriPagina('${cat}', event)"><span>${titolo}</span><i class="fa-solid fa-chevron-right"></i></div>` +
-            `<div class="pp-fila">${voci.map(v => _ppMini(v, cat)).join('')}</div>` +
-        '</div>'
-    ).join('');
-
-    return { inline, blocco: `<div class="pp-wrap" data-n="${categorie.length}">${html}</div>` };
+function _primoPianoCorpo({ perValore, su, giu, box }) {
+    const [top] = perValore;
+    const gruppi = [
+        ['valore', 'Valore più alto', perValore],
+        ['su', _ppTitoloOscillazione('su'), su],
+        ['giu', _ppTitoloOscillazione('giu'), giu],
+        ['box', 'Box di maggior valore', box],
+    ].filter(([, , voci]) => voci.length);
+    return {
+        inline: top ? _ballNumero(formattaEuro(top.prezzo), `${escapeHtml(top.nome)} · la più preziosa`) : _ballTesto('—', 'nessuna carta ancora'),
+        blocco: !gruppi.length ? '' : `<div class="pp-wrap" data-n="${gruppi.length}">${gruppi.map(([cat, titolo, voci]) => `
+            <div class="pp-gruppo" data-cat="${cat}">
+                <div class="pp-titolo"${_ballTocca(`_ppApriPagina('${cat}', event)`)}><span>${titolo}</span><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="pp-fila">${voci.map(v => _ballMiniCarta(v, _ppApri(v, cat), _ppSopra(v, cat))).join('')}</div>
+            </div>`).join('')}</div>`,
+    };
 }
 
-function _ppMini(v, cat) {
-    const nome = _ppEsc(v.nome);
-    const tinta = (typeof _ballTintaDaNome === 'function') ? _ballTintaDaNome(v.nome) : 'hsl(260, 52%, 58%)';
-    const url = (v.immagine && typeof _urlImmagineVisualizzabile === 'function') ? _urlImmagineVisualizzabile(v.immagine, 128) : null;
-    const img = url ? `<img src="${_ppEsc(url)}" alt="" loading="lazy" onerror="this.remove();">` : '';
-    const copie = v.copie > 1 ? `<b class="pp-copie">×${v.copie}</b>` : '';
-    const varia = ((cat === 'su' || cat === 'giu') && v.varia != null)
-        ? `<b class="ball-mini-badge pp-var ${v.varia > 0 ? 'pp-su' : 'pp-giu'}">${_ppFmtVar(v.varia)}</b>`
-        : '';
-    return `<span class="ball-mini" style="background:linear-gradient(150deg, ${tinta}, rgba(0,0,0,.35))" title="${nome}" ` +
-        `data-id="${_ppEsc(v.id)}" data-tipo="${v.tipo}" data-cat="${cat}" role="button" tabindex="0" aria-label="${nome}" onclick="_ppClicMini(event, this)">` +
-        `<i></i><u></u>${img}${copie}${varia}</span>`;
-}
+const _ppSopra = (v, cat) => (v.copie > 1 ? `<b class="pp-copie">×${v.copie}</b>` : '') +
+    (cat === 'su' || cat === 'giu' ? `<b class="ball-mini-badge pp-var pp-${cat}">${_ppFmtVar(v.varia)}</b>` : '');
 
-function _ppClicMini(evt, el) {
-    if (evt) evt.stopPropagation();
-    if (typeof _editModeWidget !== 'undefined' && _editModeWidget) return;
-    if (typeof _vibraSeSupportato === 'function') _vibraSeSupportato(8);
-    const id = el.dataset.id;
-    if (el.dataset.tipo === 'box') {
-        if (typeof apriModificaSealed === 'function') apriModificaSealed(id);
-        return;
-    }
-    const origine = _PP_ORIGINE[el.dataset.cat];
-    if (typeof apriFlipCardHome === 'function') apriFlipCardHome(id, origine ? { origine } : {});
-}
+const _ppApri = (v, cat) => (v.tipo === 'box' ? `apriModificaSealed('${escapeJsAttr(v.id)}')` : _ballApriCarta(v.id, _PP_ORIGINE[cat]));
 
 function _ppApriPagina(cat, evt) {
-    if (evt) evt.stopPropagation();
-    if (typeof _editModeWidget !== 'undefined' && _editModeWidget) return;
-    if (typeof _vibraSeSupportato === 'function') _vibraSeSupportato(8);
     _ppCategoriaPagina = cat;
-    if (typeof apriDettaglioWidget === 'function') apriDettaglioWidget('primopiano', evt);
+    apriDettaglioWidget('primopiano', evt);
 }
 
 let _ppCategoriaPagina = 'valore';
@@ -387,7 +342,7 @@ function _ppRenderElencoPagina() {
         podioEl.innerHTML = inPodio.length ? `<div class="pp-podio">${inPodio.map((v, i) => {
             const perc = totColl > 0 ? Math.round(v.prezzo / totColl * 100) : null;
             const sottoTxt = v.copie > 1 ? `×${v.copie} · ${_ppEur(v.prezzo * v.copie)} in tutto` : (perc != null ? `${perc}% della collezione` : '');
-            return `<div class="pp-podio-voce pp-rango-${i + 1}" data-id="${_ppEsc(v.id)}" data-tipo="${v.tipo}" data-cat="${def.id}" role="button" tabindex="0" onclick="_ppClicMini(event, this)">
+            return `<div class="pp-podio-voce pp-rango-${i + 1}" role="button" tabindex="0" onclick="${_ppApri(v, def.id)}">
                 ${_ppFoto(v, i === 0 ? 300 : 240, `<span class="pp-medaglia pp-medaglia-${i + 1}">${i + 1}</span>`)}
                 <div class="pp-pag-nome">${_ppEsc(v.nome)}</div>
                 <b class="pp-podio-prezzo">${_ppEur(v.prezzo)}</b>
@@ -430,7 +385,7 @@ function _ppRenderElencoPagina() {
             valori = `<b>${_ppEur(v.prezzo)}</b><span>cad.</span>`;
         }
         return `
-            <div class="pp-pag-tile" data-id="${_ppEsc(v.id)}" data-tipo="${v.tipo}" data-cat="${def.id}" role="button" tabindex="0" onclick="_ppClicMini(event, this)">
+            <div class="pp-pag-tile" role="button" tabindex="0" onclick="${_ppApri(v, def.id)}">
                 ${_ppFoto(v, 200, extra)}
                 <div class="pp-pag-nome">${_ppEsc(v.nome)}</div>
                 <div class="pp-pag-valori">${valori}</div>

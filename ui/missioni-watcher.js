@@ -17,7 +17,6 @@ async function _watcherMissioniGiro() {
     if (sezioneMissioni && sezioneMissioni.classList.contains('active')) return;
 
     if (typeof MOTORE_MISSIONI === 'undefined' || typeof authGetUserId !== 'function') return;
-    if (typeof CSBar === 'undefined') return;
 
     _watcherMissioniInCorso = true;
     try {
@@ -26,13 +25,8 @@ async function _watcherMissioniGiro() {
 
         _watcherMissioniUltimoGiro = Date.now();
 
-        const risultato = await MOTORE_MISSIONI.valutaEAssegna();
-        const nuoveMissioni = (risultato && risultato.nuoveMissioni) || [];
-        const nuoviTraguardi = (risultato && risultato.nuoviTraguardi) || [];
-
-        if (!nuoveMissioni.length && !nuoviTraguardi.length) return;
-
-        await _missioniNotificaCompletamenti(nuoveMissioni, nuoviTraguardi);
+        const { nuoveMissioni, nuoviTraguardi } = await MOTORE_MISSIONI.valutaEAssegna();
+        _missioniNotificaCompletamenti(nuoveMissioni, nuoviTraguardi);
     } catch (e) {
         console.error('[missioni-watcher] giro di controllo fallito:', e);
     } finally {

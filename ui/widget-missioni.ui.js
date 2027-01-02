@@ -1,25 +1,19 @@
 // Widget e pagina Missioni.
 
 CATALOGO_WIDGET.missioni = {
-        titolo: 'Missioni', icona: 'fa-list-check',
+        titolo: 'Missioni', icona: 'fa-list-check', emblema: 'bandiera',
         preview: async () => {
-            try {
-                const userId = await authGetUserId();
-                if (!userId) return { righe: ['Accedi per vedere le missioni'], dati: { placeholder: true } };
-                const { data: righeFatte, error } = await missioniCompletateIdPerPeriodi(userId, [MOTORE_MISSIONI.giornoDiRoma()]);
-                if (error) throw error;
-                const pool = MOTORE_MISSIONI.missioniDiOggi(userId);
-                const idFatte = new Set((righeFatte || []).map(r => r.missione_id));
-                const voci = pool.map(m => ({ titolo: m.titolo, fatta: idFatte.has(m.id), ricompensa: m.ricompensa }));
-                const fatte = voci.filter(v => v.fatta).length;
-                return {
-                    righe: [`${fatte} di ${pool.length} oggi`],
-                    dati: { fatte, totali: pool.length, voci },
-                };
-            } catch (e) {
-                console.error('[missioni widget] preview:', e);
-                return { righe: ['Missioni del giorno'], dati: { placeholder: true } };
+            const userId = await authGetUserId();
+            if (!userId) return { righe: ['Accedi per vedere le missioni'] };
+            const { data, error } = await missioniCompletateIdPerPeriodi(userId, [MOTORE_MISSIONI.giornoDiRoma()]);
+            if (error) {
+                console.error('[missioni] tessera:', error.message);
+                return { righe: ['—'] };
             }
+            const idFatte = new Set(data.map(r => r.missione_id));
+            const voci = MOTORE_MISSIONI.missioniDiOggi(userId).map(m => ({ titolo: m.titolo, fatta: idFatte.has(m.id), ricompensa: m.ricompensa }));
+            const fatte = voci.filter(v => v.fatta).length, totali = voci.length;
+            return { righe: [`${fatte} di ${totali} oggi`], dati: { fatte, totali, voci } };
         },
 };
 

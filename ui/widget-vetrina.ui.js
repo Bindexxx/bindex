@@ -1,110 +1,84 @@
-// Widget Vetrina e ricerca della carta.
+// Widget Vetrina: una carta scelta, con la sua foto.
 
 CATALOGO_WIDGET.ultima_carta = {
-        titolo: 'Vetrina', icona: 'fa-star', multiIstanza: true,
+        titolo: 'Vetrina', icona: 'fa-star', emblema: 'stella', multiIstanza: true,
         preview: (w) => {
-            if (!w || w.cartaId == null) return { righe: ['Scegli una carta'], dati: { vuoto: true } };
-            const carta = carteReali.find(c => String(c.id) === String(w.cartaId));
-            if (!carta) return { righe: ['Carta non più disponibile'], dati: { vuoto: true } };
-            return {
-                righe: [carta.name || ''], immagine: carta.immagine, cardId: carta.id, rarita: carta.rarita,
-                dati: {
-                    nome: carta.name, codice: carta.code, prezzo: carta.price,
-                    variazione: carta.variation, variazioneNumerica: carta.variazioneNumerica,
-                    immagine: carta.immagine, id: carta.id,
-                },
-            };
+            const carta = _vetrinaCarta(w);
+            if (!carta) return { righe: [w.cartaId == null ? 'Scegli una carta' : 'Carta non più disponibile'] };
+            return { righe: [carta.name || ''], foto: _vetrinaFoto(carta) };
         },
         azione: (anteprima, punto, w) => {
-            if (!anteprima) return;
-            if (anteprima.cardId != null) apriFlipCardHome(anteprima.cardId);
+            const carta = _vetrinaCarta(w);
+            if (carta) apriFlipCardHome(carta.id);
             else _apriRicercaCartaVetrina(w.instanceId);
         },
 };
 
-let _vetrinaRicercaInstanceId = null;
+const _vetrinaCarta = (w) => carteReali.find(c => c.id === w.cartaId);
 
-function _escapeHtmlVetrina(str) {
-    return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+function _vetrinaFoto({ name, code, price, variation, variazioneNumerica, immagine }) {
+    const url = _urlImmagineVisualizzabile(immagine, 300);
+    if (!url) return '';
+    const colore = variazioneNumerica > 0 ? '--success' : variazioneNumerica < 0 ? '--danger' : '--text-muted';
+    return `<div class="vetrina-foto"><div>
+            <img src="${url}" alt="" onerror="this.parentElement.style.background = 'linear-gradient(150deg, ${_ballTintaDaNome(name)}, rgba(0,0,0,.35))'; this.remove();">
+            <div class="vetrina-dati">
+                <b>${escapeHtml(name)}</b>
+                ${code ? `<small>${escapeHtml(code)}</small>` : ''}
+                <p>${price != null ? `<b>${formattaEuro(price)}</b>` : ''}${variation ? ` <span style="color:var(${colore})">${escapeHtml(variation)}</span>` : ''}</p>
+            </div>
+        </div></div>`;
 }
 
+// ── La ricerca della carta ──
+
+let _vetrinaRicercaInstanceId = null;
+
 function _apriRicercaCartaVetrina(instanceId) {
+    const campo = document.getElementById('vetrinaRicercaInput');
     _vetrinaRicercaInstanceId = instanceId;
-    const input = document.getElementById('vetrinaRicercaInput');
-    if (input) input.value = '';
-    _renderRicercaCartaVetrina('');
+    campo.value = '';
+    _vetrinaCerca('');
     document.getElementById('vetrinaRicercaModal').style.display = 'flex';
-    if (input) setTimeout(() => input.focus(), 50);
+    setTimeout(() => campo.focus(), 50);
 }
 
 function _chiudiRicercaCartaVetrina() {
     document.getElementById('vetrinaRicercaModal').style.display = 'none';
-    _vetrinaRicercaInstanceId = null;
 }
 
-function _filtraRicercaCartaVetrina(valore) {
-    _renderRicercaCartaVetrina(valore);
-}
-
-function _renderRicercaCartaVetrina(valore) {
-    const container = document.getElementById('vetrinaRicercaLista');
-    if (!container) return;
-    const cerca = String(valore || '').toLowerCase().trim();
-
-    if (!cerca) {
-        const perPrezzo = (a, b) => (Number(b.price) || 0) - (Number(a.price) || 0);
-        const preziose = carteReali.filter(c => c.stato === 'collezione').slice().sort(perPrezzo).slice(0, 8);
-        const wishlist = carteReali.filter(c => c.tabella === 'wishlist').slice().sort(perPrezzo).slice(0, 8);
-        const griglia = (lista) => '<div class="vetrina-sugg">' + lista.map(c => {
-            const idAttr = _escapeHtmlVetrina(c.id).replace(/'/g, "\\'");
-            const url = c.immagine ? (_urlImmagineVisualizzabile(c.immagine, 128) || '') : '';
-            return `<div class="vetrina-sugg-c" role="button" tabindex="0" onclick="_selezionaCartaVetrina('${idAttr}')" title="${_escapeHtmlVetrina(c.name || '')}">` +
-                (url ? `<img src="${url}" alt="" onerror="this.outerHTML='<span class=&quot;vuota&quot;></span>'">` : '<span class="vuota"></span>') +
-                `<b>${_escapeHtmlVetrina(c.name || '')}</b><span>${c.price != null ? formattaEuro(c.price) : '—'}</span></div>`;
-        }).join('') + '</div>';
-        let html = '';
-        if (preziose.length) html += '<div class="vetrina-sugg-tit">Le tue più preziose</div>' + griglia(preziose);
-        if (wishlist.length) html += '<div class="vetrina-sugg-tit">Dalla Wishlist</div>' + griglia(wishlist);
-        container.innerHTML = html || '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:1rem 0;">Scrivi per cercare per nome o codice.</p>';
-        return;
+// Senza niente di scritto propone le più preziose.
+function _vetrinaCerca(testo) {
+    const cerca = testo.toLowerCase().trim(), nota = (frase) => `<p class="vetrina-nota">${frase}</p>`;
+    const clic = (c) => `role="button" tabindex="0" onclick="_selezionaCartaVetrina('${escapeJsAttr(c.id)}')" title="${escapeHtml(c.name)}"`;
+    let html;
+    if (cerca) {
+        html = carteReali.filter(c => (c.name || '').toLowerCase().includes(cerca) || (c.code || '').toLowerCase().includes(cerca)).slice(0, 30).map(c => {
+            const url = _urlImmagineVisualizzabile(c.immagine, 64);
+            return `<div class="widget-picker-riga" ${clic(c)}>
+                    ${url ? `<img src="${url}" alt="" onerror="this.style.visibility = 'hidden';">` : '<i class="fa-solid fa-image"></i>'}
+                    <span>${escapeHtml(c.name)}${c.code ? ` <small>· ${escapeHtml(c.code)}</small>` : ''}</span>
+                </div>`;
+        }).join('') || nota('Nessuna carta trovata.');
+    } else {
+        html = [['Le tue più preziose', 'carte'], ['Dalla Wishlist', 'wishlist']].map(([titolo, tabella]) => {
+            const carte = carteReali.filter(c => c.tabella === tabella).sort((a, b) => b.price - a.price).slice(0, 8);
+            return carte.length ? `<div class="vetrina-sugg-tit">${titolo}</div><div class="vetrina-sugg">${carte.map(c => {
+                const url = _urlImmagineVisualizzabile(c.immagine, 128), vuota = '<span class="vuota"></span>';
+                return `<div class="vetrina-sugg-c" ${clic(c)}>
+                        ${url ? `<img src="${url}" alt="" onerror="this.outerHTML='${escapeJsAttr(vuota)}'">` : vuota}
+                        <b>${escapeHtml(c.name)}</b><span>${formattaEuro(c.price)}</span>
+                    </div>`;
+            }).join('')}</div>` : '';
+        }).join('') || nota('Scrivi per cercare per nome o codice.');
     }
-
-    const risultati = carteReali
-        .filter(c => (c.name || '').toLowerCase().includes(cerca) || (c.code || '').toLowerCase().includes(cerca))
-        .slice(0, 30);
-
-    if (risultati.length === 0) {
-        container.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:1rem 0;">Nessuna carta trovata.</p>';
-        return;
-    }
-
-    container.innerHTML = risultati.map(c => {
-        const idAttr = _escapeHtmlVetrina(c.id).replace(/'/g, "\\'");
-        const nomeAttr = _escapeHtmlVetrina(c.name || '');
-        const url = c.immagine ? (_urlImmagineVisualizzabile(c.immagine, 64) || '') : '';
-        const thumb = url
-            ? `<img src="${url}" alt="" style="width:32px; height:44px; object-fit:cover; border-radius:4px; flex-shrink:0;" onerror="this.style.display='none';">`
-            : `<i class="fa-solid fa-image" style="width:32px; text-align:center; color:var(--text-muted); flex-shrink:0;"></i>`;
-        return `
-            <div class="widget-picker-riga" role="button" tabindex="0" onclick="_selezionaCartaVetrina('${idAttr}')" title="${nomeAttr}">
-                ${thumb}
-                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_escapeHtmlVetrina(c.name || '')}
-                    <span style="color:var(--text-muted); font-weight:400; font-size:0.78rem;">${c.code ? ' · ' + _escapeHtmlVetrina(c.code) : ''}</span>
-                </span>
-            </div>`;
-    }).join('');
+    document.getElementById('vetrinaRicercaLista').innerHTML = html;
 }
 
 function _selezionaCartaVetrina(cardId) {
-    if (!_vetrinaRicercaInstanceId) return;
     const w = _layoutWidget.find(x => x.instanceId === _vetrinaRicercaInstanceId);
-    if (w) w.cartaId = cardId;
+    w.cartaId = cardId;
     _salvaLayoutWidget();
     _chiudiRicercaCartaVetrina();
-    renderWidgetHome();
+    _leggiTessera(w);
 }
