@@ -36,6 +36,15 @@ const MISSIONE = { title: 'Missione completata', text: 'Apri 3 widget', icon: 'â
     if (lento) await pg.waitForTimeout(160);
     await pg.mouse.up();
   };
+  // un colpo verso il basso con l'ora di ogni movimento decisa qui, perchÃ© chi fa la prova puÃ² essere lento:
+  // passi = [[pixel, millisecondi], â€¦] dall'inizio, alzato = quando si lascia
+  const colpo = (pg, da, passi, alzato) => pg.evaluate(([da, passi, alzato]) => {
+    const manda = (tipo, dove, dy, ms) => dove.dispatchEvent(Object.defineProperty(
+      new PointerEvent(tipo, { bubbles: true, cancelable: true, pointerId: 7, clientX: da.x, clientY: da.y + dy }), 'timeStamp', { value: 1000 + ms }));
+    manda('pointerdown', document.elementFromPoint(da.x, da.y), 0, 0);
+    passi.forEach(([dy, ms]) => manda('pointermove', window, dy, ms));
+    manda('pointerup', window, passi[passi.length - 1][0], alzato);
+  }, [da, passi, alzato]);
 
   // 1. nell'app
   {
@@ -80,9 +89,13 @@ const MISSIONE = { title: 'Missione completata', text: 'Apri 3 widget', icon: 'â
     await trascina(pg, appesa, [[0, -260]], true);
     await fermo(pg, '.pokedex-ball-tendina');
     controlla('tirata su, si chiude e la pallina torna al suo posto', !(await aperta(pg)) && Math.abs((await inPosizione(pg, '.pokedex-ball-tendina')).sopra - chiusa.sopra) < 1);
-    await trascina(pg, chiusa, [[0, 45]]);
-    await fermo(pg, '.pokedex-ball-tendina');
+    await colpo(pg, chiusa, [[15, 100], [30, 200], [45, 300]], 305);
+    controlla('gli stessi 45 pixel, ma piano: torna su', !(await aperta(pg)));
+    await colpo(pg, chiusa, [[15, 20], [30, 40], [45, 60]], 260);
+    controlla('veloce, ma fermandosi prima di lasciare: torna su', !(await aperta(pg)));
+    await colpo(pg, chiusa, [[15, 20], [30, 40], [45, 60]], 65);
     controlla('un colpetto veloce basta ad aprirla', await aperta(pg));
+    await fermo(pg, '.pokedex-ball-tendina');
     await pg.mouse.click(schermo.x + 400, schermo.y);
     controlla('toccando fuori si chiude', !(await aperta(pg)));
 
