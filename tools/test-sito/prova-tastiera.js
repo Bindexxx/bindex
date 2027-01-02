@@ -142,12 +142,15 @@ const centro = (pg, selettore) => pg.evaluate(s => { const r = document.querySel
   await pg.keyboard.press('Enter');
   controlla('Tornando alla Home il cursore è sulla tessera da cui si era partiti', await p.arriva(TESSERA));
 
-  // ── Invio nell'istante in cui la Home si ridisegna da sola: il cursore torna al fotogramma dopo, qui tenuto fermo
-  await pg.evaluate(() => { const vera = window.requestAnimationFrame; window.riparti = () => { window.requestAnimationFrame = vera; }; window.requestAnimationFrame = () => 0; return renderWidgetHome({ daSola: true }); });
+  // ── La Home si ridisegna da sola: senza novità il cursore resta dov'è
+  uguale('…e ci resta quando la Home si aggiorna', await pg.evaluate(async (s) => { const t = document.querySelector(s); await renderWidgetHome({ daSola: true }); return document.activeElement === t; }, TESSERA), true);
+
+  // ── Invio nell'istante in cui la tessera si riscrive con un numero nuovo: il cursore torna al fotogramma dopo, qui tenuto fermo
+  await pg.evaluate(() => { const vera = window.requestAnimationFrame; window.riparti = () => { window.requestAnimationFrame = vera; }; window.requestAnimationFrame = () => 0; carteReali.pop(); return renderWidgetHome({ daSola: true }); });
   const perso = await pg.evaluate(() => document.activeElement === document.body);
   await pg.keyboard.press('Enter');
   await pg.evaluate(() => window.riparti());
-  uguale('Invio mentre la Home si ridisegna non va perso', [perso, await p.arriva('#visualizzazione.active')], [true, true]);
+  uguale('Invio mentre la tessera si riscrive non va perso', [perso, await p.arriva('#visualizzazione.active')], [true, true]);
   await p.chiudi();
 
   // ── Impostazioni su uno schermo stretto: le voci si aprono sul posto

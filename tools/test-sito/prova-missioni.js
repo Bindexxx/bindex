@@ -165,6 +165,14 @@ async function supabase(r) {
   };
   uguale('accesso: mai entrato, entrato ieri sera, già entrato oggi', [await accesso(), await accesso(mezzanotte - 60000), await accesso(mezzanotte)], [['accesso'], ['accesso'], []]);
 
+  // da tre in su un avviso solo
+  uguale('tre o più insieme: un avviso solo', await pg.evaluate(() => {
+    const voci = (n) => Array.from({ length: n }, (_, i) => ({ id: 'x' + i, titolo: 'N. ' + (i + 1) }));
+    _achievementNotificaSblocco = () => {};
+    [[3, 0], [4, 0], [0, 3], [0, 5], [2, 0]].forEach(([m, t]) => _missioniNotificaCompletamenti(voci(m), voci(t)));
+    return _annunci.splice(0).map(a => a.replace(/^.*?: /, ''));
+  }), ['3 missioni completate: N. 1, N. 2 e un\'altra', '4 missioni completate: N. 1, N. 2 e altre 2', '3 traguardi sbloccati: N. 1, N. 2 e un altro', '5 traguardi sbloccati: N. 1, N. 2 e altri 3', 'N. 1', 'N. 2']);
+
   uguale('nessun errore JavaScript', errori, []);
   await browser.close();
   chiudi();

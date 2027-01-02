@@ -72,7 +72,7 @@ const giorno = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString('sv');
   guaste.clear();
   await pg.click('#valoreContenuto button:has-text("Riprova")');
   await attendi('#valoreContenuto', 'dal secondo giorno qui c’è l’andamento');
-  uguale('primo giorno: il valore, e domani la differenza', await tessera('variazione_valore'), ['In raccolta', 'Variazione 50,00 € primo giorno misurato Domani compare la differenza con oggi.']);
+  uguale('primo giorno: il valore, e domani la differenza', await tessera('variazione_valore'), ['In raccolta', '50,00 € primo giorno misurato Domani compare la differenza con oggi.']);
 
   uguale('l\'istantanea poi si aggiorna ogni ora', await scatta(), 3600000);
   const scritta = () => db.storico_valore_collezione.find(r => r.giorno === giorno(0));
@@ -81,9 +81,9 @@ const giorno = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString('sv');
   // ── Sette giorni dopo
   db.storico_valore_collezione.push(...storico);
   await pg.evaluate(() => { _variazioneLetta = null; });
-  uguale('Valore: pezzi e media sulle copie', await tessera('valore_collezione'), ['50 €', await pg.evaluate(() => `Valore collezione ${formattaEuroTondo(50)} 3 pezzi · media ${formattaEuroTondo(50 / 3)} Le più preziose`)]);
+  uguale('Valore: pezzi e media sulle copie', await tessera('valore_collezione'), ['50 €', await pg.evaluate(() => `${formattaEuroTondo(50)} 3 pezzi · media ${formattaEuroTondo(50 / 3)} Le più preziose`)]);
   uguale('Variazione: prezzi + entrate + uscite fanno la differenza', await tessera('variazione_valore'),
-    ['+10,00 € in 7 giorni', 'Variazione +10,00 € in 7 giorni · 50,00 € oggi Prezzi +5,00 € Entrate (1) +25,00 € Uscite (1) −20,00 €']);
+    ['+10,00 € in 7 giorni', '+10,00 € in 7 giorni · 50,00 € oggi Prezzi +5,00 € Entrate (1) +25,00 € Uscite (1) −20,00 €']);
   guaste.add('movimenti_collezione');
   await pg.evaluate(() => { _variazioneLetta = null; });
   uguale('movimenti non letti: niente entrate inventate', await tessera('variazione_valore'), ['—', '']);

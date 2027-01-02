@@ -68,7 +68,7 @@ const BILL = '00000000-0000-4000-8000-0000000000bb', ADA = '00000000-0000-4000-8
   rotte();
 
   // ── Da fare
-  const rileggi = () => pg.evaluate(() => { _contaCodaErroriRecente = null; _dispositiviRecente = null; homeRileggi('missioni', 'richieste'); });
+  const rileggi = () => pg.evaluate(() => { _contaCodaErroriRecente = null; _dispositiviRecente = null; _widgetRichiesteLette = null; homeRileggi('missioni', 'richieste'); });      // come appena aperto il sito
   const daFare = async () => { await rileggi(); await pg.evaluate(() => renderPaginaDaFare()); return { riepilogo: await testo('#daFareRiepilogo'), voci: await testi('#daFareLista .co-tit'), fatte: await testi('#daFareLista .co-fatto s'), avviso: (await testo('#daFareLista .stato-vuoto')).replace(' Riprova', '') }; };
   await pg.evaluate(() => apriDettaglioWidget('dafare', null));
   await attendi('#daFareLista', 'Il gruppo adesso');
@@ -84,14 +84,14 @@ const BILL = '00000000-0000-4000-8000-0000000000bb', ADA = '00000000-0000-4000-8
   rotte();
   uguale('tornata la rete non c\'è niente di falso fra le cose fatte', await daFare(), { riepilogo: '3 cose da fare adesso · 2 opportunità', voci: TUTTE, fatte: ['Cosa di ieri'], avviso: '' });
 
-  // le notifiche
-  await pg.evaluate(() => { window.avvisi = []; _mostraNotificaPush = (t) => avvisi.push(t); });
-  const controlla = async () => { await rileggi(); return pg.evaluate(async () => { await _controllaNotifichePush(); return avvisi.splice(0); }); };
+  // la notifica nella tendina
+  await pg.evaluate(() => { window.avvisi = []; const vera = CSBar.avvisa; CSBar.avvisa = (tipo, x) => { avvisi.push(x.title); return vera(tipo, x); }; });
+  const controlla = () => pg.evaluate(async () => { await _controllaCarteDaSistemare(); return avvisi.splice(0); });
   const notifiche = [await controlla()];
-  rotte('correzioni_manuali_carte'); await pg.evaluate(() => { _contaCodaErroriUltimo = null; }); notifiche.push(await controlla());
+  rotte('correzioni_manuali_carte'); notifiche.push(await controlla());
   rotte(); notifiche.push(await controlla());
-  db.correzioni_manuali_carte.push({ id: 'k2', owner_id: IO.id, nome: 'Abra', creato_il: fa(0) }); notifiche.push(await controlla());
-  uguale('notifica solo quando ce n\'è una nuova davvero, non dopo un errore', notifiche, [[], [], [], ['Nuova carta da correggere in Inserimento']]);
+  db.correzioni_manuali_carte.push({ id: 'k2', owner_id: IO.id, nome: 'Abra', creato_il: fa(0) }); notifiche.push(await controlla(), await controlla());
+  uguale('notifica solo quando ce n\'è una nuova davvero, non dopo un errore', notifiche, [[], [], [], ['2 carte da sistemare'], []]);
 
   // due cose fatte una dietro l'altra, mentre la prima si sta ancora salvando
   db.correzioni_manuali_carte = [];

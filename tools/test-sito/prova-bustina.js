@@ -60,7 +60,8 @@ function supabaseFinto(stato) {
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: H });
     if (p === '/auth/v1/user') return manda(UTENTE);
     if (p.endsWith('/rpc/bustine_stato')) return manda({ giornaliera_disponibile: stato.pronta, saldo_guadagnate: 0, aperte_totali: 1284, aperte_giornaliere: 365, aperte_guadagnate: 919 });
-    if (p.endsWith('/rpc/apri_bustina')) return manda({ carte: CARTE, mesi_completati: 3, cutscene_giorno: 30, polvere_totale: 12450 });
+    if (p.endsWith('/rpc/polvere_saldo')) return manda(stato.saldo);
+    if (p.endsWith('/rpc/apri_bustina')) { stato.saldo += 55; return manda({ carte: CARTE, mesi_completati: 3, cutscene_giorno: 30, polvere_totale: 55 }); }
     if (/countdown_quotes/.test(p)) return manda(['Il Professor Oak è uscito a catturare qualche Pikachu e non è ancora tornato.']);
     if (/loading_quotes/.test(p)) return manda(['La Joy locale sta ancora controllando lo scorsoio della porta automatica.']);
     if (/\/object\/list\//.test(p)) return manda([{ name: 'mese1' }]);
@@ -107,7 +108,7 @@ const RETT = (sel) => { const e = document.querySelector(sel); if (!e) return nu
 async function prova(browser, base, nome, { dritto, minimo, ...schermo }, esiti) {
   const ok = (cosa, bene, dettaglio) => esiti.push([`${nome}: ${cosa}`, bene, dettaglio]);
   const ctx = await browser.newContext({ ...schermo, serviceWorkers: 'block' });
-  const stato = { pronta: false };
+  const stato = { pronta: false, saldo: 1200 };
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => (/\.supabase\.co\//.test(r.request().url()) ? supabaseFinto(stato)(r) : r.abort()));
   await ctx.routeWebSocket(/supabase\.co/, (ws) => ws.close());
   const pg = await ctx.newPage();
@@ -224,6 +225,8 @@ async function prova(browser, base, nome, { dritto, minimo, ...schermo }, esiti)
   ok('riepilogo, nuove in verde e doppioni in rosso', colori[0] === 'rgb(29, 107, 64)' && colori[1] === 'rgb(139, 0, 0)' && colori[2] === colori[1] && colori[3] === colori[0], colori);
   const esito = await pg.evaluate(() => [...document.querySelectorAll('#bustinaSummaryBody tr')].map(r => r.cells[2].innerText).join(' · '));
   ok('riepilogo, l\'esito di ogni carta', esito === 'Nuova! · +50 Polvere · +5 Polvere · Nuova!', esito);
+  const saldo = await pg.evaluate(() => document.querySelector('[data-csb="currency"]').getAttribute('aria-label'));
+  ok('la polvere dei doppioni si vede subito nella barra in alto', saldo === 'Polvere: 1255', saldo);
   ok('nessun errore nella pagina', errori.length === 0, errori);
   await ctx.close();
 }

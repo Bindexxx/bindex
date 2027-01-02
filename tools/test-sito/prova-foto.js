@@ -365,7 +365,7 @@ const file = (name = 'foto.png', mimeType = 'image/png') => ({ name, mimeType, b
     uguale('dal codice QR si apre la pagina, e l\'indirizzo torna pulito', await pg.evaluate(() => [document.getElementById('foto').classList.contains('active'), location.search]), [true, '']);
     await pg.evaluate(() => { fotoAvviaSessione(); });
     uguale('sessione con le foto non lette: lo dice, e non fa rifotografare tutto', [await avviso(), await pg.locator('#ftSessione').count()], ['Non riesco a leggere le foto: controlla la connessione e riprova.', 0]);
-    uguale('la tessera non inventa numeri', await pg.evaluate(() => CATALOGO_WIDGET.foto.preview()), { righe: ['—'], dati: null });
+    uguale('la tessera non inventa numeri', await pg.evaluate(() => CATALOGO_WIDGET.foto.preview()), { righe: ['—'] });
     guaste.clear();
     await pg.click('#fotoContenuto button:has-text("Riprova")');
     await attendi('#foto .ft-testa', '0/ 3');
