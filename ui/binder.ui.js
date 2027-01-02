@@ -280,30 +280,8 @@ function _chiudiBinderDettaglio() {
     document.getElementById('bindersContenitoriGrid').style.display = '';
 }
 
-let _binderImpostazioniResizeHandler = null;
-
-function _binderImpostazioniPosiziona() {
-    const modal = document.getElementById('binderImpostazioniModal');
-    const r = (typeof _rettangoloSchermoCornice === 'function') ? _rettangoloSchermoCornice() : null;
-    if (!modal || !r) return;
-    modal.style.top = r.top + 'px';
-    modal.style.left = r.left + 'px';
-    modal.style.width = r.width + 'px';
-    modal.style.height = r.height + 'px';
-    modal.style.borderRadius = r.borderRadius;
-    const contenuto = modal.querySelector('.modal-content');
-    if (contenuto) contenuto.style.borderRadius = r.borderRadius;
-}
-
 function apriImpostazioniBinderAttivo() {
-    const modal = document.getElementById('binderImpostazioniModal');
-    if (!modal) return;
-    modal.style.display = 'flex';
-    _binderImpostazioniPosiziona();
-    if (!_binderImpostazioniResizeHandler) {
-        _binderImpostazioniResizeHandler = () => _binderImpostazioniPosiziona();
-        window.addEventListener('resize', _binderImpostazioniResizeHandler);
-    }
+    document.getElementById('binderImpostazioniModal').style.display = 'flex';
     _binderImpostazioniTab('generali');
     _binderColoreDisegnaScelte();
     _binderEscludiValoreSincronizza(_bindersElenco.find(b => String(b.id) === String(_binderAttivo)));
@@ -340,12 +318,7 @@ async function binderSceltaColore(colore) {
 }
 
 function chiudiImpostazioniBinderAttivo() {
-    const modal = document.getElementById('binderImpostazioniModal');
-    if (modal) modal.style.display = 'none';
-    if (_binderImpostazioniResizeHandler) {
-        window.removeEventListener('resize', _binderImpostazioniResizeHandler);
-        _binderImpostazioniResizeHandler = null;
-    }
+    document.getElementById('binderImpostazioniModal').style.display = 'none';
 }
 
 function _binderImpostazioniTab(tab) {

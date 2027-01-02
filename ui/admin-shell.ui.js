@@ -27,8 +27,7 @@ async function tentaLogin() {
     if (!error || error.message !== 'Invalid login credentials') break;
   }
   if (error) {
-    elErr.textContent = '❌ ' + (error.message === 'Invalid login credentials' ? 'Nome utente o password errati.'
-      : error.code === 'user_banned' ? 'Account sospeso o disattivato.' : error.message);
+    elErr.textContent = '❌ ' + messaggioErroreAccesso(error);
     elErr.style.display = 'block';
     elSubmit.disabled = false;
     elSubmit.textContent = 'Accedi';
@@ -53,7 +52,11 @@ async function controllaRuoloEAvvia() {
 
   const { data: profilo, error } = await adminProfiloRuolo(sessione.user.id);
 
-  if (error || !profilo || profilo.role !== 'admin') {
+  if (error || profilo.role !== 'admin') {
+    if (error && error.code !== 'PGRST116') {       // PGRST116 = l'account non c'è; gli altri: non si è letto
+      deniedScreen.querySelector('h1').textContent = '⛔ Accesso non riuscito';
+      deniedScreen.querySelector('p').textContent = `Non riesco a leggere il tuo account: ${motivoErrore(error)}. Ricarica la pagina per riprovare.`;
+    }
     mostraSolo(deniedScreen);
     return;
   }
@@ -71,13 +74,14 @@ async function controllaRuoloEAvvia() {
     (profilo.username || sessione.user.email) + ' — admin';
   mostraSolo(dash);
   document.querySelector(`.tab-btn[data-tab="${CSS.escape(location.hash.slice(1))}"]`)?.click();   // admin.html#segnalazioni
+  caricaWip();
+  caricaCatalogoAdmin();
+  caricaShopAdmin();
+  await caricaUtenti();       // le altre schede mostrano i loro nomi
+  caricaPcEstensione();
   caricaRichieste();
-  caricaUtenti();
+  caricaSegnalazioni();
   caricaLogAdmin();
-  if (typeof caricaSegnalazioni === 'function') caricaSegnalazioni();
-  if (typeof caricaWip === 'function') caricaWip();
-  if (typeof caricaCatalogoAdmin === 'function') caricaCatalogoAdmin();
-  if (typeof caricaShopAdmin === 'function') caricaShopAdmin();
 }
 
 let _mfaModo = null;
@@ -262,7 +266,9 @@ function adminDialog(opz) {
 
     document.getElementById('adm-dialog-titolo').textContent = opz.titolo || 'Conferma';
     document.getElementById('adm-dialog-testo').textContent = opz.testo || '';
+    document.getElementById('adm-dialog-codice').textContent = opz.codice || '';
     ok.textContent = opz.conferma || 'Conferma';
+    annulla.textContent = opz.annulla || 'Annulla';
     ok.className = opz.pericolo ? 'btn-small btn-danger' : 'btn-main';
     if (opz.pericolo) ok.style.padding = '9px 16px';
 
@@ -295,12 +301,22 @@ function adminDialog(opz) {
       chiudi({ motivo: r ? r.value : null, nota: nota.value.trim() || null });
     };
     annulla.onclick = () => chiudi(null);
-    bg.onclick = (e) => { if (e.target === bg) chiudi(null); };
+    bg.onclick = (e) => { if (e.target === bg && !opz.codice) chiudi(null); };
     document.addEventListener('keydown', tasto);
     bg.style.display = 'flex';
   });
 }
 
-function _etichettaStatoRichiesta(s) {
-  return ({ pending: 'da approvare', approved: 'approvata', rejected: 'rifiutata' })[s] || s;
+// La password nuova si vede solo qui: resta finché non si chiude, anche dopo averla mandata.
+async function mostraPasswordNuova(nome, password) {
+  const testo = `Bindex — la tua nuova password è: ${password}`;
+  const opzioni = { titolo: `Nuova password per ${nome}`, testo: 'Mandala adesso: dopo non si può più rileggere.', codice: password, conferma: navigator.share ? '📤 Condividi' : '📋 Copia', annulla: 'Chiudi' };
+  while (await adminDialog(opzioni)) {
+    try {
+      if (navigator.share) await navigator.share({ text: testo });
+      else { await navigator.clipboard.writeText(testo); mostraStatus('Copiata.', true); }
+    } catch (e) {
+      if (e.name !== 'AbortError') mostraStatus('Non riesco a mandarla: scrivila a mano.', false);
+    }
+  }
 }

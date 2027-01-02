@@ -172,37 +172,12 @@ function closeQrModal() {
 
 let _condividiLinkCorrente = null;
 
-let _condividiShareResizeHandler = null;
-
-function _condividiSharePosiziona() {
-    const modal = document.getElementById('condividiShareModal');
-    const r = (typeof _rettangoloSchermoCornice === 'function') ? _rettangoloSchermoCornice() : null;
-    if (!modal || !r) return;
-    modal.style.top = r.top + 'px';
-    modal.style.left = r.left + 'px';
-    modal.style.width = r.width + 'px';
-    modal.style.height = r.height + 'px';
-    modal.style.borderRadius = r.borderRadius;
-}
-
 function apriCondividiPannelloShare() {
-    const modal = document.getElementById('condividiShareModal');
-    if (!modal) return;
-    modal.style.display = 'flex';
-    _condividiSharePosiziona();
-    if (!_condividiShareResizeHandler) {
-        _condividiShareResizeHandler = () => _condividiSharePosiziona();
-        window.addEventListener('resize', _condividiShareResizeHandler);
-    }
+    document.getElementById('condividiShareModal').style.display = 'flex';
 }
 
 function chiudiCondividiPannelloShare() {
-    const modal = document.getElementById('condividiShareModal');
-    if (modal) modal.style.display = 'none';
-    if (_condividiShareResizeHandler) {
-        window.removeEventListener('resize', _condividiShareResizeHandler);
-        _condividiShareResizeHandler = null;
-    }
+    document.getElementById('condividiShareModal').style.display = 'none';
 }
 
 async function _condividiScegli(key) {

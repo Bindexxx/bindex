@@ -17,6 +17,16 @@ function formattaEuroVariazione(v) {
     return (n > 0 ? '+' : '−') + formattaEuro(Math.abs(n));
 }
 
+// Le tendine di carte e sealed, nell'ordine in cui si vedono.
+const LINGUE_CARTE = ['IT', 'EN', 'DE', 'FR', 'ES', 'PT', 'JP', 'KOR', 'CHN', 'CHN-T', 'IND', 'THAI', 'RU'];
+const CONDIZIONI_CARTE = ['MT', 'NM+', 'NM', 'NM-', 'EX+', 'EX', 'EX-', 'GD+', 'GD', 'GD-', 'LP+', 'LP', 'LP-', 'PL+', 'PL', 'PL-', 'PO+', 'PO'];
+const INTEGRITA_PACKAGING_OPZIONI = [
+    { value: 'sigillato_integro', label: 'Sigillato integro' },
+    { value: 'sigillo_danneggiato', label: 'Sigillo danneggiato' },
+    { value: 'confezione_danneggiata', label: 'Confezione danneggiata' },
+    { value: 'aperto_non_sealed', label: 'Aperto (non sealed)' },
+];
+
 // "1 carta", "12 carte"
 function numeroDi(n, uno, piu) {
     return `${n} ${n === 1 ? uno : piu}`;
@@ -40,7 +50,7 @@ function euroDaTesto(testo) {
     return /^\d*\.?\d*$/.test(s) && /\d/.test(s) ? Number(s) : null;
 }
 
-// Perché un accesso è stato rifiutato (app e pagine pubbliche; admin.html ha la sua copia in ui/admin-shell.ui.js).
+// Perché un accesso è stato rifiutato.
 function messaggioErroreAccesso(error) {
     if (error.message === 'Invalid login credentials') return 'Nome utente o password errati.';
     if (error.code === 'user_banned') return 'Il tuo account è sospeso o disattivato: scrivi a chi gestisce Bindex.';
@@ -66,9 +76,10 @@ function escapeJsAttr(str) {
         .replace(/>/g, '&gt;');
 }
 
-// Perché una lettura o un salvataggio non è riuscito, detto a chi usa il sito: senza un codice è la rete che manca.
+// Perché una lettura o un salvataggio non è riuscito, detto a chi usa il sito: senza un codice (o uno stato, per i file)
+// è la rete che manca.
 function motivoErrore(error) {
-    return error.code ? error.message : 'controlla la connessione';
+    return error.code || error.status ? error.message : 'controlla la connessione';
 }
 
 // Finché un lavoro non è finito, un altro con la stessa chiave non parte: due tocchi veloci non salvano due volte.

@@ -154,6 +154,29 @@ async function _impostazioniCopiaLog() {
     catch (_) { copiaAMano(testo, 'Copia il log'); }
 }
 
+// «Hai trovato un Caterpie?»: la segnalazione arriva all'admin col registro degli ultimi eventi.
+async function segnalaCaterpie() {
+    const campo = document.getElementById('bugDescrizione'), descrizione = campo.value.trim();
+    if (!descrizione) { mostraAvviso('Scrivi prima che cosa non funzionava.'); campo.focus(); return; }
+    await unoPerVolta('segnalazione', async () => {
+        const log = _logDiagnosticoTesto();
+        const { error } = await segnalazioniBugInvia({
+            ownerId: await authGetUserId(), descrizione, logDiagnostico: log, pagina: _logDiagnosticoPagina(),
+            browser: navigator.userAgent, schermo: `${window.innerWidth}x${window.innerHeight}`,
+        });
+        if (!error) {
+            campo.value = '';
+            mostraAvviso('Caterpie catturato! Grazie della segnalazione, l\'admin la vedrà a breve.', { icona: 'caterpie' });
+            return;
+        }
+        const testo = `Ho catturato un Caterpie!\n\nDescrizione: ${descrizione}\n\nPagina: ${location.href}\nData: ${new Date().toLocaleString('it-IT')}\n\n--- Log diagnostico ---\n${log}`;
+        try {
+            await navigator.clipboard.writeText(testo);
+            mostraAvviso(`Segnalazione non salvata: ${motivoErrore(error)}.\n\nHo copiato negli appunti il testo completo, con il log diagnostico: incollalo in un messaggio all'admin, o riprova tra poco.`, { icona: 'caterpie' });
+        } catch (_) { copiaAMano(testo, 'Segnalazione non salvata: mandala all\'admin'); }
+    });
+}
+
 function _impostazioniTornaHub() {
     if (typeof importCsvChiudi === 'function') importCsvChiudi();
     const cerca = document.getElementById('impCerca');

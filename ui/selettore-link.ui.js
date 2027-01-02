@@ -61,7 +61,7 @@ function _selLinkTesta(esito) {
 // Salva con il link di un'altra pagina: l'estensione non saprebbe che carta è. Restituisce l'avviso da mostrare al posto del
 // salvataggio, '' se non ce ne sono.
 async function selLinkPrimaDiSalvare() {
-    const tr = _selRigheDati().find(x => { const link = !x.dataset.blocco && selLinkLeggi(_selInput(x)?.value); return link && !link.url; });
+    const tr = insRighe(false).find(x => { const link = !x.dataset.blocco && selLinkLeggi(_selInput(x)?.value); return link && !link.url; });
     const esito = tr && await _selAggiornaRiga(tr, { mostra: false });
     if (!esito) return '';
     _selMostraPannello(tr, esito);

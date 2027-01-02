@@ -2164,7 +2164,7 @@ renderHistory();
 if (BX.testo) { q.value = BX.testo; writeFields(parseText(q.value)); }
 loadAkinator();
 search();
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !dlg.open) bxChiama("selRicercaChiudi"); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && !dlg.open) bxChiama("selRicercaChiudi"); });
 </script>
 </body>
 </html>

@@ -3,12 +3,7 @@
 // Una voce per ogni sezione di index.html. Con le frecce, perché le funzioni stanno in file caricati dopo questo.
 const PAGINE = {
     visualizzazione: () => apriPaginaCollezione(),
-    inserimento: async () => {
-        if (!(await caricaInserimento())) return;       // i suoi file arrivano dopo (ui/carica-dopo.ui.js)
-        if (!_locationComuneCaricata) caricaSelectLocationComune();
-        caricaCarteConProblemi();
-        insFocusPrimoCampo();
-    },
+    inserimento: async () => { if (await caricaInserimento()) insApriPagina(); },       // i suoi file arrivano dopo (ui/carica-dopo.ui.js)
     prezzi: () => apriPaginaPrezzi(),
     achievement: () => renderPaginaAchievement(),
     binder: () => apriWidgetBinders(),

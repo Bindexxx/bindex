@@ -1,239 +1,221 @@
-// Admin, Richieste: elenco, approvazione e rifiuto.
+// Admin, Da approvare: elenco e filtri, approvazione e rifiuto, esportazione, archivio, copie pubbliche delle foto.
 
-function _etichettaTipoRichiesta(type, slot) {
-  if (type === 'password_reset') return 'Reset password';
-  if (type === 'username_change') return 'Cambio username';
-  if (type === 'binder_nome') return 'Nome Binder';
-  if (type === 'scaffale_nome') return 'Nome Scaffale';
-  if (type === 'photo_upload') {
-    if (slot === 'card_back') return 'Retro carta';
-    if (slot === 'binder_cover') return 'Copertina Binder';
-    if (slot === 'profilo') return 'Foto profilo';
-    return 'Foto Binder';
-  }
-  return type;
-}
+const RQ_TIPI = {
+  password_reset: { nome: 'Reset password' },
+  username_change: { nome: 'Cambio username', titolo: 'Cambio username', testo: 'Le sessioni attive di questo utente verranno revocate: dovrà rifare login con il nuovo username. Verifica di aver letto correttamente il nuovo username.' },
+  photo_upload: { nome: 'Foto', titolo: 'Approvare la foto?' },
+  binder_nome: { nome: 'Nome Binder', titolo: 'Approvare il nome?', testo: 'Il nuovo nome sostituirà quello del binder.' },
+  scaffale_nome: { nome: 'Nome Scaffale', titolo: 'Approvare il nome?', testo: 'Il nuovo nome sostituirà quello dello scaffale.' },
+};
+// Nei binder pubblicati le foto si vedono anche senza accesso: dopo l'approvazione se ne fa una copia pubblica, nella
+// cartella scritta qui. La foto profilo la vede solo il gruppo, e non si copia.
+const RQ_FOTO = {
+  card_back: { nome: 'Retro carta', uso: 'come retro carta personalizzato', cartella: 'carta' },
+  binder_cover: { nome: 'Copertina Binder', uso: 'come copertina del Binder', cartella: 'binder' },
+  profilo: { nome: 'Foto profilo', uso: 'come foto profilo' },
+};
+const RQ_STATI = { pending: 'da approvare', approved: 'approvata', rejected: 'rifiutata' };
 
-async function _popolaFiltroUtenteRichieste() {
-  const sel = document.getElementById('filtroUtenteRichieste');
-  if (sel.options.length > 1) return;
-  const { data } = await adminListaUtentiPerFiltro();
-  (data || []).forEach(u => {
-    const opt = document.createElement('option');
-    opt.value = u.id;
-    opt.textContent = u.username || u.id;
-    sel.appendChild(opt);
-  });
-}
+let _richieste = [];          // le righe del database; in più «media» e «anteprima» per le foto, «prima» per i nomi
+let _richiesteGiro = 0;
+let _nascondiGiaGestite = false;
+
+const _richiesteFiltro = (nome) => document.getElementById(`filtro${nome}Richieste`);
+const _richiestaNome = (r) => (r.type === 'photo_upload' && RQ_FOTO[r.media?.slot] || RQ_TIPI[r.type] || { nome: r.type }).nome;
 
 async function _aggiornaContatoreRichieste() {
-  const { count } = await adminContaRichiestePendenti();
-  const elC = document.getElementById('count-richieste');
-  elC.textContent = count || 0;
-  elC.classList.toggle('zero', !count);
+  const { count, error } = await adminContaRichiestePendenti();
+  if (error) return console.error('[admin] richieste da approvare:', error.message);
+  const numero = document.getElementById('count-richieste');
+  numero.textContent = count;
+  numero.classList.toggle('zero', !count);
 }
 
 async function caricaRichieste() {
-  const cont = document.getElementById('richieste-list');
-  await _popolaFiltroUtenteRichieste();
-  await _aggiornaContatoreRichieste();
-
-  const tipo = document.getElementById('filtroTipoRichieste').value;
-  const utente = document.getElementById('filtroUtenteRichieste').value;
-  const stato = document.getElementById('filtroStatoRichieste').value;
-  const dataDa = document.getElementById('filtroDataDaRichieste').value;
-  const dataA = document.getElementById('filtroDataARichieste').value;
-
+  const giro = ++_richiesteGiro;
+  _aggiornaContatoreRichieste();
+  const [tipo, utente, stato, dal, al] = ['Tipo', 'Utente', 'Stato', 'DataDa', 'DataA'].map(nome => _richiesteFiltro(nome).value);
   let query = adminQueryRichieste();
   if (tipo !== 'all') query = query.eq('type', tipo);
   if (utente !== 'all') query = query.eq('user_id', utente);
   if (stato !== 'all') query = query.eq('status', stato);
-  if (dataDa) query = query.gte('created_at', dataDa + 'T00:00:00');
-  if (dataA) query = query.lte('created_at', dataA + 'T23:59:59');
+  if (dal) query = query.gte('created_at', inizioGiorno(dal));
+  if (al) query = query.lt('created_at', inizioGiorno(al, 1));
 
   const { data, error } = await _selectTuttePagine(query);
-  if (error) { cont.innerHTML = `<div class="empty-state">Errore: ${escAttr(error.message)}</div>`; return; }
-  _ultimeRichiesteCaricate = data || [];
+  if (!error) await Promise.all([_richiesteLeggiFoto(data), _richiesteLeggiNomi(data)]);
+  if (giro !== _richiesteGiro) return;        // intanto hai cambiato filtro
+  _richieste = data || [];
+  if (error) document.getElementById('richieste-list').innerHTML = `<div class="empty-state">Errore: ${escapeHtml(error.message)}</div>`;
+  else renderRichieste();
+}
 
-  const userIds = [...new Set(_ultimeRichiesteCaricate.map(r => r.user_id).filter(Boolean))];
-  _mappaUsernameRichieste = {};
-  if (userIds.length > 0) {
-    const { data: profili, error: erroreProfili } = await adminProfiliPerIds(userIds);
-    if (!erroreProfili && profili) {
-      _mappaUsernameRichieste = Object.fromEntries(profili.map(p => [p.id, p.username]));
-    }
-  }
+// Che foto è ognuna e, per quelle da approvare, l'anteprima. L'id lo scrive chi fa la richiesta: se non è un id si salta,
+// o il database rifiuta tutto l'elenco.
+async function _richiesteLeggiFoto(righe) {
+  const foto = righe.filter(r => r.type === 'photo_upload' && eUuid(r.payload?.media_id));
+  const { data, error } = await adminUserMediaPerIds([...new Set(foto.map(r => r.payload.media_id))]);
+  if (error) console.error('[admin] foto delle richieste:', error.message);
+  await Promise.all(foto.map(async (r) => {
+    r.media = data.find(m => m.id === r.payload.media_id);
+    if (!r.media || r.status !== 'pending') return;
+    const firmata = await adminSignedUrlUserMedia(r.media.storage_path, 600);
+    r.anteprima = firmata.data?.signedUrl;
+  }));
+}
 
-  const mediaIds = [...new Set(_ultimeRichiesteCaricate
-    .filter(r => r.type === 'photo_upload' && r.status === 'pending' && r.payload?.media_id)
-    .map(r => r.payload.media_id))];
-  _mappaAnteprimaFotoRichieste = {};
-  _mappaSlotRichieste = {};
-  if (mediaIds.length > 0) {
-    const { data: mediaRows } = await adminUserMediaPerIds(mediaIds);
-    if (mediaRows) {
-      mediaRows.forEach(m => { _mappaSlotRichieste[m.id] = m.slot; });
-      const urls = await Promise.all(mediaRows.map(async (m) => {
-        const { data: signed } = await adminSignedUrlUserMedia(m.storage_path, 600);
-        return [m.id, signed?.signedUrl || null];
-      }));
-      _mappaAnteprimaFotoRichieste = Object.fromEntries(urls);
-    }
-  }
-
-  _mappaPrimaRichieste = {};
-  await Promise.all(_ultimeRichiesteCaricate
-    .filter(r => (r.type === 'binder_nome' || r.type === 'scaffale_nome') && r.status === 'pending')
-    .map(async (r) => {
-      try {
-        const { data, error } = await adminContestoRichiesta(r.id);
-        const riga = Array.isArray(data) ? data[0] : data;
-        if (!error && riga && riga.prima) _mappaPrimaRichieste[r.id] = riga.prima;
-      } catch (e) { console.error('[admin] contesto richiesta:', e); }
-    }));
-
-  renderRichieste();
+// Il nome che il binder o lo scaffale ha adesso.
+async function _richiesteLeggiNomi(righe) {
+  await Promise.all(righe.filter(r => r.status === 'pending' && /^(binder|scaffale)_nome$/.test(r.type)).map(async (r) => {
+    const { data, error } = await adminContestoRichiesta(r.id);
+    if (error) console.error('[admin] contesto richiesta:', error.message);
+    else r.prima = data[0]?.prima;
+  }));
 }
 
 function renderRichieste() {
-  const cont = document.getElementById('richieste-list');
-  const elenco = _nascondiGiaGestite
-    ? _ultimeRichiesteCaricate.filter(r => r.status === 'pending')
-    : _ultimeRichiesteCaricate;
-
-  if (elenco.length === 0) {
-    cont.innerHTML = '<div class="empty-state">Nessuna richiesta trovata con i filtri attuali.</div>';
-    return;
-  }
-
-  cont.innerHTML = elenco.map(r => {
-    const utente = escAttr(_mappaUsernameRichieste[r.user_id] || r.user_id);
-    let dettaglio = '';
-    if (r.type === 'username_change' && r.payload?.nuovo_username) {
-      dettaglio = `<div class="rq-pd"><span class="prima">${utente}</span><span class="freccia">→</span><span class="dopo">${escAttr(r.payload.nuovo_username)}</span></div>`;
-    }
-    if (r.type === 'binder_nome' && r.payload?.nome_proposto && _mappaPrimaRichieste[r.id]) {
-      dettaglio = `<div class="rq-pd"><span class="prima">${escAttr(_mappaPrimaRichieste[r.id])}</span><span class="freccia">→</span><span class="dopo">${escAttr(r.payload.nome_proposto)}</span></div>`;
-    } else if (r.type === 'binder_nome' && r.payload?.nome_proposto) {
-      dettaglio = `<div class="rq-pd"><span class="freccia">Nuovo nome del binder:</span><span class="dopo">${escAttr(r.payload.nome_proposto)}</span></div>`;
-    }
-    if (r.type === 'scaffale_nome' && r.payload?.nome_proposto && _mappaPrimaRichieste[r.id]) {
-      dettaglio = `<div class="rq-pd"><span class="prima">${escAttr(_mappaPrimaRichieste[r.id])}</span><span class="freccia">→</span><span class="dopo">${escAttr(r.payload.nome_proposto)}</span></div>`;
-    } else if (r.type === 'scaffale_nome' && r.payload?.nome_proposto) {
-      dettaglio = `<div class="rq-pd"><span class="freccia">Nuovo nome dello scaffale:</span><span class="dopo">${escAttr(r.payload.nome_proposto)}</span></div>`;
-    }
-    const urlFoto = r.type === 'photo_upload' ? _mappaAnteprimaFotoRichieste[r.payload?.media_id] : null;
-    const slotFoto = r.type === 'photo_upload' ? _mappaSlotRichieste[r.payload?.media_id] : null;
-
-    return `
-    <div class="rq-card row" data-id="${r.id}" data-type="${r.type}" data-user-id="${r.user_id || ''}" data-media-id="${r.payload?.media_id || ''}" data-slot="${slotFoto || ''}" data-utente="${utente}">
-      ${urlFoto ? `<img class="rq-foto" src="${escAttr(urlFoto)}" alt="Anteprima" data-clic="richiestaApriFoto">` : ''}
-      <div class="main">
-        <div class="name">${_etichettaTipoRichiesta(r.type, slotFoto)} <span class="badge ${r.status}">${_etichettaStatoRichiesta(r.status)}</span></div>
-        <div class="meta mono">${utente} · ${fmtData(r.created_at)}</div>
-        ${dettaglio}
-        ${r.admin_note ? `<div class="rq-nota">Nota: ${escAttr(r.admin_note)}</div>` : ''}
-      </div>
-      <div class="row-azioni rq-azioni">
-        ${r.status === 'pending' ? `
-          <button class="btn-small btn-approve" data-action="approve">✔ Approva</button>
-          <button class="btn-small btn-reject" data-action="reject">✘ Rifiuta</button>
-        ` : ''}
-      </div>
-    </div>`;
-  }).join('');
-
-  cont.querySelectorAll('button[data-action]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const riga = btn.closest('.row');
-      const id = riga.dataset.id;
-      const tipo = riga.dataset.type;
-      const azione = btn.dataset.action;
-      const mediaId = riga.dataset.mediaId;
-      const slotFoto = riga.dataset.slot;
-      const ownerUserId = riga.dataset.userId;
-
-      if (azione === 'approve' && tipo === 'username_change') {
-        if (!await adminDialog({ titolo: 'Cambio username', testo: 'Le sessioni attive di questo utente verranno revocate: dovrà rifare login con il nuovo username. Verifica di aver letto correttamente il nuovo username.', conferma: 'Approva' })) return;
-      }
-      if (azione === 'approve' && tipo === 'photo_upload') {
-        const etichettaConferma = slotFoto === 'card_back' ? 'come retro carta personalizzato' : 'come copertina del Binder';
-        if (!await adminDialog({ titolo: 'Approvare la foto?', testo: `Verrà usata ${etichettaConferma}.`, conferma: 'Approva' })) return;
-      }
-      if (azione === 'approve' && tipo === 'binder_nome') {
-        if (!await adminDialog({ titolo: 'Approvare il nome?', testo: 'Il nuovo nome sostituirà quello del binder.', conferma: 'Approva' })) return;
-      }
-      if (azione === 'approve' && tipo === 'scaffale_nome') {
-        if (!await adminDialog({ titolo: 'Approvare il nome?', testo: 'Il nuovo nome sostituirà quello dello scaffale.', conferma: 'Approva' })) return;
-      }
-
-      let nota = null;
-      if (azione === 'reject') {
-        const esito = await adminDialog({
-          titolo: 'Rifiutare la richiesta?',
-          testo: `Richiesta di ${riga.dataset.utente}. Il motivo resta nella nota della richiesta.`,
-          conferma: 'Rifiuta', pericolo: true, conNota: true,
-          motivi: ['Non appropriata', 'Immagine poco leggibile o di bassa qualità', 'Nome non consentito', 'Altro motivo']
-        });
-        if (!esito) return;
-        nota = esito.motivo + (esito.nota ? ' — ' + esito.nota : '');
-      }
-
-      riga.querySelectorAll('button').forEach(b => b.disabled = true);
-
-      let payloadRpc = nota ? { nota } : null;
-      let nuovaPwGenerata = null;
-      if (azione === 'approve' && tipo === 'password_reset') {
-        nuovaPwGenerata = generaPassword();
-        payloadRpc = { new_password: nuovaPwGenerata };
-      }
-
-      const { error } = await adminProcessaRichiesta(id, azione === 'approve' ? 'approved' : 'rejected', payloadRpc);
-
-      if (error) {
-        mostraStatus('Errore: ' + error.message, false);
-        riga.querySelectorAll('button').forEach(b => b.disabled = false);
-        return;
-      }
-
-      if (azione === 'approve' && tipo === 'photo_upload' && mediaId && slotFoto && ownerUserId) {
-        try {
-          await _sincronizzaCopiaPubblica(mediaId, slotFoto, ownerUserId);
-        } catch (e) {
-          console.error('Copia pubblica non riuscita:', e);
-          mostraStatus('Approvata, ma la copia pubblica non è riuscita (' + e.message + '). Riprova con "Sincronizza copie pubbliche".', false);
-        }
-      }
-
-      if (nuovaPwGenerata) {
-        const rigaInMemoria = _ultimeRichiesteCaricate.find(r => String(r.id) === String(id));
-        if (rigaInMemoria) rigaInMemoria.status = 'approved';
-
-        const nomeUtente = _mappaUsernameRichieste[riga.dataset.userId] || 'utente';
-        riga.querySelector('.row-azioni').innerHTML = `
-          <div class="pw-reveal">
-            Nuova password per <b>${escAttr(nomeUtente)}</b>:
-            <div class="pw-value">${nuovaPwGenerata}</div>
-            <button class="btn-small btn-toggle-role" id="pw-share-${id}">📤 Condividi</button>
-          </div>`;
-        document.getElementById(`pw-share-${id}`).addEventListener('click', async () => {
-          const testo = `Bindex — la tua nuova password è: ${nuovaPwGenerata}`;
-          if (navigator.share) { try { await navigator.share({ text: testo }); } catch (e) {} }
-          else { await navigator.clipboard.writeText(testo); mostraStatus('Copiato negli appunti (condivisione nativa non disponibile su questo browser).', true); }
-        });
-        mostraStatus('Richiesta approvata.', true);
-        _aggiornaContatoreRichieste();
-        caricaUtenti();
-        caricaLogAdmin();
-        return;
-      }
-
-      mostraStatus('Richiesta aggiornata.', true);
-      caricaRichieste();
-      caricaUtenti();
-      caricaLogAdmin();
-    });
-  });
+  const elenco = _nascondiGiaGestite ? _richieste.filter(r => r.status === 'pending') : _richieste;
+  document.getElementById('richieste-list').innerHTML = elenco.map(_richiestaHtml).join('')
+    || '<div class="empty-state">Nessuna richiesta trovata con i filtri attuali.</div>';
 }
 
-registraAzioni({ richiestaApriFoto: (_, img) => window.open(img.src, '_blank', 'noopener') });
+function _richiestaHtml(r) {
+  const daFare = r.status === 'pending';
+  const nuovo = r.payload?.nuovo_username || r.payload?.nome_proposto;
+  const prima = daFare && (r.type === 'username_change' ? nomeUtente(r.user_id) : r.prima);
+  return `
+    <div class="rq-card row" data-id="${r.id}">
+      ${r.anteprima ? `<img class="rq-foto" src="${escapeHtml(r.anteprima)}" alt="Anteprima" data-clic="richiestaApriFoto">` : ''}
+      <div class="main">
+        <div class="name">${escapeHtml(_richiestaNome(r))} <span class="badge ${r.status}">${RQ_STATI[r.status]}</span></div>
+        <div class="meta mono">${escapeHtml(nomeUtente(r.user_id))} · ${fmtData(r.created_at)}</div>
+        ${nuovo ? `<div class="rq-pd">${prima ? `<span class="prima">${escapeHtml(prima)}</span><span class="freccia">→</span>` : '<span class="freccia">Nuovo nome:</span>'}<span class="dopo">${escapeHtml(nuovo)}</span></div>` : ''}
+        ${r.admin_note ? `<div class="rq-nota">Nota: ${escapeHtml(r.admin_note)}</div>` : ''}
+      </div>
+      ${daFare ? `<div class="rq-azioni">
+        <button class="btn-small btn-approve" data-clic="richiestaDecidi" data-arg="approved">✔ Approva</button>
+        <button class="btn-small btn-reject" data-clic="richiestaDecidi" data-arg="rejected">✘ Rifiuta</button>
+      </div>` : ''}
+    </div>`;
+}
+
+function _richiestaConferma(r, esito) {
+  if (esito === 'rejected') return {
+    titolo: 'Rifiutare la richiesta?', testo: `Richiesta di ${nomeUtente(r.user_id)}. Il motivo resta nella nota della richiesta.`,
+    conferma: 'Rifiuta', pericolo: true, conNota: true,
+    motivi: ['Non appropriata', 'Immagine poco leggibile o di bassa qualità', 'Nome non consentito', 'Altro motivo'],
+  };
+  const { titolo, testo } = RQ_TIPI[r.type] || {}, foto = RQ_FOTO[r.media?.slot];
+  return titolo && { titolo, testo: testo || (foto ? `Verrà usata ${foto.uso}.` : ''), conferma: 'Approva' };
+}
+
+async function richiestaDecidi(esito, pulsante) {
+  const riga = pulsante.closest('.rq-card'), r = _richieste.find(x => x.id === riga.dataset.id);
+  const conferma = _richiestaConferma(r, esito);
+  const risposta = conferma && await adminDialog(conferma);
+  if (conferma && !risposta) return;
+
+  const password = r.type === 'password_reset' && esito === 'approved' ? generaPassword() : null;
+  const dati = password ? { new_password: password }
+    : esito === 'rejected' ? { nota: [risposta.motivo, risposta.nota].filter(Boolean).join(' — ') } : null;
+  const ferma = (si) => riga.querySelectorAll('button').forEach(b => { b.disabled = si; });
+  ferma(true);
+  const { error } = await adminProcessaRichiesta(r.id, esito, dati);
+  if (error) { mostraStatus('Errore: ' + error.message, false); ferma(false); return; }
+
+  mostraStatus('Richiesta aggiornata.', true);
+  if (password) mostraPasswordNuova(nomeUtente(r.user_id), password);
+  if (esito === 'approved' && r.type === 'photo_upload') {
+    try {
+      // riletta adesso: dall'elenco possono essere passate ore, e la foto può essere cambiata
+      const { data: [media], error: nonLetta } = await adminUserMediaPerIds([r.payload.media_id]);
+      if (nonLetta || !media) throw nonLetta || new Error('foto non trovata');
+      await _copiaPubblica(media);
+    } catch (e) {
+      console.error('[admin] copia pubblica:', e);
+      mostraStatus(`Approvata, ma la copia pubblica non è riuscita (${e.message}). Riprova con «Sincronizza copie pubbliche».`, false);
+    }
+  }
+  caricaRichieste();
+  caricaUtenti();
+  caricaLogAdmin();
+}
+
+async function _copiaPubblica(media) {
+  const { cartella } = RQ_FOTO[media.slot] || {};
+  if (!cartella) return;
+  const { data: foto, error } = await adminScaricaUserMedia(media.storage_path);
+  if (error) throw error;
+  const copia = await adminUploadImmaginiVisibili(`${cartella}/${media.user_id}/${media.binder_id}.png`, foto);
+  if (copia.error) throw copia.error;
+}
+
+async function sincronizzaCopiePubbliche(pulsante) {
+  if (!await adminDialog({ titolo: 'Sincronizzare le copie pubbliche?', testo: 'Ricrea le copie pubbliche di TUTTE le foto già approvate (retro carta + copertine). Può richiedere qualche secondo per ogni foto.', conferma: 'Sincronizza' })) return;
+  const prima = pulsante.textContent;
+  pulsante.disabled = true;
+  pulsante.textContent = '⏳ Sincronizzazione…';
+  const { data, error } = await adminMediaApprovatiDaSincronizzare();
+  let fallite = 0;
+  for (const media of data || []) {
+    try { await _copiaPubblica(media); }
+    catch (e) { console.error('[admin] copia pubblica di', media.id, e); fallite++; }
+  }
+  pulsante.disabled = false;
+  pulsante.textContent = prima;
+  if (error) mostraStatus('Errore: ' + error.message, false);
+  else mostraStatus(`Copie riuscite: ${data.length - fallite}${fallite ? `, non riuscite: ${fallite} (vedi console)` : ''}.`, !fallite);
+}
+
+function esportaRichieste() {
+  if (!_richieste.length) { mostraStatus('Nessun dato da esportare con i filtri attuali.', false); return; }
+  scaricaCsv(`richieste_bindex_${giornoISO()}.csv`, [['Data richiesta', 'Tipo', 'Utente', 'Stato', 'Nuovo nome', 'Nota admin', 'Data revisione'],
+    ..._richieste.map(r => [fmtData(r.created_at), _richiestaNome(r), nomeUtente(r.user_id), RQ_STATI[r.status],
+      r.payload?.nuovo_username || r.payload?.nome_proposto, r.admin_note, r.reviewed_at && fmtData(r.reviewed_at)])]);
+}
+
+async function archiviaRichieste() {
+  const ids = _richieste.filter(r => r.status !== 'pending').map(r => r.id);
+  if (!ids.length) { mostraStatus('Nessuna richiesta già gestita da archiviare con i filtri attuali.', false); return; }
+  if (!await adminDialog({ titolo: 'Archiviare le richieste gestite?', testo: `Richieste già gestite, secondo i filtri attuali: ${ids.length}. Non si vedranno più nel pannello, ma restano nel database. Non è reversibile da qui.`, conferma: 'Archivia', pericolo: true })) return;
+  const { error } = await adminArchiviaRichieste(ids);
+  if (error) mostraStatus('Errore: ' + error.message, false);
+  else {
+    await adminRegistraAzione('richieste_archiviate', null, { count: ids.length });
+    mostraStatus(`Richieste archiviate: ${ids.length}.`, true);
+  }
+  caricaRichieste();
+  caricaLogAdmin();
+}
+
+// «Oggi», «Ultimi 7gg», «Questo mese».
+function richiestePeriodo(quale) {
+  const oggi = new Date(), dal = new Date();
+  if (quale === '7g') dal.setDate(dal.getDate() - 6);
+  if (quale === 'mese') dal.setDate(1);
+  _richiesteFiltro('DataDa').value = giornoISO(dal);
+  _richiesteFiltro('DataA').value = giornoISO(oggi);
+  caricaRichieste();
+}
+
+function richiesteSenzaFiltri() {
+  for (const nome of ['Tipo', 'Utente', 'Stato']) _richiesteFiltro(nome).value = 'all';
+  for (const nome of ['DataDa', 'DataA']) _richiesteFiltro(nome).value = '';
+  caricaRichieste();
+}
+
+registraAzioni({
+  richiesteFiltra: () => caricaRichieste(),
+  richiestePeriodo: (quale) => richiestePeriodo(quale),
+  richiesteSenzaFiltri: () => richiesteSenzaFiltri(),
+  richiesteNascondiGestite: (_, pulsante) => {
+    _nascondiGiaGestite = !_nascondiGiaGestite;
+    pulsante.textContent = _nascondiGiaGestite ? '👁️ Mostra tutte' : '🙈 Nascondi già gestite';
+    renderRichieste();
+  },
+  richiestaApriFoto: (_, img) => window.open(img.src, '_blank', 'noopener'),
+  richiestaDecidi: (esito, pulsante) => richiestaDecidi(esito, pulsante),
+  esportaRichieste: () => esportaRichieste(),
+  archiviaRichieste: () => archiviaRichieste(),
+  sincronizzaCopiePubbliche: (_, pulsante) => sincronizzaCopiePubbliche(pulsante),
+});

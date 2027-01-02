@@ -1,71 +1,68 @@
-// Widget e pagina Foto carte.
+// Tessera e pagina Foto carte: le foto vere delle proprie carte (fronte, retro e fino a 4 difetti). Su PC si aggiungono nel
+// pannello di fianco all'elenco, sul telefono si scattano una carta dopo l'altra (la sessione).
 
-let _fotoCache = { quando: 0, userId: null, perCarta: null };
-let _fotoFiltro = 'dafare';
-let _fotoSelId = null;
+const _FOTO_MAX_DIFETTI = 4;
+const _FOTO_FILTRI = {
+    dafare: { nome: 'Da fare', ha: c => !_fotoFatta(c.id) },
+    scambio: { nome: 'In Scambio', ha: c => _fotoInScambio(c) },
+    preziose: { nome: 'Più preziose' },
+    senzaretro: { nome: 'Senza retro', ha: c => _fotoFatta(c.id) && !_fotoDi(c.id).retro },
+    fatte: { nome: 'Fatte', ha: c => _fotoFatta(c.id) },
+};
+let _fotoFiltro = prefFiltroPaginaScegli('foto', 'filtro', Object.keys(_FOTO_FILTRI), 'dafare');
+let _fotoLette = { quando: 0, perCarta: null };      // carta → { fronte, retro, difetti }; null finché non si sono lette
+let _fotoSelId = null;                              // la carta nel pannello, su PC
 let _fotoEtichettaPC = null;
+let _fotoPoi = null;                                // cosa fare appena la pagina è pronta, per chi la apre da un altro posto
 let _fotoSessione = null;
 
-const _FOTO_FILTRI = [
-    ['dafare', 'Da fare'], ['scambio', 'In Scambio'], ['preziose', 'Più preziose'],
-    ['senzaretro', 'Senza retro'], ['fatte', 'Fatte'],
-];
-_fotoFiltro = prefFiltroPaginaScegli('foto', 'filtro', _FOTO_FILTRI.map(f => f[0]).concat('tutte'), _fotoFiltro);
+const _fotoCarteMie = () => carteReali.filter(c => c.tabella === 'carte' && c.stato === 'collezione');
+const _fotoCarta = (id) => _fotoCarteMie().find(c => c.id === id);
+const _fotoInScambio = (c) => _idsInScambio.has(c.id);
 
-function _fotoCarteMie() {
-    return (typeof carteReali !== 'undefined' ? carteReali : [])
-        .filter(c => c.tabella === 'carte' && c.stato === 'collezione');
+// null se non si sono mai lette. Valgono un minuto, se non si chiedono fresche; quelle salvate o tolte da qui si segnano subito.
+async function _fotoCarica(fresche) {
+    const ora = Date.now();
+    if (_fotoLette.perCarta && !fresche && ora - _fotoLette.quando < 60000) return _fotoLette.perCarta;
+    const { data, error } = await fotoCarteMie(await authGetUserId());
+    if (error) console.error('[foto] lettura:', error.message);
+    else if (_fotoLette.quando < ora) {          // se no, mentre si leggeva se n'è salvata o tolta una: queste sono già vecchie
+        _fotoLette = { quando: ora, perCarta: new Map() };
+        data.forEach(f => _fotoSegna(f));
+    }
+    return _fotoLette.perCarta;
 }
-function _fotoInScambio(c) {
-    return typeof _idsInScambio !== 'undefined' && _idsInScambio && _idsInScambio.has(String(c.id));
+function _fotoSegna(foto, tolta) {
+    const f = _fotoDi(foto.carta_id);
+    if (foto.tipo !== 'difetto') f[foto.tipo] = tolta ? null : foto;
+    else f.difetti = tolta ? f.difetti.filter(d => d.id !== foto.id) : [...f.difetti, foto];
+    _fotoLette.perCarta.set(foto.carta_id, f);
+    _fotoLette.quando = Date.now();
 }
-async function _fotoCarica(forza) {
-    const userId = await authGetUserId();
-    if (!userId) return null;
-    if (!forza && _fotoCache.perCarta && _fotoCache.userId === userId && Date.now() - _fotoCache.quando < 60000) return _fotoCache.perCarta;
-    const { data, error } = await fotoCarteMie(userId);
-    if (error) { console.error('[foto] lettura:', error.message); return _fotoCache.perCarta; }
-    const mappa = new Map();
-    (data || []).forEach(f => {
-        const k = String(f.carta_id);
-        if (!mappa.has(k)) mappa.set(k, { fronte: null, retro: null, difetti: [] });
-        const v = mappa.get(k);
-        if (f.tipo === 'fronte') v.fronte = f;
-        else if (f.tipo === 'retro') v.retro = f;
-        else v.difetti.push(f);
-    });
-    _fotoCache = { quando: Date.now(), userId, perCarta: mappa };
-    return mappa;
-}
-function _fotoSvuotaCache() { _fotoCache.quando = 0; }
 function _fotoDi(id) {
-    return (_fotoCache.perCarta && _fotoCache.perCarta.get(String(id))) || { fronte: null, retro: null, difetti: [] };
+    return _fotoLette.perCarta.get(id) || { fronte: null, retro: null, difetti: [] };
 }
-function _fotoFatta(id) { const f = _fotoDi(id); return !!(f.fronte || f.retro || f.difetti.length); }
+const _fotoTutteDi = (id) => { const f = _fotoDi(id); return [f.fronte, f.retro, ...f.difetti].filter(Boolean); };
+const _fotoFatta = (id) => _fotoTutteDi(id).length > 0;
 
-function _fotoOrdinaLavoro(lista) {
-    return lista.slice().sort((a, b) => (_fotoInScambio(b) - _fotoInScambio(a)) || ((b.price || 0) - (a.price || 0)) || String(a.name).localeCompare(String(b.name), 'it'));
-}
-function _fotoDaFare() { return _fotoOrdinaLavoro(_fotoCarteMie().filter(c => !_fotoFatta(c.id))); }
+const _fotoOrdinaLavoro = (lista) => lista.sort((a, b) => _fotoInScambio(b) - _fotoInScambio(a) || b.price - a.price || a.name.localeCompare(b.name, 'it'));
+const _fotoDaFare = () => _fotoOrdinaLavoro(_fotoCarteMie().filter(_FOTO_FILTRI.dafare.ha));
 
-function _fotoFiltra(filtro) {
-    const tutte = _fotoCarteMie();
-    if (filtro === 'dafare') return _fotoDaFare();
-    if (filtro === 'scambio') return _fotoOrdinaLavoro(tutte.filter(_fotoInScambio));
-    if (filtro === 'preziose') return tutte.slice().sort((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 30);
-    if (filtro === 'senzaretro') return _fotoOrdinaLavoro(tutte.filter(c => _fotoFatta(c.id) && !_fotoDi(c.id).retro));
-    if (filtro === 'fatte') return _fotoOrdinaLavoro(tutte.filter(c => _fotoFatta(c.id)));
-    return tutte;
+// Le carte dell'elenco. Quella nel pannello ci resta anche se con la foto appena aggiunta non sarebbe più del gruppo: può
+// mancarle ancora il retro.
+function _fotoElenco() {
+    if (_fotoFiltro === 'preziose') return _fotoCarteMie().sort((a, b) => b.price - a.price).slice(0, 30);
+    const { ha } = _FOTO_FILTRI[_fotoFiltro];
+    return _fotoOrdinaLavoro(_fotoCarteMie().filter(c => ha(c) || c.id === _fotoSelId));
 }
 
+// I file delle foto di carte eliminate: il database ne tiene l'elenco, perché da solo non può cancellarli.
 async function _fotoPulisciOrfane() {
-    try {
-        const { data, error } = await fotoDaPulireList();
-        if (error || !data || !data.length) return;
-        const paths = data.map(r => r.storage_path);
-        await storageFotoCarteRemoveMolti(paths);
-        await fotoDaPulireTogli(paths);
-    } catch (e) { console.warn('[foto] pulizia file:', e); }
+    const { data, error } = await fotoDaPulireList();
+    if (error || !data.length) return;
+    const percorsi = data.map(r => r.storage_path), tolti = await storageFotoCarteRemove(percorsi);
+    if (tolti.error) console.error('[foto] file da pulire:', tolti.error.message);
+    else await fotoDaPulireTogli(percorsi);
 }
 
 CATALOGO_WIDGET.foto = {
@@ -73,59 +70,63 @@ CATALOGO_WIDGET.foto = {
     tab: 'foto',
     tagliaDefault: '6x4',
     preview: async () => {
-        const mappa = await _fotoCarica(false);
-        if (!mappa) return { righe: ['—'], dati: null };
-        const tutte = _fotoCarteMie();
-        const fatte = tutte.filter(c => _fotoFatta(c.id)).length;
-        const daFare = _fotoDaFare();
+        if (!await _fotoCarica()) return { righe: ['—'], dati: null };
+        const totale = _fotoCarteMie().length, daFare = _fotoDaFare(), fatte = totale - daFare.length;
         return {
-            righe: [tutte.length ? `${fatte} / ${tutte.length} con foto` : 'Nessuna carta'],
+            righe: [totale ? `${fatte} / ${totale} con foto` : 'Nessuna carta'],
             dati: {
-                fatte, totale: tutte.length, daFare: daFare.length,
-                prossime: daFare.slice(0, 3).map(c => ({
-                    id: c.id, name: c.name, price: c.price, immagine: c.immagine,
-                    fronte: !!_fotoDi(c.id).fronte, retro: !!_fotoDi(c.id).retro, scambio: _fotoInScambio(c),
-                })),
+                fatte, totale, daFare: daFare.length,
+                prossime: daFare.slice(0, 3).map(c => ({ name: c.name, scambio: _fotoInScambio(c) })),
             },
         };
     },
 };
 
+// ── Chi apre la pagina da un altro posto ──
+
 function fotoAvviaSessioneDaTessera(evt) {
-    if (evt) evt.stopPropagation();
-    if (typeof _editModeWidget !== 'undefined' && _editModeWidget) return;
+    evt.stopPropagation();
+    if (_editModeWidget) return;
+    _fotoPoi = () => fotoAvviaSessione();
     apriDettaglioWidget('foto', evt);
-    setTimeout(() => fotoAvviaSessione(), (typeof DURATA_ANIMAZIONE_DETTAGLIO_MS !== 'undefined' ? DURATA_ANIMAZIONE_DETTAGLIO_MS : 400) + 80);
 }
 
+function fotoApriCarta(id) {
+    _fotoPoi = () => _fotoApriRiga(id);
+    apriDettaglioWidget('foto', null);
+}
+
+// Dal codice QR del pannello: «?apri=foto».
 function fotoApriDaLinkSeRichiesto() {
-    let p;
-    try { p = new URLSearchParams(window.location.search); } catch (_) { return; }
-    if (p.get('apri') !== 'foto') return;
-    try { const u = new URL(window.location.href); u.searchParams.delete('apri'); history.replaceState(null, '', u.href); } catch (_) {   }
-    setTimeout(() => { if (typeof apriDettaglioWidget === 'function') apriDettaglioWidget('foto', null); }, 600);
+    const u = new URL(window.location.href);
+    if (u.searchParams.get('apri') !== 'foto') return;
+    u.searchParams.delete('apri');
+    history.replaceState(null, '', u.href);
+    setTimeout(() => apriDettaglioWidget('foto', null), 600);
 }
 
-function _fotoEPC() {
-    const pg = document.getElementById('foto');
-    return !!pg && pg.clientWidth >= 780;
-}
+// ── La pagina ──
+
+const _fotoEPC = () => document.getElementById('foto').clientWidth >= 780;
 
 async function renderPaginaFoto() {
     const wrap = document.getElementById('fotoContenuto');
-    if (!wrap) return;
     wrap.innerHTML = '<p class="ft-nota"><i class="fa-solid fa-spinner fa-spin"></i> Caricamento…</p>';
     _fotoPulisciOrfane();
-    await _fotoCarica(true);
+    if (!await _fotoCarica(true)) { wrap.innerHTML = nonLetto('le foto', 'renderPaginaFoto()'); return; }
+    const poi = _fotoPoi;
+    _fotoPoi = null;
     _fotoDisegnaPagina();
+    if (poi && paginaAperta('foto')) poi();
 }
 
-function _fotoChipsHtml(id) {
-    const f = _fotoDi(id);
-    const c = (_fotoCarteMie().find(x => String(x.id) === String(id))) || {};
-    return `<span class="ft-chip ${f.fronte ? 'ok' : ''}">${f.fronte ? '<i class="fa-solid fa-check"></i> ' : ''}Fronte</span>
-        <span class="ft-chip ${f.retro ? 'ok' : ''}">${f.retro ? '<i class="fa-solid fa-check"></i> ' : ''}Retro</span>
-        ${f.difetti.length ? `<span class="ft-chip ok">${f.difetti.length} dettagl${f.difetti.length === 1 ? 'io' : 'i'}</span>` : ''}
+const _fotoCodice = (c) => escapeHtml((c.code || '').replace(/\s+/g, ' ').trim());
+
+function _fotoChipsHtml(c) {
+    const f = _fotoDi(c.id), n = f.difetti.length;
+    const chip = (foto, testo) => `<span class="ft-chip ${foto ? 'ok' : ''}">${foto ? '<i class="fa-solid fa-check"></i> ' : ''}${testo}</span>`;
+    return `${chip(f.fronte, 'Fronte')}${chip(f.retro, 'Retro')}
+        ${n ? `<span class="ft-chip ok">${numeroDi(n, 'dettaglio', 'dettagli')}</span>` : ''}
         ${_fotoInScambio(c) ? '<span class="ft-chip scambio">Scambio</span>' : ''}`;
 }
 
@@ -135,427 +136,341 @@ function _fotoMiniaturaHtml(c) {
 }
 
 function _fotoDisegnaPagina() {
-    const wrap = document.getElementById('fotoContenuto');
-    if (!wrap) return;
-    const tutte = _fotoCarteMie();
-    const fatte = tutte.filter(c => _fotoFatta(c.id)).length;
-    const daFare = _fotoDaFare();
-    const perc = tutte.length ? Math.round((fatte / tutte.length) * 100) : 0;
-    const pc = _fotoEPC();
-    const conta = { dafare: daFare.length, scambio: tutte.filter(_fotoInScambio).length, senzaretro: _fotoFiltra('senzaretro').length, fatte };
+    if (!paginaAperta('foto')) return;
+    const tutte = _fotoCarteMie(), daFare = _fotoDaFare().length, fatte = tutte.length - daFare;
+    const pc = _fotoEPC(), lista = _fotoElenco();
+    if (pc && !_fotoCarta(_fotoSelId)) _fotoSelId = lista.length ? lista[0].id : null;
 
-    const lista = _fotoFiltra(_fotoFiltro);
-    if (pc && (!_fotoSelId || !lista.some(c => String(c.id) === String(_fotoSelId)))) _fotoSelId = lista.length ? lista[0].id : null;
-
-    const chips = _FOTO_FILTRI.map(([k, t]) =>
-        `<button type="button" class="ft-filtro ${_fotoFiltro === k ? 'attivo' : ''}" onclick="_fotoImpostaFiltro('${k}')">${k === 'scambio' ? '<i class="fa-solid fa-right-left"></i> ' : ''}${t}${conta[k] != null ? ` (${conta[k]})` : ''}</button>`).join('');
+    const chips = Object.entries(_FOTO_FILTRI).map(([k, { nome, ha }]) =>
+        `<button type="button" class="ft-filtro ${_fotoFiltro === k ? 'attivo' : ''}" onclick="_fotoImpostaFiltro('${k}')">${k === 'scambio' ? '<i class="fa-solid fa-right-left"></i> ' : ''}${nome}${ha ? ` (${tutte.filter(ha).length})` : ''}</button>`).join('');
 
     const righe = lista.map(c => {
-        const idA = escapeJsAttr(String(c.id));
-        return `<div class="ft-riga ${pc && String(c.id) === String(_fotoSelId) ? 'sel' : ''}"${pc ? '' : ' role="button" tabindex="0"'} onclick="_fotoApriRiga('${idA}')">
+        const apri = `_fotoApriRiga('${escapeJsAttr(c.id)}')`;
+        return `<div class="ft-riga ${pc && c.id === _fotoSelId ? 'sel' : ''}"${pc ? '' : ' role="button" tabindex="0"'} onclick="${apri}">
             ${_fotoMiniaturaHtml(c)}
             <div class="ft-riga-testo"><b>${escapeHtml(c.name || '(senza nome)')}</b>
-                <span>${escapeHtml(String(c.code || '').replace(/\s+/g, ' ').trim())}${c.price ? ' · ' + formattaEuro(c.price) : ''}</span>
-                <div class="ft-chips">${_fotoChipsHtml(c.id)}</div></div>
-            ${pc ? `<button type="button" class="ft-btn" onclick="event.stopPropagation(); _fotoApriRiga('${idA}')"><i class="fa-solid fa-camera"></i> Foto</button>` : '<i class="fa-solid fa-chevron-right ft-freccia"></i>'}
+                <span>${_fotoCodice(c)}${c.price ? ' · ' + formattaEuro(c.price) : ''}</span>
+                <div class="ft-chips">${_fotoChipsHtml(c)}</div></div>
+            ${pc ? `<button type="button" class="ft-btn" onclick="event.stopPropagation(); ${apri}"><i class="fa-solid fa-camera"></i> Foto</button>` : '<i class="fa-solid fa-chevron-right ft-freccia"></i>'}
         </div>`;
-    }).join('') || `<p class="ft-vuoto">${_fotoFiltro === 'dafare' ? 'Tutte le carte hanno almeno una foto. 🎉' : 'Nessuna carta in questo gruppo.'}</p>`;
+    }).join('') || `<p class="ft-vuoto">${_fotoFiltro === 'dafare' && tutte.length ? 'Tutte le carte hanno almeno una foto. 🎉' : 'Nessuna carta in questo gruppo.'}</p>`;
 
-    wrap.innerHTML = `
+    document.getElementById('fotoContenuto').innerHTML = `
         <div class="ft-testa">
-            <div class="ft-numeri"><b>${fatte}</b><span>/ ${tutte.length}</span><em>carte con foto vere${daFare.length ? ` · ${daFare.length} da fare, prima quelle in Scambio` : ''}</em></div>
-            <div class="ft-barra"><i style="width:${perc}%"></i></div>
-            ${daFare.length ? `<button type="button" class="ft-avvia" onclick="fotoAvviaSessione()"><i class="fa-solid fa-camera"></i> Inizia sessione foto · ${daFare.length}</button>` : ''}
+            <div class="ft-numeri"><b>${fatte}</b><span>/ ${tutte.length}</span><em>carte con foto vere${daFare ? ` · ${daFare} da fare, prima quelle in Scambio` : ''}</em></div>
+            <div class="ft-barra"><i style="width:${tutte.length ? Math.round(fatte / tutte.length * 100) : 0}%"></i></div>
+            ${daFare ? `<button type="button" class="ft-avvia" onclick="fotoAvviaSessione()"><i class="fa-solid fa-camera"></i> Inizia sessione foto · ${daFare}</button>` : ''}
         </div>
         <div class="ft-layout">
             <div class="ft-colonna">
                 <div class="ft-filtri">${chips}</div>
                 <div class="ft-elenco">${righe}</div>
             </div>
-            ${pc ? `<div class="ft-pannello" id="ftPannello">${_fotoPannelloHtml()}</div>` : ''}
+            ${pc ? '<div class="ft-pannello" id="ftPannello"></div>' : ''}
         </div>`;
-    if (pc) _fotoDisegnaQr();
+    if (pc) _fotoDisegnaPannello();
 }
 
-function _fotoImpostaFiltro(k) { _fotoFiltro = k; prefFiltroPaginaSet('foto', 'filtro', k); _fotoSelId = null; _fotoDisegnaPagina(); }
+function _fotoImpostaFiltro(k) {
+    _fotoFiltro = k;
+    prefFiltroPaginaSet('foto', 'filtro', k);
+    _fotoMostra(null);
+}
+
+function _fotoMostra(id) {
+    _fotoSelId = id;
+    _fotoEtichettaPC = null;
+    _fotoDisegnaPagina();
+}
 
 function _fotoApriRiga(id) {
-    if (_fotoEPC()) { _fotoSelId = id; _fotoEtichettaPC = null; _fotoDisegnaPagina(); return; }
-    fotoAvviaSessione([id]);
+    if (_fotoEPC()) _fotoMostra(id);
+    else fotoAvviaSessione([id]);
 }
 
-function fotoApriCarta(id) {
-    apriDettaglioWidget('foto', null);
-    setTimeout(async () => {
-        await _fotoCarica(false);
-        if (_fotoEPC()) { _fotoFiltro = 'tutte'; _fotoSelId = id; _fotoDisegnaPagina(); }
-        else fotoAvviaSessione([id]);
-    }, (typeof DURATA_ANIMAZIONE_DETTAGLIO_MS !== 'undefined' ? DURATA_ANIMAZIONE_DETTAGLIO_MS : 400) + 80);
-}
+// ── Il pannello, su PC ──
 
-function _fotoSlotHtml(foto, tipo, etichetta) {
+function _fotoSlotHtml(foto, tipo) {
     if (foto) {
-        const url = fotoRealeUrl(foto.storage_path);
+        const url = fotoRealeUrl(foto.storage_path), nome = fotoRealeNome(foto);
         return `<div class="ft-slot pieno">
-            <img src="${escapeHtml(url)}" alt="" role="button" tabindex="0" aria-label="Ingrandisci la foto: ${escapeHtml(fotoRealeNome(foto))}" onclick="apriFotoRealeGrande('${escapeJsAttr(url)}', '${escapeJsAttr(fotoRealeNome(foto))}')">
+            <img src="${escapeHtml(url)}" alt="" role="button" tabindex="0" aria-label="Ingrandisci la foto: ${nome}" onclick="apriFotoRealeGrande('${escapeJsAttr(url)}', '${nome}')">
             <span class="ft-slot-ok"><i class="fa-solid fa-check"></i></span>
-            <button type="button" class="ft-slot-via" onclick="_fotoElimina('${escapeJsAttr(String(foto.id))}')" aria-label="Elimina la foto"><i class="fa-solid fa-trash"></i></button>
+            <button type="button" class="ft-slot-via" onclick="_fotoElimina('${escapeJsAttr(foto.id)}')" aria-label="Elimina la foto"><i class="fa-solid fa-trash"></i></button>
         </div>`;
     }
-    const titolo = tipo === 'difetto' ? (etichetta ? `Aggiungi: ${FOTO_ETICHETTE[etichetta]}` : 'Aggiungi un dettaglio') : 'Trascina qui la foto<br>o clicca per sceglierla';
-    const ico = tipo === 'difetto' ? 'fa-magnifying-glass-plus' : 'fa-cloud-arrow-up';
-    return `<label class="ft-slot vuoto" ondragover="event.preventDefault(); this.classList.add('sopra')" ondragleave="this.classList.remove('sopra')" ondrop="_fotoDrop(event, '${tipo}')">
-        <input type="file" accept="image/*" onchange="_fotoScegliFile(this, '${tipo}')">
-        <i class="fa-solid ${ico}"></i><span>${titolo}</span></label>`;
+    const [icona, testo] = tipo !== 'difetto' ? ['fa-cloud-arrow-up', 'Trascina qui la foto<br>o clicca per sceglierla']
+        : ['fa-magnifying-glass-plus', _fotoEtichettaPC ? `Aggiungi: ${FOTO_ETICHETTE[_fotoEtichettaPC]}` : 'Aggiungi un dettaglio'];
+    return `<label class="ft-slot vuoto" ondragover="event.preventDefault(); this.classList.add('sopra')" ondragleave="this.classList.remove('sopra')" ondrop="event.preventDefault(); _fotoCaricaDaPannello(event.dataTransfer, '${tipo}')">
+        <input type="file" accept="image/*" onchange="_fotoCaricaDaPannello(this, '${tipo}')">
+        <i class="fa-solid ${icona}"></i><span>${testo}</span></label>`;
 }
 
-function _fotoPannelloHtml() {
-    const c = _fotoCarteMie().find(x => String(x.id) === String(_fotoSelId));
-    if (!c) return '<p class="ft-vuoto">Scegli una carta dall’elenco.</p>';
-    const f = _fotoDi(c.id);
-    const difetti = f.difetti.map(d => _fotoSlotHtml(d, 'difetto')).join('');
-    const etichette = Object.entries(FOTO_ETICHETTE).map(([k, t]) =>
-        `<button type="button" class="ft-etichetta ${_fotoEtichettaPC === k ? 'attivo' : ''}" onclick="_fotoScegliEtichettaPC('${k}')">${t}</button>`).join('');
-    return `
+// Che cosa mostra un difetto (Angolo, Bordo…), un pulsante per ognuno. comando(k) = quello che fa il clic.
+function _fotoEtichetteHtml(comando, scelta) {
+    return Object.entries(FOTO_ETICHETTE).map(([k, nome]) =>
+        `<button type="button" class="ft-etichetta ${scelta === k ? 'attivo' : ''}" onclick="${comando(k)}">${nome}</button>`).join('');
+}
+
+function _fotoDisegnaPannello() {
+    const c = _fotoCarta(_fotoSelId), pannello = document.getElementById('ftPannello');
+    if (!c) { pannello.innerHTML = '<p class="ft-vuoto">Scegli una carta dall’elenco.</p>'; return; }
+    const f = _fotoDi(c.id), altri = f.difetti.length < _FOTO_MAX_DIFETTI;
+    pannello.innerHTML = `
         <div class="ft-pan-testa">${_fotoMiniaturaHtml(c)}<div><h3>${escapeHtml(c.name || '')}</h3>
-            <span>${escapeHtml(String(c.code || '').replace(/\s+/g, ' ').trim())} · ${escapeHtml(c.lang || '')} · ${escapeHtml(c.cond || '')}${_fotoInScambio(c) ? ' · in Scambio' : ''}</span></div></div>
+            <span>${_fotoCodice(c)} · ${escapeHtml(c.lang || '')} · ${escapeHtml(c.cond || '')}${_fotoInScambio(c) ? ' · in Scambio' : ''}</span></div></div>
         <div class="ft-slots">
             <div><p>Fronte</p>${_fotoSlotHtml(f.fronte, 'fronte')}</div>
             <div><p>Retro</p>${_fotoSlotHtml(f.retro, 'retro')}</div>
-            <div><p>Difetti <em>(facoltativo)</em></p><div class="ft-difetti${f.difetti.length ? '' : ' uno'}">${difetti}${f.difetti.length < 4 ? _fotoSlotHtml(null, 'difetto', _fotoEtichettaPC) : ''}</div></div>
+            <div><p>Difetti <em>(facoltativo)</em></p><div class="ft-difetti${f.difetti.length ? '' : ' uno'}">${f.difetti.map(d => _fotoSlotHtml(d)).join('')}${altri ? _fotoSlotHtml(null, 'difetto') : ''}</div></div>
         </div>
-        ${f.difetti.length < 4 ? `<p class="ft-etichette-tit">Cosa mostra il dettaglio?</p><div class="ft-etichette">${etichette}</div>` : '<p class="ft-nota">Hai già 4 dettagli per questa carta (il massimo).</p>'}
+        ${altri ? `<p class="ft-etichette-tit">Cosa mostra il dettaglio?</p><div class="ft-etichette">${_fotoEtichetteHtml(k => `_fotoScegliEtichettaPC('${k}')`, _fotoEtichettaPC)}</div>` : '<p class="ft-nota">Hai già 4 dettagli per questa carta (il massimo).</p>'}
         <div class="ft-info"><i class="fa-solid fa-eye"></i> Le foto le vedono tutti quelli che aprono un tuo binder pubblico con questa carta. Le salvo già ridotte e leggere.</div>
         <div class="ft-pan-bottoni">
             <button type="button" class="ft-btn" onclick="_fotoPannelloProssima()">Salta</button>
             <button type="button" class="ft-btn pieno" onclick="_fotoPannelloProssima()"><i class="fa-solid fa-arrow-right"></i> Prossima carta</button>
         </div>
         <div class="ft-qr"><div id="ftQr"></div><div><b>Più comodo col telefono</b><span>Inquadra il codice: apri Foto carte sul telefono e continua con la fotocamera.</span></div></div>`;
+    _condividiDisegnaQr(document.getElementById('ftQr'), new URL('?apri=foto', window.location.href).href, 96);
 }
 
-function _fotoDisegnaQr() {
-    const box = document.getElementById('ftQr');
-    if (!box || typeof QRCode === 'undefined') { const q = document.querySelector('#foto .ft-qr'); if (q && typeof QRCode === 'undefined') q.style.display = 'none'; return; }
-    box.innerHTML = '';
-    try {
-        const u = new URL(window.location.href); u.search = '?apri=foto'; u.hash = '';
-        new QRCode(box, { text: u.href, width: 96, height: 96 });
-        box.querySelector('img')?.setAttribute('alt', 'Codice QR per aprire Foto carte sul telefono');
-    } catch (e) { console.warn('[foto] QR:', e); }
+function _fotoScegliEtichettaPC(k) {
+    _fotoEtichettaPC = _fotoEtichettaPC === k ? null : k;
+    _fotoDisegnaPannello();
 }
 
-function _fotoScegliEtichettaPC(k) { _fotoEtichettaPC = _fotoEtichettaPC === k ? null : k; _fotoRidisegnaPannello(); }
-function _fotoRidisegnaPannello() {
-    const p = document.getElementById('ftPannello');
-    if (p) { p.innerHTML = _fotoPannelloHtml(); _fotoDisegnaQr(); }
-}
+// La successiva nell'elenco, e dopo l'ultima la prima.
 function _fotoPannelloProssima() {
-    const lista = _fotoFiltra(_fotoFiltro);
-    const i = lista.findIndex(c => String(c.id) === String(_fotoSelId));
-    const prossima = lista[(i + 1) % Math.max(1, lista.length)];
-    _fotoSelId = prossima ? prossima.id : null;
-    _fotoEtichettaPC = null;
-    _fotoDisegnaPagina();
-}
-function _fotoDrop(evt, tipo) {
-    evt.preventDefault();
-    evt.currentTarget.classList.remove('sopra');
-    const file = evt.dataTransfer && evt.dataTransfer.files && evt.dataTransfer.files[0];
-    if (file) _fotoCaricaDaPannello(file, tipo);
-}
-function _fotoScegliFile(input, tipo) {
-    const file = input.files && input.files[0];
-    input.value = '';
-    if (file) _fotoCaricaDaPannello(file, tipo);
-}
-async function _fotoCaricaDaPannello(file, tipo) {
-    if (!/^image\//.test(file.type || '')) { mostraAvviso('Scegli un’immagine.'); return; }
-    if (tipo === 'difetto' && !_fotoEtichettaPC) { mostraAvviso('Scegli prima cosa mostra il dettaglio (Angolo, Bordo, …).'); return; }
-    const p = document.getElementById('ftPannello');
-    if (p) p.classList.add('in-corso');
-    try {
-        const blob = await fotoComprimi(file);
-        await _fotoSalva(_fotoSelId, tipo, tipo === 'difetto' ? _fotoEtichettaPC : null, blob);
-        if (tipo === 'difetto') _fotoEtichettaPC = null;
-    } catch (e) {
-        mostraAvviso('❌ ' + (e && e.message ? e.message : 'Caricamento non riuscito'));
-    }
-    await _fotoCarica(true);
-    _fotoDisegnaPagina();
+    const lista = _fotoElenco(), dopo = lista.findIndex(c => c.id === _fotoSelId) + 1;
+    const prossima = [...lista.slice(dopo), ...lista].find(c => c.id !== _fotoSelId);
+    _fotoMostra(prossima && prossima.id);
 }
 
-async function _fotoSalva(cartaId, tipo, etichetta, blob) {
-    const userId = await authGetUserId();
-    if (!userId) throw new Error('Accesso scaduto, rientra');
-    const path = `${userId}/${cartaId}/${tipo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
-    const { error: errUp } = await storageFotoCarteUploadJpeg(path, blob);
-    if (errUp) throw new Error('Caricamento della foto non riuscito: ' + errUp.message);
-    const vecchia = (tipo === 'fronte' || tipo === 'retro') ? _fotoDi(cartaId)[tipo] : null;
-    if (vecchia) {
-        const { error: errDel } = await fotoCarteDelete(vecchia.id);
-        if (errDel) { await storageFotoCarteRemove(path); throw new Error(errDel.message); }
+// Una foto trascinata su un riquadro o scelta dal computer.
+async function _fotoCaricaDaPannello({ files: [file] }, tipo) {
+    const cartaId = _fotoSelId, etichetta = tipo === 'difetto' ? _fotoEtichettaPC : null;     // mentre si carica si può aprire un'altra carta
+    if (file && tipo === 'difetto' && !etichetta) mostraAvviso('Scegli prima cosa mostra il dettaglio (Angolo, Bordo, …).');
+    else if (file) {
+        document.getElementById('ftPannello').classList.add('in-corso');
+        try {
+            await _fotoSalva(cartaId, tipo, etichetta, await fotoComprimi(file));
+            if (_fotoSelId === cartaId) _fotoEtichettaPC = null;
+        } catch (e) { mostraAvviso('❌ ' + e.message); }
     }
-    const { error: errIns } = await fotoCarteInsert({ carta_id: cartaId, tabella: 'carte', owner_id: userId, storage_path: path, tipo, etichetta: etichetta || null });
-    if (errIns) { await storageFotoCarteRemove(path); throw new Error(errIns.message); }
-    if (vecchia) storageFotoCarteRemove(vecchia.storage_path).catch(() => {});
-    _fotoSvuotaCache();
+    _fotoDisegnaPagina();
 }
 
 async function _fotoElimina(fotoId) {
-    let foto = null;
-    (_fotoCache.perCarta || new Map()).forEach(v => {
-        [v.fronte, v.retro, ...v.difetti].forEach(f => { if (f && String(f.id) === String(fotoId)) foto = f; });
-    });
-    if (!foto || !(await chiediConferma({ titolo: 'Eliminare questa foto?', conferma: 'Elimina', pericolo: true }))) return;
-    const { error } = await fotoCarteDelete(foto.id);
-    if (error) { mostraAvviso('❌ ' + error.message); return; }
-    storageFotoCarteRemove(foto.storage_path).catch(() => {});
-    await _fotoCarica(true);
+    const foto = _fotoTutteDi(_fotoSelId).find(f => f.id === fotoId);
+    if (!await chiediConferma({ titolo: 'Eliminare questa foto?', conferma: 'Elimina', pericolo: true })) return;
+    const { error } = await fotoCarteDelete(fotoId);
+    if (error) { mostraAvviso(`❌ Foto non eliminata: ${motivoErrore(error)}.`); return; }
+    storageFotoCarteRemove([foto.storage_path]);
+    _fotoSegna(foto, true);
     _fotoDisegnaPagina();
 }
 
-async function fotoAvviaSessione(coda) {
-    await _fotoCarica(false);
-    const ids = (coda && coda.length) ? coda : _fotoDaFare().map(c => c.id);
-    if (!ids.length) { mostraAvviso('Non ci sono carte da fotografare.'); return; }
-    _fotoSessione = { coda: ids.map(String), idx: 0, passo: 'fronte', etichetta: null, stream: null, blob: null, torcia: false, origine: null };
-    _fotoSessioneMonta();
-    _fotoSessionePasso(_fotoPassoIniziale(ids[0]));
+// Carica il file e lo registra. Se non riesce lancia un errore, e la foto che c'era prima resta al suo posto.
+async function _fotoSalva(cartaId, tipo, etichetta, blob) {
+    const userId = await authGetUserId();
+    if (!userId) throw new Error('Accesso scaduto, rientra.');
+    const percorso = `${userId}/${cartaId}/${tipo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+    const caricata = await storageFotoCarteUpload(percorso, blob);
+    if (caricata.error) throw new Error(`Foto non caricata: ${motivoErrore(caricata.error)}.`);
+
+    const vecchia = _fotoDi(cartaId)[tipo];
+    const { data, error } = await fotoCarteSalva({ carta_id: cartaId, tabella: 'carte', owner_id: userId, storage_path: percorso, tipo, etichetta });
+    if (error) { storageFotoCarteRemove([percorso]); throw new Error(`Foto non salvata: ${motivoErrore(error)}.`); }
+    if (vecchia) storageFotoCarteRemove([vecchia.storage_path]);
+    _fotoSegna(data);
 }
 
-function _fotoPassoIniziale(id) {
-    const f = _fotoDi(id);
-    if (!f.fronte) return 'fronte';
-    if (!f.retro) return 'retro';
-    return 'difetti';
-}
+// ── La sessione, sul telefono: di ogni carta il fronte, il retro e, se servono, i difetti ──
 
-function _fotoSessioneMonta() {
-    let el = document.getElementById('ftSessione');
-    if (!el) {
-        el = document.createElement('div');
-        el.id = 'ftSessione';
-        el.className = 'ft-sessione';
-        document.body.appendChild(el);
-        document.addEventListener('keydown', _fotoSessioneTasto);
-    }
+async function fotoAvviaSessione(carte) {
+    if (!await _fotoCarica()) { mostraAvviso('❌ Non riesco a leggere le foto: controlla la connessione e riprova.'); return; }
+    const coda = carte || _fotoDaFare().map(c => c.id);
+    if (!coda.length) { mostraAvviso('Non ci sono carte da fotografare.'); return; }
+    if (_fotoSessione) return;          // due tocchi
+    _fotoSessione = { coda, idx: 0, passo: null, etichetta: null, etichettaDopo: null, blob: null, anteprima: null, camera: null, torcia: false };
+    const el = document.createElement('div');
+    el.id = 'ftSessione';
+    el.className = 'ft-sessione';
+    document.body.appendChild(el);
+    document.addEventListener('keydown', _fotoSessioneTasto);
     document.body.style.overflow = 'hidden';
+    _fotoSessioneCarta();
 }
-function _fotoSessioneTasto(e) { if (e.key === 'Escape') fotoChiudiSessione(); }
+function _fotoSessioneTasto(e) { if (e.key === 'Escape' && !document.getElementById('frVisore')) fotoChiudiSessione(); }
 
+// La carta a cui si è arrivati, dal primo passo che le manca.
 function _fotoSessioneCarta() {
-    const s = _fotoSessione;
-    return s ? _fotoCarteMie().find(c => String(c.id) === s.coda[s.idx]) : null;
+    const s = _fotoSessione, f = _fotoDi(s.coda[s.idx]);
+    _fotoSessionePasso(!f.fronte ? 'fronte' : !f.retro ? 'retro' : 'difetti');
+}
+
+// passo: 'fronte', 'retro', 'difetti' (la scelta) o 'difetto' (la foto di quello scelto, l'etichetta).
+function _fotoSessionePasso(passo, etichetta = null) {
+    Object.assign(_fotoSessione, { passo, etichetta, etichettaDopo: null });
+    if (passo === 'difetti') _fotoSessioneDifetti();
+    else _fotoSessioneScatto();
 }
 
 function _fotoSessioneTestaHtml(sottotitolo, conTorcia) {
-    const s = _fotoSessione, c = _fotoSessioneCarta() || {};
-    const f = _fotoDi(c.id);
-    const prossima = s.coda[s.idx + 1] ? (_fotoCarteMie().find(x => String(x.id) === s.coda[s.idx + 1]) || {}).name : '';
-    const sotto = sottotitolo || (s.coda.length > 1 ? `${s.idx + 1} di ${s.coda.length}${prossima ? ' · poi ' + escapeHtml(prossima) : ''}` : '');
-    const attivo = (k) => s.passo === k || (k === 'difetti' && s.passo === 'difetto');
-    const passo = (k, t, fatto) => `<button type="button" class="ft-passo ${attivo(k) ? 'attivo' : ''} ${fatto ? 'fatto' : ''}" onclick="_fotoSessionePasso('${k}')">${fatto && !attivo(k) ? '<i class="fa-solid fa-check"></i> ' : ''}${t}</button>`;
+    const s = _fotoSessione, id = s.coda[s.idx], f = _fotoDi(id), n = f.difetti.length, prossima = _fotoCarta(s.coda[s.idx + 1]);
+    const sotto = sottotitolo || (s.coda.length > 1 ? `${s.idx + 1} di ${s.coda.length}${prossima ? ' · poi ' + escapeHtml(prossima.name) : ''}` : '');
+    const passo = (k, testo, fatto) => {
+        const attivo = s.passo === k || (k === 'difetti' && s.passo === 'difetto');
+        return `<button type="button" class="ft-passo ${attivo ? 'attivo' : ''} ${fatto ? 'fatto' : ''}" onclick="_fotoSessionePasso('${k}')">${fatto && !attivo ? '<i class="fa-solid fa-check"></i> ' : ''}${testo}</button>`;
+    };
     return `<div class="ft-ses-testa">
             <button type="button" class="ft-tondo" onclick="fotoChiudiSessione()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
-            <div class="ft-ses-tit"><b>${escapeHtml(c.name || '')}</b><span>${sotto}</span></div>
+            <div class="ft-ses-tit"><b>${escapeHtml(_fotoCarta(id)?.name || '')}</b><span>${sotto}</span></div>
             ${conTorcia ? `<button type="button" class="ft-tondo ${s.torcia ? 'acceso' : ''}" id="ftTorcia" onclick="_fotoTorcia()" aria-label="Torcia" style="display:none;"><i class="fa-solid fa-bolt"></i></button>` : '<span class="ft-tondo-vuoto"></span>'}
         </div>
-        <div class="ft-passi">${passo('fronte', '1 · Fronte', !!f.fronte)}${passo('retro', '2 · Retro', !!f.retro)}${passo('difetti', `+ Difetti${f.difetti.length ? ' (' + f.difetti.length + ')' : ''}`, f.difetti.length > 0)}</div>`;
+        <div class="ft-passi">${passo('fronte', '1 · Fronte', f.fronte)}${passo('retro', '2 · Retro', f.retro)}${passo('difetti', `+ Difetti${n ? ` (${n})` : ''}`, n)}</div>`;
 }
 
-function _fotoSessionePasso(passo) {
+// Una fotocamera sola per tutta la sessione: chi la chiede mentre si sta accendendo aspetta la stessa.
+function _fotoCamera(s) {
+    if (!s.camera) {
+        s.camera = (async () => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }))();
+        s.camera.catch(() => { s.camera = null; });         // al prossimo passo si riprova
+    }
+    return s.camera;
+}
+
+async function _fotoSessioneScatto() {
     const s = _fotoSessione;
-    if (!s) return;
-    s.passo = passo;
-    s.blob = null;
-    if (passo === 'difetti') { _fotoSessioneDifetti(); return; }
-    _fotoSessioneCamera();
-}
-
-async function _fotoSessioneCamera() {
-    const s = _fotoSessione, el = document.getElementById('ftSessione');
-    if (!s || !el) return;
-    const etichetta = s.passo === 'difetto' && s.etichetta ? ` · ${FOTO_ETICHETTE[s.etichetta]}` : '';
-    el.innerHTML = `${_fotoSessioneTestaHtml(null, true)}
+    document.getElementById('ftSessione').innerHTML = `${_fotoSessioneTestaHtml(null, true)}
         <div class="ft-mirino" id="ftMirino">
             <video id="ftVideo" playsinline muted autoplay></video>
             <div class="ft-sagoma" id="ftSagoma"><i></i><i></i><i></i><i></i></div>
-            <p class="ft-mirino-aiuto" id="ftAiuto"><i class="fa-solid fa-crop-simple"></i> Allinea la carta alla sagoma e scatta${etichetta}</p>
+            <p class="ft-mirino-aiuto" id="ftAiuto"><i class="fa-solid fa-crop-simple"></i> Allinea la carta alla sagoma e scatta${s.etichetta ? ` · ${FOTO_ETICHETTE[s.etichetta]}` : ''}</p>
         </div>
         <div class="ft-comandi">
-            <label class="ft-comando"><input type="file" accept="image/*" onchange="_fotoSessioneGalleria(this)"><i class="fa-regular fa-image"></i><span>Galleria</span></label>
+            <label class="ft-comando"><input type="file" accept="image/*" onchange="if (this.files[0]) _fotoPrendi(this.files[0], false)"><i class="fa-regular fa-image"></i><span>Galleria</span></label>
             <button type="button" class="ft-scatto" id="ftScatto" onclick="_fotoScatta()" aria-label="Scatta"></button>
             <button type="button" class="ft-comando" onclick="_fotoSessioneSalta()"><i class="fa-solid fa-forward"></i><span>Salta</span></button>
         </div>`;
     const video = document.getElementById('ftVideo');
-    try {
-        if (!s.stream) {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nessuna fotocamera');
-            s.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-        }
-        if (!_fotoSessione) { _fotoFermaCamera(s); return; }
-        video.srcObject = s.stream;
-        await video.play().catch(() => {});
-        const traccia = s.stream.getVideoTracks()[0];
-        const cap = traccia && traccia.getCapabilities ? traccia.getCapabilities() : {};
-        const t = document.getElementById('ftTorcia');
-        if (t && cap && cap.torch) t.style.display = '';
-    } catch (e) {
-        console.warn('[foto] fotocamera:', e);
-        const aiuto = document.getElementById('ftAiuto');
-        if (aiuto) aiuto.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Fotocamera non disponibile: usa Galleria';
-        const sc = document.getElementById('ftScatto'); if (sc) sc.disabled = true;
+    let stream = null;
+    try { stream = await _fotoCamera(s); } catch (e) { console.warn('[foto] fotocamera:', e); }
+    if (!video.isConnected) return;                          // intanto ha cambiato passo, o ha chiuso
+    if (!stream) {
+        document.getElementById('ftAiuto').innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Fotocamera non disponibile: usa Galleria';
+        document.getElementById('ftScatto').disabled = true;
+        return;
     }
+    video.srcObject = stream;
+    video.play().catch(() => {});
+    if (stream.getVideoTracks()[0].getCapabilities?.().torch) document.getElementById('ftTorcia').style.display = '';
 }
 
 async function _fotoTorcia() {
-    const s = _fotoSessione;
-    if (!s || !s.stream) return;
-    const traccia = s.stream.getVideoTracks()[0];
-    try {
-        s.torcia = !s.torcia;
-        await traccia.applyConstraints({ advanced: [{ torch: s.torcia }] });
-        const t = document.getElementById('ftTorcia'); if (t) t.classList.toggle('acceso', s.torcia);
-    } catch (e) { console.warn('[foto] torcia:', e); }
+    const s = _fotoSessione, accesa = !s.torcia;
+    try { await (await s.camera).getVideoTracks()[0].applyConstraints({ advanced: [{ torch: accesa }] }); }
+    catch (e) { console.warn('[foto] torcia:', e); return; }
+    s.torcia = accesa;
+    document.getElementById('ftTorcia')?.classList.toggle('acceso', accesa);
 }
 
-async function _fotoScatta() {
-    const video = document.getElementById('ftVideo');
-    const sagoma = document.getElementById('ftSagoma');
-    if (!video || !sagoma || !video.videoWidth) return;
-    const rv = video.getBoundingClientRect(), rs = sagoma.getBoundingClientRect();
-    const vw = video.videoWidth, vh = video.videoHeight;
+// Il pezzo del filmato dentro la sagoma: a schermo il filmato riempie il mirino, e quello che avanza esce dai lati.
+function _fotoScatta() {
+    const video = document.getElementById('ftVideo'), { videoWidth: vw, videoHeight: vh } = video;
+    if (!vw) return;
+    const rv = video.getBoundingClientRect(), rs = document.getElementById('ftSagoma').getBoundingClientRect();
     const scala = Math.max(rv.width / vw, rv.height / vh);
-    const offX = (vw * scala - rv.width) / 2, offY = (vh * scala - rv.height) / 2;
-    let sx = (rs.left - rv.left + offX) / scala, sy = (rs.top - rv.top + offY) / scala;
-    let sw = rs.width / scala, sh = rs.height / scala;
-    sx = Math.max(0, sx); sy = Math.max(0, sy); sw = Math.min(vw - sx, sw); sh = Math.min(vh - sy, sh);
+    const x = Math.max(0, (rs.left - rv.left + (vw * scala - rv.width) / 2) / scala);
+    const y = Math.max(0, (rs.top - rv.top + (vh * scala - rv.height) / 2) / scala);
     const c = document.createElement('canvas');
-    c.width = Math.round(sw); c.height = Math.round(sh);
-    c.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
-    try { _fotoSessione.blob = await fotoComprimi(c); } catch (e) { mostraAvviso('❌ ' + e.message); return; }
-    _fotoSessioneRevisione(true);
+    c.width = Math.round(Math.min(vw - x, rs.width / scala));
+    c.height = Math.round(Math.min(vh - y, rs.height / scala));
+    c.getContext('2d').drawImage(video, x, y, c.width, c.height, 0, 0, c.width, c.height);
+    _fotoPrendi(c, true);
 }
 
-async function _fotoSessioneGalleria(input) {
-    const file = input.files && input.files[0];
-    input.value = '';
-    if (!file || !_fotoSessione) return;
-    try { _fotoSessione.blob = await fotoComprimi(file); } catch (e) { mostraAvviso('❌ ' + e.message); return; }
-    _fotoSessioneRevisione(false);
-}
-
-function _fotoSessioneRevisione(ritagliata) {
-    const s = _fotoSessione, el = document.getElementById('ftSessione');
-    if (!s || !el || !s.blob) return;
-    const url = URL.createObjectURL(s.blob);
-    const nomePasso = s.passo === 'fronte' ? 'Fronte' : s.passo === 'retro' ? 'Retro' : (FOTO_ETICHETTE[s.etichetta] || 'Dettaglio');
-    const c = _fotoSessioneCarta() || {};
-    const chips = s.passo === 'retro' && _fotoDi(c.id).difetti.length < 4
-        ? `<p class="ft-domanda">Vuoi aggiungere un difetto da mostrare?</p>
-           <div class="ft-etichette scuro">${Object.entries(FOTO_ETICHETTE).map(([k, t]) => `<button type="button" class="ft-etichetta ${s.etichettaDopo === k ? 'attivo' : ''}" onclick="_fotoEtichettaDopo('${k}')">${t}</button>`).join('')}</div>` : '';
-    el.innerHTML = `${_fotoSessioneTestaHtml(`${escapeHtml(nomePasso)} · ${ritagliata ? 'ritagliata sulla sagoma · ' : ''}puoi rifarla`, false)}
-        <div class="ft-revisione"><img src="${url}" alt="Anteprima"></div>
-        ${chips}
+// La foto scattata o scelta dalla galleria, da rivedere prima di salvarla.
+async function _fotoPrendi(sorgente, ritagliata) {
+    const s = _fotoSessione, video = document.getElementById('ftVideo');
+    let blob;
+    try { blob = await fotoComprimi(sorgente); } catch (e) { mostraAvviso('❌ ' + e.message); return; }
+    if (!video.isConnected) return;                          // intanto ha cambiato passo, o ha chiuso
+    URL.revokeObjectURL(s.anteprima);
+    Object.assign(s, { blob, anteprima: URL.createObjectURL(blob) });
+    const chiedeDifetto = s.passo === 'retro' && _fotoDi(s.coda[s.idx]).difetti.length < _FOTO_MAX_DIFETTI;
+    document.getElementById('ftSessione').innerHTML = `${_fotoSessioneTestaHtml(`${fotoRealeNome({ tipo: s.passo, etichetta: s.etichetta })} · ${ritagliata ? 'ritagliata sulla sagoma · ' : ''}puoi rifarla`, false)}
+        <div class="ft-revisione"><img src="${s.anteprima}" alt="Anteprima"></div>
+        ${chiedeDifetto ? `<p class="ft-domanda">Vuoi aggiungere un difetto da mostrare?</p>
+           <div class="ft-etichette scuro" id="ftEtichetteDopo"></div>` : ''}
         <div class="ft-rev-bottoni">
-            <button type="button" class="ft-btn grande" onclick="_fotoSessioneRifai()"><i class="fa-solid fa-rotate-left"></i> Rifai</button>
+            <button type="button" class="ft-btn grande" onclick="_fotoSessioneScatto()"><i class="fa-solid fa-rotate-left"></i> Rifai</button>
             <button type="button" class="ft-btn grande pieno" id="ftVaBene" onclick="_fotoSessioneVaBene()"><i class="fa-solid fa-check"></i> Va bene</button>
         </div>`;
-    s.urlAnteprima && URL.revokeObjectURL(s.urlAnteprima);
-    s.urlAnteprima = url;
+    if (chiedeDifetto) _fotoEtichettaDopo(null);
 }
 
+// Il difetto a cui passare appena salvato il retro; un secondo tocco lo toglie.
 function _fotoEtichettaDopo(k) {
-    const s = _fotoSessione; if (!s) return;
+    const s = _fotoSessione;
     s.etichettaDopo = s.etichettaDopo === k ? null : k;
-    document.querySelectorAll('#ftSessione .ft-etichetta').forEach(b => b.classList.toggle('attivo', b.getAttribute('onclick').includes(`'${s.etichettaDopo}'`)));
-}
-
-function _fotoSessioneRifai() {
-    const s = _fotoSessione; if (!s) return;
-    s.blob = null;
-    _fotoSessioneCamera();
+    document.getElementById('ftEtichetteDopo').innerHTML = _fotoEtichetteHtml(e => `_fotoEtichettaDopo('${e}')`, s.etichettaDopo);
 }
 
 async function _fotoSessioneVaBene() {
-    const s = _fotoSessione; if (!s || !s.blob) return;
-    const btn = document.getElementById('ftVaBene');
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvo…'; }
-    const cartaId = s.coda[s.idx];
-    const tipo = s.passo === 'difetto' ? 'difetto' : s.passo;
-    try {
-        await _fotoSalva(cartaId, tipo, tipo === 'difetto' ? s.etichetta : null, s.blob);
-        await _fotoCarica(true);
-    } catch (e) {
-        mostraAvviso('❌ ' + (e && e.message ? e.message : 'Salvataggio non riuscito'));
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Va bene'; }
+    const s = _fotoSessione, btn = document.getElementById('ftVaBene'), prima = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvo…';
+    try { await _fotoSalva(s.coda[s.idx], s.passo, s.etichetta, s.blob); }
+    catch (e) {
+        mostraAvviso('❌ ' + e.message);
+        btn.disabled = false;
+        btn.innerHTML = prima;
         return;
     }
-    s.blob = null;
-    if (tipo === 'fronte') { _fotoSessionePasso('retro'); return; }
-    if (tipo === 'retro' && s.etichettaDopo) { s.etichetta = s.etichettaDopo; s.etichettaDopo = null; s.passo = 'difetto'; _fotoSessioneCamera(); return; }
-    _fotoSessioneDifetti();
+    if (!btn.isConnected) return;                            // intanto ha cambiato passo, o ha chiuso
+    if (s.passo === 'fronte') _fotoSessionePasso('retro');
+    else if (s.etichettaDopo) _fotoSessionePasso('difetto', s.etichettaDopo);
+    else _fotoSessionePasso('difetti');
 }
 
 function _fotoSessioneDifetti() {
-    const s = _fotoSessione, el = document.getElementById('ftSessione');
-    if (!s || !el) return;
-    s.passo = 'difetti';
-    const c = _fotoSessioneCarta() || {};
-    const f = _fotoDi(c.id);
-    const fatte = [f.fronte, f.retro, ...f.difetti].filter(Boolean);
-    const ultima = s.idx >= s.coda.length - 1;
-    el.innerHTML = `${_fotoSessioneTestaHtml(null, false)}
+    const s = _fotoSessione, id = s.coda[s.idx], fatte = _fotoTutteDi(id), ultima = s.idx === s.coda.length - 1;
+    document.getElementById('ftSessione').innerHTML = `${_fotoSessioneTestaHtml(null, false)}
         <div class="ft-difetti-sessione">
             ${fatte.length ? fotoRealiStripHtml(fatte) : '<p class="ft-nota chiaro">Nessuna foto ancora per questa carta.</p>'}
-            ${f.difetti.length < 4 ? `<p class="ft-domanda">Vuoi aggiungere un difetto da mostrare?</p>
-            <div class="ft-etichette scuro">${Object.entries(FOTO_ETICHETTE).map(([k, t]) => `<button type="button" class="ft-etichetta" onclick="_fotoSessioneDifetto('${k}')">${t}</button>`).join('')}</div>` : '<p class="ft-nota chiaro">Hai già 4 dettagli per questa carta (il massimo).</p>'}
+            ${_fotoDi(id).difetti.length < _FOTO_MAX_DIFETTI ? `<p class="ft-domanda">Vuoi aggiungere un difetto da mostrare?</p>
+            <div class="ft-etichette scuro">${_fotoEtichetteHtml(k => `_fotoSessionePasso('difetto', '${k}')`)}</div>` : '<p class="ft-nota chiaro">Hai già 4 dettagli per questa carta (il massimo).</p>'}
         </div>
         <div class="ft-rev-bottoni">
-            <button type="button" class="ft-btn grande pieno" onclick="${ultima ? 'fotoChiudiSessione()' : '_fotoSessioneSalta()'}"><i class="fa-solid ${ultima ? 'fa-check' : 'fa-arrow-right'}"></i> ${ultima ? 'Fine' : 'Prossima carta'}</button>
+            <button type="button" class="ft-btn grande pieno" onclick="_fotoSessioneSalta()"><i class="fa-solid ${ultima ? 'fa-check' : 'fa-arrow-right'}"></i> ${ultima ? 'Fine' : 'Prossima carta'}</button>
         </div>`;
 }
 
-function _fotoSessioneDifetto(k) {
-    const s = _fotoSessione; if (!s) return;
-    s.etichetta = k;
-    s.passo = 'difetto';
-    _fotoSessioneCamera();
-}
-
 function _fotoSessioneSalta() {
-    const s = _fotoSessione; if (!s) return;
-    if (s.idx >= s.coda.length - 1) { fotoChiudiSessione(); return; }
+    const s = _fotoSessione;
+    if (s.idx === s.coda.length - 1) { fotoChiudiSessione(); return; }
     s.idx++;
-    s.etichetta = null; s.etichettaDopo = null; s.blob = null;
-    _fotoSessionePasso(_fotoPassoIniziale(s.coda[s.idx]));
-}
-
-function _fotoFermaCamera(s) {
-    if (s && s.stream) { s.stream.getTracks().forEach(t => { try { t.stop(); } catch (_) {   } }); s.stream = null; }
+    _fotoSessioneCarta();
 }
 
 function fotoChiudiSessione() {
     const s = _fotoSessione;
     _fotoSessione = null;
-    _fotoFermaCamera(s);
-    if (s && s.urlAnteprima) URL.revokeObjectURL(s.urlAnteprima);
-    const el = document.getElementById('ftSessione');
-    if (el) el.remove();
+    s.camera?.then(stream => stream.getTracks().forEach(t => t.stop()), () => {});      // anche se si sta ancora accendendo
+    URL.revokeObjectURL(s.anteprima);
+    document.getElementById('ftSessione').remove();
     document.removeEventListener('keydown', _fotoSessioneTasto);
     document.body.style.overflow = '';
-    if (document.getElementById('foto') && document.getElementById('foto').classList.contains('active')) _fotoDisegnaPagina();
+    _fotoDisegnaPagina();
 }
+
+// ── Nella carta a tutto schermo ──
 
 async function fotoRealiInFlipCard(card) {
     const box = document.getElementById('flipCardFotoReali');
-    if (!box) return;
     box.innerHTML = '';
-    if (!card || card.tabella !== 'carte') return;
-    const idAperta = String(card.id);
-    box.dataset.carta = idAperta;
-    const mappa = await _fotoCarica(false);
-    if (!mappa || box.dataset.carta !== idAperta) return;
-    const f = _fotoDi(card.id);
-    box.innerHTML = fotoRealiStripHtml([f.fronte, f.retro, ...f.difetti].filter(Boolean));
+    box.dataset.carta = card.id;
+    if (card.tabella !== 'carte' || !await _fotoCarica() || box.dataset.carta !== card.id) return;
+    box.innerHTML = fotoRealiStripHtml(_fotoTutteDi(card.id));
 }

@@ -240,7 +240,7 @@ function _nomeDaEmail(email) {
 
             _aggiornaControlliApriApp();
             if (typeof apriPaginaPartenza === 'function') apriPaginaPartenza(prefUtente);
-            if (typeof fotoApriDaLinkSeRichiesto === 'function') fotoApriDaLinkSeRichiesto();
+            fotoApriDaLinkSeRichiesto();
             if (typeof fotoProfiloAggiornaBarra === 'function') setTimeout(fotoProfiloAggiornaBarra, 1500);
         }
 

@@ -7,7 +7,7 @@
     const PREMIBILI = ['[role="button"]', '[role="checkbox"]', '[role="link"]', '[data-invio]'].map(s => s + '[tabindex="0"]').join(', ');
     const NATIVI = 'button, a[href], input, select, textarea';
     const RAGGIUNGIBILI = NATIVI + ', [tabindex="0"]';
-    const FINESTRE = '.modal-overlay, #immagineModal, .sh-velo, #ftSessione, #frVisore, #ogVelo';
+    const FINESTRE = '.modal-overlay, #immagineModal, .sh-velo, #ftSessione, #frVisore, #ogVelo, #bustinaCutsceneOverlay';
     const SI_ARRANGIANO = '.avviso-fondo, .csb-backdrop.is-active, .pa-panoramica';      // hanno già tutti i loro tasti
     const ATTESA_MS = 5000;     // quanto si aspetta che torni una voce sparita con un ridisegno
 

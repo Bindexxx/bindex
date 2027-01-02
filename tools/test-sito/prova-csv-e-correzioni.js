@@ -48,7 +48,7 @@ const problema = (id, altro) => ({ id, owner_id: IO.id, nome: `Problema ${id}`, 
   guasti = 1;
   await premi('Metti in coda');
   await fermo();
-  controlla('se non parte nemmeno il primo blocco si legge il motivo', /Nessuna carta è stata messa in coda \(rete assente\)/.test(await pagina()) && !db.coda_carte.length, (await pagina()).slice(-300));
+  controlla('se non parte nemmeno il primo blocco si legge il motivo', /Nessuna carta è stata messa in coda \(controlla la connessione\)/.test(await pagina()) && !db.coda_carte.length, (await pagina()).slice(-300));
 
   // ── Interrotto dopo il primo blocco ──
   attesa = 60;
@@ -103,7 +103,7 @@ const problema = (id, altro) => ({ id, owner_id: IO.id, nome: `Problema ${id}`, 
   await tocca('p1', ' Riprova');
   controlla('mentre lavora i pulsanti della riga sono spenti, gli altri no', await pg.evaluate(() => [...document.querySelectorAll('[data-correzione="p1"] button')].every(b => b.disabled) && ![...document.querySelectorAll('[data-correzione="p2"] button')].some(b => b.disabled)));
   await libero();
-  uguale('se non riparte resta lì, con i pulsanti accesi e il motivo', [db.coda_carte.length, await pg.locator(riga('p1') + ' button:disabled').count(), await pg.evaluate(() => /rete assente/.test(document.body.textContent))], [0, 0, true]);
+  uguale('se non riparte resta lì, con i pulsanti accesi e il motivo', [db.coda_carte.length, await pg.locator(riga('p1') + ' button:disabled').count(), await pg.evaluate(() => /Non rimessa in coda: controlla la connessione/.test(document.body.textContent))], [0, 0, true]);
   await tocca('p1', ' Riprova');
   await libero();
   uguale('«Riprova» toccato due volte: una sola in coda, senza il link non più valido', inCoda(), [['Problema p1', null, false]]);

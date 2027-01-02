@@ -132,6 +132,10 @@
         function _carteNonCaricate() {
             return !!_carteUltimoErrore && !_carteDaCache && carteReali.length === 0;
         }
+        // Ci sono? false: non si sono potute leggere, null: stanno arrivando.
+        function carteLette() {
+            return carteReali.length ? true : _carteNonCaricate() ? false : _caricamentoCarteInCorso ? null : true;
+        }
 
         function _carteSegnalaErrore() {
             let testo;
@@ -266,6 +270,7 @@
             _aggiornaElencoPrezziScaduti();
             _doppioniAggiorna();
             prezziAggiorna();
+            _locDisegna();
             if (typeof renderWidgetHome === 'function' && typeof _editModeWidget !== 'undefined' && !_editModeWidget
                 && !document.body.classList.contains('phone-detail-open')) {
                 renderWidgetHome({ daSola: daCache || leggero });

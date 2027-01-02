@@ -141,8 +141,7 @@ function toggleSelezionaTutte(checked) {
         async function _scegliDestinazioneSelezionate(n) {
             const extra = (_bindersElenco || []).find(b => b.tipo === 'extra');
             const nomeExtra = (extra && extra.nome) || 'Il mio binder';
-            const locations = typeof _locationDisponibili === 'function' ? await _locationDisponibili() : [];
-            const contenitori = typeof _contenitoriDisponibili === 'function' ? await _contenitoriDisponibili() : [];
+            const [locations, contenitori] = await Promise.all([_locationDisponibili(), _contenitoriDisponibili()]);
             return _avvisoFinestra((box, chiudi) => {
                 _avvisoTitolo(box, `Metti ${n} cart${n === 1 ? 'a' : 'e'} in…`, null);
                 const lista = document.createElement('div');
@@ -215,7 +214,7 @@ function toggleSelezionaTutte(checked) {
             const nuovo = await chiediTesto({
                 titolo: `Sposta ${righe.length} cart${righe.length === 1 ? 'a' : 'e'}`,
                 testo: 'In quale Location?',
-                opzioni: typeof _locationDisponibili === 'function' ? await _locationDisponibili() : [],
+                opzioni: await _locationDisponibili(),
                 conferma: 'Avanti',
             });
             if (nuovo === null) return;

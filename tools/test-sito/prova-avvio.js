@@ -1,4 +1,4 @@
-// Avvio dell'app (30/12/2026): index.html vero in Chromium, senza accesso.
+// Avvio dell'app (30/12/2026): index.html vero in Chromium.
 //   - i file dell'Inserimento (type="dopo/inserimento") non si scaricano per aprire l'app, poi si
 //     caricano da soli una volta sola e nell'ordine di index.html;
 //   - aprendo Inserimento prima che ci siano si caricano subito, con la bozza salvata nelle righe;
@@ -7,54 +7,44 @@
 const fs = require('fs');
 const path = require('path');
 const { RADICE } = require('./lib/pagine');
+const { IO, lancia, apriSito } = require('./lib/sito-finto');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const DOPO = [...fs.readFileSync(path.join(RADICE, 'index.html'), 'utf8').matchAll(/<script type="dopo\/inserimento" src="([^"?]+)/g)].map(m => m[1]);
-
-async function apri(browser, { rotto } = {}) {
-  const contesto = await browser.newContext({ serviceWorkers: 'block' });
-  const stato = { richiesti: [], errori: [], rotto };
-  await contesto.route('**/*', (r) => {
-    const url = new URL(r.request().url());
-    if (url.hostname !== 'prova.local') return r.abort();
-    const nome = decodeURIComponent(url.pathname).slice(1);
-    if (DOPO.includes(nome)) { stato.richiesti.push(nome); if (stato.rotto === nome) return r.abort(); }
-    const f = path.join(RADICE, nome);
-    if (!f.startsWith(RADICE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
-    return r.fulfill({ contentType: TIPI[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
-  });
-  const pg = await contesto.newPage();
-  pg.on('pageerror', (e) => stato.errori.push(String(e.message || e).slice(0, 200)));
-  await pg.goto('http://prova.local/index.html', { waitUntil: 'load' });
-  return { pg, stato, contesto };
-}
-const pronto = (pg) => pg.waitForFunction(() => typeof _dopoAvviato !== 'undefined' && _dopoAvviato, null, { timeout: 12000 });
+const pronto = (pg) => pg.waitForFunction((n) => _dopoCaricati.size === n, DOPO.length, { timeout: 12000 });
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  const browser = await lancia();
   controlla(`${DOPO.length} file segnati per dopo`, DOPO.length > 5, DOPO);
+
+  async function apri(opzioni = {}) {
+    const stato = { richiesti: [], rotto: null };
+    const conta = (r) => {
+      const nome = new URL(r.request().url()).pathname.slice(1);
+      stato.richiesti.push(nome);
+      return stato.rotto === nome ? r.abort() : r.fallback();
+    };
+    return { ...await apriSito(browser, 'index.html', { ...opzioni, prepara: (cx) => cx.route((url) => DOPO.includes(url.pathname.slice(1)), conta) }), stato };
+  }
 
   await Promise.all([
     (async () => {
-      const { pg, stato } = await apri(browser);
+      const { pg, stato, errori } = await apri();
       uguale('per aprire l\'app non si scarica l\'Inserimento', stato.richiesti, []);
       await pronto(pg);
-      await pg.evaluate(() => caricaInserimento());
       uguale('poi si carica da solo, ogni file una volta e in ordine', stato.richiesti, DOPO);
-      controlla('le righe vuote ci sono', await pg.evaluate(() => document.querySelectorAll('#entryTableBody tr').length > 0));
-      uguale('nessun errore JavaScript', stato.errori, []);
+      uguale('nessun errore JavaScript', errori, []);
     })(),
     (async () => {
-      const { pg, stato } = await apri(browser);
-      await pg.evaluate(() => { addEventListener('unhandledrejection', e => { throw e.reason; }); prefEntryDraftSet(JSON.stringify([{ name: 'PAL 185', qty: 2 }])); apriDettaglioWidget('inserimento', null); });
-      await pronto(pg);
-      controlla('Inserimento aperto subito: file caricati e bozza nelle righe', await pg.evaluate(() => [...document.querySelectorAll('#entryTableBody input')].some(i => i.value === 'PAL 185')) && stato.richiesti.length === DOPO.length);
-      uguale('nessun errore JavaScript aprendolo subito', stato.errori, []);
+      const { pg, stato, errori } = await apri({ dentro: true });
+      await pg.evaluate((id) => { addEventListener('unhandledrejection', e => { throw e.reason; }); prefEntryDraftSet(id, JSON.stringify({ carte: [{ name: 'PAL 185', qty: 2 }] })); return apriDettaglioWidget('inserimento', null); }, IO.id);
+      await pg.waitForSelector('#entryTableBody input').catch(() => {});
+      uguale('Inserimento aperto subito: file caricati, bozza nelle righe e una vuota in fondo', [stato.richiesti.length, await pg.evaluate(() => insRighe().map(insLeggiRiga).map(r => [r.name, r.qty]))], [DOPO.length, [['PAL 185', 2], ['', 1]]]);
+      uguale('nessun errore JavaScript aprendolo subito', errori, []);
     })(),
     (async () => {
-      const { pg, stato } = await apri(browser, { rotto: 'ui/entry.ui.js' });
+      const { pg, stato } = await apri();
+      stato.rotto = 'ui/entry.ui.js';
       const prima = await pg.evaluate(async () => { window.__avvisi = []; window.mostraAvviso = (t) => __avvisi.push(t); return [await caricaInserimento(), __avvisi.length]; });
       uguale('rete assente: lo dice', prima, [false, 1]);
       await pg.waitForFunction((n) => _dopoCaricati.size === n - 1, DOPO.length, { timeout: 5000 });

@@ -28,11 +28,6 @@ function _ballAzioneRiga(evt, tipo, valore, origine) {
         case 'location':
             collApriCon({ location: valore }, evt);
             break;
-
-        // sql/162: le carte di un contenitore (valore '' = quelle senza contenitore)
-        case 'contenitore':
-            collApriCon({ contenitore: valore || FILTRO_SENZA_CONTENITORE }, evt);
-            break;
     }
 }
 

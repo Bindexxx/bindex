@@ -30,8 +30,8 @@ const DB = {
   shop_articoli: [articolo('a1', 'Cornice blu', 'cornici'), articolo('a2', 'Bustina', 'bustine')],
   catalogo_tcgdex: ['s1', 's2'].map(id => ({ tcgdex_id: id, nome_en: 'Set ' + id, nome_it: 'Set ' + id, sigla_proposta: id.toUpperCase(), stato: 'da_confermare', data_uscita: '2026-12-01', carte_totali: 10 })),
   work_in_progress: [{ id: 'w1', target_tipo: 'pagina', target_id: 'home', messaggio: 'x', attivo: true, attivato_il: '2026-12-01T10:00:00Z' }],
-  pending_requests: [{ id: 'r1', type: 'photo_upload', status: 'pending', user_id: 'u-ire', payload: { media_id: 'm1' }, created_at: '2026-12-01T10:00:00Z' }],
-  user_media: [{ id: 'm1', slot: 'avatar', storage_path: 'u-ire/a.png', user_id: 'u-ire' }],
+  pending_requests: [{ id: 'r1', type: 'photo_upload', status: 'pending', user_id: 'u-ire', payload: { media_id: '00000000-0000-4000-8000-00000000000f' }, created_at: '2026-12-01T10:00:00Z' }],
+  user_media: [{ id: '00000000-0000-4000-8000-00000000000f', slot: 'profilo', storage_path: 'u-ire/a.png', user_id: 'u-ire' }],
   activity_log: ['u-ire', 'u-admin'].map(u => ({ user_id: u, action: 'fatto da ' + u, source: 'sito', created_at: '2026-12-01T10:00:00Z' })),
 };
 const scritte = [];
@@ -179,9 +179,9 @@ async function supabaseFinto(route) {
   await vai('utenti');
   let arriva;
   lenta = new Promise(ok => { arriva = ok; });
-  await pg.click('#utenti-list [data-open="u-ire"]');
+  await pg.click('#utenti-list [data-clic="apriUtente"][data-arg="u-ire"]');
   await pg.click('#modal-close');
-  await pg.click('#utenti-list [data-open="u-admin"]');
+  await pg.click('#utenti-list [data-clic="apriUtente"][data-arg="u-admin"]');
   await pg.waitForFunction(() => !document.getElementById('chat-minorenne-check').disabled);
   arriva();
   await pg.waitForTimeout(200);
@@ -192,7 +192,7 @@ async function supabaseFinto(route) {
   await pg.waitForFunction(() => /marcato come minorenne/.test(document.getElementById('status-msg').textContent));
   uguale('…e «minorenne» si segna solo su quello che si vede', scritte.filter(x => /chat_restrizioni/.test(x[0])).map(x => x[1]), [{ owner_id: 'u-admin', minorenne: true }]);
   await pg.click('#modal-close');
-  await pg.click('#utenti-list [data-open="u-ire"]');
+  await pg.click('#utenti-list [data-clic="apriUtente"][data-arg="u-ire"]');
   await pg.fill('#anag-telefono', '333 1234567');
   await pg.click('[data-act="salva-anagrafica"]');
   await pg.waitForFunction(() => /anagrafici salvati/.test(document.getElementById('status-msg').textContent));

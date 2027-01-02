@@ -22,34 +22,14 @@ async function polvereGuadagnataDa(isoDa) {
         .order('id'));
 }
 
-function bustinaImmagineUrl(rarita, nomeFile) {
-    return supabaseClient.storage.from('bustina-immagini').getPublicUrl(`${rarita}/${nomeFile}.webp`);
-}
+// ── Archivio: figure e testi delle carte, filmati, suoni, frasi ──
 
-function bustinaTestoUrl(rarita, nomeFile) {
-    return supabaseClient.storage.from('bustina-testi').getPublicUrl(`${rarita}/${nomeFile}.txt`);
-}
+const _bustinaUrl = (archivio, percorso) => supabaseClient.storage.from(archivio).getPublicUrl(percorso).data.publicUrl;
+const bustinaImmagineUrl = (rarita, file) => _bustinaUrl('bustina-immagini', `${rarita}/${file}.webp`);
+const bustinaTestoUrl = (rarita, file) => _bustinaUrl('bustina-testi', `${rarita}/${file}.txt`);
+const bustinaAssetUrl = (percorso) => _bustinaUrl('bustina-assets', `cutscene-data/${percorso}`);
+const bustinaFrasiUrl = (pronta) => (pronta ? _bustinaUrl('bustina-quotes', 'cutscene-data/quotes/loading_quotes.json') : bustinaAssetUrl('quotes/countdown_quotes.json'));
 
-function bustinaCutsceneUrl(mese, giorno) {
-    return supabaseClient.storage.from('bustina-assets').getPublicUrl(`cutscene-data/cutscene/mese${mese}/giorno${giorno}.json`);
-}
-
-function bustinaCutsceneMesiDisponibili() {
+function bustinaMesiConFilmati() {
     return supabaseClient.storage.from('bustina-assets').list('cutscene-data/cutscene', { limit: 1000 });
-}
-
-function bustinaAssetUrl(pathRelativo) {
-    return supabaseClient.storage.from('bustina-assets').getPublicUrl(`cutscene-data/${pathRelativo}`);
-}
-
-function bustinaSfxUrl(nomeFile) {
-    return supabaseClient.storage.from('bustina-assets').getPublicUrl(`cutscene-data/sfx/${nomeFile}`);
-}
-
-function bustinaQuotesUrl() {
-    return supabaseClient.storage.from('bustina-quotes').getPublicUrl('cutscene-data/quotes/loading_quotes.json');
-}
-
-function bustinaCountdownQuotesUrl() {
-    return supabaseClient.storage.from('bustina-assets').getPublicUrl('cutscene-data/quotes/countdown_quotes.json');
 }

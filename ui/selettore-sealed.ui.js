@@ -103,7 +103,6 @@ function _ssElencoHtml(esito, azione) {
 // ───────────────────────── Inserimento: pannello sotto la riga ─────────────────────────
 
 function _ssInput(tr) { return tr ? tr.querySelector('td:nth-child(1) > input') : null; }
-function _ssRigheDati() { return [...document.querySelectorAll('#entryTableBodySealed tr:not(.ins-sugg-riga)')]; }
 function _ssRigaDelPannello() {
     const p = document.querySelector('#entryTableBodySealed tr.ins-sugg-riga');
     return p ? p.previousElementSibling : null;
@@ -190,27 +189,24 @@ function ssScegliDaPannello(i) {
     const tr = _ssRigaDelPannello();
     const p = tr && tr._ssEsito ? tr._ssEsito.prodotti[i] : null;
     if (!tr || !p) return;
-    ssBlocca(tr, p);
-    const dopo = _ssRigheDati()[_ssRigheDati().indexOf(tr) + 1];
-    _ssInput(dopo)?.focus();
+    ssChiudiPannello();
+    ssMostraBlocco(tr, { url: p.url, nome: p.nome, categoria: p.categoria, espansione: p.espansione, immagine: p.immagine, testo: _ssInput(tr).value.trim() });
+    handleEntryInputSealed(_ssInput(tr));
+    insAvanti(tr);
 }
 
 // Il prodotto scelto di una riga, o null.
 function ssBloccoRiga(tr) {
-    try { return tr && tr.dataset.ssBlocco ? JSON.parse(tr.dataset.ssBlocco) : null; } catch (_) { return null; }
+    return tr.dataset.ssBlocco ? JSON.parse(tr.dataset.ssBlocco) : null;
 }
 
-function ssBlocca(tr, p) {
-    const input = _ssInput(tr);
-    const cella = input ? input.parentElement : null;
-    if (!tr || !input || !cella || !p || !p.url) return;
-    if (_ssRigaDelPannello() === tr) ssChiudiPannello();
-    const b = { url: p.url, nome: p.nome, categoria: p.categoria, espansione: p.espansione, immagine: p.immagine, testo: input.value.trim() };
+// Disegna il prodotto scelto su una riga (anche quando la riga torna dalla bozza).
+function ssMostraBlocco(tr, b) {
+    const input = _ssInput(tr), box = document.createElement('div');
     tr.dataset.ssBlocco = JSON.stringify(b);
     tr.classList.add('ss-bloccata');
-    input.value = p.nome;
-    let box = cella.querySelector('.ins-blocco');
-    if (!box) { box = document.createElement('div'); box.className = 'ins-blocco ss-blocco'; input.after(box); }
+    input.value = b.nome;
+    box.className = 'ins-blocco ss-blocco';
     box.innerHTML = `
         ${_ssMiniHtml(b.immagine)}
         <div class="ins-blocco-testo">
@@ -218,34 +214,19 @@ function ssBlocca(tr, p) {
             <div class="ins-blocco-cod"><em>${escapeHtml(_ssDidascalia(b))}</em></div>
         </div>
         <button type="button" class="ins-blocco-cambia" onclick="ssSblocca(this)">Cambia</button>`;
-    if (typeof handleEntryInputSealed === 'function') handleEntryInputSealed(input);
+    input.after(box);
 }
 
 function ssSblocca(btn) {
-    const tr = btn.closest('tr');
-    const input = _ssInput(tr);
-    if (!tr || !input) return;
-    const b = ssBloccoRiga(tr);
+    const tr = btn.closest('tr'), input = _ssInput(tr), b = ssBloccoRiga(tr);
     delete tr.dataset.ssBlocco;
     tr.classList.remove('ss-bloccata');
-    tr.querySelector('.ss-blocco')?.remove();
-    input.value = (b && b.testo) || input.value;
+    tr.querySelector('.ss-blocco').remove();
+    input.value = b.testo || input.value;
     tr._ssEsito = null;
+    saveEntryDraft();
     input.focus();
     _ssAggiornaRiga(tr);
-}
-
-// Riga tolta o svuotata: via il pannello e il prodotto scelto.
-function ssTogliRiga(tr) {
-    if (!tr) return;
-    if (_ssRigaDelPannello() === tr) ssChiudiPannello();
-    clearTimeout(tr._ssTimer);
-    tr._ssGiro = (tr._ssGiro || 0) + 1;
-    delete tr.dataset.ssBlocco;
-    tr.classList.remove('ss-bloccata');
-    tr.querySelector('.ss-blocco')?.remove();
-    tr._ssEsito = null;
-    tr._ssFiltri = null;
 }
 
 // Nomi scritti proprio come nel catalogo (italiano o inglese) → il loro prodotto. Map nome → prodotto.

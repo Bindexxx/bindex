@@ -65,7 +65,7 @@ function _sealedScaffaliDi(prodottoId) {
 }
 
 async function _sealedApriInserimento() {
-    if (!(await caricaInserimento())) return;   // liste e scelta dal catalogo
+    if (!(await caricaInserimento())) return;
     await apriDettaglioWidget('inserimento', null);
     impostaTipoInserimento('sealed');
 }
@@ -283,20 +283,18 @@ function _sealedRenderProdottoModifica() {
     if (!box || !_sealedInModifica) return;
     const p = _sealedProdottoScelto;
     const immagine = p ? p.immagine : _sealedInModifica.immagine;
-    const mini = typeof _ssMiniHtml === 'function' ? _ssMiniHtml(immagine) : '';
     const titolo = p ? p.nome : (_sealedInModifica.url ? 'Collegato a Cardmarket' : 'Non ancora collegato');
     const sotto = p
-        ? [typeof sealedCategoriaCorta === 'function' ? sealedCategoriaCorta(p.categoria) : '', p.espansione].filter(Boolean).join(' · ') + ' · si salva con "Salva Modifiche"'
+        ? [sealedCategoriaCorta(p.categoria), p.espansione].filter(Boolean).join(' · ') + ' · si salva con "Salva Modifiche"'
         : (_sealedInModifica.url ? 'Se è il prodotto sbagliato, sceglilo dal catalogo' : 'Sceglilo dal catalogo per prezzi e foto giusti');
-    const puoScegliere = typeof apriSceltaSealed === 'function';
     box.innerHTML = `
-        ${mini}
+        ${_ssMiniHtml(immagine)}
         <div class="ss-prodotto-testo"><b>${escapeHtml(titolo)}</b><span>${escapeHtml(sotto)}</span></div>
-        ${puoScegliere ? `<button type="button" class="btn-secondary" onclick="_sealedCambiaProdotto()"><i class="fa-solid fa-magnifying-glass"></i> ${p || _sealedInModifica.url ? 'Cambia' : 'Scegli'}</button>` : ''}`;
+        <button type="button" class="btn-secondary" onclick="_sealedCambiaProdotto()"><i class="fa-solid fa-magnifying-glass"></i> ${p || _sealedInModifica.url ? 'Cambia' : 'Scegli'}</button>`;
 }
 
 function _sealedCambiaProdotto() {
-    if (!_sealedInModifica || typeof apriSceltaSealed !== 'function') return;
+    if (!_sealedInModifica) return;
     apriSceltaSealed({
         titolo: 'Scegli il prodotto',
         sottotitolo: 'Nome, foto e link di Cardmarket prendono quelli del catalogo; il prezzo si aggiorna al prossimo controllo prezzi.',
@@ -311,7 +309,7 @@ function _sealedCambiaProdotto() {
 }
 
 async function apriModificaSealed(id) {
-    if (typeof caricaInserimento === 'function' && !(await caricaInserimento())) return;   // liste e scelta dal catalogo
+    if (!(await caricaInserimento())) return;   // serve la scelta dal catalogo
     const prodotto = prodottiSealedReali.find(p => String(p.id) === String(id));
     if (!prodotto) return;
     _sealedInModifica = prodotto;
@@ -370,8 +368,7 @@ async function salvaModificaSealed() {
     if (!aggiornamento.nome) { mostraAvviso('Scrivi il nome del prodotto.'); return; }
     // prodotto scelto dal catalogo: il link (con la lingua, come lo salva l'estensione) e la foto
     if (_sealedProdottoScelto && _sealedProdottoScelto.url) {
-        aggiornamento.url = typeof sealedUrlConLingua === 'function'
-            ? sealedUrlConLingua(_sealedProdottoScelto.url, aggiornamento.lingua) : _sealedProdottoScelto.url;
+        aggiornamento.url = sealedUrlConLingua(_sealedProdottoScelto.url, aggiornamento.lingua);
         if (_sealedProdottoScelto.immagine) aggiornamento.immagine = _sealedProdottoScelto.immagine;
     }
 

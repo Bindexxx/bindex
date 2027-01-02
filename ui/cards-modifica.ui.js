@@ -1,7 +1,5 @@
 // Collezione: modifica ed eliminazione della carta, tendine nella scheda.
 
-const LINGUE_CARTE = ['IT', 'EN', 'DE', 'FR', 'ES', 'PT', 'JP', 'KOR', 'CHN', 'CHN-T', 'IND', 'THAI', 'RU'];
-const CONDIZIONI_CARTE = ['MT', 'NM+', 'NM', 'NM-', 'EX+', 'EX', 'EX-', 'GD+', 'GD', 'GD-', 'LP+', 'LP', 'LP-', 'PL+', 'PL', 'PL-', 'PO+', 'PO'];
 // Una carta vecchia può avere un valore fuori elenco: si tiene, in cima.
 const _conValore = (elenco, valore) => (valore && !elenco.includes(valore) ? [valore, ...elenco] : elenco);
 
@@ -208,45 +206,56 @@ function apriModificaCarta(id) {
             else cestinoOffriAnnulla('carte', [{ id, nome: card.name }], `"${card.name}" eliminata.`);
         }
 
-        async function _locationDisponibili() {
-            if (_locationDisponibiliCache) return _locationDisponibiliCache;
-            const userId = await authGetUserId();
-            if (!userId) return [];
-            const { data } = await locationsList(userId);
-            _locationDisponibiliCache = (data || []).map(r => r.nome);
-            return _locationDisponibiliCache;
-        }
-
-        // sql/162: i contenitori (dove sta fisicamente la carta, facoltativo; sulla carta location_secondaria).
-        // L'elenco della tabella contenitori più i nomi già sulle carte.
-        async function _contenitoriDisponibili() {
-            if (!_contenitoriCache) {
+        // Gli elenchi delle tendine: i nomi della tabella, letti una volta (chi crea, rinomina o elimina chiama
+        // _locationInvalida() o _contenitoriInvalida()), più quelli già sulle carte: una carta può arrivare dalla coda
+        // in una location eliminata nel frattempo. Una lettura non riuscita non resta in memoria.
+        const _nomiLetti = {};
+        async function _nomiDisponibili(quali, leggi, campo) {
+            if (!_nomiLetti[quali]) {
                 const userId = await authGetUserId();
                 if (!userId) return [];
-                const { data, error } = await contenitoriList(userId);
-                if (error) { console.error('[contenitori] elenco:', error.message); return []; }
-                _contenitoriCache = (data || []).map(r => r.nome);
+                const { data, error } = await leggi(userId);
+                if (error) { mostraAvviso(`❌ Non riesco a leggere ${quali}: ` + motivoErrore(error)); return []; }
+                _nomiLetti[quali] = data.map(r => r.nome);
             }
-            const tutti = new Map(_contenitoriCache.map(n => [n.toLowerCase(), n]));
-            (typeof carteReali !== 'undefined' ? carteReali : []).forEach(c => {
-                if (c.locationSecondaria && !tutti.has(c.locationSecondaria.toLowerCase())) tutti.set(c.locationSecondaria.toLowerCase(), c.locationSecondaria);
-            });
+            const tutti = new Map(_nomiLetti[quali].map(n => [n.toLowerCase(), n]));
+            carteInCollezione().map(c => c[campo]).forEach(n => { if (n && !tutti.has(n.toLowerCase())) tutti.set(n.toLowerCase(), n); });
             return [...tutti.values()].sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
         }
-        function _contenitoriInvalida() { _contenitoriCache = null; }
+        const _locationDisponibili = () => _nomiDisponibili('le tue location', locationsList, 'location');
+        const _locationInvalida = () => { delete _nomiLetti['le tue location']; };
+        // sql/162: dove sta fisicamente la carta, facoltativo; sulla carta è location_secondaria.
+        const _contenitoriDisponibili = () => _nomiDisponibili('i tuoi contenitori', contenitoriList, 'locationSecondaria');
+        const _contenitoriInvalida = () => { delete _nomiLetti['i tuoi contenitori']; };
 
-        // Chiede il nome di un contenitore nuovo e lo crea. Torna il nome (com'è nell'elenco) o null.
+        // Chiede il nome di una location o di un contenitore nuovi e li crea. Torna il nome com'è nell'elenco (se c'era già,
+        // anche con altre maiuscole, è quello), o null.
+        async function locationNuova() {
+            const nome = ((await chiediTesto({ titolo: 'Nuova location', testo: 'Il binder, la scatola o il gruppo in cui metti le carte (es. SCATOLA 4):', conferma: 'Crea', maxLength: 60 })) || '').trim();
+            if (!nome) return null;
+            if (_locRiservata(nome)) { mostraAvviso(`"${nome}" è un nome di sistema: scegline un altro.`); return null; }
+            return locationCrea(nome);
+        }
+        async function locationCrea(nome) {
+            const uguale = (await _locationDisponibili()).find(n => n.toLowerCase() === nome.toLowerCase());
+            if (uguale) return uguale;
+            const userId = await authGetUserId();
+            if (!userId) return null;
+            const { error } = await locationInsert(userId, nome);
+            if (error && error.code !== '23505') { mostraAvviso('❌ Location non creata: ' + motivoErrore(error)); return null; }      // 23505 = l'hai già creata da un altro dispositivo
+            _locationInvalida();
+            return nome;
+        }
         async function contenitoreNuovo() {
             const nome = ((await chiediTesto({ titolo: 'Nuovo contenitore', testo: 'Dove stanno fisicamente le carte (es. Toploader, Binder Scambi):', conferma: 'Crea', maxLength: 60 })) || '').trim();
             if (!nome) return null;
             if (nome === '?') { mostraAvviso('"?" non va bene come nome di un contenitore.'); return null; }
-            const esistenti = await _contenitoriDisponibili();
-            const uguale = esistenti.find(n => n.toLowerCase() === nome.toLowerCase());
+            const uguale = (await _contenitoriDisponibili()).find(n => n.toLowerCase() === nome.toLowerCase());
             if (uguale) return uguale;
             const userId = await authGetUserId();
             if (!userId) return null;
             const { error } = await contenitoreInsert(userId, nome);
-            if (error) { mostraAvviso('❌ Contenitore non creato: ' + error.message); return null; }
+            if (error && error.code !== '23505') { mostraAvviso('❌ Contenitore non creato: ' + motivoErrore(error)); return null; }
             _contenitoriInvalida();
             return nome;
         }

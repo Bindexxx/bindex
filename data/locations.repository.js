@@ -1,11 +1,7 @@
 // Tabella location (la stessa che usa l'estensione).
 
 async function locationsList(userId, tipo = 'carta') {
-    return supabaseClient.from('location').select('nome').eq('owner_id', userId).eq('tipo', tipo).order('nome');
-}
-
-async function locationExists(userId, nome, tipo = 'carta') {
-    return supabaseClient.from('location').select('nome').eq('owner_id', userId).eq('nome', nome).eq('tipo', tipo);
+    return supabaseClient.from('location').select('nome, scambio_automatico').eq('owner_id', userId).eq('tipo', tipo).order('nome');
 }
 
 async function locationInsert(userId, nome, tipo = 'carta') {
@@ -18,6 +14,11 @@ async function locationRinomina(nomeDa, nomeA) {
 
 async function locationDeleteBatch(userId, nomi, tipo = 'carta') {
     return _aBlocchi(nomi, blocco => supabaseClient.from('location').delete().eq('owner_id', userId).eq('tipo', tipo).in('nome', blocco));
+}
+
+// sql/129: le carte di quella location vanno in Scambio da sole.
+async function locationImpostaScambioAutomatico(nome, attivo) {
+    return supabaseClient.rpc('imposta_location_scambio_automatico', { p_nome: nome, p_attivo: attivo });
 }
 
 async function locationSpostaCarte(userId, nomiDa, nomeA) {
@@ -51,10 +52,3 @@ async function contenitoreElimina(userId, nome) {
     return supabaseClient.from('contenitori').delete().eq('owner_id', userId).eq('nome', nome);
 }
 
-async function locationsScambioAutomatico(userId) {
-    return supabaseClient.from('location').select('nome, scambio_automatico').eq('owner_id', userId).eq('tipo', 'carta').order('nome');
-}
-
-async function locationImpostaScambioAutomatico(nome, attivo) {
-    return supabaseClient.rpc('imposta_location_scambio_automatico', { p_nome: nome, p_attivo: !!attivo });
-}

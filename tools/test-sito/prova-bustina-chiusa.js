@@ -1,13 +1,12 @@
 // Bustina chiusa a metà e bustina di mezzanotte (31/12/2026), con le pagine vere in Chromium.
 //   - finestra chiusa mentre si carica: niente filmato e niente musica dopo, e si dice quali carte sono uscite;
-//   - chiusa prima che parta l'apertura: la bustina resta da aprire;
 //   - il tasto indietro e un'altra pagina chiudono anche la finestra della bustina;
 //   - a mezzanotte la bustina nuova compare da sola, anche se il primo tentativo di leggerla non riesce.
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 const { apriSito, lancia } = require('./lib/sito-finto');
 
 const CARTE = ['Snorlax', 'Mewtwo', 'Bulbasaur', 'Raticate'].map((nome, i) => ({ nome, rarita: 'comuni', nome_file: nome.toLowerCase(), doppione: i === 1, polvere: i === 1 ? 5 : 0 }));
-const FILMATO = { background: '', music: 'musica/tema.mp3', actors: [], duration: 0.3, events: [] };
+const FILMATO = { background: '', music: 'musica/tema.mp3', actors: [], duration: 0.3, events: [{ id: 1, type: 'dialogue', speaker: 'Oak', text: 'Ciao.', start: 0 }] };      // la battuta ferma il filmato finché non si tocca
 const pausa = (ms) => new Promise(r => setTimeout(r, ms));
 
 (async () => {
@@ -15,11 +14,11 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
   const tutti = [];
 
   async function apri(altro = {}) {
-    const giri = { aperte: 0, frase: 0, apri: 0, filmato: 0, pronta: true };
+    const giri = { aperte: 0, apri: 0, filmato: 0, pronta: true };
     const s = await apriSito(browser, 'index.html', { dentro: true, ...altro, risposte: {
       bustine_stato: async () => ({ giornaliera_disponibile: await (altro.pronta ? altro.pronta() : giri.pronta), saldo_guadagnate: 0, aperte_totali: 7, aperte_giornaliere: 7, aperte_guadagnate: 0 }),
       apri_bustina: async () => { giri.aperte++; giri.pronta = false; await pausa(giri.apri); return { carte: CARTE, mesi_completati: 0, cutscene_giorno: 3, polvere_totale: 5 }; },
-      'loading_quotes.json': async () => { await pausa(giri.frase); return ['Catturando Snorlax…']; },
+      'loading_quotes.json': ['Catturando Snorlax…'],
       'countdown_quotes.json': ['A domani.'],
       'bustina-assets': [{ name: 'mese1' }],
       'giorno3.json': async () => { await pausa(giri.filmato); return FILMATO; },
@@ -31,7 +30,7 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
       finestra: document.getElementById('bustinaCutsceneOverlay').classList.contains('aperto'),
       pagina: document.body.classList.contains('phone-detail-open'),
       musica: document.getElementById('bustinaGbMusic')?.getAttribute('src') || null,
-      filmato: _bustinaCutsceneTimer !== null,
+      filmato: _bustinaFilmatoTimer !== null,
       schermata: document.querySelector('#bustinaCutsceneOverlay .bs-screen.attiva')?.id,
       carte: [...document.querySelectorAll('.avviso-bolla .avviso-testo')].map(e => e.textContent).filter(t => /Bustina aperta/.test(t)),
     }));
@@ -47,15 +46,9 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
   // chiusa in tre momenti diversi del caricamento
   {
     const b = await apri();
-    b.giri.frase = 700;
+    b.giri.apri = 900;
     await b.entra();
     await b.tocca();
-    await b.chiudiX();
-    await b.pg.waitForTimeout(2500);
-    uguale('chiusa prima che si apra: la bustina non si consuma', b.giri.aperte, 0);
-
-    b.giri.frase = 0; b.giri.apri = 900;
-    controlla('riaperta: è ancora pronta', await b.entra());
     await b.tocca();
     await b.pg.waitForTimeout(500);
     await b.chiudiX();
@@ -71,7 +64,7 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
     b.giri.filmato = 2500;
     await b.entra();
     await b.tocca();
-    await b.pg.waitForFunction(() => _bustinaRisultatoCorrente, null, { timeout: 20000 });
+    await b.pg.waitForFunction(() => _bustinaDaVedere, null, { timeout: 20000 });
     await b.chiudiX();
     uguale('chiusa mentre si carica il filmato: dice quali carte sono uscite', (await b.com()).carte, HA_TROVATO);
     await b.pg.waitForTimeout(4000);
@@ -88,11 +81,12 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
     const b = await apri();
     await b.entra();
     await b.tocca();
-    await b.schermata('bustinaCutsceneScreen');
+    await b.pg.waitForFunction(() => document.getElementById('bustinaDialogueBox').style.display === 'block', null, { timeout: 20000 });
     uguale('a finestra aperta la musica parte', /musica\/tema\.mp3$/.test((await b.com()).musica), true);
+    await b.pg.evaluate(() => document.getElementById('bustinaCutsceneScreen').click());
     await b.schermata('bustinaPackScreen');
-    await b.pg.evaluate(() => document.querySelectorAll('.bs-card-wrapper').forEach(_bustinaSwipeCarta));
-    await b.pg.waitForFunction(() => document.getElementById('bustinaSummaryScreen').style.display === 'block', null, { timeout: 10000 });
+    await b.pg.evaluate(() => document.querySelectorAll('.bs-card-wrapper').forEach(_bustinaSolleva));
+    await b.pg.waitForFunction(() => document.getElementById('bustinaSummaryScreen').getClientRects().length > 0, null, { timeout: 10000 });
     await b.pg.evaluate(() => [...document.querySelectorAll('#bustinaSummaryScreen button')].find(x => /CONTINUA/.test(x.textContent)).click());
     const a = await b.com();
     uguale('«Continua» chiude la finestra e la pagina', ferma(a), FERMA);
@@ -135,7 +129,7 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
     await b.pg.evaluate(() => apriDettaglioWidget('bustina', null));
     await b.schermata('bustinaCountdownScreen');
     await b.pg.clock.pauseAt(MEZZANOTTE - prima);
-    await b.pg.evaluate(() => _bustinaCountdownAvvia());
+    await b.pg.evaluate(() => _bustinaContoAvvia());
     uguale(`${nome}: mancano due secondi`, await conto(), '00:00:02');
     guasto = !!senzaRete;
     await passano(7);

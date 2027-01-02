@@ -139,11 +139,7 @@ const _ballCORPI = {
     },
 
     bustina: (d) => {
-        if (!d || d.placeholder || d.giornaliera_disponibile == null) return { inline: '', blocco: '' };
-        const giornaliera = !!d.giornaliera_disponibile;
-        const guadagnate = Math.max(0, Number(d.saldo_guadagnate) || 0);
-        const daAprire = guadagnate + (giornaliera ? 1 : 0);
-        const aperte = Math.max(0, Number(d.aperte_totali) || 0);
+        const giornaliera = d.giornaliera_disponibile, daAprire = d.saldo_guadagnate + (giornaliera ? 1 : 0), aperte = d.aperte_totali;
         const inline = '<p class="ball-k-tit">Bustina</p>' + (daAprire > 0
             ? `<div class="ball-k-big ball-k-mono su">${daAprire.toLocaleString('it-IT')}</div>` +
               `<span class="ball-k-lab">${daAprire === 1 ? 'bustina da aprire' : 'bustine da aprire'}</span>`
@@ -154,18 +150,17 @@ const _ballCORPI = {
         return { inline, blocco };
     },
     foto: (d) => {
-        if (!d) return { inline: '', blocco: '' };
         const perc = d.totale ? Math.round((d.fatte / d.totale) * 100) : 0;
         const inline = '<p class="ball-k-tit">Foto carte</p>' +
             `<div class="ball-k-big ball-k-mono">${d.fatte}<small class="ball-k-tot"> / ${d.totale}</small></div>` +
             `<span class="ball-k-lab">carte con foto vere${d.daFare ? ` · ${d.daFare} da fare` : ''}</span>` +
             `<div class="ball-barra-out"><div class="ball-barra-in" style="width:${perc}%"></div></div>`;
-        if (!d.daFare) return { inline, blocco: '<span class="ball-k-lab">Tutte le carte hanno almeno una foto.</span>' };
-        const pill = (testo, corto, acceso) => `<span class="ball-pill${acceso ? ' acceso' : ''}" data-corto="${corto}" title="${testo}">${testo}</span>`;
-        const righe = (d.prossime || []).map(c => `
+        if (!d.daFare) return { inline, blocco: `<span class="ball-k-lab">${d.totale ? 'Tutte le carte hanno almeno una foto' : 'Nessuna carta in collezione'}.</span>` };
+        const pill = (testo) => `<span class="ball-pill" data-corto="${testo[0]}" title="${testo}">${testo}</span>`;
+        const righe = d.prossime.map(c => `
             <div class="ball-riga ball-clic" role="button" tabindex="0" onclick="_ballAzioneRiga(event,'tab','foto')">
                 <span class="ball-nome">${escapeHtml(c.name || '')}</span>
-                <span class="ball-dato">${pill('Fronte', 'F', c.fronte)}${pill('Retro', 'R', c.retro)}${c.scambio ? pill('Scambio', 'S', false) : ''}</span>
+                <span class="ball-dato">${pill('Fronte')}${pill('Retro')}${c.scambio ? pill('Scambio') : ''}</span>
             </div>`).join('');
         return {
             inline,

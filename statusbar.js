@@ -554,7 +554,8 @@
         const altezza = el.shade.offsetHeight, daY = state.open ? 0 : -altezza;
         const quota = Math.min(0.2, 90 / altezza), soglia = state.open ? 1 - quota : quota;
         const aperta = (y) => Math.min(1, Math.max(0, (y + altezza) / altezza));
-        let y = daY, mossa = false, oltre = state.open, punti = [{ y: ev.clientY, t: performance.now() }];
+        let y = daY, mossa = false, oltre = state.open;
+        let punti = [ev];       // gli ultimi movimenti: l'ora è quella del gesto, che su un telefono lento arriva qui in ritardo
 
         trascinando = true;
         hideHeads();
@@ -577,14 +578,14 @@
                 oltre = !oltre;
                 if (oltre) vibra(10);
             }
-            punti = [...punti.slice(-5), { y: e.clientY, t: performance.now() }];
-        }, () => {
+            punti = [...punti.slice(-5), e];
+        }, (e) => {
             trascinando = false;
             el.bar.classList.remove('is-dragging');
             el.backdrop.style.opacity = '';
-            const primo = punti[0], ultimo = punti[punti.length - 1], ms = ultimo.t - primo.t;
-            const fermo = ms <= 12 || performance.now() - ultimo.t > 120;
-            const velocita = fermo ? 0 : (ultimo.y - primo.y) / ms, spostamento = ultimo.y - ev.clientY;
+            const primo = punti[0], ultimo = punti[punti.length - 1], ms = ultimo.timeStamp - primo.timeStamp;
+            const fermo = ms <= 12 || e.timeStamp - ultimo.timeStamp > 120;
+            const velocita = fermo ? 0 : (ultimo.clientY - primo.clientY) / ms, spostamento = ultimo.clientY - ev.clientY;
             let apri = oltre;
             if (!mossa) apri = state.open;
             else if (velocita > TENDINA_SCATTO && spostamento > 20) apri = true;

@@ -189,7 +189,7 @@
             <div class="card-panel ins-pagina">
                 <div class="ins-testa">
                     <span class="page-title">Inserimento</span>
-                    <button type="button" class="ins-svuota" onclick="clearEntryDraft()" title="Svuota la bozza"><i class="fa-solid fa-eraser"></i><span class="ins-solo-pc"> Svuota bozza</span></button>
+                    <button type="button" class="ins-svuota" onclick="insSvuotaBozza()" title="Svuota la bozza"><i class="fa-solid fa-eraser"></i><span class="ins-solo-pc"> Svuota bozza</span></button>
                 </div>
                 <div class="ins-avviso" id="insAvvisoCorrezioni" style="display:none;" role="button" tabindex="0" onclick="document.getElementById('pannelloCarteProblemi').scrollIntoView({ behavior: 'smooth' })">
                     <i class="fa-solid fa-triangle-exclamation"></i><span id="insAvvisoTesto"></span><u>Apri</u>
@@ -211,19 +211,15 @@
                     <div id="pannelloLocationComune" class="ins-location">
                         <i class="fa-solid fa-location-dot"></i>
                         <label for="selectLocationComune">Location<span class="ins-per-tutte"> per tutte</span></label>
-                        <select id="selectLocationComune" onchange="insLocationComuneCambiata()">
+                        <select id="selectLocationComune" onchange="insAggiornaSommari()">
                             <option value="">per riga</option>
                         </select>
-                        <button type="button" class="ins-nuova-loc" onclick="insMostraNuovaLocation()" title="Nuova location"><i class="fa-solid fa-plus"></i></button>
-                        <div class="ins-nuova-box" id="insNuovaLocationBox" style="display:none;">
-                            <input type="text" id="inputNuovaLocationComune" placeholder="Nuova location, es. SCATOLA 4" onkeydown="if(event.key==='Enter'){event.preventDefault(); aggiungiNuovaLocationComune();}">
-                            <button type="button" onclick="aggiungiNuovaLocationComune()">Aggiungi</button>
-                        </div>
+                        <button type="button" class="ins-nuova-loc" onclick="insNuovaLocation()" title="Nuova location"><i class="fa-solid fa-plus"></i></button>
                     </div>
                     <div id="pannelloLocation2Comune" class="ins-location ins-location2" title="Contenitore (facoltativo): dove stanno fisicamente le carte, es. Toploader">
                         <i class="fa-solid fa-box-archive"></i>
                         <label for="selectLocation2Comune">Contenitore<span class="ins-per-tutte"> per tutte</span></label>
-                        <select id="selectLocation2Comune" onchange="insLocationComuneCambiata()">
+                        <select id="selectLocation2Comune" onchange="insAggiornaSommari()">
                             <option value="">per riga</option>
                         </select>
                         <button type="button" class="ins-nuova-loc" onclick="insNuovoContenitore()" title="Nuovo contenitore"><i class="fa-solid fa-plus"></i></button>
@@ -267,7 +263,7 @@
                             </table>
 
                             <div class="ins-piede">
-                                <span class="autosave-status" id="autosaveLabel"><i class="fa-solid fa-floppy-disk"></i> <span>Bozza salvata<span class="ins-solo-pc"> automaticamente · Invio = riga sotto</span> · più carte di fila: <b>mez&nbsp;1-19</b></span></span>
+                                <span class="autosave-status" id="autosaveLabel"><i class="fa-solid fa-floppy-disk"></i> <span>Bozza salvata<span class="ins-solo-pc"> automaticamente · Invio = riga sotto</span><span class="ins-solo-carte"> · più carte di fila: <b>mez&nbsp;1-19</b></span></span></span>
                                 <span class="ins-sel-riepilogo" id="insSelRiepilogo"></span>
                                 <button class="btn-main" id="btnSalvaCarte" onclick="salvaCarteReali()"><i class="fa-solid fa-paper-plane"></i> Salva</button>
                             </div>
@@ -956,7 +952,7 @@
                         </div>
                         <div class="imp-corpo">
                             <textarea id="bugDescrizione" rows="5" maxlength="1500" placeholder="Cosa non funzionava come dovrebbe?" style="width:100%; box-sizing:border-box; border-radius:12px; padding:0.7rem; font:inherit;"></textarea>
-                            <button class="btn-main" onclick="(async()=>{const t=document.getElementById('bugDescrizione'); if(!t||!t.value.trim()||!(await caricaInserimento())) return; await segnalaCaterpie(t.value); t.value='';})()"><img class="ico-caterpie" src="assets/icone/caterpie.png" alt="" aria-hidden="true"> Segnala un Caterpie</button>
+                            <button class="btn-main" onclick="segnalaCaterpie()"><img class="ico-caterpie" src="assets/icone/caterpie.png" alt="" aria-hidden="true"> Segnala un Caterpie</button>
                             <p class="imp-nota">Gli errori tecnici arrivano già da soli a chi gestisce il sito, senza dire a chi sono capitati.</p>
                         </div>
                     </div>
@@ -979,7 +975,7 @@
         <p>&copy; 2026 Bindex. Tutti i diritti riservati.</p>
     </footer>
 
-    <div id="binderImpostazioniModal" class="modal-overlay" onclick="chiudiImpostazioniBinderAttivo()">
+    <div id="binderImpostazioniModal" class="modal-overlay nello-schermo" onclick="chiudiImpostazioniBinderAttivo()">
         <div class="modal-content" style="text-align:left;" onclick="event.stopPropagation()">
             <button class="close-modal-btn" onclick="chiudiImpostazioniBinderAttivo()" aria-label="Chiudi"><i class="fa-solid fa-xmark"></i></button>
             <h3 style="font-weight: 800; margin-bottom: 1rem; display:flex; align-items:center; gap:0.5rem;">
@@ -1239,9 +1235,19 @@
         </div>
     </div>
 
-    <div id="condividiShareModal" class="modal-overlay" onclick="chiudiCondividiPannelloShare()">
+    <div id="condividiShareModal" class="modal-overlay nello-schermo" onclick="chiudiCondividiPannelloShare()">
         <div class="modal-content" onclick="event.stopPropagation()">
             <div id="condividiShareContenuto"></div>
+        </div>
+    </div>
+
+    <div id="locationModal" class="modal-overlay nello-schermo" onclick="_locChiudiFinestra()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="page-header">
+                <button type="button" class="pg-indietro" onclick="_locChiudiFinestra()" aria-label="Indietro"><i class="fa-solid fa-chevron-left"></i></button>
+                <span class="page-title" id="locationModalTitolo"></span>
+            </div>
+            <div id="locationModalCorpo"></div>
         </div>
     </div>
 

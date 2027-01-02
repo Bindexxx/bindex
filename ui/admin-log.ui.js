@@ -1,84 +1,64 @@
-// Admin, Registro: azioni degli admin in frasi leggibili.
+// Admin, Registro: le azioni degli admin in frasi leggibili.
 
+const LOG_ULTIME = 200;
+// Il nome dell'azione (nel filtro) e la frase: «capo ha …».
+const LOG_AZIONI = {
+  role_change: ['Cambio ruolo', (chi, d) => `ha reso ${d.nuovo_ruolo === 'admin' ? 'admin' : 'utente normale'} ${chi}`],
+  ban: ['Ban', (chi, d) => `ha bannato ${chi}${d.until && !String(d.until).startsWith('9999') ? ' fino al ' + fmtData(d.until) : ' per sempre'}`],
+  unban: ['Ban tolto', (chi) => `ha tolto il ban a ${chi}`],
+  revoke_sessions: ['Sessioni chiuse', (chi) => `ha chiuso le sessioni di ${chi}`],
+  soft_delete: ['Account eliminato', (chi) => `ha eliminato l'account di ${chi}`],
+  restore: ['Account ripristinato', (chi) => `ha ripristinato l'account di ${chi}`],
+  reset_password: ['Password reimpostata', (chi) => `ha reimpostato la password di ${chi}`],
+  hard_delete: ['Account cancellato', (chi) => `ha cancellato definitivamente ${chi || 'un account'}`],
+  anagrafica_update: ['Dati anagrafici', (chi) => `ha aggiornato i dati anagrafici di ${chi}`],
+  chat_minorenne_change: ['Utente minorenne', (chi, d) => `ha ${d.minorenne ? 'segnato come minorenne' : 'tolto il segno di minorenne a'} ${chi}`],
+  shop_ritira: ['Articolo ritirato', (_, d) => `ha ritirato un articolo dallo Shop${d.rimborsati != null ? ` (rimborsat${d.rimborsati === 1 ? 'a 1 persona' : `e ${d.rimborsati} persone`})` : ''}`],
+  request_approved: ['Richiesta approvata', (chi, d) => `ha approvato «${_richiestaNome(d)}» di ${chi}`],
+  request_rejected: ['Richiesta rifiutata', (chi, d) => `ha rifiutato «${_richiestaNome(d)}» di ${chi}`],
+  richieste_archiviate: ['Richieste archiviate', (_, d) => `ha archiviato ${numeroDi(d.count, 'richiesta gestita', 'richieste gestite')}`],
+  segnalazione_gestita: ['Segnalazione gestita', (chi) => `ha segnato ${chi ? 'gestita una segnalazione di ' + chi : 'gestito un errore del sito'}`],
+  segnalazione_riaperta: ['Segnalazione riaperta', (chi) => `ha riaperto ${chi ? 'una segnalazione di ' + chi : 'un errore del sito'}`],
+};
 let _logAdminRighe = [];
-let _logAdminNomi = {};
 
-function _fraseRegistro(r, nome) {
-  const chi = nome(r.admin_id);
-  const target = r.target_user_id ? nome(r.target_user_id) : null;
-  const d = r.details || {};
-  switch (r.action) {
-    case 'role_change': return `${chi} ha reso ${d.nuovo_ruolo === 'admin' ? 'admin' : 'utente normale'} ${target}`;
-    case 'ban': return `${chi} ha bannato ${target}${d.until && !String(d.until).startsWith('9999') ? ' fino al ' + fmtData(d.until) : ' per sempre'}`;
-    case 'unban': return `${chi} ha tolto il ban a ${target}`;
-    case 'revoke_sessions': return `${chi} ha chiuso le sessioni di ${target}`;
-    case 'soft_delete': return `${chi} ha eliminato l'account di ${target}`;
-    case 'restore': return `${chi} ha ripristinato l'account di ${target}`;
-    case 'reset_password': return `${chi} ha reimpostato la password di ${target}`;
-    case 'hard_delete': return `${chi} ha cancellato definitivamente ${target || 'un account'}`;
-    case 'anagrafica_update': return `${chi} ha aggiornato i dati anagrafici di ${target}`;
-    case 'chat_minorenne_change': return `${chi} ha ${d.minorenne ? 'segnato come minorenne' : 'tolto il segno di minorenne a'} ${target}`;
-    case 'shop_ritira': return `${chi} ha ritirato un articolo dallo Shop${d.rimborsati != null ? ' (rimborsate ' + d.rimborsati + ' persone)' : ''}`;
-    case 'richieste_archiviate': return `${chi} ha archiviato ${d.count != null ? d.count : ''} richieste gestite`;
-    case 'segnalazione_gestita': return `${chi} ha segnato ${target ? 'gestita una segnalazione di ' + target : 'gestito un errore del sito'}`;
-    case 'segnalazione_riaperta': return `${chi} ha riaperto ${target ? 'una segnalazione di ' + target : 'un errore del sito'}`;
-    default: return `${chi}: ${r.action}${target ? ' (' + target + ')' : ''}`;
-  }
-}
-
-function _nomeUtenteLog(id) {
-  return _logAdminNomi[id] || (id ? String(id).slice(0, 8) + '…' : '—');
+function _fraseRegistro(r) {
+  const di = r.target_user_id && nomeUtente(r.target_user_id), azione = LOG_AZIONI[r.action];
+  return `${nomeUtente(r.admin_id)} ${azione ? azione[1](di, r.details || {}) : r.action + (di ? ` (${di})` : '')}`;
 }
 
 async function caricaLogAdmin() {
-  const cont = document.getElementById('logadmin-list');
-  const { data, error } = await adminLogAudit(200);
-
-  if (error) { cont.innerHTML = `<div class="empty-state">Errore: ${escAttr(error.message)}</div>`; return; }
-  if (!data || data.length === 0) { cont.innerHTML = '<div class="empty-state">Nessuna azione registrata.</div>'; return; }
-
-  let lista = ultimaListaUtenti;
-  if (!lista || lista.length === 0) {
-    const r = await adminListaUtentiPerFiltro();
-    lista = r.data || [];
-  }
-  _logAdminNomi = Object.fromEntries(lista.map(u => [u.id, u.username]));
+  const { data, error } = await adminLogAudit(LOG_ULTIME);
+  if (error) { document.getElementById('logadmin-list').innerHTML = `<div class="empty-state">Errore: ${escapeHtml(error.message)}</div>`; return; }
   _logAdminRighe = data;
 
-  const sel = document.getElementById('logadmin-filtro');
-  if (sel && sel.options.length <= 1) {
-    [...new Set(data.map(r => r.action))].sort().forEach(a => {
-      const o = document.createElement('option');
-      o.value = a; o.textContent = a.replace(/_/g, ' ');
-      sel.appendChild(o);
-    });
-  }
+  const sel = document.getElementById('logadmin-filtro'), scelta = sel.value;
+  const azioni = [...new Set(data.map(r => r.action))].map(a => [a, LOG_AZIONI[a]?.[0] || a]).sort((a, b) => a[1].localeCompare(b[1]));
+  sel.innerHTML = '<option value="all">Tutte le azioni</option>' + azioni.map(([a, nome]) => `<option value="${escapeHtml(a)}">${escapeHtml(nome)}</option>`).join('');
+  sel.value = azioni.some(([a]) => a === scelta) ? scelta : 'all';
   renderLogAdmin();
 }
 
+const _logAdminFiltra = (righe, filtro = document.getElementById('logadmin-filtro').value) => righe.filter(r => filtro === 'all' || r.action === filtro);
+
 function renderLogAdmin() {
-  const cont = document.getElementById('logadmin-list');
-  const sel = document.getElementById('logadmin-filtro');
-  const filtro = sel ? sel.value : 'all';
-  const righe = _logAdminRighe.filter(r => filtro === 'all' || r.action === filtro);
-  if (righe.length === 0) { cont.innerHTML = '<div class="empty-state">Nessuna azione con questo filtro.</div>'; return; }
-  cont.innerHTML = righe.map(r => `
+  document.getElementById('logadmin-list').innerHTML = _logAdminFiltra(_logAdminRighe).map(r => `
     <div class="row">
       <div class="main">
-        <div class="name">${escAttr(_fraseRegistro(r, _nomeUtenteLog))}</div>
+        <div class="name">${escapeHtml(_fraseRegistro(r))}</div>
         <div class="meta">${fmtData(r.created_at)}</div>
       </div>
-    </div>
-  `).join('');
+    </div>`).join('') + (_logAdminRighe.length === LOG_ULTIME ? `<div class="empty-state">Qui ci sono le ultime ${LOG_ULTIME} azioni: «Esporta» le prende tutte.</div>` : '')
+    || '<div class="empty-state">Nessuna azione registrata.</div>';
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  const sel = document.getElementById('logadmin-filtro');
-  if (sel) sel.addEventListener('change', renderLogAdmin);
-  const csv = document.getElementById('logadmin-csv');
-  if (csv) csv.addEventListener('click', () => {
-    const righe = _logAdminRighe.map(r => [fmtData(r.created_at), _fraseRegistro(r, _nomeUtenteLog), r.action]);
-    if (!righe.length) { mostraStatus('Nessuna azione da esportare.', false); return; }
-    scaricaCsv(`registro_admin_${giornoISO()}.csv`, [['Data', 'Azione', 'Codice'], ...righe]);
-  });
-});
+async function esportaLogAdmin() {
+  const { data, error } = await adminLogAuditTutto();
+  if (error) { mostraStatus('Errore: ' + error.message, false); return; }
+  const righe = _logAdminFiltra(data);
+  if (!righe.length) { mostraStatus('Nessuna azione da esportare.', false); return; }
+  scaricaCsv(`registro_admin_${giornoISO()}.csv`, [['Data', 'Azione', 'Codice', 'Dettagli'],
+    ...righe.map(r => [fmtData(r.created_at), _fraseRegistro(r), r.action, r.details && JSON.stringify(r.details)])]);
+}
+
+registraAzioni({ renderLogAdmin: () => renderLogAdmin(), esportaLogAdmin: () => esportaLogAdmin() });

@@ -273,17 +273,18 @@ async function _importCsvCreaLocation(userId, righe) {
     const nomi = [...new Set(righe.map(r => r.location).filter(Boolean))];
     if (!nomi.length) return null;
     const { data, error } = await locationsList(userId, tipo);
-    if (error) return { nome: nomi[0], messaggio: error.message };
-    const esistenti = new Map((data || []).map(l => [String(l.nome).toLowerCase(), l.nome]));
+    if (error) return { nome: nomi[0], messaggio: motivoErrore(error) };
+    const esistenti = new Map(data.map(l => [l.nome.toLowerCase(), l.nome]));
     for (const nome of nomi) {
         const giaPresente = esistenti.get(nome.toLowerCase());
         if (giaPresente) {
             if (giaPresente !== nome) righe.forEach(r => { if (r.location === nome) r.location = giaPresente; });
             continue;
         }
-        if (typeof _locRiservata === 'function' && _locRiservata(nome)) continue;
+        if (_locRiservata(nome)) continue;
         const { error: errIns } = await locationInsert(userId, nome, tipo);
-        if (errIns) return { nome, messaggio: errIns.message };
+        if (errIns) return { nome, messaggio: motivoErrore(errIns) };
+        _locationInvalida();       // così compare nelle tendine
         esistenti.set(nome.toLowerCase(), nome);
     }
     return null;
@@ -316,8 +317,8 @@ async function importCsvInvia() {
         const { error } = await queueInsertRighe(blocco);
         if (error) {
             s.invio = false;
-            s.errore = s.inviate ? `Il blocco ${Math.floor(i / _IMPORT_CSV_BLOCCO) + 1} non è partito (${error.message}). I blocchi prima sono già in coda: riprova da qui.`
-                : `Nessuna carta è stata messa in coda (${error.message}): riprova.`;
+            s.errore = s.inviate ? `Il blocco ${Math.floor(i / _IMPORT_CSV_BLOCCO) + 1} non è partito (${motivoErrore(error)}). I blocchi prima sono già in coda: riprova da qui.`
+                : `Nessuna carta è stata messa in coda (${motivoErrore(error)}): riprova.`;
             _importCsvRender();
             return;
         }
@@ -327,7 +328,6 @@ async function importCsvInvia() {
     }
     s.invio = false; s.finito = true;
     _importCsvRender();
-    if (typeof insAggiornaPagina === 'function') insAggiornaPagina();
 }
 
 function _importCsvPassi(attivo) {

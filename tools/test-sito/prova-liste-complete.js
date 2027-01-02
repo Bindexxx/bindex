@@ -134,10 +134,8 @@ const tutte = (r, n, chiave = 'id') => !r.error && r.data.length === n && new Se
     ['polvere guadagnata', () => c.polvereGuadagnataDa('2026-12-31'), 1500],
     ['admin, acquisti dello shop', () => c.shopAdminAcquistiLeggi(), 1500],
     ['admin, utenti', () => c.adminListaUtenti(), 1500],
-    ['admin, utenti per il filtro', () => c.adminListaUtentiPerFiltro(), 1500],
-    ['admin, nomi degli utenti', () => c.adminProfiliPerIds(tabelle.profiles.map(r => r.id)), 1500],
     ['admin, richieste', () => c._selectTuttePagine(c.adminQueryRichieste()), 1500],
-    ['admin, registro da esportare', () => c._selectTuttePagine(c.adminQueryLogAdminEsportazione()), 1500],
+    ['admin, registro da esportare', () => c.adminLogAuditTutto(), 1500],
     ['admin, immagini approvate', () => c.adminMediaApprovatiDaSincronizzare(), 1500],
     ['admin, dispositivi', () => c.adminDispositiviEstensione(), 1500],
   ]) controlla(`${cosa}: tutte le ${n} righe, una volta sola`, tutte(await legge(), n, chiave));

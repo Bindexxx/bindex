@@ -1,7 +1,7 @@
 // Le pagine vere del sito in Chromium, lette da questa cartella, con un Supabase finto e il resto della rete chiuso.
 //   const { apriSito } = require('./lib/sito-finto');
 //   const { pg, errori, chiamate, chiudi } = await apriSito(browser, 'index.html', { dentro: true, risposte: { carte: [...] } });
-// dentro   = si entra con l'account IO; senza, le pagine si aprono da ospite.
+// dentro   = si entra con l'account IO; senza, le pagine si aprono da ospite. «admin» = anche col codice di sicurezza.
 // risposte = tabella o funzione del database → dati, o (url, richiesta) → dati. Quello che manca risponde vuoto.
 // guaste   = un Set di tabelle e funzioni: finché ci sono dentro, rispondono con un errore.
 // chiamate = [«METODO nome», dati mandati] di ogni richiesta al database, in ordine.
@@ -18,6 +18,11 @@ const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 const IO = { id: '00000000-0000-4000-8000-0000000000aa', email: 'io@test.local', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} };
 const sessione = () => ({ access_token: 'at', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'rt', user: IO });
+const sessioneAdmin = () => {
+  const s = sessione(), pezzo = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  return { ...s, access_token: [pezzo({ alg: 'HS256', typ: 'JWT' }), pezzo({ sub: IO.id, aal: 'aal2', exp: s.expires_at, amr: [{ method: 'password' }, { method: 'totp' }] }), pezzo('firma')].join('.'),
+    user: { ...IO, factors: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] } };
+};
 
 // Una carta della Collezione, con i campi che il sito legge.
 const carta = (i, altro = {}) => ({ id: `${String(i).padStart(8, '0')}-0000-4000-8000-000000000000`, owner_id: IO.id, nome: `Carta ${i}`, codice: `OBF ${i}`, location: 'Album', location_secondaria: null,
@@ -86,7 +91,7 @@ async function apriSito(browser, indirizzo, { dentro = false, risposte = {}, gua
     localStorage.setItem('cardsyncMantieniAccesso', 'si');
     localStorage.setItem('cardsyncBenvenutoVisto', 'true');
     if (s) localStorage.setItem('sb-xpfibrzsffurdlypxnrw-auth-token', JSON.stringify(s));
-  }, dentro ? sessione() : null);
+  }, dentro === 'admin' ? sessioneAdmin() : dentro ? sessione() : null);
   await pg.goto('http://prova.local/' + indirizzo, { waitUntil: 'load' });
   return { pg, cx, errori, chiamate, chiudi: () => cx.close() };
 }

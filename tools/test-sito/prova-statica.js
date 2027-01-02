@@ -21,6 +21,8 @@
 //     (31/12/2026). Al suo posto data-clic, data-cambia e data-scrivi (utils/azioni.js), con un nome che esiste.
 // 12) ogni var(--nome) usata in una pagina è definita in quella pagina: se manca non c'è nessun errore, il colore
 //     non si vede e basta (1/1/2027).
+// 13) ogni nome che uno script usa esiste: è di uno script della stessa pagina, o del browser (2/1/2027). Uno script di
+//     più pagine può chiedere prima con typeof, ma il nome deve esserci almeno in una.
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
@@ -90,6 +92,28 @@ function messaggiNudi(ast) {
   });
   return [...righe];
 }
+
+// I nomi che uno script dichiara, a qualunque livello, quelli che usa e quelli di cui chiede il typeof, con la riga.
+function nomiDi(ast) {
+  const dichiarati = new Set(), usati = new Map(), chiesti = new Map();
+  const legati = (m) => !m ? [] : m.type === 'Identifier' ? [m.name] : m.type === 'ObjectPattern' ? m.properties.flatMap(p => legati(p.value || p.argument))
+    : m.type === 'ArrayPattern' ? m.elements.flatMap(legati) : legati(m.left || m.argument);
+  walk.full(ast, (n) => {
+    const nuovi = n.type === 'VariableDeclarator' ? legati(n.id) : n.type === 'CatchClause' ? legati(n.param) : /Function|^Class/.test(n.type) ? [...legati(n.id), ...(n.params || []).flatMap(legati)] : [];
+    nuovi.forEach(x => dichiarati.add(x));
+  });
+  suWindow(ast).forEach(x => dichiarati.add(x));
+  walk.fullAncestor(ast, (n, _, sopra) => {
+    if (n.type !== 'Identifier') return;
+    const dove = sopra[sopra.length - 2].operator === 'typeof' ? chiesti : usati;
+    if (!dove.has(n.name)) dove.set(n.name, n.loc.start.line);
+  });
+  return { dichiarati, usati, chiesti };
+}
+// Oltre a quelli che conosce anche Node; gli ultimi tre sono delle librerie in vendor/.
+const DEL_BROWSER = new Set(`Audio CSS HTMLCanvasElement HTMLImageElement Image KeyboardEvent MouseEvent MutationObserver Option ResizeObserver alert caches
+  cancelAnimationFrame chrome createImageBitmap document getComputedStyle history innerHeight localStorage location matchMedia navigator requestAnimationFrame
+  requestIdleCallback screen sessionStorage window Chart QRCode supabase`.split(/\s+/));
 
 const SENZA_CODICE = ['admin.html', 'binder-pubblico.html', 'scaffali-pubblico.html', 'wishlist.html', 'sealed.html'];
 const azioniUsate = new Set(), azioniRegistrate = new Set();     // in tutto il sito
@@ -189,6 +213,23 @@ for (const pagina of PAGINE) {
     uguale(`${pagina}: la CSP esegue solo i file del sito`, regola, "'self'");
     uguale(`${pagina}: nessuno script scritto nella pagina`, script.filter(s => s.tipo !== 'file').length, 0);
     uguale(`${pagina}: nessun attributo on…= nella pagina e nei suoi script`, fonti.flatMap(f => f.testi.map(t => `${f.script}: ${t}`)), []);
+  }
+}
+{
+  const letti = new Map();       // script → i suoi nomi
+  const pagine = PAGINE.map(pagina => [pagina, scriptDi(pagina).filter(s => s.testo && !s.vendor).map(s => {
+    if (!letti.has(s.nome)) letti.set(s.nome, { nome: s.nome, ...nomiDi(acorn.parse(s.testo, { ...opz, locations: true })) });
+    return letti.get(s.nome);
+  })]);
+  const ovunque = new Set([...letti.values()].flatMap(s => [...s.dichiarati]));
+  const delBrowser = (n) => n in globalThis || DEL_BROWSER.has(n);
+  for (const [pagina, script] of pagine) {
+    const qui = new Set(script.flatMap(s => [...s.dichiarati]));
+    const spariti = script.flatMap(s => [
+      ...[...s.usati].filter(([n]) => !qui.has(n) && !delBrowser(n) && !(s.chiesti.has(n) && ovunque.has(n))),
+      ...[...s.chiesti].filter(([n]) => !ovunque.has(n) && !delBrowser(n)),
+    ].map(([n, riga]) => `${n} (${s.nome}:${riga})`));
+    uguale(`${pagina}: i nomi usati dagli script esistono`, spariti, []);
   }
 }
 uguale('ogni azione registrata serve a qualcosa', [...azioniRegistrate].filter(n => !azioniUsate.has(n)), []);
