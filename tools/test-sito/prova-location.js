@@ -156,6 +156,7 @@ const nuovo = () => ({
       const perCarte = await p.nomi();
       await p.tocca('A → Z');
       p.uguali('per numero di carte e dalla A alla Z', [perCarte, await p.nomi(), await p.scelta()], [['Album', 'Scatola', '?', '—', 'Quaderno', 'Vuota'], ['—', '?', 'Album', 'Quaderno', 'Scatola', 'Vuota'], ['—']]);
+      p.uguali('…e la più preziosa è sempre quella', await p.testo('#location .loc-riga-sopra .pg-sotto'), '6 location · la più preziosa è Scatola');
       await pg.evaluate(async () => { await apriDettaglioWidget('scambi', null); await apriDettaglioWidget('location', null); });
       await pg.waitForSelector('#location .loc-tile');
       p.uguali('l\'ordine scelto resta', await p.nomi(), ['—', '?', 'Album', 'Quaderno', 'Scatola', 'Vuota']);
@@ -179,16 +180,20 @@ const nuovo = () => ({
     },
 
     async cento() {
-      const p = await apri('tante carte', { cambia: (db) => { db.carte = Array.from({ length: 130 }, (_, i) => carta(i + 1, { prezzo: 200 - i })); } }), { pg } = p;
+      const p = await apri('tante carte', { cambia: (db) => { db.carte = Array.from({ length: 240 }, (_, i) => carta(i + 1, { prezzo: 300 - i, location: i < 130 ? 'Album' : 'Scatola' })).reverse(); } }), { pg } = p;
       const lista = '#locPannello .loc-p-lista';
       p.uguali('la scheda elenca le prime cento, dalle più preziose', [await pg.locator(`${lista} .loc-p-riga`).count(), (await p.testi(`${lista} .loc-p-riga b:first-child`)).slice(0, 2), await p.testo(`${lista} .loc-p-nota`)], [100, ['Carta 1', 'Carta 2'], 'Altre 30 carte in «Vedi in Collezione».']);
       await pg.locator(lista).evaluate(l => { l.scrollTop = 700; });
-      p.db.carte[120].prezzo = 1;
+      p.db.carte[130].prezzo = 1;
       await pg.evaluate(() => caricaCarteReali());
       p.uguali('aggiornandosi l\'elenco non torna in cima', await pg.locator(lista).evaluate(l => l.scrollTop), 700);
       await p.tessera('Scatola').click();
       await p.tessera('Album').click();
-      p.uguali('di un\'altra location si parte dall\'inizio', await pg.locator(lista).evaluate(l => l.scrollTop), 0);
+      const toccata = await pg.locator(lista).evaluate(l => { const su = l.scrollTop; l.scrollTop = 700; return su; });
+      p.db.carte = p.db.carte.filter(c => c.location !== 'Album');
+      p.db.location.shift();
+      await pg.evaluate(() => _locRileggi());
+      p.uguali('di un\'altra location si parte dall\'inizio, anche quando quella scelta non c\'è più', [toccata, await p.scelta(), await pg.locator(lista).evaluate(l => l.scrollTop)], [0, ['Scatola'], 0]);
     },
 
     async telefono() {
@@ -256,6 +261,7 @@ const nuovo = () => ({
       await rinomina('Scatola 1', 'Scambio');
       p.uguali('uno di sistema nemmeno', await p.avviso('"Scambio" è un nome di sistema'), true);
       await rinomina('Scatola 1', ' Scatola 1 ');
+      p.uguali('lo stesso nome non cambia niente', p.chiamate.filter(([c]) => c === 'POST rinomina_location').length, 2);
       p.guaste.add('rinomina_location');
       await rinomina('Scatola 1', 'Scatola 2');
       p.uguali('se non riesce lo dice, e non è cambiato niente', [await p.avviso('Nome non cambiato: controlla la connessione'), JSON.stringify(p.db.location) === fermo, await p.scelta()], [true, true, ['Scatola 1']]);

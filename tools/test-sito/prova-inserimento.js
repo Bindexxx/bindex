@@ -81,7 +81,7 @@ const PROBLEMA = { id: 'c1', owner_id: IO.id, nome: 'Carta con problemi', lingua
     async bozza() {
       const altro = '11111111-0000-4000-8000-0000000000bb';
       const p = await apri('bozza', { prepara: (cx) => cx.addInitScript((id) => {
-        if (!sessionStorage.getItem('preparata')) localStorage.setItem('cardsync_entry_draft', JSON.stringify([{ name: 'Vecchia bozza', lang: 'EN', cond: 'GD', qty: 3, loc: 'Album', notes: '' }, { name: '', lang: 'IT', qty: 1, notes: '' }]));
+        if (!sessionStorage.getItem('preparata')) localStorage.setItem('cardsync_entry_draft', JSON.stringify([{ name: '', lang: 'IT', qty: 1, notes: '' }, { name: 'Vecchia bozza', lang: 'EN', cond: 'GD', qty: 3, loc: 'Album', notes: '' }]));
         sessionStorage.setItem('preparata', 'si');
       }, altro) }), { pg } = p;
       p.uguali('quella salvata fino al 2/1/2027 si legge ancora, senza le righe vuote', await p.righe(['name', 'lang', 'cond', 'qty', 'loc']), [['Vecchia bozza', 'EN', 'GD', 3, 'Album'], ['', 'IT', 'NM', 1, '?']]);
@@ -116,7 +116,8 @@ const PROBLEMA = { id: 'c1', owner_id: IO.id, nome: 'Carta con problemi', lingua
     async invio() {
       const p = await apri('invio', { finti: `
         window.__via = null; window.__guasto = null;
-        async function queueInsertRighe(righe) { await new Promise(ok => { window.__via = ok; }); if (window.__guasto) return { error: { message: window.__guasto } }; window.__coda.push(...righe); return { error: null }; }
+        window.__invii = 0;
+        async function queueInsertRighe(righe) { window.__invii++; await new Promise(ok => { window.__via = ok; }); if (window.__guasto) return { error: { message: window.__guasto } }; window.__coda.push(...righe); return { error: null }; }
       ` }), { pg } = p;
       const salva = pg.locator('#btnSalvaCarte');
       await salva.click();
@@ -125,7 +126,11 @@ const PROBLEMA = { id: 'c1', owner_id: IO.id, nome: 'Carta con problemi', lingua
       await p.campo(1).fill('Ditto');
       await p.riga(1).getByLabel('Nota').fill('promo');
       p.uguali('il pulsante dice quante', (await salva.innerText()).trim(), 'Salva 2 carte');
-      await pg.evaluate(() => { __avvisi.length = 0; document.getElementById('btnSalvaCarte').click(); document.getElementById('btnSalvaCarte').click(); });
+      await pg.evaluate(() => {
+        __avvisi.length = 0;
+        insRighe()[1].querySelector('input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+        document.getElementById('btnSalvaCarte').click();
+      });
       await pg.waitForFunction(() => window.__via);
       p.uguali('mentre partono non si toccano', await pg.evaluate(() => insRighe().map(tr => tr.inert)), [true, true, false]);
       // intanto si scrive la prossima
@@ -134,7 +139,7 @@ const PROBLEMA = { id: 'c1', owner_id: IO.id, nome: 'Carta con problemi', lingua
       await pg.evaluate(() => __via());
       await pg.waitForFunction(() => __avvisi.length);
       await pg.waitForTimeout(200);
-      p.uguali('due tocchi mandano una volta sola', (await p.coda()).map(r => [r.nome, r.nota, r.owner_id === undefined ? '' : 'mia']), [['Mew', null, 'mia'], ['Ditto', 'promo', 'mia']]);
+      p.uguali('Ctrl+Invio e il pulsante insieme mandano una volta sola', [await pg.evaluate(() => __invii), (await p.coda()).map(r => [r.nome, r.nota, r.owner_id === IO.id])], [1, [['Mew', null, true], ['Ditto', 'promo', true]]]);
       p.uguali('quello che hai scritto intanto resta, col cursore dove stava', [await p.righe(), await pg.evaluate(() => insRighe().findIndex(tr => tr.contains(document.activeElement)))], [['Snorlax', ''], 0]);
       p.uguali('lo dice, e la bozza ha solo quella', [await p.avvisi(), await pg.evaluate(() => JSON.parse(prefEntryDraftGet(_insUtente)).carte.map(r => r.name)), (await salva.innerText()).trim()], [['✅ 2 carte inviate in coda'], ['Snorlax'], 'Salva 1 carta']);
 
@@ -279,6 +284,8 @@ const PROBLEMA = { id: 'c1', owner_id: IO.id, nome: 'Carta con problemi', lingua
       const inVista = await pg.waitForFunction(() => { const r = document.getElementById('pannelloCarteProblemi').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.top < innerHeight - 60; }).then(() => true, () => false);
       p.ok('con la rete lenta si arriva lo stesso all\'elenco', inVista, await pg.evaluate(() => document.getElementById('pannelloCarteProblemi').getBoundingClientRect().top));
       p.uguali('e il cursore non lo riporta in cima', await pg.evaluate(() => document.activeElement.closest('#entryTableBody') === null), true);
+      await pg.evaluate(async () => { chiudiDettaglioWidget(); await apriDettaglioWidget('inserimento', null); });
+      p.uguali('la volta dopo si parte di nuovo dal primo campo', await pg.waitForFunction(() => document.activeElement.closest('#entryTableBody')).then(() => true, () => false), true);
     },
 
     async chiusura() {
