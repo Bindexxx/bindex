@@ -54,7 +54,7 @@ async function correzioniManualiNomi(userId) {
 }
 
 async function correzioniManualiLeggiRiga(id) {
-    return supabaseClient.from('correzioni_manuali_carte').select('*').eq('id', id).single();
+    return supabaseClient.from('correzioni_manuali_carte').select('*').eq('id', id).maybeSingle();
 }
 
 async function correzioniManualiElimina(id) {

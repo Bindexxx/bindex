@@ -13,6 +13,11 @@ async function binderLocationMaterializzaBatch(userId, nomiLocation) {
         .select();
 }
 
+// I binder di location eliminate. Con loro vanno via copertina e sleeve.
+async function binderLocationElimina(userId, nomiLocation) {
+    return _aBlocchi(nomiLocation, blocco => supabaseClient.from('binders').delete().eq('owner_id', userId).eq('tipo', 'location').in('location_valore', blocco));
+}
+
 // La riga di quel tipo, creata se manca. Il DB ne accetta una per persona (sql/214): se due dispositivi la creano
 // insieme, chi arriva secondo rilegge quella dell'altro.
 async function _garantisciUnoPerTipo(tabella, userId, riga) {

@@ -4,7 +4,6 @@
 
 const _dopoCaricati = new Set();   // file già caricati: riprovando non si caricano due volte
 let _dopoInCorso = null;
-let _dopoAvviato = false;
 
 function _dopoCaricaFile(src) {
     return new Promise((ok, ko) => {
@@ -21,14 +20,7 @@ function _dopoCaricaFile(src) {
 function caricaInserimento(silenzioso) {
     if (!_dopoInCorso) {
         const mancanti = [...document.querySelectorAll('script[type="dopo/inserimento"]')].map(s => s.getAttribute('src')).filter(s => !_dopoCaricati.has(s));
-        _dopoInCorso = Promise.all(mancanti.map(_dopoCaricaFile)).then(() => {
-            if (!_dopoAvviato) {
-                _dopoAvviato = true;
-                if (!restoreEntryDraft()) initEntryTable();   // la bozza di prima, o righe vuote
-                initEntryTableSealed();
-            }
-            return true;
-        });
+        _dopoInCorso = Promise.all(mancanti.map(_dopoCaricaFile)).then(() => true);
         _dopoInCorso.catch(() => { _dopoInCorso = null; });
     }
     return _dopoInCorso.catch(e => {

@@ -222,7 +222,10 @@
         :root {
             --pokedex-margine-schermo: 12px;
             --pokedex-margine: 1px;
+            --schermo-bordo: calc(var(--pokedex-margine) + 2px + var(--pokedex-margine-schermo));      /* fin dove arriva la cornice: 2px è il bordo di #phoneFrameBox */
+            --schermo-raggio: 22px;
         }
+        @media (orientation: landscape) { :root { --schermo-raggio: 14px; } }
 
         #phoneShell {
             position: fixed;
@@ -264,15 +267,10 @@
             position: absolute;
             inset: var(--pokedex-margine-schermo);
             z-index: 1;
-            border-radius: 22px;
+            border-radius: var(--schermo-raggio);
             overflow: hidden;
             background-color: var(--bg-color);
             box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.55), 0 0 0 5px rgba(255, 255, 255, 0.06);
-        }
-        @media (orientation: landscape) {
-            #phoneScreen {
-                border-radius: 14px;
-            }
         }
 
         #phonePagineWrap {
@@ -1835,29 +1833,27 @@
             max-height: calc(100dvh - var(--sotto-barra, 3.5rem) - 1rem);
         }
 
-        #binderImpostazioniModal.modal-overlay {
+        /* Finestre grandi quanto lo schermo disegnato: fanno parte della pagina che le apre, e si chiudono con lei
+           (ui/paginainiziale-dettaglio.ui.js). */
+        .modal-overlay.nello-schermo {
+            inset: var(--schermo-bordo);
+            padding: 0;
+            border-radius: var(--schermo-raggio);
             align-items: stretch;
             justify-content: stretch;
-            padding: 0;
         }
-        #binderImpostazioniModal .modal-content {
+        .modal-overlay.nello-schermo > .modal-content {
             max-width: none;
             width: 100%;
             height: 100%;
             max-height: none;
+            border-radius: inherit;
         }
 
-        #condividiShareModal.modal-overlay {
-            align-items: flex-end;
-            justify-content: center;
-            padding: 0;
-        }
-        #condividiShareModal .modal-content {
-            max-width: none;
-            width: 100%;
+        #condividiShareModal { align-items: flex-end; }
+        #condividiShareModal > .modal-content {
             height: auto;
             max-height: 92%;
-            overflow-y: auto;
             border-radius: 22px 22px 0 0;
             padding: 18px 18px 22px;
         }
@@ -4057,24 +4053,23 @@
             --bs-accent: #ffd700;
             --bs-btn-bg: color-mix(in srgb, var(--primary) 20%, #2c1c10);
         }
+        /* sopra la barra in alto e le altre pagine, sotto gli avvisi */
         #bustinaCutsceneOverlay {
             display: none;
             position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            z-index: 999999;
-            background: var(--bs-shell-dark);
-            align-items: center;
-            justify-content: center;
-            font-family: 'Press Start 2P', 'Courier New', monospace;
+            inset: var(--schermo-bordo);
+            z-index: 9200;
+            border-radius: var(--schermo-raggio);
+            overflow: hidden;
+            background: var(--bs-shell);
             color: var(--bs-text);
         }
-        #bustinaCutsceneOverlay.aperto { display: flex; }
-        #bustinaCutsceneOverlay * { box-sizing: border-box; user-select: none; }
+        #bustinaCutsceneOverlay.aperto { display: block; }
+        #bustinaCutsceneOverlay * { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
 
         #bustinaGbFrame {
             width: 100%;
             height: 100%;
-            background: var(--bs-shell);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -4092,7 +4087,7 @@
             position: relative;
             transform-origin: center center;
             box-shadow: 0 10px 30px rgba(0,0,0,0.8);
-            /* 12 pixel veri dopo la riduzione dello schermo: lo riscrive _bustinaRicalcolaScale */
+            /* 12 pixel veri dopo la riduzione dello schermo: lo riscrive _bustinaMisura */
             --bs-minimo: 6px;
         }
         /* telefono dritto: schermo alto invece che largo, così scritte, busta e carte hanno posto */
@@ -4214,6 +4209,8 @@
             width: 100%; height: 100%; position: relative; overflow: hidden;
         }
         #bustinaCutsceneScreen { background: var(--bs-screen-bg); color: var(--bs-text); cursor: pointer; padding: 0 !important; }
+        #bustinaCutsceneBg, #bustinaSpritesLayer { position: absolute; width: 480px; height: 270px; }
+        #bustinaCutsceneBg { background-size: cover; background-position: center; }
         .bs-actor-sprite { position: absolute; pointer-events: none; z-index: 5; image-rendering: pixelated; object-fit: contain; }
         .bs-stat-box {
             position: absolute; top: 5px; left: 5px; z-index: 10; background: rgba(0,0,0,0.55);
@@ -4227,6 +4224,8 @@
         .bs-speaker-name { font-size: max(0.5rem, var(--bs-minimo)); color: var(--bs-accent); font-weight: bold; margin-bottom: 3px; text-transform: uppercase; }
         .bs-dialogue-text { font-size: max(0.45rem, var(--bs-minimo)); line-height: 1.444; color: var(--bs-text); }
         .bs-dialogue-hint { font-size: max(0.38rem, calc(var(--bs-minimo) * 0.85)); color: var(--bs-accent); position: absolute; bottom: 2px; right: 4px; }
+        .bs-narratore .bs-speaker-name { display: none; }
+        .bs-narratore .bs-dialogue-text { font-style: italic; text-align: center; }
         /* dritto: riga dei numeri, scena, e sotto il riquadro del dialogo che non la copre */
         .bs-dritto #bustinaCutsceneBg, .bs-dritto #bustinaSpritesLayer { top: 80px; }
         .bs-dritto .bs-stat-box { left: 10px; right: 10px; top: 10px; padding: 6px 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
@@ -4236,8 +4235,7 @@
         .bs-dritto .bs-dialogue-hint { font-size: var(--bs-minimo); bottom: 8px; right: 12px; }
 
         #bustinaPackScreen { background: var(--bs-shell-dark); color: var(--bs-text); overflow: hidden; position: relative; }
-        .bs-sparkles { position: absolute; width: 100%; height: 100%; top: 0; left: 0; pointer-events: none; overflow: hidden; z-index: 20; }
-        #bustinaBoosterContainer { display: flex; flex-direction: column; align-items: center; width: 100%; z-index: 4; }
+        #bustinaBoosterContainer, #bustinaCardsArea { display: flex; flex-direction: column; align-items: center; width: 100%; z-index: 4; }
         .bs-istruzione { font-size: max(0.4rem, var(--bs-minimo)); margin-bottom: 8px; color: #ffd700; }
         #bustinaCardsArea .bs-istruzione { margin-bottom: 4px; }
         .bs-dritto .bs-istruzione, .bs-dritto #bustinaCardsArea .bs-istruzione { font-size: calc(var(--bs-minimo) * 1.1); margin-bottom: 18px; text-shadow: 1px 1px #000; }
@@ -4334,19 +4332,20 @@
             background: var(--bs-screen-bg); color: var(--bs-text); width: 96%; max-height: 96%; padding: 8px; border-radius: 4px;
             overflow-y: auto; border: 2px solid var(--bs-accent);
         }
+        #bustinaSummaryScreen button { width: 100%; }
         .bs-summary-titolo { text-align: center; background: var(--bs-box-bg); color: var(--bs-accent); font-size: max(0.5rem, var(--bs-minimo)); padding: 4px; margin-bottom: 6px; }
         /* min-width: le tabelle del sito partono da 560px e qui l'ultima colonna (Esito) restava fuori */
         .bs-summary-table {
             width: 100%; min-width: 0; border-collapse: collapse; font-size: max(0.45rem, var(--bs-minimo)); color: #000;
             background: #f4e8c1;
         }
-        .bs-summary-table th { background: #e6e6e6; }
-        .bs-summary-table th, .bs-summary-table td { padding: 3px; }
-        .bs-summary-table td, .bs-summary-table th { color: #000 !important; }
+        .bs-summary-table th, .bs-summary-table td { padding: 3px; color: #000; }
+        .bs-summary-table th { background: #e6e6e6; font-size: 1em; }
+        .bs-summary-table .bs-nuova { color: #1d6b40; font-weight: bold; }
+        .bs-summary-table .bs-doppione { color: #8b0000; font-weight: bold; }
         .bs-dritto #bustinaSummaryScreen { padding: 14px; }
         .bs-dritto .bs-summary-titolo { font-size: calc(var(--bs-minimo) * 1.2); padding: 8px; margin-bottom: 12px; }
         .bs-dritto .bs-summary-table { font-size: calc(var(--bs-minimo) * 1.1); }
-        .bs-dritto .bs-summary-table th { font-size: var(--bs-minimo); }
         .bs-dritto .bs-summary-table th, .bs-dritto .bs-summary-table td { padding: 10px 6px; }
         .bs-dritto .bs-summary-table td:first-child { white-space: normal; }
         .bs-dritto #bustinaSummaryScreen button { padding: 16px 10px; margin-top: 14px; font-size: calc(var(--bs-minimo) * 1.1); }
@@ -5413,6 +5412,8 @@
         #inserimento { container-type: inline-size; }
         #inserimento .ins-pagina { background: none; border: 0; box-shadow: none; padding: 0 0 4.5rem; max-width: 1240px; overflow: visible; }
         #inserimento .ins-solo-pc, #inserimento .ins-solo-pc-blocco { display: none !important; }
+        #inserimento.ins-tipo-sealed .ins-solo-carte { display: none; }
+        #inserimento tbody tr[inert] { opacity: 0.5; }      /* in partenza */
         #inserimento .ins-testa { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
         #inserimento .ins-testa .page-title { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.3px; color: var(--text-dark); }
         #inserimento .ins-svuota { font: inherit; font-weight: 700; font-size: 0.88rem; min-width: 44px; height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); cursor: pointer; }
@@ -5430,9 +5431,6 @@
         @container (max-width: 480px) { #inserimento .ins-per-tutte { display: none; } }   /* se no la scelta non ci sta */
         #inserimento .ins-location select { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-weight: 700; color: var(--text-dark); padding: 10px 0; outline: 0; }
         #inserimento .ins-nuova-loc { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--primary-text, var(--primary)); cursor: pointer; }
-        #inserimento .ins-nuova-box { flex: 1 1 100%; display: flex; gap: 8px; padding-bottom: 10px; }
-        #inserimento .ins-nuova-box input { flex: 1; min-width: 0; }
-        #inserimento .ins-nuova-box button { font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 10px; border: 0; background: var(--primary); color: var(--on-primary, #fff); cursor: pointer; }
         #inserimento .ins-layout, #inserimento .ins-sx { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
         #inserimento .ins-tabella-box { min-width: 0; }
 
@@ -5515,7 +5513,6 @@
             #inserimento .ins-seg { flex: 0 0 auto; }
             #inserimento .ins-segbtn { padding: 8px 16px; }
             #inserimento .ins-location { flex: 0 1 380px; }
-            #inserimento .ins-nuova-box { position: absolute; top: 100%; left: 0; right: 0; z-index: 3; margin-top: 6px; padding: 10px; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--border-color); box-shadow: 0 8px 20px rgba(0,0,0,.1); }
             #inserimento .ins-tabella-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 18px; overflow-x: auto; overflow-y: hidden; }
             #inserimento table { display: table; }
             #inserimento thead { position: static; display: table-header-group; }
@@ -6311,15 +6308,12 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
 #set .page-header .page-azione.attiva { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
 #richieste .ric-indietro { width: 34px; padding: 0; border-bottom: none; justify-content: center; color: var(--text-muted); margin-left: -6px; }
 #set .page-header .page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#locGestisciModal .loc-mtesta { margin: 0 0 0.8rem; text-align: left; align-items: flex-start; }
-#locGestisciModal .loc-mtesta .page-title { font-size: 1.25rem; line-height: 1.25; padding-top: 4px; }
 
 .container .view-section { max-width: 1240px; margin-inline: auto; }
 .container .view-section .pg-contenuto-pagina { max-width: none; }
 .container .view-section#visualizzazione, .container .view-section#wishlist { max-width: 1600px; }
 #wishlist .wl-pagina { max-width: 1600px; }
 #impostazioni { max-width: 1240px; }
-#location .pg-pagina { max-width: none !important; }
 
 /* ── Selettore carte: suggerimenti dal catalogo, carta bloccata, Indovino la tua carta ── */
 .sel-mini { position: relative; display: block; flex: 0 0 auto; width: 56px; aspect-ratio: 63 / 88; border-radius: 6px; overflow: hidden; background: var(--border-color); border: 1px solid var(--border-color); }
@@ -6538,6 +6532,86 @@ textarea.avviso-campo { resize: vertical; font-size: 0.8rem; line-height: 1.4; f
     .sel-ak { width: 100vw; height: 100dvh; border-radius: 0;
         padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/* ── Location ── */
+#location { container-type: inline-size; }
+.loc-testa { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.loc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); font-family: inherit; font-weight: 800; font-size: .85rem; cursor: pointer; }
+.loc-btn-pieno { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
+.loc-btn.loc-btn-rosso, .loc-barra .loc-btn-rosso { color: var(--danger); }
+.loc-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.loc-chip { padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-muted); font-weight: 800; font-size: .8rem; cursor: pointer; }
+.loc-chip.attivo { background: var(--primary-light); border-color: var(--primary); color: var(--primary-text, var(--primary)); }
+.loc-riga-sopra { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 0 12px; }
+.loc-riga-sopra .pg-sotto { margin: 0; flex: 1; min-width: 0; }
+.loc-barra { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.loc-barra button { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-dark); font-family: inherit; font-weight: 800; font-size: .8rem; cursor: pointer; }
+.loc-barra-hint { width: 100%; font-size: .78rem; color: var(--text-muted); }
+
+.loc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 0.4rem; }
+.loc-tile { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 12px; border-radius: 18px; border: 1px solid var(--border-color); background: var(--card-bg); cursor: pointer; transition: background-color .15s ease; }
+.loc-tile:hover { border-color: var(--primary); }
+.loc-tile.loc-vuota { background: rgba(211, 47, 47, .08); border-color: rgba(211, 47, 47, .5); }
+.loc-tile.loc-sel { background: var(--primary-light); border-color: var(--primary); }
+.loc-cover, .loc-p-cover { position: relative; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 16px; overflow: hidden; }
+.loc-cover { width: 84px; height: 84px; background: var(--primary-light); color: var(--text-muted); font-size: 1.9rem; }
+.loc-p-cover { width: 72px; height: 72px; background: var(--primary); color: var(--on-primary, #fff); font-size: 1.8rem; }
+.loc-cover img, .loc-p-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.loc-vuota .loc-cover > * { opacity: .45; }
+.loc-nome { max-width: 100%; font-size: .95rem; font-weight: 800; color: var(--text-dark); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loc-meta { font-size: .78rem; line-height: 1.25; color: var(--text-muted); text-align: center; }
+.loc-meta b { color: var(--text-dark); font-weight: 650; }
+.loc-bar { width: 100%; height: 7px; border-radius: 999px; background: var(--primary-light); overflow: hidden; margin-top: 2px; }
+.loc-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
+.loc-badge-vuota { position: absolute; z-index: 2; left: 12px; top: 10px; padding: 3px 10px; border-radius: 999px; background: var(--danger); color: #fff; font-size: .7rem; font-weight: 800; letter-spacing: .08em; }
+/* i simboli negli angoli */
+.loc-segno { position: absolute; z-index: 2; top: 10px; right: 10px; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .68rem; color: var(--text-muted); }
+.loc-segno-auto { background: var(--primary); color: #fff; }
+.loc-segno-attesa { right: auto; left: 10px; background: #b8860b; color: #fff; }
+.loc-segno-spunta { border: 1px solid var(--border-color); background: color-mix(in srgb, var(--card-bg) 88%, transparent); }
+.loc-segno-spunta input { width: 14px; height: 14px; margin: 0; cursor: pointer; accent-color: var(--primary); }
+
+/* la scheda: di fianco sul PC, in una finestra sul telefono */
+.loc-pannello { display: none; }
+@container (min-width: 780px) {
+    .loc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+    .loc-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 18px; padding: 14px; }
+    .loc-tile.loc-attiva { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-light); }
+    .loc-pannello { display: block; position: sticky; top: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 18px; padding: 18px; }
+    .loc-pannello .loc-p-lista { max-height: 360px; overflow-y: auto; }
+}
+.loc-p-testa { display: flex; gap: 14px; align-items: center; }
+.loc-p-nome { font-size: 1.35rem; font-weight: 800; color: var(--text-dark); overflow-wrap: anywhere; }
+.loc-p-meta { font-size: .8rem; color: var(--text-muted); margin-top: 2px; }
+.loc-p-meta b { color: var(--text-dark); }
+.loc-p-azioni { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.loc-p-azioni .loc-btn { padding: 8px 12px; font-size: .8rem; }
+.loc-p-titolo { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; }
+.loc-p-titolo b { color: var(--text-dark); }
+.loc-p-titolo span { font-size: .76rem; color: var(--text-muted); }
+.loc-p-chips { margin: 8px 0 0; }
+.loc-p-riga { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border-color); cursor: pointer; }
+.loc-p-fig { width: 26px; height: 36px; flex: 0 0 auto; border-radius: 4px; overflow: hidden; background: var(--primary-light); }
+.loc-p-fig img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.loc-p-spillo { height: 26px; display: flex; align-items: center; justify-content: center; font-size: .75rem; color: var(--text-muted); }
+.loc-p-riga div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.loc-p-riga div b { font-size: .85rem; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.loc-p-riga div span { font-size: .74rem; color: var(--text-muted); }
+.loc-p-riga > b { font-size: .85rem; color: var(--text-dark); font-variant-numeric: tabular-nums; }
+.loc-p-nota { font-size: .74rem; color: var(--text-muted); margin-top: 12px; }
+.loc-scambio-auto { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 4px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 12px; cursor: pointer; }
+.loc-scambio-auto input { width: auto; margin-top: 3px; accent-color: var(--primary); flex: 0 0 auto; }
+.loc-scambio-auto b { display: block; font-size: .85rem; color: var(--text-dark); }
+.loc-scambio-auto span { display: block; font-size: .74rem; color: var(--text-muted); margin-top: 2px; }
+.loc-scambio-auto.attivo { border-color: var(--primary); background: var(--primary-light); }
+
+#locationModal { top: var(--sotto-barra); border-radius: 0 0 var(--schermo-raggio) var(--schermo-raggio); }
+#locationModal .modal-content { text-align: left; }
+#locationModal .page-header { margin: 0 0 0.8rem; }
+#locationModal .page-title { font-size: 1.25rem; }
+#locationModalCorpo { max-width: 380px; margin: 0 auto; }
+#locationModalCorpo .loc-btn { padding: 11px 14px; }
+#locationModalCorpo .pg-cerca, #locationModalCorpo > button { width: 100%; margin-top: 0.55rem; }
 
 /* Dove si usa il dito (31/12/2026). I campi hanno il testo da 16 pixel: sotto quella misura iPhone ingrandisce la
    pagina quando li tocchi, e poi la lascia ingrandita. Pallini e scritte piccole si prendono anche toccando intorno. */

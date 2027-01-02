@@ -1,8 +1,7 @@
 // Sealed fase C (26/11/2026): scelta del prodotto sealed dal catalogo (sql/151).
 // Prima in Node: come si legge quello che scrivi (utils/sealed-cerca.js) e che richiesta parte verso
 // Supabase (data/sealed-catalogo.repository.js con un supabaseClient finto che registra la URL).
-// Poi in Chromium con i file veri ui/entry.ui.js, ui/selettore-sealed.ui.js, ui/import-csv.ui.js,
-// ui/queue-correzioni.ui.js, ui/widget-sealed.ui.js e un catalogo finto che filtra come il DB:
+// Poi in Chromium con index.html vero e un catalogo finto che filtra come il DB:
 //   - Inserimento: pannello sotto la riga, filtri Tipo/Espansione, scelta → riga bloccata, salvataggio
 //     con url_diretto e nome del catalogo; "Cambia" sblocca; nome libero resta testo; nome scritto
 //     proprio come nel catalogo → link anche senza sceglierlo;
@@ -17,6 +16,8 @@ const path = require('path');
 const vm = require('vm');
 const { RADICE } = require('./lib/pagine');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
+const { IO, lancia, tabella } = require('./lib/sito-finto');
+const { apriInserimento } = require('./lib/inserimento-finto');
 
 const leggi = (f) => fs.readFileSync(path.join(RADICE, f), 'utf8');
 
@@ -103,39 +104,16 @@ uguale('espansioni dei risultati, le più frequenti prima', U.sealedEspansioniDe
 
 // ───────────── Chromium ─────────────
 const B = 'https://www.cardmarket.com/it/Pokemon/Products/';
-const STUB = `
-  var CATALOGO_WIDGET = {};
-  let _tipoInserimento = 'sealed';
-  let _destinazioneInserimento = 'collezione';
-  window.__coda = []; window.__avvisi = []; window.__ricerche = []; window.__eliminate = []; window.__aggiornati = [];
-  function _urlImmagineVisualizzabile(i) { return i; }
-  async function authGetUserId() { return 'u-prova'; }
-  async function assicuraLoginSupabase() {}
-  async function queueInsertRighe(righe) { window.__coda.push(...[].concat(righe)); return { error: null }; }
-  function mostraAvviso(t) { window.__avvisi.push(String(t)); }
-  async function codaCarteUltimoInvio() { return { data: [], error: null }; }
-  async function codaCarteConta() { return { count: 0, error: null }; }
-  function _contaCodaErroriLetti() {}
-  async function correzioniManualiConta() { return { count: 0 }; }
-  async function _billSpento() { return false; }
-  const CORR = [
-    { id: 'c1', owner_id: 'u-prova', nome: 'etb prismatica', lingua: 'IT', tipo: 'sealed', destinazione: 'collezione', qty: 1, integrita_packaging: 'sigillo_danneggiato', errore_msg: 'Non trovato', opzioni_disambiguazione: null, creato_il: '2026-11-26T10:00:00Z' },
-    { id: 'c2', owner_id: 'u-prova', nome: 'box scintille', lingua: 'EN', tipo: 'sealed', destinazione: 'wishlist', qty: 2, errore_msg: 'Più risultati', creato_il: '2026-11-26T10:01:00Z',
-      opzioni_disambiguazione: [{ urlSingles: '${B}Booster-Boxes/Surging-Sparks-Booster-Box', label: 'Box di buste di Scintille Folgoranti' }] },
-  ];
-  async function correzioniManualiLista() { return { data: CORR.filter(r => !window.__eliminate.includes(r.id)), error: null }; }
-  async function correzioniManualiLeggiRiga(id) { return { data: CORR.find(r => r.id === id), error: null }; }
-  async function correzioniManualiElimina(id) { window.__eliminate.push(id); return { error: null }; }
-  async function sealedUpdate(id, agg) { window.__aggiornati.push({ id, agg }); return { error: null }; }
-  async function movimentiSegnaModifica() {}
-  async function movimentiSegnaAggiunta() {}
-  async function movimentiSegnaRimozione() {}
-  async function sealedListMie() { return { data: [{ id: 's1', nome: 'busta prismatiche', lingua: 'JP', qty: 1, prezzo: 5, url: 'https://www.cardmarket.com/x?language=7', immagine: null }], error: null }; }
-  async function locationsList() { return { data: [], error: null }; }
-  const _scaffaliElenco = [{ id: 'v', tipo: 'vetrina' }];       // ui/scaffali.ui.js e le altre pagine qui non servono
-  async function _scaffaliLeggi() { return true; }
-  function _aggiornaBottoneScambioSealed() {}
-  function paginaAperta() { return false; } function filterTable() {} function _scaDisegna() {} function _doppioniAggiorna() {}
+const db = {
+  correzioni_manuali_carte: [
+    { id: 'c1', owner_id: IO.id, nome: 'etb prismatica', lingua: 'IT', tipo: 'sealed', destinazione: 'collezione', qty: 1, integrita_packaging: 'sigillo_danneggiato', errore_msg: 'Non trovato', opzioni_disambiguazione: null, creato_il: '2026-11-26T10:00:00Z' },
+    { id: 'c2', owner_id: IO.id, nome: 'box scintille', lingua: 'EN', tipo: 'sealed', destinazione: 'wishlist', qty: 2, errore_msg: 'Più risultati', creato_il: '2026-11-26T10:01:00Z',
+      opzioni_disambiguazione: [{ urlSingles: `${B}Booster-Boxes/Surging-Sparks-Booster-Box`, label: 'Box di buste di Scintille Folgoranti' }] },
+  ],
+  prodotti_sealed: [{ id: 's1', owner_id: IO.id, nome: 'busta prismatiche', lingua: 'JP', qty: 1, prezzo: 5, url: 'https://www.cardmarket.com/x?language=7', immagine: null, stato: 'collezione', integrita_packaging: 'sigillato_integro' }],
+};
+const FINTI = `
+  window.__ricerche = [];
   const CAT = [
     { url: '${B}Elite-Trainer-Boxes/Prismatic-Evolutions-Elite-Trainer-Box', id_prodotto: 1, categoria: 'Elite-Trainer-Boxes', id_espansione: 5001, nome: 'Set Allenatore Fuoriclasse di Evoluzioni Prismatiche', slug: 'Prismatic-Evolutions-Elite-Trainer-Box', foto: '1.webp' },
     { url: '${B}Elite-Trainer-Boxes/Prismatic-Evolutions-Pokemon-Center-Elite-Trainer-Box', id_prodotto: 2, categoria: 'Elite-Trainer-Boxes', id_espansione: 5001, nome: 'Set Allenatore Fuoriclasse Pokémon Center di Evoluzioni Prismatiche', slug: 'Prismatic-Evolutions-Pokemon-Center-Elite-Trainer-Box', foto: null, foto_cm: 'https://product-images.s3.cardmarket.com/2.jpg' },
@@ -162,32 +140,16 @@ const STUB = `
 `;
 
 async function provaBrowser() {
-  const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-  const pg = await browser.newPage();
-  const errori = [];
-  pg.on('pageerror', (e) => errori.push(String(e.message || e).slice(0, 200)));
+  const browser = await lancia();
+  const risposte = Object.fromEntries(Object.keys(db).map(t => [t, tabella(db, t)]));
   const GIF = Buffer.from('R0lGODlhAQABAAAAACwAAAAAAQABAAA=', 'base64');
-  await pg.route('**/*', r => r.request().resourceType() === 'image' ? r.fulfill({ status: 200, contentType: 'image/gif', body: GIF }) : r.abort());
-  const modale = (leggi('index.html').match(/<div id="editSealedModal"[\s\S]*?\n    <\/div>\n/) || [''])[0];
-  controlla('finestra Modifica sealed trovata in index.html, con la riga del prodotto', /id="editSealedProdotto"/.test(modale));
-  await pg.setContent(`<!doctype html><html><head><style>${leggi('index.css').replace(/@import[^;]*;/g, '')}</style></head><body>
-    <button id="btnSalvaCarte">Salva</button>
-    <div id="inserimento" style="container-type:inline-size"><div class="ins-tabella-box"><table id="tabellaInserimentoSealed"><thead><tr><th>Nome</th><th>Lingua</th><th>Integrità</th><th>Qtà</th><th>Prezzo</th><th>Note</th><th></th></tr></thead><tbody id="entryTableBodySealed"></tbody></table></div></div>
-    <div id="pannelloCarteProblemi" style="display:none"><div id="listaCarteProblemi"></div></div>
-    <div id="impostazioni"><div id="importCsvVista"></div></div>
-    ${modale}</body></html>`);
-  await pg.addScriptTag({ content: leggi('utils/comuni.js') });
-  await pg.addScriptTag({ content: STUB });
-  for (const f of ['utils/sealed-cerca.js', 'ui/entry.ui.js', 'ui/selettore-sealed.ui.js', 'ui/queue-correzioni.ui.js', 'ui/import-csv.ui.js', 'ui/widget-sealed.ui.js']) {
-    await pg.addScriptTag({ content: leggi(f) + '\n//# sourceURL=' + f });
-  }
+  const foto = (cx) => cx.route('**/*', r => r.request().resourceType() === 'image' ? r.fulfill({ contentType: 'image/gif', body: GIF }) : r.fallback());
+  const { pg, errori, chiamate } = await apriInserimento(browser, FINTI, { risposte, prepara: foto });
   const aspetta = (ms) => pg.waitForTimeout(ms);
   const scrivi = async (sel, testo) => { await pg.fill(sel, ''); await pg.type(sel, testo); await aspetta(420); };
 
   // ── Inserimento ──
-  if (errori.length) console.log('errori al caricamento:', errori);
-  await pg.evaluate(() => initEntryTableSealed());
+  await pg.evaluate(() => impostaTipoInserimento('sealed'));
   const campo1 = '#entryTableBodySealed tr:nth-child(1) td:nth-child(1) > input';
   await pg.focus(campo1);
   await scrivi(campo1, 'etb prismatiche');
@@ -234,7 +196,7 @@ async function provaBrowser() {
 
   // riga 2: nome libero; riga 3: nome proprio come nel catalogo; riga 4: scelta poi "Cambia"
   const campo = (n) => `#entryTableBodySealed tr:not(.ins-sugg-riga):nth-of-type(${n}) td:nth-child(1) > input`;
-  await pg.evaluate(() => { const r = [...document.querySelectorAll('#entryTableBodySealed tr:not(.ins-sugg-riga)')]; while (r.length < 4) { addNewEntryRowSealed(); r.push(1); } });
+  await pg.evaluate(() => { while (insRighe().length < 4) addNewEntryRowSealed(); });
   await pg.focus(campo(2)); await scrivi(campo(2), 'mazzo inventato 2099');
   st = await pg.evaluate(() => document.querySelector('.ss-pannello')?.textContent.replace(/\s+/g, ' '));
   controlla('nessun prodotto: lo dice e si può salvare col nome', /Nessun prodotto nel catalogo/.test(st || '') && /lo cerca l'estensione per nome/.test(st || ''), st);
@@ -249,8 +211,8 @@ async function provaBrowser() {
   uguale('"Cambia": sbloccata, torna il testo scritto, pannello di nuovo aperto', st, { bloccata: false, testo: 'scintille box', pannello: true });
   await pg.click('.ss-pannello .ss-carta:has-text("Set Allenatore Fuoriclasse di Scintille Folgoranti")');
   await pg.selectOption('#entryTableBodySealed tr:nth-of-type(1) td:nth-child(2) select', 'EN');
-  await pg.evaluate(() => salvaSealedInCoda());
-  st = await pg.evaluate(() => ({ coda: window.__coda.map(r => ({ nome: r.nome, url: r.url_diretto || null, lingua: r.lingua, tipo: r.tipo })), avviso: window.__avvisi.pop(), righe: document.querySelectorAll('#entryTableBodySealed tr').length }));
+  await pg.evaluate(() => salvaCarteReali());
+  st = await pg.evaluate(() => ({ coda: window.__coda.map(r => ({ nome: r.nome, url: r.url_diretto || null, lingua: r.lingua, tipo: r.tipo })), avviso: window.__avvisi.pop(), righe: insRighe().map(tr => _insCampoNome(tr).value) }));
   uguale('salvataggio: 4 righe, scelte col link e il nome del catalogo, nome libero senza link, nome esatto collegato', st.coda, [
     { nome: 'Busta di Evoluzioni Prismatiche', url: B + 'Boosters/Prismatic-Evolutions-Booster', lingua: 'EN', tipo: 'sealed' },
     { nome: 'mazzo inventato 2099', url: null, lingua: 'IT', tipo: 'sealed' },
@@ -259,7 +221,7 @@ async function provaBrowser() {
   ]);
   controlla('avviso: quanti dal catalogo (1 trovato dal nome) e quanti col nome', /3 dal catalogo \(1 trovato dal nome\), 1 col nome scritto/.test(st.avviso || ''), st.avviso);
   controlla('avviso breve che sparisce da solo (una riga, ≤ 110 caratteri)', !!st.avviso && !st.avviso.includes('\n') && st.avviso.length <= 110, st.avviso);
-  controlla('dopo il salvataggio la tabella riparte (2 righe vuote)', st.righe === 2, st.righe);
+  uguale('dopo il salvataggio resta la riga vuota', st.righe, ['']);
 
   // ── Carte con problemi ──
   await pg.evaluate(() => { window.__coda = []; return caricaCarteConProblemi(); });
@@ -278,8 +240,8 @@ async function provaBrowser() {
   await aspetta(150);
   const integrita = await pg.evaluate(() => window.__coda.map(r => [r.integrita_packaging || null, r.sigillata_originale]));
   uguale('sql/155: l\'integrità della confezione resta quella della riga', integrita, [['sigillo_danneggiato', false]]);
-  st = await pg.evaluate(() => ({ coda: window.__coda.map(r => ({ nome: r.nome, url: r.url_diretto, tipo: r.tipo, dest: r.destinazione, stato: r.stato })), eliminate: window.__eliminate.slice(), aperta: getComputedStyle(document.getElementById('ssScelta')).display }));
-  uguale('scelta: torna in coda col link e il nome del catalogo, tolta dalle carte con problemi', [st.coda, st.eliminate, st.aperta], [[{ nome: 'Set Allenatore Fuoriclasse di Evoluzioni Prismatiche', url: B + 'Elite-Trainer-Boxes/Prismatic-Evolutions-Elite-Trainer-Box', tipo: 'sealed', dest: 'collezione', stato: 'pending' }], ['c1'], 'none']);
+  st = await pg.evaluate(() => ({ coda: window.__coda.map(r => ({ nome: r.nome, url: r.url_diretto, tipo: r.tipo, dest: r.destinazione, stato: r.stato })), restano: [..._correzioniRighe.keys()], aperta: getComputedStyle(document.getElementById('ssScelta')).display }));
+  uguale('scelta: torna in coda col link e il nome del catalogo, tolta dalle carte con problemi', [st.coda, st.restano, st.aperta], [[{ nome: 'Set Allenatore Fuoriclasse di Evoluzioni Prismatiche', url: B + 'Elite-Trainer-Boxes/Prismatic-Evolutions-Elite-Trainer-Box', tipo: 'sealed', dest: 'collezione', stato: 'pending' }], ['c2'], 'none']);
   await pg.click('#listaCarteProblemi button:has-text("Nessuno di questi")');
   await aspetta(100);
   await pg.fill('#ssSceltaTesto', 'Box Scintille Folgoranti 18');
@@ -301,11 +263,10 @@ async function provaBrowser() {
   st = await pg.evaluate(() => ({ nome: document.getElementById('editSealedNome').value, set: document.getElementById('editSealedSet').value, riga: document.getElementById('editSealedProdotto').textContent.replace(/\s+/g, ' ') }));
   controlla('scelta: nome ed espansione nei campi, la riga mostra il prodotto scelto', st.nome === 'Busta di Evoluzioni Prismatiche' && st.set === 'Evoluzioni Prismatiche' && /si salva con "Salva Modifiche"/.test(st.riga), st);
   await pg.evaluate(() => salvaModificaSealed());
-  st = await pg.evaluate(() => window.__aggiornati[0] && { nome: window.__aggiornati[0].agg.nome, set: window.__aggiornati[0].agg.set_espansione, url: window.__aggiornati[0].agg.url, img: window.__aggiornati[0].agg.immagine });
-  uguale('salvataggio: url con la lingua del prodotto (JP), foto, nome, espansione', st, { nome: 'Busta di Evoluzioni Prismatiche', set: 'Evoluzioni Prismatiche', url: B + 'Boosters/Prismatic-Evolutions-Booster?language=7', img: 'https://x.supabase.co/storage/v1/object/public/sealed-foto/3.webp' });
-  await pg.evaluate(() => { apriModificaSealed('s1'); return salvaModificaSealed(); });
-  st = await pg.evaluate(() => ({ haUrl: 'url' in window.__aggiornati[1].agg, haImg: 'immagine' in window.__aggiornati[1].agg, mappa: prodottiSealedReali[0].url }));
-  uguale('senza scegliere: url e foto non si toccano (e il prodotto letto dal DB porta il suo url)', st, { haUrl: false, haImg: false, mappa: 'https://www.cardmarket.com/x?language=7' });
+  const salvati = () => chiamate.filter(([c]) => c === 'PATCH prodotti_sealed').map(([, dati]) => dati);
+  uguale('salvataggio: url con la lingua del prodotto (JP), foto, nome, espansione', salvati().map(a => ({ nome: a.nome, set: a.set_espansione, url: a.url, img: a.immagine }))[0], { nome: 'Busta di Evoluzioni Prismatiche', set: 'Evoluzioni Prismatiche', url: B + 'Boosters/Prismatic-Evolutions-Booster?language=7', img: 'https://x.supabase.co/storage/v1/object/public/sealed-foto/3.webp' });
+  await pg.evaluate(async () => { await apriModificaSealed('s1'); return salvaModificaSealed(); });
+  uguale('senza scegliere: url e foto non si toccano', ['url', 'immagine'].map(c => c in salvati()[1]), [false, false]);
 
   // ── Import CSV ──
   await pg.evaluate(async () => {

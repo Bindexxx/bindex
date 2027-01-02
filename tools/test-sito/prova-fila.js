@@ -1,17 +1,15 @@
 // Carte di fila (23/12/2026): in Inserimento "mez 1-19" compila 19 righe, una per carta (ui/selettore-fila.ui.js).
-// Prima, senza browser, come si legge quello che scrivi; poi una pagina di prova in Chromium con i file veri
-// ui/entry.ui.js, ui/selettore-carte.ui.js, ui/selettore-fila.ui.js e utils/ricerca-indice.js, catalogo e coda finti:
+// In Chromium, con index.html vero, catalogo e coda finti:
+//   - come si legge quello che scrivi;
 //   - il pannello con tutte le carte, quelle che non hai si tolgono con un tocco, "Compila N righe";
 //   - le righe nuove subito sotto, con la stessa lingua, condizione, quantità, location, contenitore e note;
 //   - Invio compila anche prima che compaia il pannello; Salva compila e aspetta che le guardi;
 //   - numeri che Bindex non ha, set in più lingue, più di 100 carte, espansioni che ha solo il catalogo.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
-const fs = require('fs');
-const path = require('path');
-const { RADICE } = require('./lib/pagine');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 const { indice: indiceAkn, espansione } = require('./lib/catalogo-finto');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { lancia } = require('./lib/sito-finto');
+const { apriInserimento } = require('./lib/inserimento-finto');
 
 const B = 'https://www.cardmarket.com/it/Pokemon/Products/Singles/';
 const VOCI = [];
@@ -19,19 +17,8 @@ for (let i = 1; i <= 3; i++) VOCI.push({ name: 'フシギダネ' + i, sp: i, set
 for (let i = 1; i <= 4; i++) VOCI.push({ name: 'Dark Card ' + i, sp: 0, set: 'EX7', lang: 'INT', num: String(i), den: '109', kind: 2 });
 const AKN = indiceAkn(VOCI).dati.toString('base64');
 
-const STUB = `
-  let _tipoInserimento = 'carta', _destinazioneInserimento = 'collezione', carteReali = [];
-  window.__coda = []; window.__avvisi = []; window.__letture = [];
-  function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
-  async function authGetUserId() { return 'u-prova'; }
-  async function assicuraLoginSupabase() {}
-  async function queueInsertRighe(righe) { window.__coda.push(...righe); return { error: null }; }
-  async function insAggiornaPaginaFinta() {}
-  function mostraAvviso(t) { window.__avvisi.push(String(t)); }
-  let __bozza = null;
-  function prefEntryDraftClear() { __bozza = null; }
-  function prefEntryDraftSet(x) { __bozza = x; }
-  function prefEntryDraftGet() { return __bozza; }
+const FINTI = `
+  window.__letture = [];
   const SET = [['MEZ@JP', null], ['BA24', null], ['PAL', 193], ['SVI', 198], ['PRE', 131], ['MEB@JP', null], ['MEB@KOR', null], ['TK5', null], ['CEL-CC', 25]].map(([sigla, n]) => ({ sigla, nome: 'Set ' + sigla, carte_base: n, lingua: sigla.split('@')[1] || 'INT', data_uscita: '2024-01-01' }));
   async function setEspansioniLeggiTutte() { return SET; }
   const CARTE = [];
@@ -56,19 +43,8 @@ const STUB = `
 `;
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-  const pg = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  const errori = [];
-  pg.on('pageerror', (e) => errori.push(String(e.message || e).slice(0, 200)));
-  await pg.setContent(`<!doctype html><html><body><div id="inserimento">
-    <select id="selectLocationComune"><option value="">per riga</option></select><select id="selectLocation2Comune"><option value="">per riga</option></select>
-    <table><tbody id="entryTableBody"></tbody></table><span id="autosaveLabel"></span><span id="insSelRiepilogo"></span><button id="btnSalvaCarte" onclick="salvaCarteReali()">Salva</button></div></body></html>`);
-  await pg.addScriptTag({ content: STUB });
-  for (const f of ['utils/collezioni-classiche.js', 'utils/ricerca-indice.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js']) {
-    await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
-  }
-  // funzioni di altre pagine che qui non servono
-  await pg.evaluate(() => { window.insAggiornaPagina = async () => {}; _insLocationNomi = ['Binder A', 'Box 1']; _insContenitoriNomi = ['Scatola']; initEntryTable(); });
+  const browser = await lancia();
+  const { pg, errori, riga, campo } = await apriInserimento(browser, FINTI, { contesto: { viewport: { width: 1280, height: 900 } }, risposte: { location: [{ nome: 'Binder A' }, { nome: 'Box 1' }], contenitori: [{ nome: 'Scatola' }] } });
 
   // 1. come si legge
   const testi = (t) => pg.evaluate(t => { const x = _selFilaTesti(t); return x ? [x.length, x[0], x[x.length - 1]] : null; }, t);
@@ -80,19 +56,18 @@ const STUB = `
   uguale('non sono file: "mez 8", "ho-oh 5", "1-20", "mez 19-1", "pikachu, 25", "mez 1-5, pal 8"', [await testi('mez 8'), await testi('ho-oh 5'), await testi('1-20'), await testi('mez 19-1'), await testi('pikachu, 25'), await testi('mez 1-5, pal 8')], [null, null, null, null, null, null]);
 
   // 2. pannello, carte tolte, righe compilate
-  const riga = (i) => pg.locator('#entryTableBody tr:not(.ins-sugg-riga)').nth(i);
   const stato = () => pg.evaluate(() => [...document.querySelectorAll('#entryTableBody tr:not(.ins-sugg-riga)')].map(t => ({ nome: t.querySelector('.ins-td-nome input').value, lingua: t.querySelector('td:nth-child(2) select').value, cond: t.querySelector('td:nth-child(3) select').value,
     rev: t.querySelector('td:nth-child(4) input').checked, qty: t.querySelector('.qty-input').value, loc: t.querySelector('td:nth-child(8) select').value, loc2: t.querySelector('td.ins-td-loc2 select').value, note: t.querySelector('td.ins-td-note input').value,
     link: t.dataset.blocco ? JSON.parse(t.dataset.blocco).link : null, scelta: t.querySelector('.ins-scelta').innerText.trim() })));
-  const scrivi = async (i, testo) => { const x = riga(i).locator('.ins-td-nome input'); await x.click(); await x.fill(''); await x.type(testo); };
-  const pulisci = () => pg.evaluate(() => { clearEntryDraft(); window.__coda = []; window.__avvisi = []; window.__letture = []; });
+  const scrivi = async (i, testo) => { await campo(i).click(); await campo(i).fill(''); await campo(i).pressSequentially(testo); };
+  const pulisci = () => pg.evaluate(() => { insTogliRighe(insRighe()); window.__coda = []; window.__avvisi = []; window.__letture = []; });
   const righeDopo = async (n) => { await pg.waitForFunction(n => document.querySelectorAll('#entryTableBody tr:not(.ins-sugg-riga)').length >= n, n, { timeout: 5000 }); };
 
   await scrivi(0, 'carta di prima'); await scrivi(1, 'mez 1-6');
   await pg.evaluate(() => { const t = document.querySelectorAll('#entryTableBody tr:not(.ins-sugg-riga)')[1]; t.querySelector('td:nth-child(3) select').value = 'EX'; t.querySelector('td:nth-child(4) input').checked = true; t.querySelector('.qty-input').value = 2;
-    t.querySelector('td:nth-child(8) select').innerHTML += '<option>Binder A</option>'; t.querySelector('td:nth-child(8) select').value = 'Binder A'; t.querySelector('td.ins-td-loc2 select').innerHTML += '<option>Scatola</option>'; t.querySelector('td.ins-td-loc2 select').value = 'Scatola'; t.querySelector('td.ins-td-note input').value = 'dal box'; });
+    t.querySelector('td:nth-child(8) select').value = 'Binder A'; t.querySelector('td.ins-td-loc2 select').value = 'Scatola'; t.querySelector('td.ins-td-note input').value = 'dal box'; });
   await scrivi(2, 'carta dopo');
-  await riga(1).locator('.ins-td-nome input').click();
+  await campo(1).click();
   await pg.waitForSelector('.sel-fila .sel-carta');
   uguale('una tessera per carta, tutte comprese', await pg.evaluate(() => [document.querySelectorAll('.sel-fila .sel-carta').length, document.querySelector('.sel-compila').innerText.trim(), document.querySelectorAll('.sel-fila .sel-carta[aria-pressed="true"]').length]), [6, 'Compila 6 righe', 6]);
   uguale('il set si legge una volta sola', await pg.evaluate(() => window.__letture), ['MEZ@JP']);
@@ -106,7 +81,7 @@ const STUB = `
   uguale('…con le stesse cose della riga scritta, e la lingua del set', s.slice(1, 6).map(({ lingua, cond, rev, qty, loc, loc2, note }) => ({ lingua, cond, rev, qty, loc, loc2, note })), Array(5).fill({ lingua: 'JP', cond: 'EX', rev: true, qty: '2', loc: 'Binder A', loc2: 'Scatola', note: 'dal box' }));
   uguale('…le altre righe restano com\'erano', [s[0].lingua, s[0].cond, s[6].lingua, s[6].cond], ['IT', 'NM', 'IT', 'NM']);
   uguale('il cursore va nella prima riga vuota in fondo', await pg.evaluate(() => { const t = [...document.querySelectorAll('#entryTableBody tr:not(.ins-sugg-riga)')]; return t.indexOf(document.activeElement.closest('tr')); }), 7);
-  uguale('la bozza ha già tutte le righe con la loro carta', await pg.evaluate(() => JSON.parse(prefEntryDraftGet()).filter(r => r.blocco).length), 5);
+  uguale('la bozza ha già tutte le righe con la loro carta', await pg.evaluate(() => JSON.parse(prefEntryDraftGet(_insUtente)).carte.filter(r => r.blocco).length), 5);
   await pg.evaluate(() => selSblocca(document.querySelectorAll('#entryTableBody tr:not(.ins-sugg-riga)')[2].querySelector('.ins-blocco-cambia')));
   uguale('"Cambia" su una riga: torna il suo codice, non tutta la fila', (await stato())[2].nome, 'mez 3');
 
@@ -130,7 +105,7 @@ const STUB = `
 
   // 5. casi particolari
   const pannello = () => pg.evaluate(() => { const p = document.querySelector('.ins-sugg-riga'); return p ? { testa: p.querySelector('.ins-sugg-testa').innerText.replace(/\s+/g, ' ').trim(), tessere: p.querySelectorAll('.sel-carta').length, sotto: p.querySelector('.sel-altre') ? p.querySelector('.sel-altre').innerText : '' } : null; });
-  const cerca = async (t) => { await pulisci(); await scrivi(0, t); await pg.waitForSelector('.ins-sugg-riga', { timeout: 4000 }); return pannello(); };
+  const cerca = async (t) => { await pulisci(); await scrivi(0, t); await pg.waitForFunction(() => /^(?!.*Cerco le carte)./s.test(document.querySelector('.ins-sugg-riga')?.innerText || ''), null, { timeout: 4000 }); return pannello(); };
   let p = await cerca('ba24 p1-p8');
   controlla('un numero che Bindex non ha si dice, le altre si compilano', p.tessere === 7 && /Bindex non ha p5/.test(p.sotto), p);
   p = await cerca('meb 1-5');

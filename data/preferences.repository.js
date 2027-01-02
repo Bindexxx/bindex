@@ -46,9 +46,23 @@ function prefDiametroWidgetSet(px) { localStorage.setItem('cardsyncDiametroWidge
 function prefDarkModeGet() { return localStorage.getItem('darkMode') === 'true'; }
 function prefDarkModeSet(isDark) { localStorage.setItem('darkMode', isDark); }
 
-function prefEntryDraftGet() { return localStorage.getItem('cardsync_entry_draft'); }
-function prefEntryDraftSet(draftJson) { localStorage.setItem('cardsync_entry_draft', draftJson); }
-function prefEntryDraftClear() { localStorage.removeItem('cardsync_entry_draft'); }
+// Una voce per account. Prima era una sola per tutto il browser: va al primo che entra.
+function _prefDiAccount(nome, userId) {
+    const chiave = nome + '.' + userId, diTutti = localStorage.getItem(nome);
+    if (diTutti !== null) {
+        localStorage.removeItem(nome);
+        if (localStorage.getItem(chiave) === null) localStorage.setItem(chiave, diTutti);
+    }
+    return chiave;
+}
+function prefNotificheChiave(userId) { return _prefDiAccount('csbar.v1', userId); }      // le notifiche della barra in alto
+
+// La bozza dell'Inserimento; null la toglie.
+function prefEntryDraftGet(userId) { return localStorage.getItem(_prefDiAccount('cardsync_entry_draft', userId)); }
+function prefEntryDraftSet(userId, bozza) {
+    const chiave = _prefDiAccount('cardsync_entry_draft', userId);
+    if (bozza) localStorage.setItem(chiave, bozza); else localStorage.removeItem(chiave);
+}
 
 function prefMatchVistiGet() {
     try { return new Set(JSON.parse(localStorage.getItem('matchVisti') || '[]')); } catch (_) { return new Set(); }
@@ -79,16 +93,6 @@ function prefRiduciAnimazioniSet(ridotte) { localStorage.setItem(CHIAVE_RIDUCI_A
 function prefWidgetLayoutGet(userId) { return localStorage.getItem('cardsyncWidgetLayout_' + userId); }
 function prefWidgetLayoutSet(userId, layoutJson) { localStorage.setItem('cardsyncWidgetLayout_' + userId, layoutJson); }
 function prefWidgetLayoutRemove(userId) { localStorage.removeItem('cardsyncWidgetLayout_' + userId); }
-
-// Le notifiche della barra in alto, una voce per account. Prima era una sola per tutto il browser: va al primo che entra.
-function prefNotificheChiave(userId) {
-    const chiave = 'csbar.v1.' + userId, diTutti = localStorage.getItem('csbar.v1');
-    if (diTutti !== null) {
-        localStorage.removeItem('csbar.v1');
-        if (localStorage.getItem(chiave) === null) localStorage.setItem(chiave, diTutti);
-    }
-    return chiave;
-}
 
 function prefSuoniWidgetGet() { const v = localStorage.getItem('cardsyncSuoniWidget'); return v === null ? true : v === 'true'; }
 function prefSuoniWidgetSet(attivi) { localStorage.setItem('cardsyncSuoniWidget', attivi ? 'true' : 'false'); }

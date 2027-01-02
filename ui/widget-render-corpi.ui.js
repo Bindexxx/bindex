@@ -139,11 +139,7 @@ const _ballCORPI = {
     },
 
     bustina: (d) => {
-        if (!d || d.placeholder || d.giornaliera_disponibile == null) return { inline: '', blocco: '' };
-        const giornaliera = !!d.giornaliera_disponibile;
-        const guadagnate = Math.max(0, Number(d.saldo_guadagnate) || 0);
-        const daAprire = guadagnate + (giornaliera ? 1 : 0);
-        const aperte = Math.max(0, Number(d.aperte_totali) || 0);
+        const giornaliera = d.giornaliera_disponibile, daAprire = d.saldo_guadagnate + (giornaliera ? 1 : 0), aperte = d.aperte_totali;
         const inline = '<p class="ball-k-tit">Bustina</p>' + (daAprire > 0
             ? `<div class="ball-k-big ball-k-mono su">${daAprire.toLocaleString('it-IT')}</div>` +
               `<span class="ball-k-lab">${daAprire === 1 ? 'bustina da aprire' : 'bustine da aprire'}</span>`

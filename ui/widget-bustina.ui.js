@@ -1,37 +1,27 @@
-// Widget Bustina: apertura delle buste.
+// Bustina: l'apertura. Nell'ordine la Pokéball, il filmato del giorno, la busta da tagliare, le carte da sollevare e il riepilogo.
 
-function _bustinaCostruisciOverlay() {
-    if (_bustinaOverlayCostruito) return;
-    const root = document.getElementById('bustinaCutsceneOverlay');
-    if (!root) return;
+let _bustinaScale = 1;              // lo schermo è disegnato largo 480 e poi ingrandito di tanto
+let _bustinaFilmatoTimer = null;
+let _bustinaUltimoMese = 0;         // l'ultimo mese che ha i filmati: si chiede una volta sola
+let _bustinaGesto = null;           // il dito sulla busta o su una carta: { carta, x, y, punti }
+let _bustinaAudio = null;
 
-    root.innerHTML = `
+function _bustinaCostruisci() {
+    const finestra = document.getElementById('bustinaCutsceneOverlay');
+    if (finestra.firstElementChild) return;
+    // Con la tastiera non si fa il gesto: Invio taglia la busta e solleva la carta (un clic senza mouse ha detail 0).
+    finestra.innerHTML = `
         <div id="bustinaGbFrame">
-            <div id="bustinaCloseBtn" role="button" tabindex="0" aria-label="Chiudi" onclick="chiudiDettaglioWidget()"><i class="fa-solid fa-xmark"></i></div>
             <div id="bustinaScreenWrapper">
-
-                <!-- Bustina/e disponibili: pokéball pronta al tap. Niente
-                     RPC ancora — parte solo al click (vedi
-                     _bustinaClickPokeball più sotto: ordine deciso da
-                     Claudio 2026-09-10, opzione B). _bustinaMostraStatoOverlay
-                     la mostra già in stato 'pronto' quando c'è qualcosa da
-                     aprire; la classe 'scuote' torna utile solo DOPO il
-                     tap, mentre RPC+cutscene caricano davvero. -->
-                <div id="bustinaLoaderScreen" class="bs-screen attiva">
-                    <div class="bs-pokeball-wrap scuote" id="bustinaPokeballWrap">
-                        <div class="bs-pokeball" id="bustinaPokeball">
+                <div id="bustinaLoaderScreen" class="bs-screen">
+                    <div class="bs-pokeball-wrap" id="bustinaPokeballWrap" role="button" tabindex="0" onclick="_bustinaTocca()">
+                        <div class="bs-pokeball" id="bustinaPokeball" role="img" aria-label="Apri la bustina">
                             <div class="bs-pokeball-centro"><div class="bs-pokeball-centro-inner"></div></div>
                         </div>
                         <div id="bustinaPreloadText"></div>
                     </div>
                 </div>
 
-                <!-- Nessuna bustina disponibile: countdown al prossimo
-                     rinnovo (mezzanotte Europe/Rome — confermato dal corpo
-                     REALE di bustine_stato() in produzione, 2026-09-10:
-                     v_oggi := (now() AT TIME ZONE 'Europe/Rome')::date,
-                     non UTC) + le 4 statistiche che prima stavano nella
-                     vecchia pagina pg-* (ora rimossa). -->
                 <div id="bustinaCountdownScreen" class="bs-screen">
                     <div class="bs-countdown-icona"><i class="fa-solid fa-clock"></i></div>
                     <div class="bs-countdown-frase" id="bustinaCountdownFrase"></div>
@@ -45,13 +35,13 @@ function _bustinaCostruisciOverlay() {
                     </div>
                 </div>
 
-                <div id="bustinaCutsceneScreen" class="bs-screen">
+                <div id="bustinaCutsceneScreen" class="bs-screen" role="button" tabindex="0" onclick="_bustinaAvanti()">
                     <div id="bustinaCutsceneViewport">
-                        <div id="bustinaCutsceneBg" style="position:absolute; width:480px; height:270px; background-size:cover; background-position:center; z-index:1;"></div>
-                        <div id="bustinaSpritesLayer" style="position:absolute; width:480px; height:270px; z-index:2; pointer-events:none;"></div>
+                        <div id="bustinaCutsceneBg"></div>
+                        <div id="bustinaSpritesLayer"></div>
                         <div class="bs-stat-box">
-                            <div>GIORNO: <span id="bustinaValGiorno">1</span>/30 | MESI: <span id="bustinaValMesi">0</span></div>
-                            <div>POLVERE: <span id="bustinaValPolvere">0</span></div>
+                            <div>GIORNO: <span id="bustinaValGiorno"></span>/30 | MESI: <span id="bustinaValMesi"></span></div>
+                            <div>POLVERE: <span id="bustinaValPolvere"></span></div>
                         </div>
                         <div class="bs-dialogue-box" id="bustinaDialogueBox">
                             <div class="bs-speaker-name" id="bustinaSpeakerName"></div>
@@ -63,554 +53,347 @@ function _bustinaCostruisciOverlay() {
                 </div>
 
                 <div id="bustinaPackScreen" class="bs-screen">
-                    <div class="bs-sparkles" id="bustinaSparkles"></div>
                     <div id="bustinaBoosterContainer">
                         <div class="bs-istruzione">TRACCIA IL FULMINE SULLA BUSTA (90%)!</div>
                         <div style="position:relative;">
                             <canvas id="bustinaLaserCanvas"></canvas>
-                            <div class="bs-booster-pack" id="bustinaBoosterPack">
+                            <div class="bs-booster-pack" id="bustinaBoosterPack" role="button" tabindex="0" aria-label="Taglia la busta" onclick="if (!event.detail) _bustinaTaglia()">
                                 <div class="bs-booster-shine"></div>
                                 <div class="bs-booster-top">BINDEX</div>
-                                <div class="bs-booster-bottom">
-                                    <img src="favicon.ico" class="bs-booster-logo" alt="Logo">
-                                </div>
+                                <div class="bs-booster-bottom"><img src="favicon.ico" class="bs-booster-logo" alt="" draggable="false"></div>
                             </div>
                         </div>
                     </div>
-                    <div id="bustinaCardsArea" style="display:none; flex-direction:column; align-items:center; width:100%; z-index:4;">
+                    <div id="bustinaCardsArea">
                         <div class="bs-istruzione">SOLLEVA VERSO L'ALTO (SWIPE UP)</div>
                         <div class="bs-card-container" id="bustinaCardsStack"></div>
                     </div>
-                    <div id="bustinaSummaryScreen" style="display:none;">
+                    <div id="bustinaSummaryScreen">
                         <div class="bs-summary-titolo">HAI APERTO LA BUSTINA</div>
                         <table class="bs-summary-table">
                             <thead><tr><th>Nome</th><th>Rarità</th><th>Esito</th></tr></thead>
                             <tbody id="bustinaSummaryBody"></tbody>
                         </table>
-                        <button onclick="chiudiDettaglioWidget()" style="width:100%;">CONTINUA</button>
+                        <button type="button" onclick="chiudiDettaglioWidget()">CONTINUA</button>
                     </div>
                 </div>
-
             </div>
-        </div>
-    `;
-
-    root.addEventListener('mousedown', _bustinaLaserStart);
-    root.addEventListener('mousemove', _bustinaLaserMove);
-    root.addEventListener('mouseup', _bustinaLaserEnd);
-    root.addEventListener('touchstart', _bustinaLaserStart, { passive: false });
-    root.addEventListener('touchmove', _bustinaLaserMove, { passive: false });
-    root.addEventListener('touchend', _bustinaLaserEnd);
-
-    document.getElementById('bustinaPokeballWrap').addEventListener('click', _bustinaClickPokeball);
-    document.getElementById('bustinaCutsceneScreen').addEventListener('click', _bustinaClickCutscene);
-    window.addEventListener('resize', _bustinaRicalcolaScale);
-    window.addEventListener('orientationchange', _bustinaRicalcolaScale);
-
-    _bustinaOverlayCostruito = true;
+            <div id="bustinaCloseBtn" role="button" tabindex="0" aria-label="Chiudi" data-azione="annulla" onclick="chiudiDettaglioWidget()"><i class="fa-solid fa-xmark"></i></div>
+        </div>`;
+    new ResizeObserver(_bustinaMisura).observe(document.getElementById('bustinaGbFrame'));
+    const tavolo = document.getElementById('bustinaPackScreen');
+    tavolo.addEventListener('pointerdown', _bustinaGestoInizia);
+    tavolo.addEventListener('pointermove', _bustinaGestoContinua);
+    tavolo.addEventListener('pointerup', _bustinaGestoFinisce);
+    tavolo.addEventListener('pointercancel', _bustinaGestoFinisce);
 }
 
-function _bustinaMostraSchermata(id) {
-    document.querySelectorAll('#bustinaCutsceneOverlay .bs-screen').forEach(s => s.classList.remove('attiva'));
-    const target = document.getElementById(id);
-    if (target) target.classList.add('attiva');
+// Sul telefono dritto lo schermo è alto 640 invece di 270. --bs-minimo dice al foglio di stile quanto devono essere grandi
+// le scritte per restare di 12 pixel veri.
+function _bustinaMisura() {
+    const { clientWidth: largo, clientHeight: alto } = document.getElementById('bustinaGbFrame');
+    if (!largo) return;
+    const schermo = document.getElementById('bustinaScreenWrapper'), dritto = alto > largo;
+    _bustinaScale = Math.min(largo / 480, alto / (dritto ? 640 : 270));
+    schermo.classList.toggle('bs-dritto', dritto);
+    schermo.style.setProperty('--bs-minimo', (12 / _bustinaScale).toFixed(2) + 'px');
+    schermo.style.transform = `scale(${_bustinaScale})`;
 }
 
-function _bustinaRicalcolaScale() {
-    const overlay = document.getElementById('bustinaCutsceneOverlay');
-    if (!overlay || !overlay.classList.contains('aperto')) return;
+// ── La Pokéball ──
 
-    const r = _rettangoloSchermoCornice();
-    if (r) {
-        overlay.style.top = r.top + 'px';
-        overlay.style.left = r.left + 'px';
-        overlay.style.width = r.width + 'px';
-        overlay.style.height = r.height + 'px';
-        overlay.style.borderRadius = r.borderRadius;
-    }
+async function _bustinaTocca() {
+    const palla = document.getElementById('bustinaPokeballWrap'), testo = document.getElementById('bustinaPreloadText');
+    if (!palla.classList.contains('pronto')) return;
+    palla.classList.replace('pronto', 'scuote');
+    _bustinaSuono('strappare');
+    const giro = _bustinaGiro, trema = new Promise(fatto => setTimeout(fatto, 1500));
 
-    const frame = document.getElementById('bustinaGbFrame');
-    const wrapper = document.getElementById('bustinaScreenWrapper');
-    if (!frame || !wrapper) return;
-    // Lo schermo è disegnato largo 480 e poi rimpicciolito: sul telefono dritto è alto 640 invece di 270 e
-    // --bs-minimo dice al foglio di stile quanto devono essere grandi le scritte per restare di 12 pixel veri.
-    const dritto = frame.clientHeight > frame.clientWidth;
-    wrapper.classList.toggle('bs-dritto', dritto);
-    _bustinaScale = Math.max(0.01, Math.min(frame.clientWidth / 480, frame.clientHeight / (dritto ? 640 : 270)));
-    wrapper.style.setProperty('--bs-minimo', (12 / _bustinaScale).toFixed(2) + 'px');
-    wrapper.style.transform = `scale(${_bustinaScale})`;
-    _bustinaSetupLaserCanvas();
-}
-
-async function _bustinaClickPokeball() {
-    if (!_bustinaOverlayPronto) return;
-    _bustinaOverlayPronto = false;
-    const giro = _bustinaGiro;
-    _bustinaSuono('laser');
-
-    const wrapEl = document.getElementById('bustinaPokeballWrap');
-    const textEl = document.getElementById('bustinaPreloadText');
-    wrapEl.classList.remove('pronto');
-    wrapEl.classList.add('scuote');
-    const frase = await _bustinaFrase();
-    if (giro !== _bustinaGiro) return;   // chiusa prima di aprirla: la bustina resta
-    textEl.innerText = frase;
-
-    const timerMinimo = new Promise(resolve => setTimeout(resolve, 1500));
-
-    const nomeUtente = (async () => {
-        try {
-            const sessione = await authGetSession();
-            if (sessione?.user?.email) _bustinaNomeUtenteCorrente = _nomeDaEmail(sessione.user.email);
-        } catch (e) {   }
-    })();
-
-    let risultato = null;
-    let erroreApertura = null;
-    try {
-        const { data, error } = await bustinaApri();
-        if (error) throw error;
-        risultato = data;
-    } catch (e) {
-        erroreApertura = e;
-    }
-
-    if (erroreApertura) {
-        await timerMinimo;
-        if (giro !== _bustinaGiro) return;
-        wrapEl.classList.remove('scuote');
-        textEl.innerText = erroreApertura.message || 'Errore durante l\'apertura.';
-        setTimeout(() => _bustinaRileggiStato(giro), 1800);
+    const { data, error } = await bustinaApri();
+    if (giro !== _bustinaGiro) {
+        if (!error) _bustinaAvvisaCarte(data);
         return;
     }
-
-    if (giro !== _bustinaGiro) { _bustinaAvvisaCarte(risultato); return; }
-    _bustinaRisultatoCorrente = risultato;
-
-    const caricamento = (async () => {
-        let mese = (risultato.mesi_completati || 0) + 1;
-        try {
-            const { data: cartelle, error } = await bustinaCutsceneMesiDisponibili();
-            if (!error && Array.isArray(cartelle) && cartelle.length > 0) {
-                const numeri = cartelle
-                    .map(c => { const m = /^mese(\d+)$/.exec(c.name); return m ? parseInt(m[1], 10) : null; })
-                    .filter(n => n !== null);
-                if (numeri.length > 0) {
-                    const meseMassimo = Math.max(...numeri);
-                    if (mese > meseMassimo) mese = meseMassimo;
-                }
-            }
-        } catch (e) {   }
-
-        const giorno = risultato.cutscene_giorno;
-        try {
-            const { data } = bustinaCutsceneUrl(mese, giorno);
-            const res = await fetch(`${data.publicUrl}?t=${Date.now()}`);
-            _bustinaCutsceneData = res.ok ? await res.json() : null;
-        } catch (e) { _bustinaCutsceneData = null; }
-
-        if (!_bustinaCutsceneData) {
-            _bustinaCutsceneData = {
-                background: '', music: '',
-                actors: [],
-                events: [{ id: 1, type: 'dialogue', speaker: 'BINDEX', text: 'Hai aperto una nuova bustina!', start: 0, duration: 3 }]
-            };
-        }
-    })();
-
-    await Promise.all([caricamento, timerMinimo, nomeUtente]);
+    if (error) {
+        await trema;
+        if (giro !== _bustinaGiro) return;
+        palla.classList.remove('scuote');
+        testo.innerText = `Non si apre: ${motivoErrore(error)}`;
+        setTimeout(() => _bustinaRileggiStato(giro), 3000);
+        return;
+    }
+    _bustinaDaVedere = data;
+    const [filmato, sessione] = await Promise.all([_bustinaFilmato(data), authGetSession(), trema]);
     if (giro !== _bustinaGiro) return;
 
-    const pokeballEl = document.getElementById('bustinaPokeball');
-    wrapEl.classList.remove('scuote');
-    textEl.innerText = '';
-    pokeballEl.classList.add('apertura');
-
+    palla.classList.remove('scuote');
+    testo.innerText = '';
+    const sfera = document.getElementById('bustinaPokeball');
+    sfera.classList.add('apertura');
     setTimeout(() => {
-        pokeballEl.classList.remove('apertura');
+        sfera.classList.remove('apertura');
         if (giro !== _bustinaGiro) return;
+        document.getElementById('bustinaValGiorno').innerText = data.cutscene_giorno;
+        document.getElementById('bustinaValMesi').innerText = data.mesi_completati;
+        document.getElementById('bustinaValPolvere').innerText = data.polvere_totale;
         _bustinaMostraSchermata('bustinaCutsceneScreen');
-        const r = _bustinaRisultatoCorrente;
-        document.getElementById('bustinaValGiorno').innerText = r.cutscene_giorno;
-        document.getElementById('bustinaValMesi').innerText = r.mesi_completati;
-        document.getElementById('bustinaValPolvere').innerText = r.polvere_totale || 0;
-        _bustinaAvviaCutscenePlayback();
+        _bustinaProietta(filmato, _nomeDaEmail(sessione?.user.email));
     }, 600);
 }
 
-function _bustinaAvviaCutscenePlayback() {
-    const bgEl = document.getElementById('bustinaCutsceneBg');
-    const audioEl = document.getElementById('bustinaGbMusic');
-    const spritesLayer = document.getElementById('bustinaSpritesLayer');
-    const cd = _bustinaCutsceneData;
+// ── Il filmato ──
 
-    spritesLayer.innerHTML = '';
-    _bustinaEventiScattati.clear();
-    _bustinaCutsceneTime = 0;
-    _bustinaDialogoAttivo = false;
+// Uno al giorno per 30 giorni, poi si passa al mese dopo; finiti i mesi si rivede l'ultimo.
+async function _bustinaFilmato({ mesi_completati, cutscene_giorno }) {
+    try {
+        if (!_bustinaUltimoMese) {
+            const { data } = await bustinaMesiConFilmati();
+            _bustinaUltimoMese = Math.max(0, ...(data || []).map(c => Number(c.name.replace('mese', '')) || 0));
+        }
+        const mese = Math.min(mesi_completati + 1, _bustinaUltimoMese || Infinity);
+        const risposta = await fetch(bustinaAssetUrl(`cutscene/mese${mese}/giorno${cutscene_giorno}.json`));
+        if (risposta.ok) return await risposta.json();
+    } catch (e) { console.error('[bustina] filmato:', e); }
+    return { events: [{ type: 'dialogue', speaker: 'BINDEX', text: 'Hai aperto una nuova bustina!' }] };
+}
 
-    if (cd.background) {
-        const { data } = bustinaAssetUrl(cd.background);
-        bgEl.style.backgroundImage = `url('${data.publicUrl}')`;
-    } else {
-        bgEl.style.backgroundImage = '';
+// Un fondo, dei personaggi che si spostano e delle battute: a ogni battuta il tempo si ferma finché non si tocca. I tempi
+// sono in secondi, i posti in pixel della scena oppure in percentuale.
+function _bustinaProietta(filmato, nome) {
+    const meta = filmato.meta || {}, largo = meta.stageBaseWidth || 480, alto = meta.stageBaseHeight || 270;
+    const lato = (meta.spriteBaseSize || 48) * (filmato.spriteScalePercentage ?? 100) / 100 + 'px';
+    const posto = (pixel, parte) => pixel || (parte && [parte[0] / 100 * largo, parte[1] / 100 * alto]);
+    const eventi = (tipo) => (filmato.events || []).filter(e => e.type === tipo)
+        .map(e => ({ ...e, start: Number(e.start) || 0, duration: Number(e.duration) || 0 }));
+
+    document.getElementById('bustinaCutsceneBg').style.backgroundImage = filmato.background ? `url('${bustinaAssetUrl(filmato.background)}')` : '';
+    if (filmato.music && prefSuoniWidgetGet()) {
+        const musica = document.getElementById('bustinaGbMusic');
+        musica.src = bustinaAssetUrl(filmato.music);
+        musica.play().catch(() => {});
     }
 
-    if (cd.music && prefSuoniWidgetGet()) {
-        const { data } = bustinaAssetUrl(cd.music);
-        audioEl.src = data.publicUrl;
-        audioEl.play().catch(() => {});
-    } else {
-        audioEl.pause();
-        audioEl.removeAttribute('src');
-    }
-
-    const meta = cd.meta || {};
-    const baseWidth = meta.stageBaseWidth || 480;
-    const baseHeight = meta.stageBaseHeight || 270;
-    const spriteSize = meta.spriteBaseSize || 48;
-    const scalaGlobale = (cd.spriteScalePercentage !== undefined) ? (cd.spriteScalePercentage / 100) : 1.0;
-
-    const elementiAttori = {};
-    const posizioniCorrenti = {};
-
-    (cd.actors || []).forEach(actor => {
-        const img = document.createElement('img');
+    const sposta = (chi, x, y) => { Object.assign(chi, { x, y }); chi.img.style.left = x + 'px'; chi.img.style.top = y + 'px'; };
+    const personaggi = (filmato.actors || []).map(a => {
+        const img = document.createElement('img'), chi = { img, nomi: [a.id, a.name].map(n => String(n).toLowerCase()) };
         img.className = 'bs-actor-sprite';
-        let assetUrl;
-        if (actor.asset) {
-            assetUrl = actor.asset.startsWith('http') ? actor.asset : bustinaAssetUrl(actor.asset).data.publicUrl;
-        } else if (actor.type) {
-            assetUrl = bustinaAssetUrl(`sprite/${actor.type}/fallback/standing.png`).data.publicUrl;
-        } else {
-            assetUrl = 'favicon.ico';
-        }
-        img.src = assetUrl;
-
-        let startX = 100, startY = 100;
-        if (actor.pos && Array.isArray(actor.pos)) {
-            startX = actor.pos[0]; startY = actor.pos[1];
-        } else if (actor.posPercentage && Array.isArray(actor.posPercentage)) {
-            startX = (actor.posPercentage[0] / 100) * baseWidth;
-            startY = (actor.posPercentage[1] / 100) * baseHeight;
-        }
-        posizioniCorrenti[actor.id] = { x: startX, y: startY };
-
-        img.style.left = `${startX}px`;
-        img.style.top = `${startY}px`;
-        img.style.width = `${spriteSize * scalaGlobale}px`;
-        img.style.height = `${spriteSize * scalaGlobale}px`;
-
-        spritesLayer.appendChild(img);
-        elementiAttori[actor.id] = img;
+        img.alt = '';
+        img.src = a.asset ? (a.asset.startsWith('http') ? a.asset : bustinaAssetUrl(a.asset)) : a.type ? bustinaAssetUrl(`sprite/${a.type}/fallback/standing.png`) : 'favicon.ico';
+        img.style.width = img.style.height = lato;
+        sposta(chi, ...(posto(a.pos, a.posPercentage) || [100, 100]));
+        return chi;
     });
+    document.getElementById('bustinaSpritesLayer').replaceChildren(...personaggi.map(p => p.img));
 
-    let maxEventEnd = 10.0;
-    if (typeof cd.duration === 'number' && !isNaN(cd.duration)) {
-        maxEventEnd = cd.duration;
-    } else if (Array.isArray(cd.events) && cd.events.length > 0) {
-        cd.events.forEach(ev => { const fine = (ev.start || 0) + (ev.duration || 0); if (fine > maxEventEnd) maxEventEnd = fine; });
-    }
+    const muovi = (m, ora) => {
+        const chi = personaggi.find(p => p.nomi.includes(String(m.actor).toLowerCase()));
+        if (!chi) return;
+        m.da = m.da || posto(m.from, m.fromPercentage) || [chi.x, chi.y];
+        m.a = m.a || posto(m.to, m.toPercentage) || [m.da[0] + 50, m.da[1]];
+        const parte = m.duration ? Math.min((ora - m.start) / m.duration, 1) : 1;
+        sposta(chi, m.da[0] + (m.a[0] - m.da[0]) * parte, m.da[1] + (m.a[1] - m.da[1]) * parte);
+        m.fatto = parte === 1;
+    };
+    const riquadro = document.getElementById('bustinaDialogueBox');
+    const parla = ({ speaker, text }) => {
+        riquadro.classList.toggle('bs-narratore', !speaker || speaker.toLowerCase() === 'narratore');
+        document.getElementById('bustinaSpeakerName').innerText = speaker || '';
+        document.getElementById('bustinaDialogueText').innerText = (text || '').replace(/\[nome\]/g, () => nome);
+        riquadro.style.display = 'block';
+    };
 
-    if (_bustinaCutsceneTimer) clearInterval(_bustinaCutsceneTimer);
-
-    _bustinaCutsceneTimer = setInterval(() => {
-        if (_bustinaDialogoAttivo) return;
-
-        (cd.events || []).forEach(ev => {
-            if (ev.type === 'move') {
-                const elapsed = _bustinaCutsceneTime - ev.start;
-                if (elapsed >= 0 && elapsed <= ev.duration) {
-                    const progress = Math.min(elapsed / ev.duration, 1.0);
-                    const chiaveAttore = Object.keys(elementiAttori).find(k =>
-                        k.toLowerCase() === String(ev.actor).toLowerCase() ||
-                        (cd.actors && cd.actors.find(a => a.id === k && a.name && a.name.toLowerCase() === String(ev.actor).toLowerCase()))
-                    );
-                    if (chiaveAttore) {
-                        const posDefault = posizioniCorrenti[chiaveAttore] || { x: 100, y: 100 };
-                        let daCoord = [posDefault.x, posDefault.y];
-                        if (ev.from && Array.isArray(ev.from)) daCoord = ev.from;
-                        else if (ev.fromPercentage && Array.isArray(ev.fromPercentage)) daCoord = [(ev.fromPercentage[0] / 100) * baseWidth, (ev.fromPercentage[1] / 100) * baseHeight];
-
-                        let aCoord = [posDefault.x + 50, posDefault.y];
-                        if (ev.to && Array.isArray(ev.to)) aCoord = ev.to;
-                        else if (ev.toPercentage && Array.isArray(ev.toPercentage)) aCoord = [(ev.toPercentage[0] / 100) * baseWidth, (ev.toPercentage[1] / 100) * baseHeight];
-
-                        const currentX = daCoord[0] + (aCoord[0] - daCoord[0]) * progress;
-                        const currentY = daCoord[1] + (aCoord[1] - daCoord[1]) * progress;
-                        posizioniCorrenti[chiaveAttore] = { x: currentX, y: currentY };
-                        const el = elementiAttori[chiaveAttore];
-                        if (el) { el.style.left = `${currentX}px`; el.style.top = `${currentY}px`; }
-                    }
-                }
-            }
-
-            if (!_bustinaEventiScattati.has(ev.id) && _bustinaCutsceneTime >= ev.start) {
-                if (ev.type === 'dialogue') {
-                    _bustinaEventiScattati.add(ev.id);
-                    _bustinaDialogoAttivo = true;
-                    const speakerEl = document.getElementById('bustinaSpeakerName');
-                    const boxEl = document.getElementById('bustinaDialogueBox');
-                    const textEl = document.getElementById('bustinaDialogueText');
-
-                    if (ev.speaker && ev.speaker.toLowerCase() === 'narratore') {
-                        speakerEl.style.display = 'none';
-                        textEl.style.fontStyle = 'italic';
-                        textEl.style.textAlign = 'center';
-                    } else {
-                        speakerEl.style.display = 'block';
-                        speakerEl.innerText = ev.speaker;
-                        textEl.style.fontStyle = 'normal';
-                        textEl.style.textAlign = 'left';
-                    }
-                    textEl.innerText = ev.text.replace(/\[nome\]/g, _bustinaNomeUtenteCorrente);
-                    boxEl.style.display = 'block';
-                }
-            }
-        });
-
-        _bustinaCutsceneTime += 0.05;
-        if (_bustinaCutsceneTime >= maxEventEnd) {
-            clearInterval(_bustinaCutsceneTimer);
-            document.getElementById('bustinaGbMusic').pause();
-            _bustinaVaiAPack();
+    // Senza una durata scritta finisce mezzo secondo dopo l'ultima cosa che succede.
+    const movimenti = eventi('move'), battute = eventi('dialogue');
+    const fine = Number(filmato.duration) || Math.max(0, ...movimenti.map(m => m.start + m.duration), ...battute.map(b => b.start)) + 0.5;
+    let ora = 0;
+    riquadro.style.display = 'none';
+    clearInterval(_bustinaFilmatoTimer);
+    _bustinaFilmatoTimer = setInterval(() => {
+        if (riquadro.style.display === 'block') return;
+        movimenti.filter(m => !m.fatto && ora >= m.start).forEach(m => muovi(m, ora));
+        const prossima = battute.findIndex(b => ora >= b.start);
+        if (prossima >= 0) {
+            parla(battute.splice(prossima, 1)[0]);
+        } else if (ora >= fine) {
+            _bustinaFermaFilmato();
+            _bustinaMostraBusta();
         }
+        ora += 0.05;
     }, 50);
 }
 
-function _bustinaClickCutscene() {
-    if (_bustinaDialogoAttivo) {
-        document.getElementById('bustinaDialogueBox').style.display = 'none';
-        _bustinaDialogoAttivo = false;
-    }
+function _bustinaAvanti() {
+    document.getElementById('bustinaDialogueBox').style.display = 'none';
 }
 
-function _bustinaVaiAPack() {
-    _bustinaMostraSchermata('bustinaPackScreen');
-    document.getElementById('bustinaBoosterContainer').style.display = 'flex';
-    document.getElementById('bustinaCardsArea').style.display = 'none';
-    document.getElementById('bustinaSummaryScreen').style.display = 'none';
+function _bustinaFermaFilmato() {
+    clearInterval(_bustinaFilmatoTimer);
+    _bustinaFilmatoTimer = null;
+    const musica = document.getElementById('bustinaGbMusic');
+    musica.pause();
+    musica.removeAttribute('src');
+}
 
-    const pack = document.getElementById('bustinaBoosterPack');
-    pack.classList.remove('sliced-open');
-    _bustinaBustaTagliata = false;
-    setTimeout(_bustinaSetupLaserCanvas, 50);
+// ── La busta e le carte ──
 
-    const container = document.getElementById('bustinaCardsStack');
-    container.innerHTML = '';
-    _bustinaCarteSwipate = 0;
+function _bustinaMostraParte(id) {
+    document.querySelectorAll('#bustinaPackScreen > div').forEach(parte => { parte.style.display = parte.id === id ? '' : 'none'; });
+}
 
-    const carte = _bustinaRisultatoCorrente.carte;
-    carte.forEach((carta, index) => {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'bs-card-wrapper';
-        wrapper.style.zIndex = 4 - index;
-
-        const dupHTML = carta.doppione ? `<div class="bs-duplicate-tag">DOPPIONE</div>` : '';
-        const rarityCss = RARITA_CSS_BUSTINA[carta.rarita] || 'comune';
-
-        const { data: img } = bustinaImmagineUrl(carta.rarita, carta.nome_file);
-        const { data: imgFallback } = bustinaImmagineUrl(carta.rarita, 'fallback');
-        const urlImg = img?.publicUrl || '';
-        const urlFallback = imgFallback?.publicUrl || '';
-
-        wrapper.innerHTML = `
-            <div class="bs-pokemon-card ${rarityCss} bs-card-glow-reveal">
+function _bustinaMostraBusta() {
+    const { carte } = _bustinaDaVedere, pila = document.getElementById('bustinaCardsStack');
+    pila.innerHTML = carte.map((c, i) => `
+        <div class="bs-card-wrapper" style="z-index:${carte.length - i}" role="button" tabindex="0" aria-label="${escapeHtml(c.nome)}: solleva" onclick="if (!event.detail) _bustinaSolleva(this)">
+            <div class="bs-pokemon-card bs-card-glow-reveal">
                 <div class="bs-card-inner-frame">
-                    <div class="bs-title-container">
-                        <span class="bs-card-nome">${escapeHtml(carta.nome)}</span>
-                    </div>
+                    <div class="bs-title-container"><span class="bs-card-nome">${escapeHtml(c.nome)}</span></div>
                     <div class="bs-card-image-box">
-                        <img src="${urlImg}" alt="${escapeHtml(carta.nome)}" onerror="this.onerror=null; this.src='${urlFallback}';">
+                        <img src="${bustinaImmagineUrl(c.rarita, c.nome_file)}" alt="${escapeHtml(c.nome)}" onerror="this.onerror=null; this.src='${bustinaImmagineUrl(c.rarita, 'fallback')}';">
                     </div>
-                    <div class="bs-card-description-box">
-                        <span id="bustinaCardDesc${index}" class="bs-card-description-text">"${escapeHtml(carta.rarita)}"</span>
-                    </div>
+                    <div class="bs-card-description-box"><span class="bs-card-description-text">"${escapeHtml(c.rarita)}"</span></div>
                 </div>
-                ${dupHTML}
+                ${c.doppione ? '<div class="bs-duplicate-tag">DOPPIONE</div>' : ''}
             </div>
-        `;
-        container.appendChild(wrapper);
-
-        const descEl = wrapper.querySelector('.bs-card-description-text');
-        (async () => {
-            try {
-                const { data: txt } = bustinaTestoUrl(carta.rarita, carta.nome_file);
-                const res = await fetch(txt.publicUrl);
-                if (res.ok) {
-                    const testo = (await res.text()).trim();
-                    if (testo) descEl.innerText = `"${testo}"`;
-                }
-            } catch (e) {   }
-        })();
+        </div>`).join('');
+    pila.querySelectorAll('.bs-card-description-text').forEach(async (scritta, i) => {
+        try {
+            const risposta = await fetch(bustinaTestoUrl(carte[i].rarita, carte[i].nome_file));
+            const testo = risposta.ok && (await risposta.text()).trim();
+            if (testo) scritta.innerText = `"${testo}"`;
+        } catch (e) { /* resta la rarità */ }
     });
+    document.getElementById('bustinaBoosterPack').classList.remove('sliced-open');
+    _bustinaMostraSchermata('bustinaPackScreen');
+    _bustinaMostraParte('bustinaBoosterContainer');
+    _bustinaPulisciTela();
 }
 
-function _bustinaSetupLaserCanvas() {
-    const canvas = document.getElementById('bustinaLaserCanvas');
-    const pack = document.getElementById('bustinaBoosterPack');
-    if (canvas && pack) { canvas.width = pack.offsetWidth; canvas.height = pack.offsetHeight; }
-}
-
-function _bustinaLaserStart(e) {
-    if (!document.getElementById('bustinaCutsceneOverlay').classList.contains('aperto')) return;
-    _bustinaInitAudio();
-    const pack = document.getElementById('bustinaBoosterPack');
-    const cardTarget = e.target.closest && e.target.closest('.bs-card-wrapper');
-
-    if (cardTarget && !cardTarget.classList.contains('bs-card-swipata')) {
-        _bustinaDragCarta = cardTarget;
-        _bustinaDragCarta.classList.add('trascinamento');
-        _bustinaDragCarta.classList.remove('ritorno');
-        _bustinaDragStartY = e.clientY || (e.touches && e.touches[0].clientY) || 0;
+function _bustinaGestoInizia(e) {
+    const carta = e.target.closest('.bs-card-wrapper'), busta = e.target.closest('.bs-booster-pack:not(.sliced-open)');
+    if (_bustinaGesto || e.button || !(carta || busta)) return;
+    _bustinaGesto = { carta, x: e.clientX, y: e.clientY, punti: [] };
+    e.currentTarget.setPointerCapture(e.pointerId);     // anche se il dito esce dallo schermo
+    if (carta) {
+        carta.classList.add('trascinamento');
+        carta.classList.remove('ritorno');
         return;
     }
-
-    if (!pack) return;
-    const rect = pack.getBoundingClientRect();
-    const clientX = e.clientX || (e.touches ? e.touches[0].clientX : null);
-    const clientY = e.clientY || (e.touches ? e.touches[0].clientY : null);
-
-    if (clientX !== null && clientY !== null && clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom && !_bustinaBustaTagliata) {
-        _bustinaLaserDisegno = true;
-        const startX = clientX - rect.left, startY = clientY - rect.top;
-        _bustinaLaserPunti = [{ x: startX / _bustinaScale, y: startY / _bustinaScale }];
-        _bustinaLaserStartPoint = { x: startX, y: startY };
-        _bustinaSuono('laser');
-    }
+    _bustinaPulisciTela();
+    _bustinaSuono('strappare');
 }
 
-function _bustinaLaserMove(e) {
-    if (e.cancelable && (_bustinaLaserDisegno || _bustinaDragCarta)) e.preventDefault();
-
-    if (_bustinaLaserDisegno && !_bustinaBustaTagliata) {
-        const pack = document.getElementById('bustinaBoosterPack');
-        if (!pack) return;
-        const rect = pack.getBoundingClientRect();
-        const clientX = e.clientX || (e.touches ? e.touches[0].clientX : null);
-        const clientY = e.clientY || (e.touches ? e.touches[0].clientY : null);
-        if (clientX === null || clientY === null) return;
-
-        const localX = clientX - rect.left, localY = clientY - rect.top;
-        _bustinaLaserPunti.push({ x: localX / _bustinaScale, y: localY / _bustinaScale });
-        _bustinaDisegnaLaser();
-
-        const distX = Math.abs(localX - _bustinaLaserStartPoint.x);
-        const distY = Math.abs(localY - _bustinaLaserStartPoint.y);
-        if (distX >= rect.width * 0.9 || distY >= rect.height * 0.9) {
-            _bustinaBustaTagliata = true;
-            _bustinaLaserDisegno = false;
-            pack.classList.add('sliced-open');
-            _bustinaSuono('laser');
-            setTimeout(() => {
-                document.getElementById('bustinaBoosterContainer').style.display = 'none';
-                document.getElementById('bustinaCardsArea').style.display = 'flex';
-                _bustinaPuliscCanvas();
-            }, 700);
-        }
-    } else if (_bustinaDragCarta) {
-        const clientY = e.clientY || (e.touches ? e.touches[0].clientY : null);
-        if (clientY !== null) {
-            let dy = clientY - _bustinaDragStartY;
-            if (dy > 0) dy = 0;
-            _bustinaDragCarta.style.transform = `translateY(${dy / _bustinaScale}px) rotate(${dy / 40}deg)`;
-        }
+function _bustinaGestoContinua(e) {
+    const gesto = _bustinaGesto;
+    if (!gesto) return;
+    if (gesto.carta) {
+        const su = Math.min(0, e.clientY - gesto.y);
+        gesto.carta.style.transform = `translateY(${su / _bustinaScale}px) rotate(${su / 40}deg)`;
+        return;
     }
+    const r = document.getElementById('bustinaBoosterPack').getBoundingClientRect();
+    gesto.punti.push([(e.clientX - r.left) / _bustinaScale, (e.clientY - r.top) / _bustinaScale]);
+    _bustinaDisegnaFulmine(gesto.punti);
+    if (Math.abs(e.clientX - gesto.x) < r.width * 0.9 && Math.abs(e.clientY - gesto.y) < r.height * 0.9) return;
+    _bustinaGesto = null;
+    _bustinaTaglia();
 }
 
-function _bustinaLaserEnd(e) {
-    if (_bustinaLaserDisegno) { _bustinaLaserDisegno = false; _bustinaPuliscCanvas(); }
-    if (_bustinaDragCarta) {
-        _bustinaDragCarta.classList.remove('trascinamento');
-        const clientY = (e.changedTouches ? e.changedTouches[0].clientY : e.clientY) || 0;
-        const dy = clientY - _bustinaDragStartY;
-        if (dy < -80) {
-            _bustinaDragCarta.style.transform = '';
-            _bustinaSwipeCarta(_bustinaDragCarta);
-        } else {
-            _bustinaDragCarta.classList.add('ritorno');
-            _bustinaDragCarta.style.transform = 'translateY(0px) rotate(0deg)';
-        }
-        _bustinaDragCarta = null;
-    }
+function _bustinaGestoFinisce(e) {
+    const gesto = _bustinaGesto;
+    _bustinaGesto = null;
+    if (!gesto) return;
+    if (!gesto.carta) { _bustinaPulisciTela(); return; }
+    gesto.carta.classList.remove('trascinamento');
+    gesto.carta.style.transform = '';
+    if (e.type === 'pointerup' && e.clientY - gesto.y < -80) _bustinaSolleva(gesto.carta);
+    else gesto.carta.classList.add('ritorno');
 }
 
-function _bustinaDisegnaLaser() {
-    const canvas = document.getElementById('bustinaLaserCanvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (_bustinaLaserPunti.length < 2) return;
+// Vuota e grande come la busta, che cambia misura se si gira il telefono.
+function _bustinaPulisciTela() {
+    const tela = document.getElementById('bustinaLaserCanvas'), busta = document.getElementById('bustinaBoosterPack');
+    tela.width = busta.offsetWidth;
+    tela.height = busta.offsetHeight;
+}
+
+function _bustinaDisegnaFulmine(punti) {
+    const tela = document.getElementById('bustinaLaserCanvas'), ctx = tela.getContext('2d');
+    const trema = () => Math.random() * 8 - 4;
+    ctx.clearRect(0, 0, tela.width, tela.height);
     ctx.beginPath();
-    ctx.moveTo(_bustinaLaserPunti[0].x, _bustinaLaserPunti[0].y);
-    for (let i = 1; i < _bustinaLaserPunti.length; i++) {
-        const p = _bustinaLaserPunti[i];
-        ctx.lineTo(p.x + (Math.random() * 8 - 4), p.y + (Math.random() * 8 - 4));
-    }
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-    ctx.shadowColor = '#00ffff'; ctx.shadowBlur = 20;
-    ctx.stroke();
-    ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 2;
-    ctx.stroke();
-}
-
-function _bustinaPuliscCanvas() {
-    const canvas = document.getElementById('bustinaLaserCanvas');
-    if (!canvas) return;
-    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-    _bustinaLaserPunti = [];
-}
-
-function _bustinaSwipeCarta(wrapper) {
-    if (wrapper.classList.contains('bs-card-swipata')) return;
-    _bustinaSuono('swipe');
-    wrapper.classList.add('bs-card-swipata');
-    _bustinaCarteSwipate++;
-    if (_bustinaCarteSwipate === 4) {
-        const giro = _bustinaGiro;
-        setTimeout(() => {
-            if (giro !== _bustinaGiro) return;
-            document.getElementById('bustinaCardsArea').style.display = 'none';
-            _bustinaMostraRiepilogo();
-        }, 600);
+    punti.forEach(([x, y], i) => (i ? ctx.lineTo(x + trema(), y + trema()) : ctx.moveTo(x, y)));
+    ctx.lineCap = 'round';
+    ctx.shadowColor = '#00ffff';
+    ctx.shadowBlur = 20;
+    for (const [colore, spessore] of [['#ffffff', 6], ['#00ffff', 2]]) {
+        ctx.strokeStyle = colore;
+        ctx.lineWidth = spessore;
+        ctx.stroke();
     }
 }
 
-function _bustinaMostraRiepilogo() {
-    const tbody = document.getElementById('bustinaSummaryBody');
-    tbody.innerHTML = '';
-    _bustinaRisultatoCorrente.carte.forEach(carta => {
-        const nota = carta.doppione ? `+${carta.polvere} Polvere` : 'Nuova!';
-        const colore = carta.doppione ? '#8b0000' : '#2e8b57';
-        tbody.innerHTML += `
-            <tr>
-                <td>${escapeHtml(carta.nome)}</td>
-                <td>${escapeHtml(carta.rarita)}</td>
-                <td style="color:${colore}; font-weight:bold;">${nota}</td>
-            </tr>`;
-    });
-    document.getElementById('bustinaSummaryScreen').style.display = 'block';
+function _bustinaTaglia() {
+    const busta = document.getElementById('bustinaBoosterPack'), giro = _bustinaGiro;
+    if (busta.classList.contains('sliced-open')) return;
+    busta.classList.add('sliced-open');
+    _bustinaSuono('strappare');
+    setTimeout(() => { if (giro === _bustinaGiro) _bustinaMostraParte('bustinaCardsArea'); }, 700);
 }
 
-// Finestra chiusa prima di vedere le carte: sono già sue e nessun'altra pagina le mostra.
-function _bustinaAvvisaCarte(risultato) {
-    avvisoBreve(`Bustina aperta: hai trovato ${risultato.carte.map(c => c.nome).join(', ')}.`, { durata: 8000 });
+function _bustinaSolleva(carta) {
+    if (carta.classList.contains('bs-card-swipata')) return;
+    _bustinaSuono('swush');
+    carta.classList.add('bs-card-swipata');
+    if (document.querySelector('#bustinaCardsStack .bs-card-wrapper:not(.bs-card-swipata)')) return;
+    const giro = _bustinaGiro, { carte } = _bustinaDaVedere;
+    _bustinaDaVedere = null;
+    setTimeout(() => { if (giro === _bustinaGiro) _bustinaRiepilogo(carte); }, 600);
 }
 
-// La pagina si chiude, con la ✕ o col tasto indietro, o se ne apre un'altra: si ferma tutto.
-function bustinaFerma() {
-    const overlay = document.getElementById('bustinaCutsceneOverlay');
-    const eraAperta = overlay && overlay.classList.contains('aperto');
-    _bustinaGiro++;
-    if (!eraAperta) return;
-    overlay.classList.remove('aperto');
-    if (_bustinaCutsceneTimer) { clearInterval(_bustinaCutsceneTimer); _bustinaCutsceneTimer = null; }
-    _bustinaCountdownFerma();
-    const musica = document.getElementById('bustinaGbMusic');
-    if (musica) { musica.pause(); musica.removeAttribute('src'); }
-    _bustinaDialogoAttivo = false;
-    _bustinaLaserDisegno = false;
-    _bustinaDragCarta = null;
-    _bustinaOverlayPronto = false;
-    if (_bustinaRisultatoCorrente && _bustinaCarteSwipate < 4) _bustinaAvvisaCarte(_bustinaRisultatoCorrente);
+function _bustinaRiepilogo(carte) {
+    document.getElementById('bustinaSummaryBody').innerHTML = carte.map(c => `
+        <tr><td>${escapeHtml(c.nome)}</td><td>${escapeHtml(c.rarita)}</td><td class="${c.doppione ? 'bs-doppione' : 'bs-nuova'}">${c.doppione ? `+${c.polvere} Polvere` : 'Nuova!'}</td></tr>`).join('');
+    _bustinaMostraParte('bustinaSummaryScreen');
+}
+
+// ── I suoni ──
+
+// Stanno nell'archivio, registrati piano: qui si alzano. Se uno non parte se ne fa uno simile sul momento.
+function _bustinaSuono(quale) {
+    if (!prefSuoniWidgetGet()) return;
+    const ctx = _bustinaAudio = _bustinaAudio || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    const audio = new Audio(), volume = ctx.createGain();
+    audio.crossOrigin = 'anonymous';
+    audio.src = bustinaAssetUrl(`sfx/${quale}.mp3`);
+    volume.gain.value = 2.5;
+    volume.connect(ctx.destination);
+    ctx.createMediaElementSource(audio).connect(volume);
+    audio.play().catch(() => _bustinaSuonoFinto(quale));
+}
+
+function _bustinaSuonoFinto(quale) {
+    const ctx = _bustinaAudio, ora = ctx.currentTime, volume = ctx.createGain();
+    volume.gain.setValueAtTime(1.2, ora);
+    volume.gain.exponentialRampToValueAtTime(0.01, ora + 0.3);
+    volume.connect(ctx.destination);
+    if (quale === 'swush') {        // una nota che scende
+        const nota = ctx.createOscillator();
+        nota.frequency.setValueAtTime(400, ora);
+        nota.frequency.exponentialRampToValueAtTime(120, ora + 0.3);
+        nota.connect(volume);
+        nota.start(ora);
+        nota.stop(ora + 0.3);
+        return;
+    }
+    const strappo = ctx.createBufferSource(), filtro = ctx.createBiquadFilter();        // un fruscio
+    strappo.buffer = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate);
+    const onda = strappo.buffer.getChannelData(0);
+    onda.forEach((_, i) => { onda[i] = Math.random() * 2 - 1; });
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(1000, ora);
+    filtro.frequency.exponentialRampToValueAtTime(300, ora + 0.3);
+    strappo.connect(filtro);
+    filtro.connect(volume);
+    strappo.start(ora);
 }

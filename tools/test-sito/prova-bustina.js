@@ -123,12 +123,24 @@ async function prova(browser, base, nome, { dritto, minimo, ...schermo }, esiti)
   await pg.waitForTimeout(1500);
 
   const cdp = schermo.hasTouch ? await ctx.newCDPSession(pg) : null;
-  const trascina = async (da, a) => {                 // dito sul telefono, mouse sul PC
+  const trascina = async (da, a, aMeta = async () => {}) => {       // dito sul telefono, mouse sul PC
     const punti = Array.from({ length: 9 }, (_, i) => ({ x: da.x + (a.x - da.x) * i / 8, y: da.y + (a.y - da.y) * i / 8 }));
-    if (!cdp) { await pg.mouse.move(da.x, da.y); await pg.mouse.down(); for (const p of punti) await pg.mouse.move(p.x, p.y); await pg.mouse.up(); return; }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [punti[0]] });
-    for (const p of punti.slice(1)) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const tocco = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+    if (cdp) await tocco('touchStart', da); else { await pg.mouse.move(da.x, da.y); await pg.mouse.down(); }
+    for (const [i, p] of punti.entries()) {
+      if (i) await (cdp ? tocco('touchMove', p) : pg.mouse.move(p.x, p.y));
+      if (i === 4) await aMeta();
+    }
+    await (cdp ? tocco('touchEnd') : pg.mouse.up());
+  };
+  const siVede = (id) => pg.waitForFunction((i) => document.getElementById(i).getClientRects().length > 0, id, { timeout: 4000 }).then(() => true, () => false);
+  // A metà di un taglio: la tela è grande come la busta di adesso e il fulmine c'è.
+  const fulmine = async (quando) => {
+    const [tela, disegnati] = await pg.evaluate(() => {
+      const c = document.getElementById('bustinaLaserCanvas'), b = document.getElementById('bustinaBoosterPack');
+      return [[c.width, c.height, b.offsetWidth, b.offsetHeight], c.getContext('2d').getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v > 200).length];
+    });
+    ok(`${quando}, il fulmine si disegna su tutta la busta`, tela[0] > 0 && tela[0] === tela[2] && tela[1] === tela[3] && disegnati > 40, [tela, disegnati]);
   };
   const guarda = async (schermata) => {
     const v = await pg.evaluate(GUARDA, minimo);
@@ -173,17 +185,17 @@ async function prova(browser, base, nome, { dritto, minimo, ...schermo }, esiti)
   await guarda('busta');
   if (dritto) {                                       // telefono girato e raddrizzato a busta chiusa
     await pg.setViewportSize({ width: schermo.viewport.height, height: schermo.viewport.width });
-    await pg.waitForTimeout(300);
+    await pg.waitForFunction(() => document.getElementById('bustinaBoosterPack').offsetWidth === 130);
+    const girata = await pg.evaluate(RETT, '#bustinaBoosterPack');
+    await trascina({ x: girata.x + 5, y: girata.y + 30 }, { x: girata.x + girata.w / 2, y: girata.y + 30 }, () => fulmine('girato'));
+    ok('mezzo taglio non apre la busta', await pg.evaluate(() => !document.querySelector('.bs-booster-pack.sliced-open')));
     await pg.setViewportSize(schermo.viewport);
-    await pg.waitForTimeout(300);
+    await pg.waitForFunction(() => document.getElementById('bustinaBoosterPack').offsetWidth === 234);
   }
-  const tela = await pg.evaluate(() => { const c = document.getElementById('bustinaLaserCanvas'), b = document.getElementById('bustinaBoosterPack'); return [c.width, c.height, b.offsetWidth, b.offsetHeight]; });
-  ok('il fulmine si disegna su tutta la busta', tela[0] > 0 && tela[0] === tela[2] && tela[1] === tela[3], tela);
   const busta = await pg.evaluate(RETT, '#bustinaBoosterPack');
-  await trascina({ x: busta.x + 3, y: busta.y + busta.h / 2 }, { x: busta.destra - 3, y: busta.y + busta.h / 2 });
-  const tagliata = await pg.waitForFunction(() => document.getElementById('bustinaCardsArea').style.display === 'flex', null, { timeout: 4000 }).then(() => true, () => false);
-  ok('la busta si taglia', tagliata);
-  await pg.waitForFunction(() => [0, 1, 2, 3].every(i => /sputa fiamme/.test(document.getElementById('bustinaCardDesc' + i).innerText)));
+  await trascina({ x: busta.x + 3, y: busta.y + busta.h / 2 }, { x: busta.destra - 3, y: busta.y + busta.h / 2 }, () => fulmine('busta'));
+  ok('la busta si taglia', await siVede('bustinaCardsArea'));
+  await pg.waitForFunction(() => [...document.querySelectorAll('.bs-card-description-text')].every(e => /sputa fiamme/.test(e.innerText)));
   await guarda('carte');
   const coperti = await pg.evaluate(() => [...document.querySelectorAll('.bs-duplicate-tag')].filter((t) => {
     const a = t.getBoundingClientRect(), z = document.createRange();
@@ -193,16 +205,23 @@ async function prova(browser, base, nome, { dritto, minimo, ...schermo }, esiti)
   }).length);
   ok('«DOPPIONE» non copre il nome', coperti === 0, coperti);
 
+  const sollevate = () => pg.evaluate(() => document.querySelectorAll('.bs-card-swipata').length);
   for (let i = 0; i < 4; i++) {
     const carta = await pg.evaluate(RETT, '.bs-card-wrapper:not(.bs-card-swipata)');
     if (!carta) break;
     const x = carta.x + carta.w / 2, y = carta.y + carta.h * 0.7;
+    if (i === 0) {
+      await trascina({ x, y }, { x, y: y - 60 });
+      await pg.waitForFunction(() => getComputedStyle(document.querySelector('.bs-card-wrapper')).transform === 'none', null, { timeout: 4000 }).catch(() => {});
+      ok('sollevata poco, la carta torna al suo posto', String([await sollevate(), ...Object.values(await pg.evaluate(RETT, '.bs-card-wrapper'))]) === String([0, ...Object.values(carta)]));
+    }
     await trascina({ x, y }, { x, y: y - 130 });
     await pg.waitForTimeout(120);
   }
-  const finite = await pg.waitForFunction(() => document.getElementById('bustinaSummaryScreen').style.display === 'block', null, { timeout: 4000 }).then(() => true, () => false);
-  ok('le 4 carte si sollevano', finite);
+  ok('le 4 carte si sollevano', await siVede('bustinaSummaryScreen'));
   await guarda('riepilogo');
+  const colori = await pg.evaluate(() => [...document.querySelectorAll('#bustinaSummaryBody tr')].map(r => getComputedStyle(r.cells[2]).color));
+  ok('riepilogo, nuove in verde e doppioni in rosso', colori[0] === 'rgb(29, 107, 64)' && colori[1] === 'rgb(139, 0, 0)' && colori[2] === colori[1] && colori[3] === colori[0], colori);
   const esito = await pg.evaluate(() => [...document.querySelectorAll('#bustinaSummaryBody tr')].map(r => r.cells[2].innerText).join(' · '));
   ok('riepilogo, l\'esito di ogni carta', esito === 'Nuova! · +50 Polvere · +5 Polvere · Nuova!', esito);
   ok('nessun errore nella pagina', errori.length === 0, errori);

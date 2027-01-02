@@ -1,6 +1,6 @@
 // Completamento nell'Inserimento (23/12/2026): scrivendo "pa" si vedono già PAF, PAR e PAL, "pica" propone Pikachu
-// (ui/selettore-completa.ui.js, ui/selettore-carte.ui.js, utils/ricerca-indice.js). In Chromium, con i file veri, catalogo
-// e DB finti:
+// (ui/selettore-completa.ui.js, ui/selettore-carte.ui.js, utils/ricerca-indice.js). In Chromium, con index.html vero e il
+// catalogo finto:
 //   1. come si legge: sigle a metà, nomi dei set, promo con e senza trattino (XY-P), SWSH = SWSHP;
 //   2. cosa si trova: le prime carte dei set, i nomi scritti a orecchio, i doppioni del catalogo, quello che non si deve
 //      scegliere da solo ("swsh" uscendo dal campo bloccava Infernape V SWSHP 252);
@@ -9,12 +9,10 @@
 //   5. dalla prima lettera (24/12/2026): tutti i nomi, il primo che si completa da solo nel campo, con lo stile vero;
 //   6. le ristampe con lo stesso codice (PPS, WCD…): si vedono, e uscendo dal campo si sceglie a mano (prova-ristampe.js).
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
-const fs = require('fs');
-const path = require('path');
-const { RADICE } = require('./lib/pagine');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
 const { indice: indiceAkn, espansione } = require('./lib/catalogo-finto');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { lancia } = require('./lib/sito-finto');
+const { apriInserimento } = require('./lib/inserimento-finto');
 
 // ───────────────────────── Bindex: set e carte ─────────────────────────
 const SET = [
@@ -57,13 +55,8 @@ const ESPANSIONI = [esp('SV04', 'PAR', 'Paradox Rift', 'Paradosso Temporale'), e
 const AKN = indiceAkn(VOCI).dati.toString('base64');
 const TERNE = Object.fromEntries(VOCI.map((v, i) => [i, v.terna]).filter(x => x[1]));
 
-const STUB = `
-  let _tipoInserimento = 'carta', _destinazioneInserimento = 'collezione', carteReali = [];
+const FINTI = `
   window.__db = [];
-  function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
-  function mostraAvviso() {}
-  let __bozza = null;
-  function prefEntryDraftClear() { __bozza = null; } function prefEntryDraftSet(x) { __bozza = x; } function prefEntryDraftGet() { return __bozza; }
   const SET = ${JSON.stringify(SET)}, CARTE = ${JSON.stringify(CARTE)};
   const __aspetta = () => new Promise(r => setTimeout(r, window.__lento || 5));
   async function setEspansioniLeggiTutte() { return SET; }
@@ -77,26 +70,20 @@ const STUB = `
     const righe = CARTE.filter(c => (!p.sigle || p.sigle.includes(c.sigla)) && (!p.lingue || p.lingue.includes(c.set_espansioni.lingua)) && (p.numero == null || (c.codice ? parseInt((/(\\d+)$/.exec(c.codice) || [])[1], 10) : c.numero) === p.numero) && parole.every(x => c.nome.toLowerCase().includes(x)));
     const data = _selRighePerPagine(righe); return { data: data.map(r => ({ ...r, trovate: data.length })), error: null };
   }
-  async function ricercaFileCarica() { await new Promise(r => setTimeout(r, window.__indiceLento || 0)); const b = Uint8Array.from(atob('${AKN}'), c => c.charCodeAt(0)); return { versione: 'x', indice: b.buffer, terne: ${JSON.stringify(TERNE)}, specie: ${JSON.stringify(SPECIE)}, espansioni: ${JSON.stringify(ESPANSIONI)} }; }
+  async function ricercaFileCarica() { await window.__indiceFermo; const b = Uint8Array.from(atob('${AKN}'), c => c.charCodeAt(0)); return { versione: 'x', indice: b.buffer, terne: ${JSON.stringify(TERNE)}, specie: ${JSON.stringify(SPECIE)}, espansioni: ${JSON.stringify(ESPANSIONI)} }; }
   async function ricercaFileDettagli() { return {}; }
 `;
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  const browser = await lancia();
   const errori = [];
-  const apri = async (prima = '', stile = '', viewport = { width: 1280, height: 900 }) => {
-    const pg = await browser.newPage({ viewport });
-    pg.on('pageerror', (e) => errori.push(String(e.message || e).slice(0, 200)));
-    await pg.setContent(`<!doctype html><html><body><div id="inserimento"><select id="selectLocationComune"></select><select id="selectLocation2Comune"></select><table><tbody id="entryTableBody"></tbody></table><span id="autosaveLabel"></span><span id="insSelRiepilogo"></span></div></body></html>`);
-    if (stile) { await pg.addStyleTag({ content: stile }); await pg.evaluate(() => { document.body.style.cssText = 'margin: 0; container-type: inline-size;'; }); }
-    await pg.addScriptTag({ content: STUB + prima });
-    for (const f of ['utils/collezioni-classiche.js', 'utils/ricerca-indice.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js', 'ui/selettore-fila.ui.js', 'ui/selettore-completa.ui.js']) {
-      await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
-    }
-    await pg.evaluate(() => { window.insAggiornaPagina = async () => {}; _insLocationNomi = []; _insContenitoriNomi = []; initEntryTable(); });
-    return pg;
+  const apri = async (prima = '', viewport = { width: 1280, height: 900 }) => {
+    const s = await apriInserimento(browser, FINTI + prima, { contesto: { viewport } });
+    s.pg.on('pageerror', (e) => errori.push(String(e.message || e).slice(0, 200)));
+    return s;
   };
-  const pg = await apri();
+  const FERMO = 'window.__indiceFermo = new Promise(ok => { window.__arriva = ok; });';       // l'indice del catalogo arriva quando lo dice la prova
+  const { pg, campo } = await apri();
   await pg.evaluate(async () => { _selRicPrepara(); while (_selRicStato !== 'pronto') await new Promise(r => setTimeout(r, 20)); window.__indice = await _selCaricaSigle(); });
 
   // 1. come si legge
@@ -148,9 +135,8 @@ const STUB = `
   uguale('"pps8": le carte di quella serie, non di tutte', [r.carte, r.db], [['Kyurem ex PPS8 3'], ['prime PPS8']]);
 
   // 3. le proposte sotto la riga
-  const campo = (i = 0) => pg.locator('#entryTableBody tr:not(.ins-sugg-riga)').nth(i).locator('.ins-td-nome input');
   const proposte = () => pg.evaluate(() => [...document.querySelectorAll('.ins-sugg-riga .sel-prop')].map(b => [...b.childNodes].filter(x => x.nodeName !== 'KBD').map(x => x.textContent).join(' ')));
-  const nuovo = async (l) => { await pg.evaluate(l => { clearEntryDraft(); _selUltime.clear(); _selPrime.clear(); window.__db = []; if (l) { const s = document.querySelector('#entryTableBody td:nth-child(2) select'); s.value = l; } }, l); await campo().click(); };
+  const nuovo = async (l) => { await pg.evaluate(l => { insTogliRighe(insRighe()); _selUltime.clear(); _selPrime.clear(); window.__db = []; if (l) { const s = document.querySelector('#entryTableBody td:nth-child(2) select'); s.value = l; } }, l); await campo().click(); };
   const fermo = async () => { await pg.waitForTimeout(420); };
   await pg.evaluate(() => { window.__lento = 60; });
   await nuovo(); await campo().pressSequentially('pa');
@@ -160,7 +146,7 @@ const STUB = `
   await campo().press('r'); await fermo();
   uguale('aggiungendo la "r": di che set si tratta e cosa manca, sempre lo stesso pannello', await pg.evaluate(() => [document.querySelector('.ins-sugg-riga').__stessa, document.querySelector('.ins-sugg-testa > span').textContent]), [true, 'PAR · Paradosso Temporale · aggiungi il numero (par 54) o più carte di fila (par 1-20)']);
   await nuovo(); await campo().pressSequentially('pica'); await pg.locator('.sel-prop').first().click();
-  uguale('"pica" → un tocco su Pikachu: nome scritto, cursore in fondo, bozza salvata', await pg.evaluate(() => { const i = document.activeElement; return [i.value, i.selectionStart, i === document.querySelector('.ins-td-nome input'), JSON.parse(prefEntryDraftGet())[0].name]; }), ['Pikachu ', 8, true, 'Pikachu ']);
+  uguale('"pica" → un tocco su Pikachu: nome scritto, cursore in fondo, bozza salvata', await pg.evaluate(() => { const i = document.activeElement; return [i.value, i.selectionStart, i === document.querySelector('.ins-td-nome input'), JSON.parse(prefEntryDraftGet(_insUtente)).carte[0].name]; }), ['Pikachu ', 8, true, 'Pikachu']);
   await fermo(); uguale('…e si vedono i Pikachu', await pg.evaluate(() => [...new Set([...document.querySelectorAll('.sel-testo b')].map(b => b.textContent))]), ['Pikachu']);
   uguale('dopo il nome intero, i set in cui c\'è', await proposte(), ['PAF Destino di Paldea', 'PAL Evoluzioni a Paldea', 'P9 POP Serie 9']);
   await campo().press('p'); await campo().press('a'); await campo().press('ArrowRight');
@@ -202,22 +188,22 @@ const STUB = `
   await pg.close();
 
   // l'indice del catalogo arriva dopo che hai cominciato a scrivere
-  const lenta = await apri('window.__indiceLento = 900;'), c2 = lenta.locator('.ins-td-nome input').first();
+  const { pg: lenta, campo: primo } = await apri(FERMO), c2 = primo();
   await c2.click(); await c2.pressSequentially('pica'); await lenta.waitForTimeout(450);
   const primaDelFile = await lenta.evaluate(() => [_selRicStato, document.querySelectorAll('.sel-carta').length]);
+  await lenta.evaluate(() => __arriva());
   await lenta.waitForFunction(() => document.querySelectorAll('.sel-carta').length > 0, null, { timeout: 4000 }).catch(() => {});
   uguale('quando l\'indice arriva la riga si aggiorna da sola: proposte e carte', [primaDelFile, await lenta.evaluate(() => [document.querySelector('.sel-prop')?.firstChild.textContent, document.querySelector('.sel-testo b')?.textContent])], [['carico', 0], ['Pikachu', 'Pikachu']]);
   await lenta.close();
 
   // 5. dalla prima lettera, con lo stile vero della pagina, su PC e su telefono
-  const stile = fs.readFileSync(path.join(RADICE, 'index.css'), 'utf8');
   for (const [dove, viewport] of [['PC', { width: 1280, height: 900 }], ['telefono', { width: 390, height: 844 }]]) {
-    const p = await apri('window.__indiceLento = 300;', stile, viewport), c = (i = 0) => p.locator('#entryTableBody tr:not(.ins-sugg-riga)').nth(i).locator('.ins-td-nome input');
-    const calma = () => p.waitForTimeout(420), daCapo = async (t) => { await p.evaluate(() => { clearEntryDraft(); _selUltime.clear(); window.__db = []; }); await c().click(); await c().pressSequentially(t); };
+    const { pg: p, campo: c } = await apri(FERMO, viewport);
+    const calma = () => p.waitForTimeout(420), daCapo = async (t) => { await p.evaluate(() => { insTogliRighe(insRighe()); _selUltime.clear(); window.__db = []; }); await c().click(); await c().pressSequentially(t); };
     const stato = () => p.evaluate(() => { const b = document.querySelector('.sel-completa'), g = document.querySelector('.ins-fantasma'), i = document.querySelector('.ins-td-nome input');
       return { scritto: i.value, resto: g ? g.lastChild.textContent : '', testa: document.querySelector('.ins-sugg-testa > span')?.textContent || '', disegnate: b ? b.children.length : 0, carte: document.querySelectorAll('.sel-carta').length, db: window.__db }; });
     await c().click(); await c().pressSequentially('z');
-    const prima = await stato(); await p.waitForFunction(() => document.querySelectorAll('.sel-prop').length > 0, null, { timeout: 4000 }).catch(() => {});
+    const prima = await stato(); await p.evaluate(() => __arriva()); await p.waitForFunction(() => document.querySelectorAll('.sel-prop').length > 0, null, { timeout: 4000 }).catch(() => {});
     let x = await stato();
     uguale(`${dove}: "z", col catalogo che arriva dopo: tutti i nomi con la Z, nessuna chiamata al DB`, [prima.disegnate, x.testa, x.carte, x.db], [0, '1 Pokémon e 400 altre carte con la “Z” · continua a scrivere o scegli dall\'elenco', 0, []]);
     controlla('…se ne disegnano un po\' per volta', x.disegnate >= 60 && x.disegnate < 401, x.disegnate);
@@ -229,10 +215,10 @@ const STUB = `
       const inizio = b.left + parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth), fine = g.firstChild.getBoundingClientRect(); return Math.abs(a.left - b.left) < 1.5 && Math.abs(a.top - b.top) < 1.5 && Math.abs(a.height - b.height) < 1.5 && Math.abs(fine.left - inizio) < 1.5 && Math.abs(fine.width - t.measureText('pik').width) < 1.5 && getComputedStyle(g).pointerEvents === 'none'; }));
     await c().press('Enter'); x = await stato();
     uguale('…Invio finisce la parola e resta nel campo', [x.scritto, x.resto, await p.evaluate(() => document.activeElement === document.querySelector('.ins-td-nome input'))], ['Pikachu ', '', true]);
-    await calma(); await c().press('Enter'); uguale('…il secondo Invio va alla riga sotto', await p.evaluate(() => _selRigheDati().indexOf(document.activeElement.closest('tr'))), 1);
+    await calma(); await c().press('Enter'); uguale('…il secondo Invio va alla riga sotto', await p.evaluate(() => insRighe().indexOf(document.activeElement.closest('tr'))), 1);
     await daCapo('pik'); await c().press('ArrowRight'); uguale('…la freccia → lo scrive', (await stato()).scritto, 'Pikachu ');
     await daCapo('energia'); x = await stato(); await c().press('Enter');
-    uguale('"energia" è una parola finita: si vede " Lampo" ma Invio va alla riga sotto', [x.resto, (await stato()).scritto, await p.evaluate(() => _selRigheDati().indexOf(document.activeElement.closest('tr')))], [' Lampo', 'energia', 1]);
+    uguale('"energia" è una parola finita: si vede " Lampo" ma Invio va alla riga sotto', [x.resto, (await stato()).scritto, await p.evaluate(() => insRighe().indexOf(document.activeElement.closest('tr')))], [' Lampo', 'energia', 1]);
     const resti = []; for (const t of ['pa', 'pikachu', 'pikachu 1', 'zard', 'par 54']) { await daCapo(t); resti.push((await stato()).resto); }
     uguale('niente nel campo se la prima proposta è un set, se il nome è intero, se c\'è un numero o se non comincia così', resti, ['', '', '', '', '']);
     await daCapo('pik'); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(50); uguale('…né quando esci dal campo', (await stato()).resto, '');
@@ -240,7 +226,7 @@ const STUB = `
     uguale('tornando a una lettera restano i nomi e non le carte', [x.scritto, x.carte, /con la “P”/.test(x.testa)], ['p', 0, true]);
     await c().press('Backspace'); await calma(); uguale('…e a campo vuoto si chiude', await p.evaluate(() => document.querySelectorAll('.ins-sugg-riga, .ins-fantasma').length), 0);
     await daCapo('p'); await c().press('Backspace'); await c().press('5'); uguale('nessun nome comincia con "5": il pannello si chiude subito', await p.evaluate(() => document.querySelectorAll('.ins-sugg-riga').length), 0);
-    await daCapo('p'); uguale('se cambiano solo i nomi in fondo all\'elenco si ridisegna: il tocco sceglie quello che c\'è scritto', await p.evaluate(() => { const vera = _selCompletaProposte, tr = _selRigheDati()[0], box = () => document.querySelector('.sel-completa');
+    await daCapo('p'); uguale('se cambiano solo i nomi in fondo all\'elenco si ridisegna: il tocco sceglie quello che c\'è scritto', await p.evaluate(() => { const vera = _selCompletaProposte, tr = insRighe()[0], box = () => document.querySelector('.sel-completa');
       const elenco = f => () => Array.from({ length: 130 }, (_, i) => ({ nome: (i < 70 ? 'A' : f) + i, testo: '', vero: true })), fondo = () => { while (box().children.length < 130) { box().scrollTop = box().scrollHeight; selCompletaAltre(box()); } return box().lastChild.textContent; };
       window._selCompletaProposte = elenco('B'); selCompletaAggiorna(tr); const a = fondo(); window._selCompletaProposte = elenco('C'); selCompletaAggiorna(tr); const b = fondo(); window._selCompletaProposte = vera; return [a, b]; }), ['B129', 'C129']);
     await daCapo('n'); await calma(); x = await stato(); await c().press(' '); await calma();

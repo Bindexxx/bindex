@@ -1,7 +1,6 @@
 // Inserimento: al salvataggio le righe scritte a codice e mai uscite dal campo si collegano al
 // catalogo (19/11/2026), così vanno in coda col link e l'estensione non le cerca su Cardmarket.
-// Pagina di prova in Chromium con i file veri ui/entry.ui.js e ui/selettore-carte.ui.js; finti
-// solo il catalogo (catalogoCerca), le sigle (setEspansioniLeggiTutte) e la coda (queueInsertRighe).
+// In Chromium, con index.html vero; finti solo il catalogo (catalogoCerca), le sigle (setEspansioniLeggiTutte) e la coda.
 //   - codice preciso, una sola carta nel catalogo → link della pagina (o ?idProduct=) e testo
 //     normalizzato;
 //   - due carte possibili, solo un nome, "Non è questa" (anche ritrovata nella bozza) → riga lasciata com'era (testo);
@@ -9,24 +8,13 @@
 //   - riga già scelta dal catalogo → resta la sua scelta;
 //   - avviso finale con quanti codici sono stati collegati.
 // Serve Playwright: PLAYWRIGHT_MODULE = modulo se non è installato qui, CHROME_PATH = Chrome.
-const fs = require('fs');
-const path = require('path');
-const { RADICE } = require('./lib/pagine');
 const { controlla, uguale, chiudi } = require('./lib/verifica');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { lancia } = require('./lib/sito-finto');
+const { apriInserimento } = require('./lib/inserimento-finto');
 
 const B = 'https://www.cardmarket.com/it/Pokemon/Products/Singles/';
-const STUB = `
-  let _tipoInserimento = 'carta';
-  let _destinazioneInserimento = 'collezione', carteReali = [];
-  window.__coda = []; window.__avvisi = []; window.__ricerche = [];
-  function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
-  async function authGetUserId() { return 'u-prova'; }
-  async function assicuraLoginSupabase() {}
-  async function queueInsertRighe(righe) { window.__coda.push(...righe); return { error: null }; }
-  function mostraAvviso(t) { window.__avvisi.push(String(t)); }
-  function prefEntryDraftClear() {}
-  function prefEntryDraftSet(t) { window.__bozza = t; }
+const FINTI = `
+  window.__ricerche = [];
   async function setEspansioniLeggiTutte() {
     return ['DRI', 'JTG', 'ASC', 'MEP', 'SVI', 'PAL'].map(s => ({ sigla: s, lingua: 'INT' }));
   }
@@ -45,18 +33,8 @@ const STUB = `
 `;
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-  const pg = await browser.newPage();
-  const errori = [];
-  pg.on('pageerror', (e) => errori.push(String(e.message || e).slice(0, 200)));
-  await pg.setContent(`<!doctype html><html><body>
-    <select id="selectLocationComune"><option value="">per riga</option></select>
-    <button id="btnSalvaCarte">Salva</button>
-    <table><tbody id="entryTableBody"></tbody></table></body></html>`);
-  await pg.addScriptTag({ content: STUB });
-  for (const f of ['utils/collezioni-classiche.js', 'ui/entry.ui.js', 'ui/selettore-carte.ui.js']) {
-    await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
-  }
+  const browser = await lancia();
+  const { pg, errori } = await apriInserimento(browser, FINTI);
   const esito = await pg.evaluate(async (B) => {
     // righe come le crea la pagina (addNewEntryRow), mai uscite dal campo
     document.getElementById('entryTableBody').innerHTML = '';
@@ -68,14 +46,15 @@ const STUB = `
     addNewEntryRow({ name: 'Scelta Dal Catalogo PAL 54', blocco: { sigla: 'PAL', numero: 54, variante: 'normale', nome: 'Scelta', link: B + 'Paldea-Evolved/Scelta-PAL054', codice: 'PAL · 054', testo: 'pal 54', testoCoda: 'Scelta Dal Catalogo PAL 54' } });
     addNewEntryRow({ name: 'dri 210', manuale: 'jtg 163' });   // "Non è questa" era per un'altra carta
     saveEntryDraft();
+    const bozza = JSON.parse(prefEntryDraftGet(_insUtente)).carte.map(r => r.manuale || null);
     await salvaCarteReali();
-    return { bozza: JSON.parse(window.__bozza).map(r => r.manuale || null), coda: window.__coda.map(r => ({ nome: r.nome, url: r.url_diretto || null })), avvisi: window.__avvisi, ricerche: window.__ricerche.length };
+    return { bozza, coda: window.__coda.map(r => ({ nome: r.nome, url: r.url_diretto || null })), avvisi: window.__avvisi, ricerche: window.__ricerche.length };
   }, B);
 
   uguale('7 righe in coda', esito.coda.length, 7);
   uguale('codice preciso, una carta: parte col link della pagina e il testo del catalogo', esito.coda[0], { nome: 'Garchomp ex di Camilla DRI 210', url: B + 'Destined-Rivals/Cynthias-Garchomp-ex-DRI210' });
   uguale('"Non è questa": resta testo', esito.coda[1], { nome: 'jtg 163', url: null });
-  uguale('…e lo ricorda la bozza, con il testo che avevi scritto', esito.bozza.slice(0, 7), [null, 'jtg 163', null, null, null, null, 'jtg 163']);
+  uguale('…e lo ricorda la bozza, con il testo che avevi scritto', esito.bozza, [null, 'jtg 163', null, null, null, null, 'jtg 163']);
   uguale('…ma vale per quel testo: un\'altra carta scritta nella stessa riga si collega', esito.coda[6].url, B + 'Destined-Rivals/Cynthias-Garchomp-ex-DRI210');
   uguale('due carte possibili: resta testo', esito.coda[2], { nome: 'asc080', url: null });
   uguale('solo un nome: resta testo', esito.coda[3], { nome: 'pikachu', url: null });

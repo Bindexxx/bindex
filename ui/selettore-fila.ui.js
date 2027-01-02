@@ -202,50 +202,39 @@ async function selFilaCompila(tr = _selRigaDelPannello()) {
         if (trovato) v.carta = { ...v.carta, sigla: v.carta.siglaVista || 'catalogo', link: trovato.link, immagine: trovato.foto || v.carta.immagine };
     }));
     if (!tr.isConnected || tr.dataset.blocco || _selInput(tr).value !== scritto) return 0;     // nel frattempo hai cambiato la riga
-    const lingua = tr.querySelector('td:nth-child(2) select');
-    const comune = {
-        lang: lingua.value, cond: tr.querySelector('td:nth-child(3) select').value,
-        rev: tr.querySelector('td:nth-child(4) input').checked, first: tr.querySelector('td:nth-child(5) input').checked,
-        sig: tr.querySelector('td:nth-child(6) input').checked, qty: tr.querySelector('.qty-input').value,
-        loc: tr.querySelector('td:nth-child(8) select').value, loc2: tr.querySelector('td.ins-td-loc2 select')?.value || '',
-        notes: tr.querySelector('td.ins-td-note input').value,
-    };
+    const comune = insLeggiRiga(tr);
     // le hai già viste tutte qui sopra: righe compatte, come quelle scelte a mano
     const blocco = (v) => (v.carta && v.carta.sigla && !v.daScegliere ? _selDatiBlocco(v.carta, { testo: v.testo }) : null);
     _selChiudiPannello();
     clearTimeout(tr._selTimer);
-    const corpo = document.getElementById('entryTableBody');
     let ultima = tr;
     voci.forEach((v, i) => {
         const b = blocco(v);
         // una carta giapponese, coreana o cinese porta la lingua della riga, se non l'hai scelta tu (come _selBlocca)
-        const lang = (!lingua.dataset.manuale && _SEL_LINGUA_RIGA[v.carta ? v.carta.lingua : tipo.linguaSigla]) || comune.lang;
+        const lang = (!comune.linguaMia && _SEL_LINGUA_RIGA[v.carta ? v.carta.lingua : tipo.linguaSigla]) || comune.lang;
         if (!i) {
             tr._selEsito = null;
             tr._selGiro = (tr._selGiro || 0) + 1;
             _selInput(tr).value = v.testo;
-            lingua.value = lang;
+            tr.querySelector('td:nth-child(2) select').value = lang;
             if (b) selMostraBlocco(tr, b);
             _insSommario(tr);
             return;
         }
-        addNewEntryRow({ ...comune, lang, name: v.testo, blocco: b });
-        const nuova = corpo.lastElementChild;
-        if (lingua.dataset.manuale) nuova.querySelector('td:nth-child(2) select').dataset.manuale = '1';
+        const nuova = addNewEntryRow({ ...comune, lang, name: v.testo, blocco: b });
         ultima.after(nuova);
         ultima = nuova;
     });
-    let vuota = corpo.lastElementChild;
-    if (_selInput(vuota)?.value.trim()) { addNewEntryRow(); vuota = corpo.lastElementChild; }
+    insRigaInFondo(false);
     saveEntryDraft();
-    _selInput(vuota)?.focus();
+    _insCampoNome(insRighe(false).pop()).focus();
     _selFilaProposte();
     return voci.length;
 }
 
 // Le righe compilate ancora da scegliere mostrano le loro proposte ("3 carte possibili · scegli"), quattro alla volta.
 async function _selFilaProposte() {
-    const righe = _selRigheDati().filter(tr => !tr.dataset.blocco && !tr._selEsito && _selInput(tr)?.value.trim());
+    const righe = insRighe(false).filter(tr => !tr.dataset.blocco && !tr._selEsito && _insCampoNome(tr).value.trim());
     for (let i = 0; i < righe.length; i += 4) {
         await Promise.all(righe.slice(i, i + 4).map(tr => _selAggiornaRiga(tr, { mostra: false }).catch(() => null)));
     }
@@ -258,9 +247,7 @@ function selFilaDaTastiera(tr) {
     clearTimeout(tr._selTimer);
     _selAggiornaRiga(tr).then(esito => {
         if (esito && esito.fila) { if (esito.fila.voci.length) selFilaCompila(tr); return; }
-        // non era una fila: Invio fa quello di sempre
-        const dopo = _selRigheDati()[_selRigheDati().indexOf(tr) + 1];
-        if (document.activeElement === _selInput(tr)) _selInput(dopo)?.focus();
+        if (document.activeElement === _selInput(tr)) insAvanti(tr);      // non era una fila: Invio fa quello di sempre
     });
     return true;
 }
@@ -270,7 +257,7 @@ function selFilaDaTastiera(tr) {
 let _selFilaAvviso = { testo: '', quando: 0 };
 async function selFilaPrimaDiSalvare() {
     let compilate = 0;
-    for (const tr of _selRigheDati()) {
+    for (const tr of insRighe(false)) {
         if (tr.dataset.blocco || !_selFilaTesti(_selInput(tr)?.value)) continue;
         const esito = await _selAggiornaRiga(tr, { mostra: false });
         if (!esito || !esito.fila || tr._selEsito !== esito) continue;

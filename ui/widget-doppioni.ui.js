@@ -120,7 +120,7 @@ function _doppioniAggiorna() {
     premuto('#doppioniToggleModalita .dp-seg-voce', d => d.mod === _doppioniModalita);
     premuto('#doppioniChips .dp-chip', d => d.ord === ordine);
 
-    const letti = !carte ? _doppioniBoxLetti : carteReali.length ? true : _carteNonCaricate() ? false : _caricamentoCarteInCorso ? null : true;
+    const letti = carte ? carteLette() : _doppioniBoxLetti;
     _doppioniGruppi = letti ? _doppioniRaggruppa(_doppioniModalita) : [];
     document.getElementById('doppioniRiepilogo').innerHTML = letti === null ? 'Caricamento…' : _doppioniRiassunto();
     document.getElementById('doppioniCorpo').hidden = !_doppioniGruppi.length;
@@ -276,7 +276,7 @@ async function _doppioniDoveSiPuo() {
         const scambio = _scaffaleScambio();
         return { data: [scambio, ..._scaffaliElenco.filter(s => s !== scambio)].filter(Boolean).map(s => ({ id: s.id, nome: _scaNomeScaffale(s) })) };
     }
-    const { data, error } = await locationsScambioAutomatico(await authGetUserId());
+    const { data, error } = await locationsList(await authGetUserId());
     return { data: [_DOPPIONI_SCAMBIO, ...(data || []).map(l => ({ id: 'in ' + l.nome, nome: l.nome, scambioAutomatico: l.scambio_automatico }))], error };
 }
 

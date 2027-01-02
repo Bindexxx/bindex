@@ -60,6 +60,11 @@ function _cursoreNellaHome() {
     if (tessera && !document.body.classList.contains('phone-detail-open')) tessera.focus({ preventScroll: true });
 }
 
+// Le finestre grandi come la pagina sono parte di quella da cui si aprono: cambiando pagina le resterebbero sopra.
+function _chiudiFinestreDellaPagina() {
+    document.querySelectorAll('.modal-overlay.nello-schermo').forEach(f => { f.style.display = 'none'; });
+}
+
 async function apriDettaglioWidget(tabId, evt) {
     clearTimeout(_chiusuraDettaglioTimeout);
 
@@ -71,6 +76,7 @@ async function apriDettaglioWidget(tabId, evt) {
     }
 
     bustinaFerma();   // la sua finestra sta sopra a tutte le pagine
+    _chiudiFinestreDellaPagina();
     const pagina = PAGINE[tabId] ? tabId : 'visualizzazione';      // un nome che non c'è più apre la Collezione
     document.querySelectorAll('.view-section').forEach(sec => sec.classList.toggle('active', sec.id === pagina));
     document.body.classList.add('phone-detail-open');
@@ -121,6 +127,7 @@ function toggleImpostazioniBarra(evt) {
 
 function chiudiDettaglioWidget() {
     bustinaFerma();
+    _chiudiFinestreDellaPagina();
     const container = document.querySelector('.container');
     if (container) container.classList.remove('container-aperto');
     _beep(440, 70);

@@ -1525,7 +1525,6 @@ function _selTesseraHtml(c, i, { scelta = false, azione = '_selScegliDaPannello'
 
 function _selInput(tr) { return tr ? tr.querySelector('.ins-td-nome input') : null; }
 function _selLinguaRiga(tr) { return tr?.querySelector('td:nth-child(2) select')?.value || 'IT'; }
-function _selRigheDati() { return [...document.querySelectorAll('#entryTableBody tr:not(.ins-sugg-riga)')]; }
 
 function _selChiudiPannello() {
     document.querySelectorAll('#entryTableBody tr.ins-sugg-riga').forEach(r => r.remove());
@@ -1572,7 +1571,7 @@ function _selPannello(tr) {
         </td>`;
     tr.after(riga);
     tr.classList.add('ins-con-pannello');
-    _selRigheDati().forEach(_selAggiornaScelta);
+    insRighe(false).forEach(_selAggiornaScelta);
     return riga;
 }
 
@@ -1648,7 +1647,7 @@ function _selMostraPannello(tr, esito) {
 
 function selChiudiSuggerimenti() {
     _selChiudiPannello();
-    _selRigheDati().forEach(_selAggiornaScelta);
+    insRighe(false).forEach(_selAggiornaScelta);
 }
 
 function selApriSuggerimenti(btn) {
@@ -1782,7 +1781,7 @@ async function _selBloccoDaSolo(tr) {
 async function selBloccaRigheDaCodice() {
     if (_selSpento) return 0;
     if (typeof _tipoInserimento !== 'undefined' && _tipoInserimento === 'sealed') return 0;
-    const daGuardare = _selRigheDati().filter(tr => {
+    const daGuardare = insRighe(false).filter(tr => {
         if (!tr.isConnected || tr.dataset.blocco || _selRifiutata(tr)) return false;
         const input = _selInput(tr);
         return !!input && input.value.trim().length >= 2;
@@ -1897,9 +1896,7 @@ function _selScegliDaPannello(i) {
         return;
     }
     _selBlocca(tr, c, { testo: tr._selEsito.testo });
-    // avanti con la riga dopo, come con Invio
-    const dopo = _selRigheDati()[_selRigheDati().indexOf(tr) + 1];
-    _selInput(dopo)?.focus();
+    insAvanti(tr);
 }
 
 // Carta che Bindex non ha ancora (fase 4, 16/12/2026): se il catalogo ha la sua pagina Cardmarket o il
@@ -1922,9 +1919,7 @@ async function _selScegliSoloCatalogo(tr, c) {
         if (typeof handleEntryInput === 'function') handleEntryInput(tr.querySelector('.qty-input') || input);
         selRiepilogo();
     }
-    // avanti con la riga dopo, come con Invio
-    const dopo = _selRigheDati()[_selRigheDati().indexOf(tr) + 1];
-    _selInput(dopo)?.focus();
+    insAvanti(tr);
 }
 
 // Le voci dei dettagli del catalogo per una carta che Bindex non ha (link e foto), [] se non ci sono.
@@ -1990,11 +1985,11 @@ function selTastoNelCampo(e, input) {
     return true;
 }
 
-// Riepilogo in fondo alla tabella: quante righe sono bloccate e quante hanno ancora più carte possibili.
+// Riepilogo in fondo alla tabella delle carte: quante righe sono bloccate e quante hanno ancora più carte possibili.
 function selRiepilogo() {
     const el = document.getElementById('insSelRiepilogo');
     if (!el) return;
-    const righe = _selRigheDati().filter(tr => (_selInput(tr)?.value || '').trim());
+    const righe = _insSealed() ? [] : insRighe(false).filter(tr => _insCampoNome(tr).value.trim());
     const bloccate = righe.filter(tr => tr.dataset.blocco);
     const daSole = bloccate.filter(tr => tr.classList.contains('ins-bloccata-sola')).length;
     const daScegliere = righe.filter(tr => !tr.dataset.blocco && tr._selEsito && tr._selEsito.carte.length > 0).length;
@@ -2079,10 +2074,9 @@ async function _selApriIndovinoVecchio(opz = {}) {
     document.getElementById('selIndNumero').value = q.numero != null ? String(q.numero) : '';
     document.getElementById('selIndTotale').value = q.totale != null ? String(q.totale) : '';
     document.getElementById('selIndIcona').value = q.icona ? q.icona.slice(1) : '';
-    const lingue = (typeof _INS_LINGUE !== 'undefined' ? _INS_LINGUE : ['IT', 'EN', 'JP']);
     const selLingua = document.getElementById('selIndLingua');
-    selLingua.innerHTML = lingue.map(l => `<option value="${l}">${l}</option>`).join('');
-    selLingua.value = lingue.includes(opz.lingua) ? opz.lingua : 'IT';
+    selLingua.innerHTML = LINGUE_CARTE.map(l => `<option value="${l}">${l}</option>`).join('');
+    selLingua.value = LINGUE_CARTE.includes(opz.lingua) ? opz.lingua : 'IT';
     el.style.display = 'flex';
     _selIndovinoDisegnaChip();
     _selIndovinoCerca();

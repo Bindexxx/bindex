@@ -1,5 +1,5 @@
-// Meno conferme (30/11/2026): pagina di prova in Chromium coi file veri utils/comuni.js, ui/cards-modifica.ui.js,
-// state/binder.state.js + ui/binder.ui.js e ui/account.ui.js; finti solo DB e avvisi.
+// Meno conferme (30/11/2026): pagina di prova in Chromium coi file veri utils/comuni.js, state/cards.state.js,
+// ui/cards-modifica.ui.js, state/binder.state.js + ui/binder.ui.js e ui/account.ui.js; finti solo DB e avvisi.
 //   - campi della scheda a tendina (location, contenitore, lingua, condizione): si aprono cliccando il
 //     valore (31/12/2026) e si salvano appena scegli, senza "Salvare la modifica?"; l'avviso ha "Annulla"
 //     che rimette il valore di prima;
@@ -18,7 +18,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const STUB = `
   window.__scritture = []; window.__movimenti = []; window.__avvisi = []; window.__brevi = []; window.__conferme = 0;
   window.__aperte = []; window.__preferenze = [];
-  let carteReali = [{ id: 'c1', name: 'Pikachu', tabella: 'carte', stato: 'collezione', qty: 2, price: 3, lang: 'IT', cond: 'NM', location: 'Binder 1' }];
+  carteReali = [{ id: 'c1', name: 'Pikachu', tabella: 'carte', stato: 'collezione', qty: 2, price: 3, lang: 'IT', cond: 'NM', location: 'Binder 1' }];
   async function authGetUserId() { return 'u-prova'; }
   async function cardsUpdateCampo(tabella, id, campo, valore) {
     window.__scritture.push([campo, valore]);
@@ -36,8 +36,7 @@ const STUB = `
   async function chiediConferma() { window.__conferme++; return true; }
   let __risposta = null;
   async function chiediTesto() { return __risposta; }
-  let _locationDisponibiliCache = ['Binder 1', 'Binder 2'];
-  let _contenitoriCache = null;
+  async function locationsList() { return { data: [{ nome: 'Binder 1' }, { nome: 'Binder 2' }], error: null }; }
   async function contenitoriList() { return { data: [{ nome: 'Toploader' }], error: null }; }
   async function binderCarteDeleteOne(u, b, id) { window.__scritture.push(['binder-togli', id]); return { error: null }; }
   async function binderCarteInsert(r) { window.__scritture.push(['binder-metti', r.carta_id]); return { error: null }; }
@@ -63,10 +62,10 @@ const PAGINA = `<!doctype html><html><body>
   await pg.route('http://prova.local/**', (r) => r.fulfill({ contentType: 'text/html', body: PAGINA }));
   await pg.goto('http://prova.local/index.html');
 
+  const aggiungi = (f) => pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
+  await aggiungi('state/cards.state.js');
   await pg.addScriptTag({ content: STUB });
-  for (const f of ['utils/comuni.js', 'utils/pagination.utils.js', 'data/movimenti.repository.js', 'ui/cards-modifica.ui.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/account.ui.js']) {
-    await pg.addScriptTag({ content: fs.readFileSync(path.join(RADICE, f), 'utf8') + '\n//# sourceURL=' + f });
-  }
+  for (const f of ['utils/comuni.js', 'utils/pagination.utils.js', 'data/movimenti.repository.js', 'ui/cards-modifica.ui.js', 'state/binder.state.js', 'ui/binder.ui.js', 'ui/account.ui.js']) await aggiungi(f);
 
   // ── campi a tendina
   const tendina = await pg.evaluate(async () => {

@@ -2,8 +2,9 @@
 
 let carteReali = [];
         let prodottiSealedReali = [];
+        const carteInCollezione = () => carteReali.filter(c => c.tabella === 'carte');
         // Le carte che fanno il valore della collezione, senza quelle dei binder esclusi.
-        const carteNelValore = () => carteReali.filter(c => c.tabella === 'carte' && !c.esclusoValore);
+        const carteNelValore = () => carteInCollezione().filter(c => !c.esclusoValore);
         const valoreCarteESealed = () => valoreDi(carteNelValore()) + valoreDi(prodottiSealedReali);
         let _cartaInModifica = null;
         let _filtriTipo = { carte: true, sealed: true, wishlist: false };

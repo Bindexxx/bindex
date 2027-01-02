@@ -42,18 +42,23 @@ async function _controllaCarteDaSistemare() {
     avvisaCarteDaSistemare(userId, data || []);
 }
 
-// Dalla notifica: Inserimento aperto, scorre fino a "Carte con problemi".
-async function apriCarteDaSistemare() {
-    await apriDettaglioWidget('inserimento', null);
-    setTimeout(() => {
-        const p = document.getElementById('pannelloCarteProblemi');
-        if (p && p.style.display !== 'none') p.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 450);
+// Dalla notifica: si apre Inserimento e, appena si è disegnato, si scorre fino a "Carte con problemi".
+let _correzioniDaVedere = false;
+function apriCarteDaSistemare() {
+    _correzioniDaVedere = true;
+    return apriDettaglioWidget('inserimento', null);
 }
 
 setInterval(() => { _controllaCarteDaSistemare().catch(() => {}); }, INTERVALLO_CARTE_DA_SISTEMARE_MS);
 
-const _correzioniRighe = new Map();   // id → riga, per "Indovino la tua carta"
+const _correzioniRighe = new Map();   // id → riga: l'ultimo elenco letto
+
+// Aprendo Inserimento e dopo un pulsante dell'elenco: le carte con problemi, poi l'avviso e l'ultimo invio (ui/entry.ui.js).
+async function _correzioniRileggi(daVedere) {
+    await caricaCarteConProblemi();
+    await insAggiornaPagina();
+    if (daVedere) document.getElementById('pannelloCarteProblemi').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 async function caricaCarteConProblemi() {
             const userId = await authGetUserId();
@@ -63,19 +68,15 @@ async function caricaCarteConProblemi() {
 
             const pannello = document.getElementById('pannelloCarteProblemi');
             const lista = document.getElementById('listaCarteProblemi');
-            if (error) { console.error('Errore caricamento carte con problemi:', error.message); return; }
-
-            const conteggio = (data || []).length;
-            avvisaCarteDaSistemare(userId, data || []);
-            if (typeof insAggiornaPagina === 'function') insAggiornaPagina();
-            pannello.style.display = conteggio > 0 ? 'block' : 'none';
+            pannello.style.display = error || data.length ? 'block' : 'none';
+            if (error) { lista.innerHTML = nonLetto('le carte con problemi', '_correzioniRileggi()'); return; }
+            avvisaCarteDaSistemare(userId, data);
             _correzioniRighe.clear();
-            if (conteggio === 0) return;
+            data.forEach(r => _correzioniRighe.set(r.id, r));
 
             const conIndovino = typeof selApriIndovino === 'function';
             const conSceltaSealed = typeof apriSceltaSealed === 'function';
             lista.innerHTML = data.map(r => {
-                _correzioniRighe.set(r.id, r);
                 // sealed (Sealed fase C): si sceglie dal catalogo sealed invece che con l'Indovino delle carte
                 const sealed = r.tipo === 'sealed';
                 const conScelta = sealed ? conSceltaSealed : conIndovino;
@@ -190,7 +191,7 @@ async function caricaCarteConProblemi() {
 
         async function _rimettiInCodaDaCorrezioneManuale(id, overrides = {}) {
             const { data: riga, error: errLettura } = await correzioniManualiLeggiRiga(id);
-            if (errLettura || !riga) { mostraAvviso('❌ Errore: ' + (errLettura?.message || 'riga non trovata')); return false; }
+            if (errLettura || !riga) { mostraAvviso('❌ Non rimessa in coda: ' + (errLettura ? motivoErrore(errLettura) : 'non è più in questo elenco')); return false; }
 
             const nuovaRiga = {
                 owner_id: riga.owner_id, nome: overrides.nome ?? riga.nome, lingua: overrides.lingua || riga.lingua,
@@ -207,10 +208,10 @@ async function caricaCarteConProblemi() {
                 claimed_by: null, claimed_at: null, completato_il: null, errore_msg: null,
             };
             const { error: errInsert } = await queueInsertRighe(nuovaRiga);
-            if (errInsert) { mostraAvviso('❌ Errore: ' + errInsert.message); return false; }
+            if (errInsert) { mostraAvviso('❌ Non rimessa in coda: ' + motivoErrore(errInsert)); return false; }
 
             const { error: errDelete } = await correzioniManualiElimina(id);
-            if (errDelete) mostraAvviso(`⚠️ "${nuovaRiga.nome}" è di nuovo in coda, ma non è uscita da questo elenco (${errDelete.message}). Eliminala da qui, o partirà due volte.`);
+            if (errDelete) mostraAvviso(`⚠️ "${nuovaRiga.nome}" è di nuovo in coda, ma non è uscita da questo elenco (${motivoErrore(errDelete)}). Eliminala da qui, o partirà due volte.`);
             return true;
         }
 
@@ -223,7 +224,7 @@ async function caricaCarteConProblemi() {
                 try { ripartita = await _rimettiInCodaDaCorrezioneManuale(id, cambi); } finally {
                     if (!ripartita) pulsanti.forEach(b => { b.disabled = false; });
                 }
-                if (ripartita) await caricaCarteConProblemi();
+                if (ripartita) await _correzioniRileggi();
             });
         }
 
@@ -249,6 +250,6 @@ async function caricaCarteConProblemi() {
         async function eliminaCartaFallita(id) {
             if (!(await chiediConferma({ titolo: 'Eliminare la richiesta?', testo: 'Questa azione non si può annullare.', conferma: 'Elimina', pericolo: true }))) return;
             const { error } = await correzioniManualiElimina(id);
-            if (error) { mostraAvviso('❌ Errore: ' + error.message); return; }
-            await caricaCarteConProblemi();
+            if (error) { mostraAvviso('❌ Non eliminata: ' + motivoErrore(error)); return; }
+            await _correzioniRileggi();
         }

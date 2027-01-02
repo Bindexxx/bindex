@@ -17,6 +17,16 @@ function formattaEuroVariazione(v) {
     return (n > 0 ? '+' : '−') + formattaEuro(Math.abs(n));
 }
 
+// Le tendine di carte e sealed, nell'ordine in cui si vedono.
+const LINGUE_CARTE = ['IT', 'EN', 'DE', 'FR', 'ES', 'PT', 'JP', 'KOR', 'CHN', 'CHN-T', 'IND', 'THAI', 'RU'];
+const CONDIZIONI_CARTE = ['MT', 'NM+', 'NM', 'NM-', 'EX+', 'EX', 'EX-', 'GD+', 'GD', 'GD-', 'LP+', 'LP', 'LP-', 'PL+', 'PL', 'PL-', 'PO+', 'PO'];
+const INTEGRITA_PACKAGING_OPZIONI = [
+    { value: 'sigillato_integro', label: 'Sigillato integro' },
+    { value: 'sigillo_danneggiato', label: 'Sigillo danneggiato' },
+    { value: 'confezione_danneggiata', label: 'Confezione danneggiata' },
+    { value: 'aperto_non_sealed', label: 'Aperto (non sealed)' },
+];
+
 // "1 carta", "12 carte"
 function numeroDi(n, uno, piu) {
     return `${n} ${n === 1 ? uno : piu}`;
