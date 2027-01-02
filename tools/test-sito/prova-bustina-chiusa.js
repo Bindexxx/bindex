@@ -6,7 +6,7 @@ const { controlla, uguale, chiudi } = require('./lib/verifica');
 const { apriSito, lancia } = require('./lib/sito-finto');
 
 const CARTE = ['Snorlax', 'Mewtwo', 'Bulbasaur', 'Raticate'].map((nome, i) => ({ nome, rarita: 'comuni', nome_file: nome.toLowerCase(), doppione: i === 1, polvere: i === 1 ? 5 : 0 }));
-const FILMATO = { background: '', music: 'musica/tema.mp3', actors: [], duration: 0.3, events: [] };
+const FILMATO = { background: '', music: 'musica/tema.mp3', actors: [], duration: 0.3, events: [{ id: 1, type: 'dialogue', speaker: 'Oak', text: 'Ciao.', start: 0 }] };      // la battuta ferma il filmato finché non si tocca
 const pausa = (ms) => new Promise(r => setTimeout(r, ms));
 
 (async () => {
@@ -81,8 +81,9 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
     const b = await apri();
     await b.entra();
     await b.tocca();
-    await b.schermata('bustinaCutsceneScreen');
+    await b.pg.waitForFunction(() => document.getElementById('bustinaDialogueBox').style.display === 'block', null, { timeout: 20000 });
     uguale('a finestra aperta la musica parte', /musica\/tema\.mp3$/.test((await b.com()).musica), true);
+    await b.pg.evaluate(() => document.getElementById('bustinaCutsceneScreen').click());
     await b.schermata('bustinaPackScreen');
     await b.pg.evaluate(() => document.querySelectorAll('.bs-card-wrapper').forEach(_bustinaSolleva));
     await b.pg.waitForFunction(() => document.getElementById('bustinaSummaryScreen').getClientRects().length > 0, null, { timeout: 10000 });
