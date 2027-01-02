@@ -59,28 +59,34 @@ const HOME = [widget('ultima_carta', 'vuota'), widget('ultima_carta', 'tolta', {
   await pg.evaluate(() => chiudiRicercaGlobale());
 
   // toccare le tessere: quello che si apre
-  await pg.evaluate(() => { window.pagine = []; const vera = apriDettaglioWidget; apriDettaglioWidget = (id, evt) => { pagine.push(id); return vera(id, evt); }; });
+  await pg.evaluate(() => {
+    window.pagine = [];
+    const apre = apriDettaglioWidget, cattura = _ballGiocaCattura;
+    apriDettaglioWidget = (id, evt) => { pagine.push(id); return apre(id, evt); };
+    _ballGiocaCattura = (tile, ...altro) => { pagine.push('cattura'); return cattura(tile, ...altro); };
+  });
   const inHome = () => pg.waitForFunction(() => !document.body.classList.contains('phone-detail-open') && !document.querySelector('.view-section.active') && !_tesseraToccata && !_renderHomeInCorso);
-  const aperte = async (quante = 1) => {
-    await pg.waitForFunction((n) => pagine.length >= n && !_tesseraToccata, quante);
+  const aperte = async () => {
+    await pg.waitForFunction(() => pagine.some(p => p !== 'cattura') && !_tesseraToccata);
     await pg.evaluate(() => chiudiDettaglioWidget());
     await inHome();
     return pg.evaluate(() => pagine.splice(0));
   };
   await pg.dblclick(tessera('prezzi'));
-  uguale('due tocchi veloci: la pagina si apre una volta', await aperte(), ['prezzi']);
+  uguale('due tocchi veloci: la pagina si apre una volta', await aperte(), ['cattura', 'prezzi']);
   await pg.click(tessera('prezzi'));
   await pg.click(tessera('match') + ' .ball-testa');
-  uguale('due tessere una dopo l\'altra: si apre l\'ultima', await aperte(), ['match']);
+  uguale('due tessere una dopo l\'altra: si apre l\'ultima', await aperte(), ['cattura', 'cattura', 'match']);
   await pg.evaluate(() => { CATALOGO_WIDGET.match.preview = () => ({ righe: ['3 corrispondenze'], azioni: 3, dati: { scambio: 1, wishlist: 2 } }); return renderWidgetHome(); });
   await pg.click(tessera('match') + ' button:text-is("Vedi Match")');
-  uguale('«Vedi Match» porta ai Match, senza aprire due volte', await aperte(), ['match']);
+  uguale('«Vedi Match» porta subito ai Match', await aperte(), ['match']);
 
   // ridisegni: quante tessere si riscrivono, e quante richieste partono
-  const fa = async (che) => {
+  const fa = async (che, chiama) => {
     await pg.evaluate(() => { window.riscritte = 0; window.occhio = new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) riscritte += n.matches('.widget-tile') ? 1 : n.querySelectorAll('.widget-tile').length; }))); occhio.observe(document.getElementById('phoneWidgetPagine'), { childList: true, subtree: true }); });
     const prima = chiamate.length;
     await pg.evaluate(che);
+    for (let i = 0; chiama && i < 400 && !chiamate.slice(prima).some(c => c[0] === chiama); i++) await new Promise(ok => setTimeout(ok, 20));
     const n = await pg.evaluate(() => { occhio.takeRecords().forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) riscritte += n.matches('.widget-tile') ? 1 : n.querySelectorAll('.widget-tile').length; })); occhio.disconnect(); return riscritte; });
     return [n, chiamate.slice(prima).map(c => c[0])];
   };
@@ -88,7 +94,7 @@ const HOME = [widget('ultima_carta', 'vuota'), widget('ultima_carta', 'tolta', {
   uguale('la home si aggiorna da sola e non è cambiato niente: non si riscrive', await fa(() => renderWidgetHome({ daSola: true })), [0, []]);
   const colore = () => pg.evaluate((s) => document.querySelector(s + ' stop').getAttribute('stop-color'), tessera('prezzi'));
   const viola = await colore();
-  uguale('cambiare colore ridisegna le Pokéball, e sul database va solo il colore', [await fa(() => setColorePrincipale('#c62828')), await colore() === viola], [[5, ['POST imposta_colore_cornice']], false]);
+  uguale('cambiare colore ridisegna le Pokéball, e sul database va solo il colore', [await fa(() => setColorePrincipale('#c62828'), 'POST imposta_colore_cornice'), await colore() === viola], [[5, ['POST imposta_colore_cornice']], false]);
   const larga = () => pg.evaluate((s) => document.querySelector(s).getBoundingClientRect().width, tessera('prezzi'));
   const stretta = await larga(), [, richieste] = await fa(() => { setDiametroWidget(120); homeRidisegna(); });
   controlla('…la misura cambia senza chiedere niente', await larga() > stretta && !richieste.length, [stretta, await larga(), richieste]);
